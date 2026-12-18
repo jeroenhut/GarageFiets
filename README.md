@@ -38,7 +38,8 @@ Voor bouwen met meerdere computers (een pc die werelden bouwt, een laptop in de 
 | [docs/ONTWIKKELPAD.md](docs/ONTWIKKELPAD.md) | Waar het project naartoe gaat, en hoe je een ander pad voorstelt |
 | [CHANGELOG.md](CHANGELOG.md) | Logboek van alle versies |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Bijdragen: werkwijze, codestijl, tests en de regel "leg uit waarom" |
-| [AGENTS.md](AGENTS.md) | Instructies voor AI-modellen die aan de code werken |
+| [AGENTS.md](AGENTS.md) | **Wegwijzer**: startcommando's, tests, waar te zoeken, valkuilen (ook voor AI-modellen) |
+| [docs/STAND.md](docs/STAND.md) | Waar zijn we gebleven: lopende taak en open vragen |
 | [THIRD_PARTY.md](THIRD_PARTY.md) | Licenties van meegeleverde bibliotheken, modellen en data |
 
 Alle tests draaien zonder internet:
