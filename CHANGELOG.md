@@ -15,6 +15,21 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [12.13] · Bergen bij Domaso · 19 december 2026
+Gemaakt door: ChatGPT (OpenAI)
+
+### Nieuw
+- Optioneel lokaal satellietbeeld over het bestaande bergreliëf, extra verre ruggen uit hoogtedata en vergelijkingsstanden. De demo meldt de actieve laag.
+- Zie [Landschap](docs/LANDSCHAP.md) voor activering, bronnen en vergelijkingspunten.
+
+### Opnieuw bouwen nodig?
+Geen wereld opnieuw bouwen. Eenmalig Bergen-Domaso.bat uitvoeren voor de extra beelden.
+
+### Getest
+Bronbereik en JavaScript gecontroleerd. De offline Python-test is toegevoegd. Eindcontrole op Windows en echte GPU staat open.
+
+---
+
 ## [12.12] · Schoonmaak en opfrisbeurt · 18 december 2026
 Gemaakt door: Claude (Anthropic), in opdracht van de eigenaar
 

@@ -848,7 +848,7 @@ function debugInfo(now) {
   el.textContent =
     `Garagefiets ${APPV} · wereld ${R.slug || '?'} (gebouwd met ${w.built?.app || 'ouder dan 12.10'}${w.built?.date ? ', ' + w.built.date : ''})\n` +
     `${(D.d / 1000).toFixed(3)} km · ${lat.toFixed(5)}, ${lon.toFixed(5)} · x ${p.x.toFixed(0)} z ${p.z.toFixed(0)} · ${(gradeAt(D.d) * 100).toFixed(1)}% · weg ${wi} m\n` +
-    `${(D.v * 3.6).toFixed(1)} km/u (bocht max ${Math.min(99, cornerCap(D.d) * 3.6).toFixed(0)}${D.braking ? ', remt' : ''}) · ${st.backend || ''} ${st.fps ? st.fps.toFixed(0) + ' fps' : ''} · zicht ${Math.round(st.drawDist)} m · tegels ${st.ready} klaar van ${st.tiles} · ${st.calls} calls · ${(st.tris / 1e6).toFixed(1)} M drieh. · ${st.season} ${st.skyMode || ''}`;
+    `${(D.v * 3.6).toFixed(1)} km/u (bocht max ${Math.min(99, cornerCap(D.d) * 3.6).toFixed(0)}${D.braking ? ', remt' : ''}) · ${st.backend || ''} ${st.fps ? st.fps.toFixed(0) + ' fps' : ''} · zicht ${Math.round(st.drawDist)} m · tegels ${st.ready} klaar van ${st.tiles} · ${st.calls} calls · ${(st.tris / 1e6).toFixed(1)} M drieh. · ${st.season} ${st.skyMode || ''} · ${st.mountains}`;
 }
 function demoTick() {
   if (!D.on) return;

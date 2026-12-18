@@ -1,3 +1,4 @@
+import { loadHorizon, status as mountainStatus, creditedFrame, hazeDensity } from './horizon.js';
 // Garagefiets 3D · de scène (three.js r187, WebGPU of WebGL 2): wereld en tegels laden, terrein en weg,
 // bomen, gras en objecten als instances, fietser en camera, licht en weer, automatische kwaliteit.
 // Hoogte op het terrein: heightAt (zelfde driehoeken als h_at in app3d/world.py). Minimap: minimap.js.
@@ -14,7 +15,7 @@ import { registerDetails, updateDetails } from './lod.js';
 import * as gpu3 from './gpu.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { setupEurope, scatter, europeRange, fields } from './europa.js';
-import { finish, distant, lightField, dusk } from './luci.js';
+import { finish, lightField, dusk } from './luci.js';
 import { loadLario, placeLario, animateLario, detailRange, retaining } from './lario.js';
 // Garagefiets 3D – de wereld tekenen (three.js), tegels streamen, fietser en camera.
 import * as THREE from 'three';
@@ -56,7 +57,6 @@ let larioSky = null,
   euLight = null;
 let highClouds = null,
   clouds = null,
-  far = null,
   grass = null,
   grassAt = -1e9;
 const HG = new Map(); // hoogteraster van geladen terreintegels: 'i,j' -> [y, groen?]
@@ -1361,43 +1361,7 @@ export async function loadWorld(s, canvas) {
   TEX.road = TEX.asphalt;
   TEX.ground = TEX.grass;
   for (const k in MATS) delete MATS[k];
-  if (far) {
-    scene.remove(far);
-    far = null;
-  }
-  const requested = W;
-  if (W.far)
-    loader
-      .loadAsync(`/worlds/${slug}/far.glb`)
-      .then(g => {
-        if (requested !== W) return;
-        far = g.scene;
-        const plain = new THREE.MeshLambertMaterial({ vertexColors: true, color: W.lario ? 0x8a9ba8 : 0xffffff });
-        if (W.lario || (W.europa && W.europa.styles.includes('Alpen en hoogland')))
-          (gpu3.active ? gpu3.mountains : distant)(plain, A.rock.map, A.grass.map);
-        const fo = Array.isArray(W.far_ortho) ? W.far_ortho : W.far_ortho ? ['far_ortho'] : [];
-        const mats = {};
-        far.traverse(o => {
-          if (!o.isMesh) return;
-          // naam van het deel (far_0_1) staat op de mesh of op zijn ouder
-          const key =
-            fo[0] === 'far_ortho'
-              ? 'far_ortho'
-              : fo.find(f => (o.name || '').startsWith(f) || (o.parent?.name || '').startsWith(f));
-          if (key) {
-            if (!mats[key]) {
-              const t = photoTex(`/worlds/${slug}/${key}.jpg?v=${W.version}`, false);
-              t.anisotropy = 8;
-              mats[key] = new THREE.MeshLambertMaterial({ map: t });
-            }
-            o.material = mats[key];
-          } else o.material = plain;
-          o.matrixAutoUpdate = false;
-          o.updateMatrix();
-        });
-        scene.add(far);
-      })
-      .catch(() => {});
+  loadHorizon(scene, loader, W, slug, A.rock?.map, A.grass?.map);
   if (roadGroup) {
     scene.remove(roadGroup);
     roadGroup.userData.dead = true;
@@ -1625,7 +1589,7 @@ function setSun() {
     highClouds.material.opacity = air.high;
     highClouds.material.color.copy(mix(0xf6faff, 0xe3b19c, low)).lerp(new THREE.Color(0x67738b), night);
   }
-  if (W?.lario) scene.fog.density = 0.000099 * haze;
+  if (W?.lario) scene.fog.density = hazeDensity * haze;
   else if (W?.europa) scene.fog.far = (W.europa.styles.includes('Alpen en hoogland') ? 7000 : 4400) / haze;
   if (clouds) clouds.material.color.copy(mix(0xffffff, 0xefaf87, low)).lerp(new THREE.Color(0x72809b), night);
   if (larioSky) larioSky.material.color.copy(mix(0xc4e4ff, 0xffc897, low));
@@ -3181,7 +3145,6 @@ function loop() {
     0.7 + camera.position.x / 8000 + now / 2600000,
     0.08 + camera.position.z / 8000 - now / 6600000
   );
-  if (far) far.visible = true;
   updateGrass(d);
   updateNearTrees(p.x, p.z);
   updateCover(d);
@@ -3316,6 +3279,7 @@ export function stats() {
   return {
     season,
     skyMode,
+    mountains: mountainStatus,
     verge: verge?.stats(),
     captures,
     ao: !!Q.ao,
@@ -3337,7 +3301,7 @@ export function stats() {
 }
 export function snapshot() {
   drawScene(true);
-  return renderer.domElement.toDataURL('image/jpeg', W?.lario || W?.europa ? 0.955 : 0.88);
+  return creditedFrame(renderer.domElement).toDataURL('image/jpeg', W?.lario || W?.europa ? 0.955 : 0.88);
 }
 export function debugHide(key) {
   // test: instanced meshes met dit aantal driehoeken verbergen

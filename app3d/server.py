@@ -210,6 +210,25 @@ def world_map2d(slug: str):
     return FileResponse(p, media_type="application/json", headers={"Cache-Control": "no-cache"})
 
 
+@app.get("/api3d/horizon")
+def horizon():
+    """De lokale Domaso-laag staat los van de gedeelde route en is optioneel."""
+    root = config.DATA / "lario-horizon-v1"
+    files = [root / "lario.jpg", root / "ridges.glb"]
+    if not all(p.is_file() for p in files):
+        return {"revision": None}
+    return {"revision": str(max(p.stat().st_mtime_ns for p in files))}
+
+
+@app.get("/api3d/horizon/{name}")
+def horizon_part(name: str):
+    media = {"lario.jpg": "image/jpeg", "ridges.glb": "model/gltf-binary"}
+    p = config.DATA / "lario-horizon-v1" / name
+    if name not in media or not p.is_file():
+        raise HTTPException(404)
+    return FileResponse(p, media_type=media[name])
+
+
 @app.get("/worlds/{slug}/{name}")
 def world_file(slug: str, name: str):
     """Foto-texturen (road.jpg, grass.jpg) en de verre omgeving (far.glb)."""

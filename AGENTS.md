@@ -38,7 +38,7 @@ ruff check .                               # Python-lint
 
 | Vraag | Eerst bekijken | Daarna, als nodig |
 |---|---|---|
-| Bergen missen detail of zijn gestreept | `far` en `far_ortho` in `world.json`; het laden in `web3d/world3d.js` (zoek `far_ortho`); `mountains()` in `web3d/gpu.js` | `app3d/far.py` (`build_far`), `app3d/ortho.py` |
+| Bergen missen detail of zijn gestreept | `far` en `far_ortho` in `world.json`; `web3d/horizon.js` en `tools/lario_horizon.py`; `mountains()` in `web3d/gpu.js` | `app3d/far.py` (`build_far`), `app3d/ortho.py` |
 | Golven vormen banen of een raster | `water()` in `web3d/gpu.js`; het meer in `web3d/lario.js` | `web3d/reflection.js` |
 | Dak steekt uit | Het gebouw in de tegel; `gable_roof`, `roof_detail` in `app3d/buildings.py` | `app3d/world.py` (gebouwen), `europa.py` |
 | Demo springt verkeerd | `PageDown` in `web3d/app3d.js` | `posAt` in `world3d.js` |
