@@ -1,0 +1,194 @@
+{
+  "eu_klinker": {
+    "scale": 2.4,
+    "files": {
+      "color": "eu_klinker_color.jpg",
+      "normal": "eu_klinker_normal.jpg",
+      "rough": "eu_klinker_rough.jpg"
+    }
+  },
+  "eu_turf": {
+    "scale": 2.4,
+    "files": {
+      "color": "eu_turf_color.jpg",
+      "normal": "eu_turf_normal.jpg",
+      "rough": "eu_turf_rough.jpg"
+    }
+  },
+  "eu_geel": {
+    "scale": 2.4,
+    "files": {
+      "color": "eu_geel_color.jpg",
+      "normal": "eu_geel_normal.jpg",
+      "rough": "eu_geel_rough.jpg"
+    }
+  },
+  "eu_handvorm": {
+    "scale": 2.4,
+    "files": {
+      "color": "eu_handvorm_color.jpg",
+      "normal": "eu_handvorm_normal.jpg",
+      "rough": "eu_handvorm_rough.jpg"
+    }
+  },
+  "eu_kalk": {
+    "scale": 3.6,
+    "files": {
+      "color": "eu_kalk_color.jpg",
+      "normal": "eu_kalk_normal.jpg",
+      "rough": "eu_kalk_rough.jpg"
+    }
+  },
+  "eu_graniet": {
+    "scale": 3.6,
+    "files": {
+      "color": "eu_graniet_color.jpg",
+      "normal": "eu_graniet_normal.jpg",
+      "rough": "eu_graniet_rough.jpg"
+    }
+  },
+  "eu_zandsteen": {
+    "scale": 3.6,
+    "files": {
+      "color": "eu_zandsteen_color.jpg",
+      "normal": "eu_zandsteen_normal.jpg",
+      "rough": "eu_zandsteen_rough.jpg"
+    }
+  },
+  "eu_breuksteen": {
+    "scale": 3.6,
+    "files": {
+      "color": "eu_breuksteen_color.jpg",
+      "normal": "eu_breuksteen_normal.jpg",
+      "rough": "eu_breuksteen_rough.jpg"
+    }
+  },
+  "eu_kalkwit": {
+    "scale": 3.0,
+    "files": {
+      "color": "eu_kalkwit_color.jpg",
+      "normal": "eu_kalkwit_normal.jpg",
+      "rough": "eu_kalkwit_rough.jpg"
+    }
+  },
+  "eu_pleister": {
+    "scale": 3.0,
+    "files": {
+      "color": "eu_pleister_color.jpg",
+      "normal": "eu_pleister_normal.jpg",
+      "rough": "eu_pleister_rough.jpg"
+    }
+  },
+  "eu_crepi": {
+    "scale": 2.0,
+    "files": {
+      "color": "eu_crepi_color.jpg",
+      "normal": "eu_crepi_normal.jpg",
+      "rough": "eu_crepi_rough.jpg"
+    }
+  },
+  "eu_rabat": {
+    "scale": 2.4,
+    "files": {
+      "color": "eu_rabat_color.jpg",
+      "normal": "eu_rabat_normal.jpg",
+      "rough": "eu_rabat_rough.jpg"
+    }
+  },
+  "eu_lariks": {
+    "scale": 2.4,
+    "files": {
+      "color": "eu_lariks_color.jpg",
+      "normal": "eu_lariks_normal.jpg",
+      "rough": "eu_lariks_rough.jpg"
+    }
+  },
+  "eu_delen": {
+    "scale": 2.4,
+    "files": {
+      "color": "eu_delen_color.jpg",
+      "normal": "eu_delen_normal.jpg",
+      "rough": "eu_delen_rough.jpg"
+    }
+  },
+  "eu_eiken": {
+    "scale": 2.4,
+    "files": {
+      "color": "eu_eiken_color.jpg",
+      "normal": "eu_eiken_normal.jpg",
+      "rough": "eu_eiken_rough.jpg"
+    }
+  },
+  "eu_zink": {
+    "scale": 3.2,
+    "files": {
+      "color": "eu_zink_color.jpg",
+      "normal": "eu_zink_normal.jpg",
+      "rough": "eu_zink_rough.jpg"
+    }
+  },
+  "eu_hollepan": {
+    "scale": 3.0,
+    "files": {
+      "color": "eu_hollepan_color.jpg",
+      "normal": "eu_hollepan_normal.jpg",
+      "rough": "eu_hollepan_rough.jpg"
+    }
+  },
+  "eu_romana": {
+    "scale": 3.0,
+    "files": {
+      "color": "eu_romana_color.jpg",
+      "normal": "eu_romana_normal.jpg",
+      "rough": "eu_romana_rough.jpg"
+    }
+  },
+  "eu_lei": {
+    "scale": 3.0,
+    "files": {
+      "color": "eu_lei_color.jpg",
+      "normal": "eu_lei_normal.jpg",
+      "rough": "eu_lei_rough.jpg"
+    }
+  },
+  "eu_shingle": {
+    "scale": 3.0,
+    "files": {
+      "color": "eu_shingle_color.jpg",
+      "normal": "eu_shingle_normal.jpg",
+      "rough": "eu_shingle_rough.jpg"
+    }
+  },
+  "eu_kassei": {
+    "scale": 2.5,
+    "files": {
+      "color": "eu_kassei_color.jpg",
+      "normal": "eu_kassei_normal.jpg",
+      "rough": "eu_kassei_rough.jpg"
+    }
+  },
+  "eu_akker": {
+    "scale": 5.0,
+    "files": {
+      "color": "eu_akker_color.jpg",
+      "normal": "eu_akker_normal.jpg",
+      "rough": "eu_akker_rough.jpg"
+    }
+  },
+  "eu_grasland": {
+    "scale": 5.0,
+    "files": {
+      "color": "eu_grasland_color.jpg",
+      "normal": "eu_grasland_normal.jpg",
+      "rough": "eu_grasland_rough.jpg"
+    }
+  },
+  "eu_stro": {
+    "scale": 5.0,
+    "files": {
+      "color": "eu_stro_color.jpg",
+      "normal": "eu_stro_normal.jpg",
+      "rough": "eu_stro_rough.jpg"
+    }
+  }
+}

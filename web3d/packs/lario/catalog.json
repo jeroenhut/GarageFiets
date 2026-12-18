@@ -1,0 +1,55 @@
+{
+  "version": 2,
+  "avoidRepeatM": 150,
+  "houses": [],
+  "assets": [
+    {
+      "id": "Balcone",
+      "placement": "Balcone",
+      "weight": 1,
+      "doubleSided": true
+    },
+    {
+      "id": "Davanzale",
+      "placement": "Davanzale",
+      "weight": 1,
+      "doubleSided": true
+    },
+    {
+      "id": "Glicine",
+      "placement": "Glicine",
+      "weight": 1,
+      "doubleSided": true
+    },
+    {
+      "id": "Portale",
+      "placement": "Portale",
+      "weight": 1,
+      "doubleSided": true
+    },
+    {
+      "id": "TendaVerde",
+      "placement": "TendaVerde",
+      "weight": 1,
+      "doubleSided": true
+    },
+    {
+      "id": "TendaRossa",
+      "placement": "TendaRossa",
+      "weight": 1,
+      "doubleSided": true
+    },
+    {
+      "id": "Platano",
+      "placement": "Platano",
+      "weight": 1,
+      "doubleSided": true
+    },
+    {
+      "id": "Oleandro",
+      "placement": "Oleandro",
+      "weight": 1,
+      "doubleSided": true
+    }
+  ]
+}

@@ -1,0 +1,409 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Lario • 3D-modellen en materialen</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "../../vendor/r187/build/three.module.js",
+          "three/addons/": "../../vendor/r187/examples/jsm/"
+        }
+      }
+    </script>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #e5efee;
+        background: #101b22;
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      a,
+      select {
+        cursor: pointer;
+      }
+      button,
+      input,
+      select {
+        background: none;
+        border: none;
+      }
+      button {
+        padding: 0;
+      }
+      a {
+        color: inherit;
+        text-underline-offset: 4px;
+      }
+      button:hover,
+      a:hover {
+        color: #74e9c5;
+      }
+      :focus-visible {
+        outline: 2px solid #42b49e;
+        outline-offset: 3px;
+      }
+      header {
+        height: 74px;
+        padding: 0 32px;
+        display: flex;
+        align-items: center;
+        gap: 21px;
+        border-bottom: 1px solid #314148;
+      }
+      .word {
+        font-size: 29px;
+        font-weight: 840;
+        letter-spacing: -1.6px;
+      }
+      .word i {
+        color: #69d8ba;
+        font-style: normal;
+      }
+      .light {
+        color: #9eafba;
+      }
+      .eyebrow {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+      }
+      header a {
+        margin-left: auto;
+        text-decoration: none;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 310px minmax(0, 1fr);
+        height: calc(100dvh - 74px);
+      }
+      aside {
+        padding: 18px 13px 10px 24px;
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+      }
+      .tabs {
+        display: flex;
+        gap: 20px;
+        margin: 0 12px 15px 0;
+        border-bottom: 1px solid #314148;
+      }
+      .tabs button {
+        padding: 6px 0 11px;
+        font-weight: 600;
+        font-size: 14px;
+        color: #a9bac0;
+      }
+      .tabs button[aria-pressed='true'] {
+        border-bottom: 2px solid #70e1c4;
+        color: #70e1c4;
+      }
+      input {
+        display: block;
+        width: calc(100% - 13px);
+        padding: 10px 12px;
+        border: 1px solid #415159;
+        background: #15242b;
+        border-radius: 6px;
+        font-size: 14px;
+      }
+      input::placeholder {
+        color: #94aab6;
+      }
+      #choices {
+        margin-top: 11px;
+        overflow: auto;
+        scrollbar-width: thin;
+        scrollbar-color: #384b51 transparent;
+        padding-right: 10px;
+      }
+      #choices h3 {
+        margin: 16px 0 8px;
+        font-size: 10px;
+        letter-spacing: 2px;
+        color: #94aeb8;
+        text-transform: uppercase;
+      }
+      #choices button {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        text-align: left;
+        padding: 9px 10px;
+        font-size: 14px;
+        border-radius: 5px;
+      }
+      #choices button[aria-current='true'] {
+        background: #24473f;
+        color: #96f4d0;
+      }
+      #choices button b {
+        font: 11px monospace;
+        color: #8aa7aa;
+        min-width: 20px;
+      }
+      #choices button[aria-current='true']::after {
+        content: '↗';
+        margin-left: auto;
+      }
+      #choices img {
+        height: 31px;
+        width: 31px;
+        border-radius: 5px;
+      }
+      section {
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        padding: 22px 26px 25px 6px;
+      }
+      #stage {
+        min-height: 235px;
+        position: relative;
+        overflow: hidden;
+        flex: 1;
+        background: radial-gradient(ellipse at 42% 28%, #fffdf7 5%, #d1d9d5 88%);
+        color: #152f33;
+        border-radius: 12px;
+      }
+      #stage canvas {
+        width: 100%;
+        height: 100%;
+        position: absolute;
+        inset: 0;
+        display: block;
+        cursor: grab;
+        touch-action: none;
+      }
+      #stage canvas:active {
+        cursor: grabbing;
+      }
+      #stamp {
+        position: absolute;
+        top: 18px;
+        left: 21px;
+        pointer-events: none;
+        color: #455960;
+      }
+      #controls {
+        position: absolute;
+        bottom: 15px;
+        right: 16px;
+        display: flex;
+        gap: 4px;
+      }
+      #controls button {
+        padding: 8px 13px;
+        font-size: 13px;
+        font-weight: 600;
+        background: #ffffffbc;
+        color: #14282c;
+        border-radius: 6px;
+        border: 1px solid #0001;
+      }
+      #controls button:hover,
+      #controls button[aria-pressed='true'] {
+        background: #153635;
+        color: #fff;
+      }
+      #hint {
+        position: absolute;
+        left: 20px;
+        bottom: 22px;
+        font-size: 12px;
+        pointer-events: none;
+      }
+      #status {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        pointer-events: none;
+      }
+      #info {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 15px;
+        align-items: center;
+        justify-content: space-between;
+        margin: 20px 2px 0;
+      }
+      #meta {
+        font-size: 14px;
+        color: #b5c7cc;
+        letter-spacing: 0.1px;
+      }
+      h1 {
+        font-size: clamp(24px, 2.4vw, 36px);
+        line-height: 1.28;
+        margin: 0 0 4px;
+        letter-spacing: -0.7px;
+      }
+      #file {
+        font: 12px/1.6 monospace;
+        color: #81dfc7;
+        margin-top: 8px;
+      }
+      #links {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      #links a {
+        font-size: 14px;
+        display: inline-block;
+        padding: 10px 15px;
+        border-radius: 6px;
+        text-decoration: none;
+        background: #2c414b;
+      }
+      #links a:first-child {
+        background: #75e4c9;
+        color: #102525;
+        font-weight: 700;
+      }
+      #links a:hover {
+        filter: brightness(1.13);
+      }
+      @media (max-width: 850px) {
+        main {
+          grid-template-columns: 246px 1fr;
+        }
+        .tabs {
+          gap: 10px;
+        }
+        .tabs button {
+          font-size: 12px;
+        }
+        #hint {
+          display: none;
+        }
+        aside {
+          padding-left: 12px;
+        }
+        section {
+          padding-right: 14px;
+        }
+        header {
+          padding: 0 16px;
+        }
+      }
+      @media (max-width: 660px) {
+        header {
+          height: 58px;
+        }
+        .word {
+          font-size: 23px;
+        }
+        header .light {
+          display: none;
+        }
+        main {
+          display: flex;
+          flex-direction: column;
+          min-height: calc(100dvh - 58px);
+          height: auto;
+        }
+        section {
+          order: -1;
+          padding: 13px;
+        }
+        #stage {
+          flex: none;
+          height: 42dvh;
+        }
+        #stamp {
+          font-size: 10px;
+        }
+        #choices {
+          max-height: 300px;
+        }
+        #info {
+          margin-top: 12px;
+          gap: 8px;
+        }
+        #meta {
+          font-size: 13px;
+        }
+        #controls button {
+          padding: 6px 9px;
+        }
+        #links a {
+          font-size: 13px;
+          padding: 8px 12px;
+        }
+        aside {
+          padding-top: 0;
+        }
+        .tabs button {
+          font-size: 14px;
+        }
+        h1 {
+          font-size: 24px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="word">Lario<i>.</i></div>
+      <div class="eyebrow light">Domaso &nbsp; / &nbsp; Livo &nbsp; 02</div>
+      <a href="LEESMIJ.md" download>Handleiding ↓</a>
+    </header>
+    <main>
+      <aside>
+        <div class="tabs">
+          <button id="mod" aria-pressed="true">Modellen (27)</button
+          ><button id="mat" aria-pressed="false">Materialen (8)</button>
+        </div>
+        <input
+          type="search"
+          aria-label="Zoek in de geselecteerde collectie"
+          placeholder="Zoek een model…"
+          id="query"
+          autocomplete="off"
+        />
+        <div id="choices"></div>
+      </aside>
+      <section>
+        <div id="stage">
+          <canvas aria-label="Draaibare 3D-weergave" id="object" tabindex="0"></canvas>
+          <span class="eyebrow" id="stamp"></span>
+          <span id="hint">Sleep om te draaien &nbsp; · &nbsp; Scroll om te zoomen</span>
+          <div id="controls">
+            <button id="wire" aria-pressed="false">Draadmodel</button><button id="front">Voor</button
+            ><button id="reset">Herstel</button>
+          </div>
+          <div id="status" role="status">Laden…</div>
+        </div>
+        <div id="info">
+          <div>
+            <h1 id="title">Lario</h1>
+            <div id="meta"></div>
+            <div id="file"></div>
+          </div>
+          <div id="links"></div>
+        </div>
+      </section>
+    </main>
+    <script type="module" src="viewer.js"></script>
+  </body>
+</html>

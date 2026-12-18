@@ -1,0 +1,221 @@
+{
+  "Lanterna": {
+    "m": [
+      0.72,
+      4.39,
+      0.72
+    ],
+    "triangles": 288
+  },
+  "Panchina": {
+    "m": [
+      1.9,
+      1.0,
+      0.6
+    ],
+    "triangles": 204
+  },
+  "Ringhiera": {
+    "m": [
+      3.04,
+      1.0,
+      0.22
+    ],
+    "triangles": 252
+  },
+  "Gerani": {
+    "m": [
+      1.04,
+      1.16,
+      0.93
+    ],
+    "triangles": 800
+  },
+  "Fioriera": {
+    "m": [
+      2.0,
+      0.68,
+      0.61
+    ],
+    "triangles": 1464
+  },
+  "Cipresso": {
+    "m": [
+      1.66,
+      11.17,
+      1.68
+    ],
+    "triangles": 1440
+  },
+  "Vigna": {
+    "m": [
+      4.01,
+      2.39,
+      0.72
+    ],
+    "triangles": 1628
+  },
+  "Pergola": {
+    "m": [
+      3.12,
+      2.96,
+      2.56
+    ],
+    "triangles": 1956
+  },
+  "Terrazza": {
+    "m": [
+      2.9,
+      2.7,
+      2.9
+    ],
+    "triangles": 324
+  },
+  "Barca": {
+    "m": [
+      4.0,
+      0.63,
+      1.78
+    ],
+    "triangles": 140
+  },
+  "VelaRossa": {
+    "m": [
+      7.5,
+      9.82,
+      2.66
+    ],
+    "triangles": 186
+  },
+  "VelaBlu": {
+    "m": [
+      7.5,
+      9.82,
+      2.66
+    ],
+    "triangles": 186
+  },
+  "Battello": {
+    "m": [
+      34.0,
+      10.36,
+      8.34
+    ],
+    "triangles": 952
+  },
+  "CasaOcra": {
+    "m": [
+      9.8,
+      13.88,
+      8.2
+    ],
+    "triangles": 4230
+  },
+  "CasaRosa": {
+    "m": [
+      9.8,
+      13.88,
+      8.19
+    ],
+    "triangles": 4230
+  },
+  "Campanile": {
+    "m": [
+      6.44,
+      21.45,
+      6.44
+    ],
+    "triangles": 260
+  },
+  "Portale": {
+    "m": [
+      2.25,
+      2.99,
+      0.56
+    ],
+    "triangles": 427
+  },
+  "TendaRossa": {
+    "m": [
+      2.51,
+      0.64,
+      1.15
+    ],
+    "triangles": 195
+  },
+  "TendaVerde": {
+    "m": [
+      2.51,
+      0.64,
+      1.15
+    ],
+    "triangles": 195
+  },
+  "Davanzale": {
+    "m": [
+      1.31,
+      0.65,
+      0.53
+    ],
+    "triangles": 474
+  },
+  "Balcone": {
+    "m": [
+      2.2,
+      1.7,
+      1.41
+    ],
+    "triangles": 1086
+  },
+  "Glicine": {
+    "m": [
+      1.81,
+      0.63,
+      0.57
+    ],
+    "triangles": 2608
+  },
+  "Barriera": {
+    "m": [
+      4.16,
+      1.29,
+      0.2
+    ],
+    "triangles": 102
+  },
+  "Segnalimite": {
+    "m": [
+      0.15,
+      1.3,
+      0.1
+    ],
+    "triangles": 60
+  },
+  "Platano": {
+    "m": [
+      10.4,
+      10.55,
+      9.77
+    ],
+    "triangles": 1372,
+    "alphaMask": "Foglie.png"
+  },
+  "CipressoLario": {
+    "m": [
+      3.3,
+      11.17,
+      3.18
+    ],
+    "triangles": 340,
+    "alphaMask": "Foglie.png"
+  },
+  "Oleandro": {
+    "m": [
+      2.08,
+      1.93,
+      1.93
+    ],
+    "triangles": 340,
+    "alphaMask": "Foglie.png"
+  }
+}

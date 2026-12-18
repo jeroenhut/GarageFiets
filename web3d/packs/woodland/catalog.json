@@ -1,0 +1,86 @@
+{
+  "oak": {
+    "file": "oak.glb",
+    "height": 12.144,
+    "width": 13.602,
+    "variants": 5,
+    "evergreen": false
+  },
+  "beech": {
+    "file": "beech.glb",
+    "height": 13.864,
+    "width": 12.488,
+    "variants": 5,
+    "evergreen": false
+  },
+  "poplar": {
+    "file": "poplar.glb",
+    "height": 15.759,
+    "width": 7.599,
+    "variants": 5,
+    "evergreen": false
+  },
+  "birch": {
+    "file": "birch.glb",
+    "height": 10.149,
+    "width": 8.105,
+    "variants": 5,
+    "evergreen": false
+  },
+  "apple": {
+    "file": "apple.glb",
+    "height": 4.895,
+    "width": 7.694,
+    "variants": 5,
+    "evergreen": false
+  },
+  "olive": {
+    "file": "olive.glb",
+    "height": 5.685,
+    "width": 8.781,
+    "variants": 5,
+    "evergreen": true
+  },
+  "spruce": {
+    "file": "spruce.glb",
+    "height": 14.484,
+    "width": 7.922,
+    "variants": 5,
+    "evergreen": true
+  },
+  "fir": {
+    "file": "fir.glb",
+    "height": 17.116,
+    "width": 7.86,
+    "variants": 5,
+    "evergreen": true
+  },
+  "pine": {
+    "file": "pine.glb",
+    "height": 12.916,
+    "width": 12.561,
+    "variants": 5,
+    "evergreen": true
+  },
+  "cypress": {
+    "file": "cypress.glb",
+    "height": 10.165,
+    "width": 4.936,
+    "variants": 5,
+    "evergreen": true
+  },
+  "plane": {
+    "file": "plane.glb",
+    "height": 11.09,
+    "width": 13.476,
+    "variants": 5,
+    "evergreen": false
+  },
+  "hazel": {
+    "file": "hazel.glb",
+    "height": 1.777,
+    "width": 2.528,
+    "variants": 5,
+    "evergreen": false
+  }
+}

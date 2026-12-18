@@ -1,0 +1,90 @@
+{
+  "asphalt": {
+    "id": "asphalt_02",
+    "scale": 3.6,
+    "source": "https://polyhaven.com/a/asphalt_02",
+    "license": "CC0",
+    "files": {
+      "color": "asphalt/color.jpg",
+      "rough": "asphalt/rough.jpg",
+      "normal": "asphalt/normal.jpg"
+    }
+  },
+  "plaster": {
+    "id": "white_stucco",
+    "scale": 3.0,
+    "source": "https://polyhaven.com/a/white_stucco",
+    "license": "CC0",
+    "files": {
+      "color": "plaster/color.jpg",
+      "rough": "plaster/rough.jpg",
+      "normal": "plaster/normal.jpg"
+    }
+  },
+  "grass": {
+    "id": "leafy_grass",
+    "scale": 2.4,
+    "source": "https://polyhaven.com/a/leafy_grass",
+    "license": "CC0",
+    "files": {
+      "color": "grass/color.jpg",
+      "rough": "grass/rough.jpg",
+      "normal": "grass/normal.jpg"
+    }
+  },
+  "roof_tile": {
+    "id": "clay_roof_tiles_02",
+    "scale": 2.8,
+    "source": "https://polyhaven.com/a/clay_roof_tiles_02",
+    "license": "CC0",
+    "files": {
+      "color": "roof_tile/color.jpg",
+      "rough": "roof_tile/rough.jpg",
+      "normal": "roof_tile/normal.jpg"
+    }
+  },
+  "wood": {
+    "id": "oak_wood_planks",
+    "scale": 2,
+    "source": "https://polyhaven.com/a/oak_wood_planks",
+    "license": "CC0",
+    "files": {
+      "color": "wood/color.jpg",
+      "rough": "wood/rough.jpg",
+      "normal": "wood/normal.jpg"
+    }
+  },
+  "concrete": {
+    "id": "concrete_wall_004",
+    "scale": 3,
+    "source": "https://polyhaven.com/a/concrete_wall_004",
+    "license": "CC0",
+    "files": {
+      "color": "concrete/color.jpg",
+      "rough": "concrete/rough.jpg",
+      "normal": "concrete/normal.jpg"
+    }
+  },
+  "brick": {
+    "id": "red_brick_03",
+    "scale": 2,
+    "source": "https://polyhaven.com/a/red_brick_03",
+    "license": "CC0",
+    "files": {
+      "color": "brick/color.jpg",
+      "rough": "brick/rough.jpg",
+      "normal": "brick/normal.jpg"
+    }
+  },
+  "bark": {
+    "id": "bark_brown_02",
+    "scale": 2,
+    "source": "https://polyhaven.com/a/bark_brown_02",
+    "license": "CC0",
+    "files": {
+      "color": "bark/color.jpg",
+      "rough": "bark/rough.jpg",
+      "normal": "bark/normal.jpg"
+    }
+  }
+}

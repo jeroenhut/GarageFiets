@@ -1,0 +1,8066 @@
+[
+ {
+  "name": "laagland_dorp",
+  "variant": "basis",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "dorp",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "trap",
+  "triangles": 2554,
+  "m": [
+   9.96,
+   12.33,
+   14.0
+  ]
+ },
+ {
+  "name": "laagland_smal",
+  "variant": "basis",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "smal",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "erker",
+  "triangles": 2518,
+  "m": [
+   7.78,
+   14.38,
+   12.9
+  ]
+ },
+ {
+  "name": "laagland_herenhuis",
+  "variant": "basis",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "herenhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "kroon",
+  "triangles": 4184,
+  "m": [
+   12.28,
+   15.58,
+   15.5
+  ]
+ },
+ {
+  "name": "laagland_cottage",
+  "variant": "basis",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "cottage",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "luifel",
+  "triangles": 830,
+  "m": [
+   11.35,
+   7.47,
+   9.12
+  ]
+ },
+ {
+  "name": "laagland_tweeonderkap",
+  "variant": "basis",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "tweeonderkap",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "trap",
+  "triangles": 2842,
+  "m": [
+   17.01,
+   13.92,
+   11.8
+  ]
+ },
+ {
+  "name": "laagland_villa",
+  "variant": "basis",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "erker",
+  "triangles": 1934,
+  "m": [
+   15.05,
+   14.93,
+   13.95
+  ]
+ },
+ {
+  "name": "laagland_rijhuis",
+  "variant": "basis",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "rijhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "kroon",
+  "triangles": 2094,
+  "m": [
+   7.32,
+   10.72,
+   12.17
+  ]
+ },
+ {
+  "name": "laagland_hof",
+  "variant": "basis",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "veranda",
+  "triangles": 2212,
+  "m": [
+   17.47,
+   11.86,
+   10.9
+  ]
+ },
+ {
+  "name": "laagland_winkel",
+  "variant": "basis",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "winkel",
+  "wall": "eu_turf",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 3028,
+  "m": [
+   14.34,
+   14.5,
+   13.09
+  ]
+ },
+ {
+  "name": "laagland_blok",
+  "variant": "basis",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "blok",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 7968,
+  "m": [
+   22.72,
+   13.83,
+   14.91
+  ]
+ },
+ {
+  "name": "laagland_schuur",
+  "variant": "basis",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 124,
+  "m": [
+   14.67,
+   10.72,
+   25.48
+  ]
+ },
+ {
+  "name": "laagland_loods",
+  "variant": "basis",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   22.03,
+   7.73,
+   33.38
+  ]
+ },
+ {
+  "name": "laagland_dorp_galerij",
+  "variant": "galerij",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "dorp",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 2600,
+  "m": [
+   11.52,
+   13.89,
+   12.99
+  ]
+ },
+ {
+  "name": "laagland_smal_galerij",
+  "variant": "galerij",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "smal",
+  "wall": "eu_handvorm",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3810,
+  "m": [
+   9.11,
+   14.21,
+   12.65
+  ]
+ },
+ {
+  "name": "laagland_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "herenhuis",
+  "wall": "eu_geel",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 5538,
+  "m": [
+   14.08,
+   17.98,
+   15.45
+  ]
+ },
+ {
+  "name": "laagland_cottage_galerij",
+  "variant": "galerij",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "cottage",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 1004,
+  "m": [
+   13.01,
+   6.59,
+   9.2
+  ]
+ },
+ {
+  "name": "laagland_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "tweeonderkap",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3484,
+  "m": [
+   18.86,
+   11.41,
+   11.35
+  ]
+ },
+ {
+  "name": "laagland_villa_galerij",
+  "variant": "galerij",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "villa",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3144,
+  "m": [
+   18.08,
+   11.86,
+   12.92
+  ]
+ },
+ {
+  "name": "laagland_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "rijhuis",
+  "wall": "eu_turf",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 1916,
+  "m": [
+   8.58,
+   10.91,
+   11.78
+  ]
+ },
+ {
+  "name": "laagland_hof_galerij",
+  "variant": "galerij",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "hof",
+  "wall": "eu_geel",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3184,
+  "m": [
+   20.04,
+   11.42,
+   9.86
+  ]
+ },
+ {
+  "name": "laagland_winkel_galerij",
+  "variant": "galerij",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "winkel",
+  "wall": "eu_turf",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 5158,
+  "m": [
+   16.47,
+   14.43,
+   11.71
+  ]
+ },
+ {
+  "name": "laagland_blok_galerij",
+  "variant": "galerij",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "blok",
+  "wall": "eu_klinker",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 8606,
+  "m": [
+   26.29,
+   13.83,
+   14.14
+  ]
+ },
+ {
+  "name": "laagland_schuur_galerij",
+  "variant": "galerij",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 208,
+  "m": [
+   17.23,
+   12.41,
+   23.19
+  ]
+ },
+ {
+  "name": "laagland_loods_galerij",
+  "variant": "galerij",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   27.33,
+   7.73,
+   28.49
+  ]
+ },
+ {
+  "name": "laagland_dorp_atelier",
+  "variant": "atelier",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "dorp",
+  "wall": "eu_geel",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2366,
+  "m": [
+   9.11,
+   10.97,
+   17.0
+  ]
+ },
+ {
+  "name": "laagland_smal_atelier",
+  "variant": "atelier",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "smal",
+  "wall": "eu_handvorm",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2998,
+  "m": [
+   7.1,
+   12.98,
+   15.35
+  ]
+ },
+ {
+  "name": "laagland_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "herenhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 3758,
+  "m": [
+   10.37,
+   13.23,
+   18.05
+  ]
+ },
+ {
+  "name": "laagland_cottage_atelier",
+  "variant": "atelier",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "cottage",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1102,
+  "m": [
+   9.92,
+   7.6,
+   11.26
+  ]
+ },
+ {
+  "name": "laagland_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "tweeonderkap",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2378,
+  "m": [
+   13.75,
+   12.7,
+   14.13
+  ]
+ },
+ {
+  "name": "laagland_villa_atelier",
+  "variant": "atelier",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "villa",
+  "wall": "eu_handvorm",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   13.21,
+   12.57,
+   16.33
+  ]
+ },
+ {
+  "name": "laagland_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "rijhuis",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2082,
+  "m": [
+   6.64,
+   9.79,
+   14.48
+  ]
+ },
+ {
+  "name": "laagland_hof_atelier",
+  "variant": "atelier",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "hof",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2358,
+  "m": [
+   15.43,
+   11.02,
+   11.96
+  ]
+ },
+ {
+  "name": "laagland_winkel_atelier",
+  "variant": "atelier",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "winkel",
+  "wall": "eu_geel",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 3582,
+  "m": [
+   12.32,
+   15.17,
+   15.67
+  ]
+ },
+ {
+  "name": "laagland_blok_atelier",
+  "variant": "atelier",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "blok",
+  "wall": "eu_geel",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 4832,
+  "m": [
+   19.92,
+   13.83,
+   17.05
+  ]
+ },
+ {
+  "name": "laagland_schuur_atelier",
+  "variant": "atelier",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 288,
+  "m": [
+   13.09,
+   10.33,
+   27.69
+  ]
+ },
+ {
+  "name": "laagland_loods_atelier",
+  "variant": "atelier",
+  "zone": "laagland",
+  "region": "Lage Landen",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   20.41,
+   7.73,
+   41.25
+  ]
+ },
+ {
+  "name": "noordzee_dorp",
+  "variant": "basis",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "dorp",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "kroon",
+  "triangles": 2312,
+  "m": [
+   9.79,
+   11.25,
+   12.42
+  ]
+ },
+ {
+  "name": "noordzee_smal",
+  "variant": "basis",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "smal",
+  "wall": "eu_turf",
+  "roof": "eu_lei",
+  "accent": "luifel",
+  "triangles": 2844,
+  "m": [
+   7.62,
+   12.33,
+   14.02
+  ]
+ },
+ {
+  "name": "noordzee_herenhuis",
+  "variant": "basis",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "herenhuis",
+  "wall": "eu_turf",
+  "roof": "eu_hollepan",
+  "accent": "kroon",
+  "triangles": 3782,
+  "m": [
+   11.81,
+   16.57,
+   14.68
+  ]
+ },
+ {
+  "name": "noordzee_cottage",
+  "variant": "basis",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "cottage",
+  "wall": "eu_turf",
+  "roof": "eu_hollepan",
+  "accent": "erker",
+  "triangles": 1006,
+  "m": [
+   11.01,
+   8.04,
+   9.73
+  ]
+ },
+ {
+  "name": "noordzee_tweeonderkap",
+  "variant": "basis",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "tweeonderkap",
+  "wall": "eu_handvorm",
+  "roof": "eu_lei",
+  "accent": "kroon",
+  "triangles": 2540,
+  "m": [
+   16.38,
+   11.97,
+   11.35
+  ]
+ },
+ {
+  "name": "noordzee_villa",
+  "variant": "basis",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "villa",
+  "wall": "eu_handvorm",
+  "roof": "eu_hollepan",
+  "accent": "luifel",
+  "triangles": 1924,
+  "m": [
+   14.7,
+   14.0,
+   14.15
+  ]
+ },
+ {
+  "name": "noordzee_rijhuis",
+  "variant": "basis",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "rijhuis",
+  "wall": "eu_turf",
+  "roof": "eu_lei",
+  "accent": "kroon",
+  "triangles": 2074,
+  "m": [
+   7.14,
+   9.24,
+   12.31
+  ]
+ },
+ {
+  "name": "noordzee_hof",
+  "variant": "basis",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "hof",
+  "wall": "eu_handvorm",
+  "roof": "eu_hollepan",
+  "accent": "erker",
+  "triangles": 2004,
+  "m": [
+   17.0,
+   10.57,
+   10.07
+  ]
+ },
+ {
+  "name": "noordzee_winkel",
+  "variant": "basis",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "winkel",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 2936,
+  "m": [
+   13.67,
+   15.72,
+   12.77
+  ]
+ },
+ {
+  "name": "noordzee_blok",
+  "variant": "basis",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "blok",
+  "wall": "eu_geel",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 7206,
+  "m": [
+   21.79,
+   13.83,
+   13.82
+  ]
+ },
+ {
+  "name": "noordzee_schuur",
+  "variant": "basis",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 124,
+  "m": [
+   15.12,
+   11.15,
+   22.52
+  ]
+ },
+ {
+  "name": "noordzee_loods",
+  "variant": "basis",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   21.68,
+   7.73,
+   30.84
+  ]
+ },
+ {
+  "name": "noordzee_dorp_galerij",
+  "variant": "galerij",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "dorp",
+  "wall": "eu_geel",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 2580,
+  "m": [
+   11.37,
+   10.83,
+   13.54
+  ]
+ },
+ {
+  "name": "noordzee_smal_galerij",
+  "variant": "galerij",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "smal",
+  "wall": "eu_rabat",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3810,
+  "m": [
+   9.21,
+   14.68,
+   13.37
+  ]
+ },
+ {
+  "name": "noordzee_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "herenhuis",
+  "wall": "eu_turf",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 5170,
+  "m": [
+   14.37,
+   15.21,
+   14.24
+  ]
+ },
+ {
+  "name": "noordzee_cottage_galerij",
+  "variant": "galerij",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "cottage",
+  "wall": "eu_handvorm",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 1024,
+  "m": [
+   12.45,
+   7.47,
+   8.95
+  ]
+ },
+ {
+  "name": "noordzee_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "tweeonderkap",
+  "wall": "eu_rabat",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3504,
+  "m": [
+   17.96,
+   13.0,
+   11.5
+  ]
+ },
+ {
+  "name": "noordzee_villa_galerij",
+  "variant": "galerij",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "villa",
+  "wall": "eu_turf",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3096,
+  "m": [
+   16.92,
+   13.0,
+   13.56
+  ]
+ },
+ {
+  "name": "noordzee_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "rijhuis",
+  "wall": "eu_handvorm",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 2132,
+  "m": [
+   8.29,
+   10.66,
+   12.3
+  ]
+ },
+ {
+  "name": "noordzee_hof_galerij",
+  "variant": "galerij",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "hof",
+  "wall": "eu_turf",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3164,
+  "m": [
+   19.92,
+   11.02,
+   10.42
+  ]
+ },
+ {
+  "name": "noordzee_winkel_galerij",
+  "variant": "galerij",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "winkel",
+  "wall": "eu_geel",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 5122,
+  "m": [
+   16.26,
+   14.3,
+   12.14
+  ]
+ },
+ {
+  "name": "noordzee_blok_galerij",
+  "variant": "galerij",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "blok",
+  "wall": "eu_turf",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 8606,
+  "m": [
+   26.34,
+   13.83,
+   13.32
+  ]
+ },
+ {
+  "name": "noordzee_schuur_galerij",
+  "variant": "galerij",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 228,
+  "m": [
+   17.35,
+   14.36,
+   21.77
+  ]
+ },
+ {
+  "name": "noordzee_loods_galerij",
+  "variant": "galerij",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   25.84,
+   7.73,
+   29.21
+  ]
+ },
+ {
+  "name": "noordzee_dorp_atelier",
+  "variant": "atelier",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "dorp",
+  "wall": "eu_turf",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2098,
+  "m": [
+   8.94,
+   8.92,
+   15.11
+  ]
+ },
+ {
+  "name": "noordzee_smal_atelier",
+  "variant": "atelier",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "smal",
+  "wall": "eu_handvorm",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2978,
+  "m": [
+   6.73,
+   11.56,
+   15.51
+  ]
+ },
+ {
+  "name": "noordzee_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "herenhuis",
+  "wall": "eu_geel",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 3778,
+  "m": [
+   10.4,
+   14.05,
+   18.87
+  ]
+ },
+ {
+  "name": "noordzee_cottage_atelier",
+  "variant": "atelier",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "cottage",
+  "wall": "eu_geel",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 1102,
+  "m": [
+   9.98,
+   7.81,
+   10.83
+  ]
+ },
+ {
+  "name": "noordzee_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "tweeonderkap",
+  "wall": "eu_turf",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2358,
+  "m": [
+   13.74,
+   11.74,
+   14.08
+  ]
+ },
+ {
+  "name": "noordzee_villa_atelier",
+  "variant": "atelier",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "villa",
+  "wall": "eu_rabat",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2358,
+  "m": [
+   13.78,
+   11.01,
+   16.58
+  ]
+ },
+ {
+  "name": "noordzee_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "rijhuis",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1814,
+  "m": [
+   6.42,
+   8.31,
+   15.67
+  ]
+ },
+ {
+  "name": "noordzee_hof_atelier",
+  "variant": "atelier",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "hof",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2110,
+  "m": [
+   14.79,
+   10.0,
+   12.01
+  ]
+ },
+ {
+  "name": "noordzee_winkel_atelier",
+  "variant": "atelier",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "winkel",
+  "wall": "eu_geel",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 3190,
+  "m": [
+   12.47,
+   14.04,
+   15.37
+  ]
+ },
+ {
+  "name": "noordzee_blok_atelier",
+  "variant": "atelier",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "blok",
+  "wall": "eu_geel",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 5328,
+  "m": [
+   19.73,
+   13.83,
+   16.43
+  ]
+ },
+ {
+  "name": "noordzee_schuur_atelier",
+  "variant": "atelier",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 288,
+  "m": [
+   12.87,
+   10.32,
+   30.07
+  ]
+ },
+ {
+  "name": "noordzee_loods_atelier",
+  "variant": "atelier",
+  "zone": "noordzee",
+  "region": "Noordzeekust",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   19.3,
+   7.73,
+   37.06
+  ]
+ },
+ {
+  "name": "brits_dorp",
+  "variant": "basis",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "dorp",
+  "wall": "eu_handvorm",
+  "roof": "eu_lei",
+  "accent": "kroon",
+  "triangles": 2342,
+  "m": [
+   10.38,
+   10.19,
+   12.38
+  ]
+ },
+ {
+  "name": "brits_smal",
+  "variant": "basis",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "smal",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "daklijst",
+  "triangles": 2568,
+  "m": [
+   7.55,
+   11.99,
+   13.04
+  ]
+ },
+ {
+  "name": "brits_herenhuis",
+  "variant": "basis",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "herenhuis",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "erker",
+  "triangles": 3452,
+  "m": [
+   12.09,
+   15.35,
+   14.55
+  ]
+ },
+ {
+  "name": "brits_cottage",
+  "variant": "basis",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "cottage",
+  "wall": "eu_turf",
+  "roof": "eu_hollepan",
+  "accent": "portiek",
+  "triangles": 926,
+  "m": [
+   11.22,
+   7.5,
+   9.12
+  ]
+ },
+ {
+  "name": "brits_tweeonderkap",
+  "variant": "basis",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "tweeonderkap",
+  "wall": "eu_handvorm",
+  "roof": "eu_lei",
+  "accent": "kroon",
+  "triangles": 2650,
+  "m": [
+   15.63,
+   11.76,
+   10.62
+  ]
+ },
+ {
+  "name": "brits_villa",
+  "variant": "basis",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "villa",
+  "wall": "eu_handvorm",
+  "roof": "eu_lei",
+  "accent": "balkon",
+  "triangles": 1986,
+  "m": [
+   14.55,
+   11.99,
+   14.34
+  ]
+ },
+ {
+  "name": "brits_rijhuis",
+  "variant": "basis",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "rijhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "erker",
+  "triangles": 1708,
+  "m": [
+   7.44,
+   9.79,
+   11.93
+  ]
+ },
+ {
+  "name": "brits_hof",
+  "variant": "basis",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "hof",
+  "wall": "eu_zandsteen",
+  "roof": "eu_lei",
+  "accent": "portiek",
+  "triangles": 1874,
+  "m": [
+   17.44,
+   10.87,
+   10.5
+  ]
+ },
+ {
+  "name": "brits_winkel",
+  "variant": "basis",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "winkel",
+  "wall": "eu_turf",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 3048,
+  "m": [
+   14.22,
+   15.31,
+   12.88
+  ]
+ },
+ {
+  "name": "brits_blok",
+  "variant": "basis",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "blok",
+  "wall": "eu_zandsteen",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 7206,
+  "m": [
+   21.74,
+   13.83,
+   14.01
+  ]
+ },
+ {
+  "name": "brits_schuur",
+  "variant": "basis",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 144,
+  "m": [
+   14.94,
+   10.66,
+   23.2
+  ]
+ },
+ {
+  "name": "brits_loods",
+  "variant": "basis",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   23.33,
+   7.73,
+   29.99
+  ]
+ },
+ {
+  "name": "brits_dorp_galerij",
+  "variant": "galerij",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "dorp",
+  "wall": "eu_zandsteen",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 2592,
+  "m": [
+   11.71,
+   11.08,
+   12.95
+  ]
+ },
+ {
+  "name": "brits_smal_galerij",
+  "variant": "galerij",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "smal",
+  "wall": "eu_zandsteen",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3786,
+  "m": [
+   8.98,
+   14.19,
+   13.18
+  ]
+ },
+ {
+  "name": "brits_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "herenhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 5092,
+  "m": [
+   13.79,
+   14.23,
+   15.37
+  ]
+ },
+ {
+  "name": "brits_cottage_galerij",
+  "variant": "galerij",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "cottage",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 870,
+  "m": [
+   12.45,
+   6.2,
+   9.65
+  ]
+ },
+ {
+  "name": "brits_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "tweeonderkap",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3484,
+  "m": [
+   19.34,
+   10.29,
+   11.52
+  ]
+ },
+ {
+  "name": "brits_villa_galerij",
+  "variant": "galerij",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "villa",
+  "wall": "eu_graniet",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 2840,
+  "m": [
+   17.16,
+   10.79,
+   13.48
+  ]
+ },
+ {
+  "name": "brits_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "rijhuis",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 1904,
+  "m": [
+   8.28,
+   10.9,
+   11.78
+  ]
+ },
+ {
+  "name": "brits_hof_galerij",
+  "variant": "galerij",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3700,
+  "m": [
+   20.53,
+   11.58,
+   10.91
+  ]
+ },
+ {
+  "name": "brits_winkel_galerij",
+  "variant": "galerij",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "winkel",
+  "wall": "eu_turf",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 5142,
+  "m": [
+   16.2,
+   13.92,
+   11.64
+  ]
+ },
+ {
+  "name": "brits_blok_galerij",
+  "variant": "galerij",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "blok",
+  "wall": "eu_zandsteen",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 8070,
+  "m": [
+   26.0,
+   13.83,
+   14.12
+  ]
+ },
+ {
+  "name": "brits_schuur_galerij",
+  "variant": "galerij",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 228,
+  "m": [
+   17.18,
+   11.51,
+   22.62
+  ]
+ },
+ {
+  "name": "brits_loods_galerij",
+  "variant": "galerij",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   27.16,
+   7.73,
+   28.7
+  ]
+ },
+ {
+  "name": "brits_dorp_atelier",
+  "variant": "atelier",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "dorp",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2118,
+  "m": [
+   9.25,
+   10.22,
+   16.22
+  ]
+ },
+ {
+  "name": "brits_smal_atelier",
+  "variant": "atelier",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "smal",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2926,
+  "m": [
+   7.15,
+   12.16,
+   15.14
+  ]
+ },
+ {
+  "name": "brits_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "herenhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 3778,
+  "m": [
+   10.87,
+   13.71,
+   18.99
+  ]
+ },
+ {
+  "name": "brits_cottage_atelier",
+  "variant": "atelier",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "cottage",
+  "wall": "eu_graniet",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1102,
+  "m": [
+   9.94,
+   7.37,
+   10.7
+  ]
+ },
+ {
+  "name": "brits_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "tweeonderkap",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2378,
+  "m": [
+   13.61,
+   10.89,
+   12.84
+  ]
+ },
+ {
+  "name": "brits_villa_atelier",
+  "variant": "atelier",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "villa",
+  "wall": "eu_graniet",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   13.76,
+   11.78,
+   16.99
+  ]
+ },
+ {
+  "name": "brits_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "rijhuis",
+  "wall": "eu_turf",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1566,
+  "m": [
+   6.65,
+   8.22,
+   13.92
+  ]
+ },
+ {
+  "name": "brits_hof_atelier",
+  "variant": "atelier",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "hof",
+  "wall": "eu_turf",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   14.75,
+   10.21,
+   12.25
+  ]
+ },
+ {
+  "name": "brits_winkel_atelier",
+  "variant": "atelier",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "winkel",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 3544,
+  "m": [
+   12.75,
+   13.49,
+   14.45
+  ]
+ },
+ {
+  "name": "brits_blok_atelier",
+  "variant": "atelier",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "blok",
+  "wall": "eu_zandsteen",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 5328,
+  "m": [
+   19.25,
+   13.83,
+   17.8
+  ]
+ },
+ {
+  "name": "brits_schuur_atelier",
+  "variant": "atelier",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "schuur",
+  "wall": "eu_eiken",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 268,
+  "m": [
+   12.93,
+   7.62,
+   29.19
+  ]
+ },
+ {
+  "name": "brits_loods_atelier",
+  "variant": "atelier",
+  "zone": "brits",
+  "region": "Britse eilanden",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   19.4,
+   7.73,
+   40.77
+  ]
+ },
+ {
+  "name": "atlantisch_dorp",
+  "variant": "basis",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "dorp",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "portiek",
+  "triangles": 2072,
+  "m": [
+   10.21,
+   11.22,
+   13.29
+  ]
+ },
+ {
+  "name": "atlantisch_smal",
+  "variant": "basis",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "smal",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "luiken",
+  "triangles": 4164,
+  "m": [
+   7.88,
+   13.17,
+   13.5
+  ]
+ },
+ {
+  "name": "atlantisch_herenhuis",
+  "variant": "basis",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "herenhuis",
+  "wall": "eu_graniet",
+  "roof": "eu_zink",
+  "accent": "kroon",
+  "triangles": 4074,
+  "m": [
+   11.89,
+   15.85,
+   15.88
+  ]
+ },
+ {
+  "name": "atlantisch_cottage",
+  "variant": "basis",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "cottage",
+  "wall": "eu_graniet",
+  "roof": "eu_lei",
+  "accent": "portiek",
+  "triangles": 946,
+  "m": [
+   11.18,
+   7.88,
+   9.63
+  ]
+ },
+ {
+  "name": "atlantisch_tweeonderkap",
+  "variant": "basis",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "tweeonderkap",
+  "wall": "eu_graniet",
+  "roof": "eu_zink",
+  "accent": "erker",
+  "triangles": 2440,
+  "m": [
+   15.68,
+   12.21,
+   11.43
+  ]
+ },
+ {
+  "name": "atlantisch_villa",
+  "variant": "basis",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "villa",
+  "wall": "eu_zandsteen",
+  "roof": "eu_lei",
+  "accent": "luiken",
+  "triangles": 2874,
+  "m": [
+   14.66,
+   13.08,
+   12.93
+  ]
+ },
+ {
+  "name": "atlantisch_rijhuis",
+  "variant": "basis",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "rijhuis",
+  "wall": "eu_kalk",
+  "roof": "eu_zink",
+  "accent": "kroon",
+  "triangles": 2044,
+  "m": [
+   7.41,
+   9.67,
+   11.36
+  ]
+ },
+ {
+  "name": "atlantisch_hof",
+  "variant": "basis",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "portiek",
+  "triangles": 2192,
+  "m": [
+   17.69,
+   11.01,
+   10.55
+  ]
+ },
+ {
+  "name": "atlantisch_winkel",
+  "variant": "basis",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "winkel",
+  "wall": "eu_zandsteen",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 3016,
+  "m": [
+   13.68,
+   14.82,
+   12.54
+  ]
+ },
+ {
+  "name": "atlantisch_blok",
+  "variant": "basis",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "blok",
+  "wall": "eu_kalk",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 7206,
+  "m": [
+   23.38,
+   13.83,
+   14.77
+  ]
+ },
+ {
+  "name": "atlantisch_schuur",
+  "variant": "basis",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_zink",
+  "accent": "stal",
+  "triangles": 144,
+  "m": [
+   15.45,
+   12.12,
+   25.71
+  ]
+ },
+ {
+  "name": "atlantisch_loods",
+  "variant": "basis",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   21.89,
+   7.73,
+   33.79
+  ]
+ },
+ {
+  "name": "atlantisch_dorp_galerij",
+  "variant": "galerij",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "dorp",
+  "wall": "eu_zandsteen",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 2332,
+  "m": [
+   11.53,
+   11.7,
+   12.99
+  ]
+ },
+ {
+  "name": "atlantisch_smal_galerij",
+  "variant": "galerij",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "smal",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 4522,
+  "m": [
+   8.79,
+   13.83,
+   13.2
+  ]
+ },
+ {
+  "name": "atlantisch_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "herenhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 4716,
+  "m": [
+   13.63,
+   15.7,
+   15.0
+  ]
+ },
+ {
+  "name": "atlantisch_cottage_galerij",
+  "variant": "galerij",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "cottage",
+  "wall": "eu_zandsteen",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 1004,
+  "m": [
+   13.21,
+   7.18,
+   9.5
+  ]
+ },
+ {
+  "name": "atlantisch_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "tweeonderkap",
+  "wall": "eu_graniet",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 3504,
+  "m": [
+   18.47,
+   12.27,
+   11.21
+  ]
+ },
+ {
+  "name": "atlantisch_villa_galerij",
+  "variant": "galerij",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "villa",
+  "wall": "eu_graniet",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 3704,
+  "m": [
+   17.53,
+   12.67,
+   13.38
+  ]
+ },
+ {
+  "name": "atlantisch_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "rijhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 1916,
+  "m": [
+   8.58,
+   11.4,
+   12.21
+  ]
+ },
+ {
+  "name": "atlantisch_hof_galerij",
+  "variant": "galerij",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "hof",
+  "wall": "eu_kalk",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3432,
+  "m": [
+   20.47,
+   10.34,
+   10.41
+  ]
+ },
+ {
+  "name": "atlantisch_winkel_galerij",
+  "variant": "galerij",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "winkel",
+  "wall": "eu_zandsteen",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 5202,
+  "m": [
+   16.68,
+   15.3,
+   11.69
+  ]
+ },
+ {
+  "name": "atlantisch_blok_galerij",
+  "variant": "galerij",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "blok",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 8070,
+  "m": [
+   26.12,
+   13.83,
+   13.85
+  ]
+ },
+ {
+  "name": "atlantisch_schuur_galerij",
+  "variant": "galerij",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 240,
+  "m": [
+   18.08,
+   13.09,
+   23.57
+  ]
+ },
+ {
+  "name": "atlantisch_loods_galerij",
+  "variant": "galerij",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   26.23,
+   7.73,
+   31.17
+  ]
+ },
+ {
+  "name": "atlantisch_dorp_atelier",
+  "variant": "atelier",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "dorp",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 2098,
+  "m": [
+   8.65,
+   8.93,
+   15.61
+  ]
+ },
+ {
+  "name": "atlantisch_smal_atelier",
+  "variant": "atelier",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "smal",
+  "wall": "eu_graniet",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 2998,
+  "m": [
+   6.98,
+   12.55,
+   15.02
+  ]
+ },
+ {
+  "name": "atlantisch_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "herenhuis",
+  "wall": "eu_kalk",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 3758,
+  "m": [
+   10.83,
+   12.67,
+   18.85
+  ]
+ },
+ {
+  "name": "atlantisch_cottage_atelier",
+  "variant": "atelier",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "cottage",
+  "wall": "eu_graniet",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 1082,
+  "m": [
+   9.98,
+   6.74,
+   11.55
+  ]
+ },
+ {
+  "name": "atlantisch_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "tweeonderkap",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 2378,
+  "m": [
+   13.92,
+   11.55,
+   13.75
+  ]
+ },
+ {
+  "name": "atlantisch_villa_atelier",
+  "variant": "atelier",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   13.43,
+   12.4,
+   15.56
+  ]
+ },
+ {
+  "name": "atlantisch_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "rijhuis",
+  "wall": "eu_graniet",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 2062,
+  "m": [
+   6.64,
+   8.64,
+   14.51
+  ]
+ },
+ {
+  "name": "atlantisch_hof_atelier",
+  "variant": "atelier",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2110,
+  "m": [
+   14.72,
+   10.71,
+   12.17
+  ]
+ },
+ {
+  "name": "atlantisch_winkel_atelier",
+  "variant": "atelier",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "winkel",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 3210,
+  "m": [
+   12.27,
+   14.15,
+   14.55
+  ]
+ },
+ {
+  "name": "atlantisch_blok_atelier",
+  "variant": "atelier",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "blok",
+  "wall": "eu_graniet",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 4832,
+  "m": [
+   18.91,
+   13.83,
+   16.94
+  ]
+ },
+ {
+  "name": "atlantisch_schuur_atelier",
+  "variant": "atelier",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "schuur",
+  "wall": "eu_eiken",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 288,
+  "m": [
+   12.76,
+   10.24,
+   29.73
+  ]
+ },
+ {
+  "name": "atlantisch_loods_atelier",
+  "variant": "atelier",
+  "zone": "atlantisch",
+  "region": "Atlantisch westen",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   19.14,
+   7.73,
+   41.38
+  ]
+ },
+ {
+  "name": "frans_dorp",
+  "variant": "basis",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "dorp",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "luiken",
+  "triangles": 2936,
+  "m": [
+   10.18,
+   10.29,
+   13.3
+  ]
+ },
+ {
+  "name": "frans_smal",
+  "variant": "basis",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "smal",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "kroon",
+  "triangles": 2938,
+  "m": [
+   8.0,
+   12.04,
+   13.03
+  ]
+ },
+ {
+  "name": "frans_herenhuis",
+  "variant": "basis",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "herenhuis",
+  "wall": "eu_zandsteen",
+  "roof": "eu_romana",
+  "accent": "luifel",
+  "triangles": 3296,
+  "m": [
+   12.43,
+   14.22,
+   14.43
+  ]
+ },
+ {
+  "name": "frans_cottage",
+  "variant": "basis",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "cottage",
+  "wall": "eu_kalk",
+  "roof": "eu_lei",
+  "accent": "luifel",
+  "triangles": 954,
+  "m": [
+   10.77,
+   6.8,
+   9.78
+  ]
+ },
+ {
+  "name": "frans_tweeonderkap",
+  "variant": "basis",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "tweeonderkap",
+  "wall": "eu_pleister",
+  "roof": "eu_lei",
+  "accent": "luiken",
+  "triangles": 3444,
+  "m": [
+   16.21,
+   10.67,
+   11.52
+  ]
+ },
+ {
+  "name": "frans_villa",
+  "variant": "basis",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "kroon",
+  "triangles": 2124,
+  "m": [
+   15.2,
+   10.25,
+   13.0
+  ]
+ },
+ {
+  "name": "frans_rijhuis",
+  "variant": "basis",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "rijhuis",
+  "wall": "eu_kalk",
+  "roof": "eu_lei",
+  "accent": "luifel",
+  "triangles": 1728,
+  "m": [
+   7.48,
+   9.92,
+   12.17
+  ]
+ },
+ {
+  "name": "frans_hof",
+  "variant": "basis",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "veranda",
+  "triangles": 2212,
+  "m": [
+   17.0,
+   9.44,
+   10.9
+  ]
+ },
+ {
+  "name": "frans_winkel",
+  "variant": "basis",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "winkel",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 3060,
+  "m": [
+   14.56,
+   14.05,
+   13.01
+  ]
+ },
+ {
+  "name": "frans_blok",
+  "variant": "basis",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "blok",
+  "wall": "eu_pleister",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 6886,
+  "m": [
+   21.88,
+   13.83,
+   14.31
+  ]
+ },
+ {
+  "name": "frans_schuur",
+  "variant": "basis",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 124,
+  "m": [
+   15.1,
+   8.41,
+   22.94
+  ]
+ },
+ {
+  "name": "frans_loods",
+  "variant": "basis",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   21.82,
+   7.73,
+   32.38
+  ]
+ },
+ {
+  "name": "frans_dorp_galerij",
+  "variant": "galerij",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "dorp",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 3144,
+  "m": [
+   11.93,
+   11.18,
+   12.41
+  ]
+ },
+ {
+  "name": "frans_smal_galerij",
+  "variant": "galerij",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "smal",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3360,
+  "m": [
+   8.77,
+   12.85,
+   12.88
+  ]
+ },
+ {
+  "name": "frans_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "herenhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 5088,
+  "m": [
+   13.59,
+   14.47,
+   15.13
+  ]
+ },
+ {
+  "name": "frans_cottage_galerij",
+  "variant": "galerij",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "cottage",
+  "wall": "eu_pleister",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 1004,
+  "m": [
+   13.06,
+   5.92,
+   9.84
+  ]
+ },
+ {
+  "name": "frans_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "tweeonderkap",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 4104,
+  "m": [
+   18.65,
+   10.61,
+   11.63
+  ]
+ },
+ {
+  "name": "frans_villa_galerij",
+  "variant": "galerij",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "villa",
+  "wall": "eu_zandsteen",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 3140,
+  "m": [
+   17.37,
+   10.78,
+   13.31
+  ]
+ },
+ {
+  "name": "frans_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "rijhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 1884,
+  "m": [
+   8.2,
+   8.54,
+   11.46
+  ]
+ },
+ {
+  "name": "frans_hof_galerij",
+  "variant": "galerij",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "hof",
+  "wall": "eu_pleister",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3184,
+  "m": [
+   19.17,
+   9.92,
+   10.01
+  ]
+ },
+ {
+  "name": "frans_winkel_galerij",
+  "variant": "galerij",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "winkel",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 5098,
+  "m": [
+   15.9,
+   13.35,
+   11.6
+  ]
+ },
+ {
+  "name": "frans_blok_galerij",
+  "variant": "galerij",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "blok",
+  "wall": "eu_zandsteen",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 8606,
+  "m": [
+   26.05,
+   13.83,
+   13.36
+  ]
+ },
+ {
+  "name": "frans_schuur_galerij",
+  "variant": "galerij",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_romana",
+  "accent": "stal",
+  "triangles": 240,
+  "m": [
+   17.54,
+   11.73,
+   24.49
+  ]
+ },
+ {
+  "name": "frans_loods_galerij",
+  "variant": "galerij",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   27.1,
+   7.73,
+   29.81
+  ]
+ },
+ {
+  "name": "frans_dorp_atelier",
+  "variant": "atelier",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "dorp",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2594,
+  "m": [
+   9.09,
+   8.28,
+   16.49
+  ]
+ },
+ {
+  "name": "frans_smal_atelier",
+  "variant": "atelier",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "smal",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2926,
+  "m": [
+   7.04,
+   11.83,
+   15.17
+  ]
+ },
+ {
+  "name": "frans_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "herenhuis",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 3758,
+  "m": [
+   10.72,
+   11.7,
+   17.49
+  ]
+ },
+ {
+  "name": "frans_cottage_atelier",
+  "variant": "atelier",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "cottage",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1090,
+  "m": [
+   9.48,
+   6.92,
+   10.51
+  ]
+ },
+ {
+  "name": "frans_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "tweeonderkap",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2358,
+  "m": [
+   13.75,
+   9.82,
+   13.67
+  ]
+ },
+ {
+  "name": "frans_villa_atelier",
+  "variant": "atelier",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2110,
+  "m": [
+   13.54,
+   9.0,
+   16.39
+  ]
+ },
+ {
+  "name": "frans_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "rijhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1990,
+  "m": [
+   6.65,
+   7.6,
+   15.06
+  ]
+ },
+ {
+  "name": "frans_hof_atelier",
+  "variant": "atelier",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "hof",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2626,
+  "m": [
+   15.26,
+   10.34,
+   13.08
+  ]
+ },
+ {
+  "name": "frans_winkel_atelier",
+  "variant": "atelier",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "winkel",
+  "wall": "eu_zandsteen",
+  "roof": "eu_romana",
+  "accent": "winkel",
+  "triangles": 3210,
+  "m": [
+   12.34,
+   13.99,
+   15.45
+  ]
+ },
+ {
+  "name": "frans_blok_atelier",
+  "variant": "atelier",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "blok",
+  "wall": "eu_kalk",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 5328,
+  "m": [
+   18.99,
+   13.83,
+   17.42
+  ]
+ },
+ {
+  "name": "frans_schuur_atelier",
+  "variant": "atelier",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "schuur",
+  "wall": "eu_eiken",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 268,
+  "m": [
+   13.36,
+   6.98,
+   30.32
+  ]
+ },
+ {
+  "name": "frans_loods_atelier",
+  "variant": "atelier",
+  "zone": "frans",
+  "region": "Binnenland Frankrijk",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   19.94,
+   7.73,
+   36.49
+  ]
+ },
+ {
+  "name": "midden_dorp",
+  "variant": "basis",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "dorp",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "portiek",
+  "triangles": 2022,
+  "m": [
+   10.35,
+   10.08,
+   12.88
+  ]
+ },
+ {
+  "name": "midden_smal",
+  "variant": "basis",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "smal",
+  "wall": "eu_handvorm",
+  "roof": "eu_lei",
+  "accent": "kroon",
+  "triangles": 3360,
+  "m": [
+   7.79,
+   12.08,
+   12.92
+  ]
+ },
+ {
+  "name": "midden_herenhuis",
+  "variant": "basis",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "herenhuis",
+  "wall": "eu_zandsteen",
+  "roof": "eu_lei",
+  "accent": "kroon",
+  "triangles": 4164,
+  "m": [
+   11.72,
+   14.59,
+   15.55
+  ]
+ },
+ {
+  "name": "midden_cottage",
+  "variant": "basis",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "cottage",
+  "wall": "eu_handvorm",
+  "roof": "eu_lei",
+  "accent": "vakwerk",
+  "triangles": 840,
+  "m": [
+   10.98,
+   6.62,
+   9.1
+  ]
+ },
+ {
+  "name": "midden_tweeonderkap",
+  "variant": "basis",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "tweeonderkap",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "portiek",
+  "triangles": 2270,
+  "m": [
+   16.53,
+   10.49,
+   11.02
+  ]
+ },
+ {
+  "name": "midden_villa",
+  "variant": "basis",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "villa",
+  "wall": "eu_crepi",
+  "roof": "eu_lei",
+  "accent": "kroon",
+  "triangles": 2214,
+  "m": [
+   14.57,
+   13.7,
+   13.17
+  ]
+ },
+ {
+  "name": "midden_rijhuis",
+  "variant": "basis",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "rijhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "kroon",
+  "triangles": 2074,
+  "m": [
+   7.44,
+   9.55,
+   12.31
+  ]
+ },
+ {
+  "name": "midden_hof",
+  "variant": "basis",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "vakwerk",
+  "triangles": 2256,
+  "m": [
+   16.68,
+   11.87,
+   9.81
+  ]
+ },
+ {
+  "name": "midden_winkel",
+  "variant": "basis",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "winkel",
+  "wall": "eu_handvorm",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 2936,
+  "m": [
+   13.67,
+   13.82,
+   12.69
+  ]
+ },
+ {
+  "name": "midden_blok",
+  "variant": "basis",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "blok",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 8238,
+  "m": [
+   22.26,
+   13.83,
+   13.94
+  ]
+ },
+ {
+  "name": "midden_schuur",
+  "variant": "basis",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 144,
+  "m": [
+   15.56,
+   11.55,
+   22.65
+  ]
+ },
+ {
+  "name": "midden_loods",
+  "variant": "basis",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   22.44,
+   7.73,
+   33.22
+  ]
+ },
+ {
+  "name": "midden_dorp_galerij",
+  "variant": "galerij",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "dorp",
+  "wall": "eu_crepi",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 2320,
+  "m": [
+   11.31,
+   11.42,
+   12.89
+  ]
+ },
+ {
+  "name": "midden_smal_galerij",
+  "variant": "galerij",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "smal",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3340,
+  "m": [
+   8.81,
+   12.8,
+   12.35
+  ]
+ },
+ {
+  "name": "midden_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "herenhuis",
+  "wall": "eu_handvorm",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 5470,
+  "m": [
+   13.61,
+   14.75,
+   15.23
+  ]
+ },
+ {
+  "name": "midden_cottage_galerij",
+  "variant": "galerij",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "cottage",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 1024,
+  "m": [
+   12.34,
+   7.82,
+   9.45
+  ]
+ },
+ {
+  "name": "midden_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "tweeonderkap",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3504,
+  "m": [
+   18.33,
+   11.69,
+   10.64
+  ]
+ },
+ {
+  "name": "midden_villa_galerij",
+  "variant": "galerij",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "villa",
+  "wall": "eu_pleister",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 2828,
+  "m": [
+   17.05,
+   10.68,
+   12.67
+  ]
+ },
+ {
+  "name": "midden_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "rijhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 2140,
+  "m": [
+   8.12,
+   10.5,
+   12.64
+  ]
+ },
+ {
+  "name": "midden_hof_galerij",
+  "variant": "galerij",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "hof",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3164,
+  "m": [
+   19.6,
+   10.5,
+   10.31
+  ]
+ },
+ {
+  "name": "midden_winkel_galerij",
+  "variant": "galerij",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "winkel",
+  "wall": "eu_zandsteen",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 5182,
+  "m": [
+   16.74,
+   14.51,
+   12.52
+  ]
+ },
+ {
+  "name": "midden_blok_galerij",
+  "variant": "galerij",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "blok",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 8606,
+  "m": [
+   26.38,
+   13.83,
+   12.95
+  ]
+ },
+ {
+  "name": "midden_schuur_galerij",
+  "variant": "galerij",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 208,
+  "m": [
+   16.99,
+   11.78,
+   23.67
+  ]
+ },
+ {
+  "name": "midden_loods_galerij",
+  "variant": "galerij",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   25.37,
+   7.73,
+   32.05
+  ]
+ },
+ {
+  "name": "midden_dorp_atelier",
+  "variant": "atelier",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "dorp",
+  "wall": "eu_zandsteen",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2118,
+  "m": [
+   8.97,
+   10.64,
+   15.57
+  ]
+ },
+ {
+  "name": "midden_smal_atelier",
+  "variant": "atelier",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "smal",
+  "wall": "eu_handvorm",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 3278,
+  "m": [
+   6.81,
+   11.18,
+   16.26
+  ]
+ },
+ {
+  "name": "midden_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "herenhuis",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 4150,
+  "m": [
+   11.06,
+   13.64,
+   18.82
+  ]
+ },
+ {
+  "name": "midden_cottage_atelier",
+  "variant": "atelier",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "cottage",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1082,
+  "m": [
+   9.54,
+   6.73,
+   10.73
+  ]
+ },
+ {
+  "name": "midden_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "tweeonderkap",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2378,
+  "m": [
+   14.23,
+   12.11,
+   13.24
+  ]
+ },
+ {
+  "name": "midden_villa_atelier",
+  "variant": "atelier",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "villa",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   12.92,
+   11.58,
+   16.62
+  ]
+ },
+ {
+  "name": "midden_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "rijhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1762,
+  "m": [
+   6.47,
+   9.18,
+   14.53
+  ]
+ },
+ {
+  "name": "midden_hof_atelier",
+  "variant": "atelier",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "hof",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   14.62,
+   10.97,
+   12.12
+  ]
+ },
+ {
+  "name": "midden_winkel_atelier",
+  "variant": "atelier",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "winkel",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 3202,
+  "m": [
+   12.62,
+   13.08,
+   15.12
+  ]
+ },
+ {
+  "name": "midden_blok_atelier",
+  "variant": "atelier",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "blok",
+  "wall": "eu_zandsteen",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 4832,
+  "m": [
+   19.68,
+   13.83,
+   17.55
+  ]
+ },
+ {
+  "name": "midden_schuur_atelier",
+  "variant": "atelier",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 288,
+  "m": [
+   13.08,
+   9.81,
+   30.18
+  ]
+ },
+ {
+  "name": "midden_loods_atelier",
+  "variant": "atelier",
+  "zone": "midden",
+  "region": "Midden-Europa",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   19.87,
+   7.73,
+   40.81
+  ]
+ },
+ {
+  "name": "alpen_dorp",
+  "variant": "basis",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "dorp",
+  "wall": "eu_lariks",
+  "roof": "eu_lei",
+  "accent": "vakwerk",
+  "triangles": 2550,
+  "m": [
+   10.21,
+   8.94,
+   13.76
+  ]
+ },
+ {
+  "name": "alpen_smal",
+  "variant": "basis",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "smal",
+  "wall": "eu_lariks",
+  "roof": "eu_hollepan",
+  "accent": "daklijst",
+  "triangles": 2472,
+  "m": [
+   8.04,
+   11.31,
+   13.41
+  ]
+ },
+ {
+  "name": "alpen_herenhuis",
+  "variant": "basis",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "herenhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_shingle",
+  "accent": "chalet",
+  "triangles": 5806,
+  "m": [
+   12.17,
+   12.28,
+   15.47
+  ]
+ },
+ {
+  "name": "alpen_cottage",
+  "variant": "basis",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "cottage",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "balkon",
+  "triangles": 1014,
+  "m": [
+   11.1,
+   5.69,
+   9.63
+  ]
+ },
+ {
+  "name": "alpen_tweeonderkap",
+  "variant": "basis",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "tweeonderkap",
+  "wall": "eu_graniet",
+  "roof": "eu_hollepan",
+  "accent": "vakwerk",
+  "triangles": 2908,
+  "m": [
+   15.49,
+   9.84,
+   10.7
+  ]
+ },
+ {
+  "name": "alpen_villa",
+  "variant": "basis",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "balkon",
+  "triangles": 2744,
+  "m": [
+   15.45,
+   9.57,
+   14.21
+  ]
+ },
+ {
+  "name": "alpen_rijhuis",
+  "variant": "basis",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "rijhuis",
+  "wall": "eu_lariks",
+  "roof": "eu_shingle",
+  "accent": "chalet",
+  "triangles": 2344,
+  "m": [
+   7.09,
+   8.92,
+   12.85
+  ]
+ },
+ {
+  "name": "alpen_hof",
+  "variant": "basis",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "balkon",
+  "triangles": 2892,
+  "m": [
+   17.73,
+   8.49,
+   10.14
+  ]
+ },
+ {
+  "name": "alpen_winkel",
+  "variant": "basis",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "winkel",
+  "wall": "eu_kalkwit",
+  "roof": "eu_shingle",
+  "accent": "winkel",
+  "triangles": 3708,
+  "m": [
+   14.07,
+   12.81,
+   13.01
+  ]
+ },
+ {
+  "name": "alpen_blok",
+  "variant": "basis",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "blok",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 7206,
+  "m": [
+   23.21,
+   13.83,
+   13.81
+  ]
+ },
+ {
+  "name": "alpen_schuur",
+  "variant": "basis",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "schuur",
+  "wall": "eu_eiken",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 144,
+  "m": [
+   14.7,
+   9.87,
+   24.92
+  ]
+ },
+ {
+  "name": "alpen_loods",
+  "variant": "basis",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   23.35,
+   7.73,
+   33.1
+  ]
+ },
+ {
+  "name": "alpen_dorp_galerij",
+  "variant": "galerij",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "dorp",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3070,
+  "m": [
+   11.53,
+   9.5,
+   13.73
+  ]
+ },
+ {
+  "name": "alpen_smal_galerij",
+  "variant": "galerij",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "smal",
+  "wall": "eu_graniet",
+  "roof": "eu_shingle",
+  "accent": "galerij",
+  "triangles": 3766,
+  "m": [
+   8.89,
+   11.36,
+   12.31
+  ]
+ },
+ {
+  "name": "alpen_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "herenhuis",
+  "wall": "eu_lariks",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 6666,
+  "m": [
+   14.08,
+   14.69,
+   14.68
+  ]
+ },
+ {
+  "name": "alpen_cottage_galerij",
+  "variant": "galerij",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "cottage",
+  "wall": "eu_lariks",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 1024,
+  "m": [
+   12.95,
+   6.94,
+   9.78
+  ]
+ },
+ {
+  "name": "alpen_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "tweeonderkap",
+  "wall": "eu_graniet",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3504,
+  "m": [
+   17.99,
+   9.69,
+   11.0
+  ]
+ },
+ {
+  "name": "alpen_villa_galerij",
+  "variant": "galerij",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "villa",
+  "wall": "eu_graniet",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3698,
+  "m": [
+   17.25,
+   10.15,
+   13.76
+  ]
+ },
+ {
+  "name": "alpen_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "rijhuis",
+  "wall": "eu_graniet",
+  "roof": "eu_shingle",
+  "accent": "galerij",
+  "triangles": 2540,
+  "m": [
+   8.2,
+   8.24,
+   11.91
+  ]
+ },
+ {
+  "name": "alpen_hof_galerij",
+  "variant": "galerij",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "hof",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3164,
+  "m": [
+   19.77,
+   8.86,
+   10.17
+  ]
+ },
+ {
+  "name": "alpen_winkel_galerij",
+  "variant": "galerij",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "winkel",
+  "wall": "eu_pleister",
+  "roof": "eu_shingle",
+  "accent": "winkel",
+  "triangles": 5932,
+  "m": [
+   16.16,
+   12.22,
+   12.86
+  ]
+ },
+ {
+  "name": "alpen_blok_galerij",
+  "variant": "galerij",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "blok",
+  "wall": "eu_pleister",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 10216,
+  "m": [
+   27.04,
+   13.83,
+   13.88
+  ]
+ },
+ {
+  "name": "alpen_schuur_galerij",
+  "variant": "galerij",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 220,
+  "m": [
+   17.55,
+   8.36,
+   23.0
+  ]
+ },
+ {
+  "name": "alpen_loods_galerij",
+  "variant": "galerij",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   27.3,
+   7.73,
+   30.53
+  ]
+ },
+ {
+  "name": "alpen_dorp_atelier",
+  "variant": "atelier",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "dorp",
+  "wall": "eu_lariks",
+  "roof": "eu_shingle",
+  "accent": "atelier",
+  "triangles": 2294,
+  "m": [
+   9.04,
+   9.11,
+   15.38
+  ]
+ },
+ {
+  "name": "alpen_smal_atelier",
+  "variant": "atelier",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "smal",
+  "wall": "eu_graniet",
+  "roof": "eu_shingle",
+  "accent": "atelier",
+  "triangles": 2926,
+  "m": [
+   6.88,
+   11.43,
+   15.96
+  ]
+ },
+ {
+  "name": "alpen_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "herenhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 4150,
+  "m": [
+   10.8,
+   12.72,
+   19.33
+  ]
+ },
+ {
+  "name": "alpen_cottage_atelier",
+  "variant": "atelier",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "cottage",
+  "wall": "eu_kalkwit",
+  "roof": "eu_shingle",
+  "accent": "atelier",
+  "triangles": 1010,
+  "m": [
+   10.14,
+   4.75,
+   10.91
+  ]
+ },
+ {
+  "name": "alpen_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "tweeonderkap",
+  "wall": "eu_pleister",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2378,
+  "m": [
+   14.42,
+   10.4,
+   14.35
+  ]
+ },
+ {
+  "name": "alpen_villa_atelier",
+  "variant": "atelier",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "villa",
+  "wall": "eu_lariks",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2378,
+  "m": [
+   13.64,
+   10.11,
+   16.55
+  ]
+ },
+ {
+  "name": "alpen_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "rijhuis",
+  "wall": "eu_lariks",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 1762,
+  "m": [
+   6.37,
+   8.53,
+   15.61
+  ]
+ },
+ {
+  "name": "alpen_hof_atelier",
+  "variant": "atelier",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   14.72,
+   9.34,
+   12.42
+  ]
+ },
+ {
+  "name": "alpen_winkel_atelier",
+  "variant": "atelier",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "winkel",
+  "wall": "eu_lariks",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 3222,
+  "m": [
+   12.66,
+   12.69,
+   15.09
+  ]
+ },
+ {
+  "name": "alpen_blok_atelier",
+  "variant": "atelier",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "blok",
+  "wall": "eu_graniet",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 5328,
+  "m": [
+   20.39,
+   13.83,
+   16.84
+  ]
+ },
+ {
+  "name": "alpen_schuur_atelier",
+  "variant": "atelier",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_shingle",
+  "accent": "stal",
+  "triangles": 288,
+  "m": [
+   13.19,
+   7.47,
+   29.84
+  ]
+ },
+ {
+  "name": "alpen_loods_atelier",
+  "variant": "atelier",
+  "zone": "alpen",
+  "region": "Alpen en hoogland",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   19.46,
+   7.73,
+   38.49
+  ]
+ },
+ {
+  "name": "noords_dorp",
+  "variant": "basis",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "dorp",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "portiek",
+  "triangles": 2072,
+  "m": [
+   9.84,
+   9.73,
+   13.27
+  ]
+ },
+ {
+  "name": "noords_smal",
+  "variant": "basis",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "smal",
+  "wall": "eu_rabat",
+  "roof": "eu_shingle",
+  "accent": "portiek",
+  "triangles": 2492,
+  "m": [
+   7.72,
+   12.75,
+   13.11
+  ]
+ },
+ {
+  "name": "noords_herenhuis",
+  "variant": "basis",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "herenhuis",
+  "wall": "eu_delen",
+  "roof": "eu_zink",
+  "accent": "daklijst",
+  "triangles": 3654,
+  "m": [
+   12.28,
+   15.03,
+   16.06
+  ]
+ },
+ {
+  "name": "noords_cottage",
+  "variant": "basis",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "cottage",
+  "wall": "eu_delen",
+  "roof": "eu_shingle",
+  "accent": "veranda",
+  "triangles": 870,
+  "m": [
+   10.82,
+   7.41,
+   9.36
+  ]
+ },
+ {
+  "name": "noords_tweeonderkap",
+  "variant": "basis",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "tweeonderkap",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "erker",
+  "triangles": 2420,
+  "m": [
+   16.4,
+   9.62,
+   11.15
+  ]
+ },
+ {
+  "name": "noords_villa",
+  "variant": "basis",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "portiek",
+  "triangles": 1944,
+  "m": [
+   15.18,
+   11.87,
+   13.31
+  ]
+ },
+ {
+  "name": "noords_rijhuis",
+  "variant": "basis",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "rijhuis",
+  "wall": "eu_delen",
+  "roof": "eu_shingle",
+  "accent": "daklijst",
+  "triangles": 1794,
+  "m": [
+   7.19,
+   10.05,
+   12.51
+  ]
+ },
+ {
+  "name": "noords_hof",
+  "variant": "basis",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "veranda",
+  "triangles": 1964,
+  "m": [
+   17.58,
+   9.18,
+   10.36
+  ]
+ },
+ {
+  "name": "noords_winkel",
+  "variant": "basis",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "winkel",
+  "wall": "eu_rabat",
+  "roof": "eu_zink",
+  "accent": "winkel",
+  "triangles": 3060,
+  "m": [
+   14.46,
+   15.18,
+   13.31
+  ]
+ },
+ {
+  "name": "noords_blok",
+  "variant": "basis",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "blok",
+  "wall": "eu_delen",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 8148,
+  "m": [
+   23.07,
+   13.83,
+   14.44
+  ]
+ },
+ {
+  "name": "noords_schuur",
+  "variant": "basis",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_shingle",
+  "accent": "stal",
+  "triangles": 124,
+  "m": [
+   15.36,
+   9.5,
+   23.9
+  ]
+ },
+ {
+  "name": "noords_loods",
+  "variant": "basis",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   22.59,
+   7.73,
+   32.8
+  ]
+ },
+ {
+  "name": "noords_dorp_galerij",
+  "variant": "galerij",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "dorp",
+  "wall": "eu_delen",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 2600,
+  "m": [
+   11.37,
+   10.85,
+   13.23
+  ]
+ },
+ {
+  "name": "noords_smal_galerij",
+  "variant": "galerij",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "smal",
+  "wall": "eu_rabat",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3786,
+  "m": [
+   9.02,
+   13.21,
+   13.48
+  ]
+ },
+ {
+  "name": "noords_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "herenhuis",
+  "wall": "eu_delen",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 4740,
+  "m": [
+   13.78,
+   15.67,
+   14.91
+  ]
+ },
+ {
+  "name": "noords_cottage_galerij",
+  "variant": "galerij",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "cottage",
+  "wall": "eu_delen",
+  "roof": "eu_shingle",
+  "accent": "galerij",
+  "triangles": 1024,
+  "m": [
+   12.31,
+   7.84,
+   9.82
+  ]
+ },
+ {
+  "name": "noords_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "tweeonderkap",
+  "wall": "eu_rabat",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 2988,
+  "m": [
+   18.21,
+   10.82,
+   10.84
+  ]
+ },
+ {
+  "name": "noords_villa_galerij",
+  "variant": "galerij",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "villa",
+  "wall": "eu_delen",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 3128,
+  "m": [
+   17.22,
+   11.76,
+   12.45
+  ]
+ },
+ {
+  "name": "noords_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "rijhuis",
+  "wall": "eu_rabat",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 1892,
+  "m": [
+   8.13,
+   9.99,
+   12.04
+  ]
+ },
+ {
+  "name": "noords_hof_galerij",
+  "variant": "galerij",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "hof",
+  "wall": "eu_rabat",
+  "roof": "eu_shingle",
+  "accent": "galerij",
+  "triangles": 3164,
+  "m": [
+   19.98,
+   9.45,
+   9.89
+  ]
+ },
+ {
+  "name": "noords_winkel_galerij",
+  "variant": "galerij",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "winkel",
+  "wall": "eu_rabat",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 4756,
+  "m": [
+   16.0,
+   13.36,
+   12.65
+  ]
+ },
+ {
+  "name": "noords_blok_galerij",
+  "variant": "galerij",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "blok",
+  "wall": "eu_rabat",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 8070,
+  "m": [
+   27.18,
+   13.83,
+   14.48
+  ]
+ },
+ {
+  "name": "noords_schuur_galerij",
+  "variant": "galerij",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 220,
+  "m": [
+   17.98,
+   10.56,
+   22.94
+  ]
+ },
+ {
+  "name": "noords_loods_galerij",
+  "variant": "galerij",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   26.7,
+   7.73,
+   28.42
+  ]
+ },
+ {
+  "name": "noords_dorp_atelier",
+  "variant": "atelier",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "dorp",
+  "wall": "eu_delen",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 2118,
+  "m": [
+   8.95,
+   9.9,
+   15.06
+  ]
+ },
+ {
+  "name": "noords_smal_atelier",
+  "variant": "atelier",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "smal",
+  "wall": "eu_delen",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 3278,
+  "m": [
+   7.02,
+   11.09,
+   16.78
+  ]
+ },
+ {
+  "name": "noords_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "herenhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 3406,
+  "m": [
+   10.8,
+   13.6,
+   17.27
+  ]
+ },
+ {
+  "name": "noords_cottage_atelier",
+  "variant": "atelier",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "cottage",
+  "wall": "eu_rabat",
+  "roof": "eu_shingle",
+  "accent": "atelier",
+  "triangles": 1102,
+  "m": [
+   9.58,
+   6.68,
+   11.46
+  ]
+ },
+ {
+  "name": "noords_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "tweeonderkap",
+  "wall": "eu_rabat",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 2110,
+  "m": [
+   14.06,
+   10.27,
+   13.18
+  ]
+ },
+ {
+  "name": "noords_villa_atelier",
+  "variant": "atelier",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 2110,
+  "m": [
+   13.4,
+   10.0,
+   15.51
+  ]
+ },
+ {
+  "name": "noords_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "rijhuis",
+  "wall": "eu_rabat",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 1742,
+  "m": [
+   6.27,
+   8.07,
+   15.02
+  ]
+ },
+ {
+  "name": "noords_hof_atelier",
+  "variant": "atelier",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "hof",
+  "wall": "eu_delen",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   14.73,
+   10.69,
+   12.5
+  ]
+ },
+ {
+  "name": "noords_winkel_atelier",
+  "variant": "atelier",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "winkel",
+  "wall": "eu_delen",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 3210,
+  "m": [
+   12.36,
+   14.21,
+   14.25
+  ]
+ },
+ {
+  "name": "noords_blok_atelier",
+  "variant": "atelier",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "blok",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 5328,
+  "m": [
+   19.24,
+   13.83,
+   17.74
+  ]
+ },
+ {
+  "name": "noords_schuur_atelier",
+  "variant": "atelier",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_zink",
+  "accent": "stal",
+  "triangles": 288,
+  "m": [
+   13.3,
+   9.49,
+   30.31
+  ]
+ },
+ {
+  "name": "noords_loods_atelier",
+  "variant": "atelier",
+  "zone": "noords",
+  "region": "Scandinavië",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   19.45,
+   7.73,
+   40.23
+  ]
+ },
+ {
+  "name": "baltisch_dorp",
+  "variant": "basis",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "dorp",
+  "wall": "eu_rabat",
+  "roof": "eu_hollepan",
+  "accent": "daklijst",
+  "triangles": 2092,
+  "m": [
+   10.38,
+   10.69,
+   12.63
+  ]
+ },
+ {
+  "name": "baltisch_smal",
+  "variant": "basis",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "smal",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "portiek",
+  "triangles": 2518,
+  "m": [
+   7.66,
+   12.52,
+   12.63
+  ]
+ },
+ {
+  "name": "baltisch_herenhuis",
+  "variant": "basis",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "herenhuis",
+  "wall": "eu_delen",
+  "roof": "eu_lei",
+  "accent": "veranda",
+  "triangles": 3688,
+  "m": [
+   12.42,
+   14.84,
+   16.67
+  ]
+ },
+ {
+  "name": "baltisch_cottage",
+  "variant": "basis",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "cottage",
+  "wall": "eu_delen",
+  "roof": "eu_lei",
+  "accent": "luifel",
+  "triangles": 830,
+  "m": [
+   10.77,
+   6.31,
+   9.32
+  ]
+ },
+ {
+  "name": "baltisch_tweeonderkap",
+  "variant": "basis",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "tweeonderkap",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "daklijst",
+  "triangles": 2380,
+  "m": [
+   15.76,
+   11.45,
+   11.05
+  ]
+ },
+ {
+  "name": "baltisch_villa",
+  "variant": "basis",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "villa",
+  "wall": "eu_delen",
+  "roof": "eu_zink",
+  "accent": "portiek",
+  "triangles": 1854,
+  "m": [
+   14.88,
+   11.72,
+   14.09
+  ]
+ },
+ {
+  "name": "baltisch_rijhuis",
+  "variant": "basis",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "rijhuis",
+  "wall": "eu_delen",
+  "roof": "eu_lei",
+  "accent": "daklijst",
+  "triangles": 1824,
+  "m": [
+   7.47,
+   10.34,
+   11.76
+  ]
+ },
+ {
+  "name": "baltisch_hof",
+  "variant": "basis",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "hof",
+  "wall": "eu_delen",
+  "roof": "eu_hollepan",
+  "accent": "veranda",
+  "triangles": 1984,
+  "m": [
+   17.51,
+   10.46,
+   10.26
+  ]
+ },
+ {
+  "name": "baltisch_winkel",
+  "variant": "basis",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "winkel",
+  "wall": "eu_rabat",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 3028,
+  "m": [
+   14.34,
+   14.43,
+   12.66
+  ]
+ },
+ {
+  "name": "baltisch_blok",
+  "variant": "basis",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "blok",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 6886,
+  "m": [
+   22.5,
+   13.83,
+   14.57
+  ]
+ },
+ {
+  "name": "baltisch_schuur",
+  "variant": "basis",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 124,
+  "m": [
+   15.48,
+   9.84,
+   25.48
+  ]
+ },
+ {
+  "name": "baltisch_loods",
+  "variant": "basis",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   23.39,
+   7.73,
+   32.0
+  ]
+ },
+ {
+  "name": "baltisch_dorp_galerij",
+  "variant": "galerij",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "dorp",
+  "wall": "eu_crepi",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 2364,
+  "m": [
+   11.67,
+   11.76,
+   12.94
+  ]
+ },
+ {
+  "name": "baltisch_smal_galerij",
+  "variant": "galerij",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "smal",
+  "wall": "eu_rabat",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 3364,
+  "m": [
+   9.05,
+   12.57,
+   13.58
+  ]
+ },
+ {
+  "name": "baltisch_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "herenhuis",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 4716,
+  "m": [
+   13.55,
+   15.59,
+   14.54
+  ]
+ },
+ {
+  "name": "baltisch_cottage_galerij",
+  "variant": "galerij",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "cottage",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 1024,
+  "m": [
+   12.56,
+   7.82,
+   9.59
+  ]
+ },
+ {
+  "name": "baltisch_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "tweeonderkap",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3256,
+  "m": [
+   19.31,
+   10.64,
+   10.97
+  ]
+ },
+ {
+  "name": "baltisch_villa_galerij",
+  "variant": "galerij",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "villa",
+  "wall": "eu_rabat",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3116,
+  "m": [
+   16.95,
+   11.26,
+   12.75
+  ]
+ },
+ {
+  "name": "baltisch_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "rijhuis",
+  "wall": "eu_rabat",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 1904,
+  "m": [
+   8.35,
+   10.21,
+   11.47
+  ]
+ },
+ {
+  "name": "baltisch_hof_galerij",
+  "variant": "galerij",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "hof",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3184,
+  "m": [
+   19.63,
+   10.84,
+   10.02
+  ]
+ },
+ {
+  "name": "baltisch_winkel_galerij",
+  "variant": "galerij",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "winkel",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 5202,
+  "m": [
+   16.68,
+   13.99,
+   11.83
+  ]
+ },
+ {
+  "name": "baltisch_blok_galerij",
+  "variant": "galerij",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "blok",
+  "wall": "eu_klinker",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 8070,
+  "m": [
+   26.94,
+   13.83,
+   13.54
+  ]
+ },
+ {
+  "name": "baltisch_schuur_galerij",
+  "variant": "galerij",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "schuur",
+  "wall": "eu_eiken",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 220,
+  "m": [
+   17.46,
+   10.66,
+   22.47
+  ]
+ },
+ {
+  "name": "baltisch_loods_galerij",
+  "variant": "galerij",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   26.04,
+   7.73,
+   28.85
+  ]
+ },
+ {
+  "name": "baltisch_dorp_atelier",
+  "variant": "atelier",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "dorp",
+  "wall": "eu_klinker",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 2118,
+  "m": [
+   9.05,
+   9.52,
+   16.4
+  ]
+ },
+ {
+  "name": "baltisch_smal_atelier",
+  "variant": "atelier",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "smal",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2906,
+  "m": [
+   7.01,
+   11.22,
+   15.47
+  ]
+ },
+ {
+  "name": "baltisch_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "herenhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 3758,
+  "m": [
+   10.94,
+   12.15,
+   17.39
+  ]
+ },
+ {
+  "name": "baltisch_cottage_atelier",
+  "variant": "atelier",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "cottage",
+  "wall": "eu_crepi",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 1102,
+  "m": [
+   10.06,
+   6.71,
+   10.75
+  ]
+ },
+ {
+  "name": "baltisch_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "tweeonderkap",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2378,
+  "m": [
+   14.01,
+   10.55,
+   13.83
+  ]
+ },
+ {
+  "name": "baltisch_villa_atelier",
+  "variant": "atelier",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "villa",
+  "wall": "eu_rabat",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   13.23,
+   10.93,
+   15.81
+  ]
+ },
+ {
+  "name": "baltisch_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "rijhuis",
+  "wall": "eu_delen",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1742,
+  "m": [
+   6.34,
+   7.7,
+   15.5
+  ]
+ },
+ {
+  "name": "baltisch_hof_atelier",
+  "variant": "atelier",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "hof",
+  "wall": "eu_rabat",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2378,
+  "m": [
+   15.37,
+   11.27,
+   12.81
+  ]
+ },
+ {
+  "name": "baltisch_winkel_atelier",
+  "variant": "atelier",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "winkel",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 3202,
+  "m": [
+   12.74,
+   13.4,
+   14.95
+  ]
+ },
+ {
+  "name": "baltisch_blok_atelier",
+  "variant": "atelier",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "blok",
+  "wall": "eu_pleister",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 4832,
+  "m": [
+   20.17,
+   13.83,
+   17.45
+  ]
+ },
+ {
+  "name": "baltisch_schuur_atelier",
+  "variant": "atelier",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_zink",
+  "accent": "stal",
+  "triangles": 268,
+  "m": [
+   13.42,
+   7.76,
+   28.39
+  ]
+ },
+ {
+  "name": "baltisch_loods_atelier",
+  "variant": "atelier",
+  "zone": "baltisch",
+  "region": "Baltische regio",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   19.28,
+   7.73,
+   39.41
+  ]
+ },
+ {
+  "name": "oost_dorp",
+  "variant": "basis",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "dorp",
+  "wall": "eu_pleister",
+  "roof": "eu_zink",
+  "accent": "luiken",
+  "triangles": 2786,
+  "m": [
+   10.06,
+   9.82,
+   12.64
+  ]
+ },
+ {
+  "name": "oost_smal",
+  "variant": "basis",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "smal",
+  "wall": "eu_pleister",
+  "roof": "eu_lei",
+  "accent": "kroon",
+  "triangles": 3360,
+  "m": [
+   7.93,
+   12.21,
+   13.48
+  ]
+ },
+ {
+  "name": "oost_herenhuis",
+  "variant": "basis",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "herenhuis",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "kroon",
+  "triangles": 4536,
+  "m": [
+   11.93,
+   13.12,
+   16.06
+  ]
+ },
+ {
+  "name": "oost_cottage",
+  "variant": "basis",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "cottage",
+  "wall": "eu_rabat",
+  "roof": "eu_zink",
+  "accent": "portiek",
+  "triangles": 926,
+  "m": [
+   11.12,
+   6.51,
+   9.25
+  ]
+ },
+ {
+  "name": "oost_tweeonderkap",
+  "variant": "basis",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "tweeonderkap",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "luiken",
+  "triangles": 3474,
+  "m": [
+   16.34,
+   11.98,
+   11.67
+  ]
+ },
+ {
+  "name": "oost_villa",
+  "variant": "basis",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "villa",
+  "wall": "eu_crepi",
+  "roof": "eu_lei",
+  "accent": "kroon",
+  "triangles": 2214,
+  "m": [
+   15.5,
+   11.67,
+   12.56
+  ]
+ },
+ {
+  "name": "oost_rijhuis",
+  "variant": "basis",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "rijhuis",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "kroon",
+  "triangles": 1978,
+  "m": [
+   7.39,
+   8.33,
+   11.7
+  ]
+ },
+ {
+  "name": "oost_hof",
+  "variant": "basis",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "hof",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "portiek",
+  "triangles": 1964,
+  "m": [
+   17.35,
+   10.59,
+   9.99
+  ]
+ },
+ {
+  "name": "oost_winkel",
+  "variant": "basis",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "winkel",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 2936,
+  "m": [
+   13.68,
+   13.02,
+   12.71
+  ]
+ },
+ {
+  "name": "oost_blok",
+  "variant": "basis",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "blok",
+  "wall": "eu_kalkwit",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 7206,
+  "m": [
+   23.26,
+   13.83,
+   14.08
+  ]
+ },
+ {
+  "name": "oost_schuur",
+  "variant": "basis",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_lei",
+  "accent": "stal",
+  "triangles": 124,
+  "m": [
+   15.49,
+   10.52,
+   24.16
+  ]
+ },
+ {
+  "name": "oost_loods",
+  "variant": "basis",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   22.12,
+   7.73,
+   33.54
+  ]
+ },
+ {
+  "name": "oost_dorp_galerij",
+  "variant": "galerij",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "dorp",
+  "wall": "eu_rabat",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3418,
+  "m": [
+   11.36,
+   10.19,
+   12.95
+  ]
+ },
+ {
+  "name": "oost_smal_galerij",
+  "variant": "galerij",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "smal",
+  "wall": "eu_pleister",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3340,
+  "m": [
+   8.85,
+   12.56,
+   13.41
+  ]
+ },
+ {
+  "name": "oost_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "herenhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 5166,
+  "m": [
+   14.04,
+   15.49,
+   14.17
+  ]
+ },
+ {
+  "name": "oost_cottage_galerij",
+  "variant": "galerij",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "cottage",
+  "wall": "eu_rabat",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 1024,
+  "m": [
+   12.94,
+   7.22,
+   9.53
+  ]
+ },
+ {
+  "name": "oost_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "tweeonderkap",
+  "wall": "eu_rabat",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 4174,
+  "m": [
+   19.31,
+   10.54,
+   11.56
+  ]
+ },
+ {
+  "name": "oost_villa_galerij",
+  "variant": "galerij",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3144,
+  "m": [
+   17.99,
+   10.69,
+   12.45
+  ]
+ },
+ {
+  "name": "oost_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "rijhuis",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 1896,
+  "m": [
+   8.39,
+   9.51,
+   12.24
+  ]
+ },
+ {
+  "name": "oost_hof_galerij",
+  "variant": "galerij",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "hof",
+  "wall": "eu_pleister",
+  "roof": "eu_lei",
+  "accent": "galerij",
+  "triangles": 3184,
+  "m": [
+   19.99,
+   10.54,
+   10.22
+  ]
+ },
+ {
+  "name": "oost_winkel_galerij",
+  "variant": "galerij",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "winkel",
+  "wall": "eu_klinker",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 5062,
+  "m": [
+   15.72,
+   13.52,
+   11.68
+  ]
+ },
+ {
+  "name": "oost_blok_galerij",
+  "variant": "galerij",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "blok",
+  "wall": "eu_pleister",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 8070,
+  "m": [
+   26.16,
+   13.83,
+   13.13
+  ]
+ },
+ {
+  "name": "oost_schuur_galerij",
+  "variant": "galerij",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 208,
+  "m": [
+   17.31,
+   10.81,
+   23.71
+  ]
+ },
+ {
+  "name": "oost_loods_galerij",
+  "variant": "galerij",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   25.45,
+   7.73,
+   28.3
+  ]
+ },
+ {
+  "name": "oost_dorp_atelier",
+  "variant": "atelier",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "dorp",
+  "wall": "eu_kalkwit",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2098,
+  "m": [
+   9.11,
+   8.91,
+   16.39
+  ]
+ },
+ {
+  "name": "oost_smal_atelier",
+  "variant": "atelier",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "smal",
+  "wall": "eu_crepi",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2906,
+  "m": [
+   6.97,
+   11.21,
+   15.03
+  ]
+ },
+ {
+  "name": "oost_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "herenhuis",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 3778,
+  "m": [
+   10.69,
+   13.19,
+   18.05
+  ]
+ },
+ {
+  "name": "oost_cottage_atelier",
+  "variant": "atelier",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "cottage",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 978,
+  "m": [
+   9.81,
+   6.34,
+   11.08
+  ]
+ },
+ {
+  "name": "oost_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "tweeonderkap",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2378,
+  "m": [
+   14.51,
+   10.97,
+   13.31
+  ]
+ },
+ {
+  "name": "oost_villa_atelier",
+  "variant": "atelier",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   13.57,
+   10.46,
+   16.4
+  ]
+ },
+ {
+  "name": "oost_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "rijhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 1742,
+  "m": [
+   6.28,
+   7.93,
+   14.64
+  ]
+ },
+ {
+  "name": "oost_hof_atelier",
+  "variant": "atelier",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "hof",
+  "wall": "eu_rabat",
+  "roof": "eu_lei",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   14.68,
+   10.75,
+   12.61
+  ]
+ },
+ {
+  "name": "oost_winkel_atelier",
+  "variant": "atelier",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "winkel",
+  "wall": "eu_pleister",
+  "roof": "eu_lei",
+  "accent": "winkel",
+  "triangles": 3202,
+  "m": [
+   12.76,
+   12.73,
+   15.7
+  ]
+ },
+ {
+  "name": "oost_blok_atelier",
+  "variant": "atelier",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "blok",
+  "wall": "eu_klinker",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 5824,
+  "m": [
+   19.74,
+   13.83,
+   17.48
+  ]
+ },
+ {
+  "name": "oost_schuur_atelier",
+  "variant": "atelier",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_zink",
+  "accent": "stal",
+  "triangles": 288,
+  "m": [
+   12.72,
+   8.88,
+   27.97
+  ]
+ },
+ {
+  "name": "oost_loods_atelier",
+  "variant": "atelier",
+  "zone": "oost",
+  "region": "Oost-Europa",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   19.57,
+   7.73,
+   36.94
+  ]
+ },
+ {
+  "name": "donau_dorp",
+  "variant": "basis",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "dorp",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "veranda",
+  "triangles": 1996,
+  "m": [
+   10.0,
+   8.62,
+   14.2
+  ]
+ },
+ {
+  "name": "donau_smal",
+  "variant": "basis",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "smal",
+  "wall": "eu_kalk",
+  "roof": "eu_hollepan",
+  "accent": "daklijst",
+  "triangles": 2792,
+  "m": [
+   7.99,
+   12.29,
+   13.97
+  ]
+ },
+ {
+  "name": "donau_herenhuis",
+  "variant": "basis",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "herenhuis",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "luiken",
+  "triangles": 5248,
+  "m": [
+   11.81,
+   14.17,
+   14.78
+  ]
+ },
+ {
+  "name": "donau_cottage",
+  "variant": "basis",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "cottage",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "balkon",
+  "triangles": 810,
+  "m": [
+   11.32,
+   7.02,
+   8.7
+  ]
+ },
+ {
+  "name": "donau_tweeonderkap",
+  "variant": "basis",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "tweeonderkap",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "veranda",
+  "triangles": 2304,
+  "m": [
+   16.31,
+   11.04,
+   11.53
+  ]
+ },
+ {
+  "name": "donau_villa",
+  "variant": "basis",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "villa",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "balkon",
+  "triangles": 2524,
+  "m": [
+   15.25,
+   11.25,
+   12.88
+  ]
+ },
+ {
+  "name": "donau_rijhuis",
+  "variant": "basis",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "rijhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "luiken",
+  "triangles": 2496,
+  "m": [
+   7.16,
+   9.25,
+   11.78
+  ]
+ },
+ {
+  "name": "donau_hof",
+  "variant": "basis",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "hof",
+  "wall": "eu_crepi",
+  "roof": "eu_romana",
+  "accent": "balkon",
+  "triangles": 2512,
+  "m": [
+   17.03,
+   9.88,
+   10.99
+  ]
+ },
+ {
+  "name": "donau_winkel",
+  "variant": "basis",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "winkel",
+  "wall": "eu_handvorm",
+  "roof": "eu_romana",
+  "accent": "winkel",
+  "triangles": 3016,
+  "m": [
+   13.78,
+   12.63,
+   12.41
+  ]
+ },
+ {
+  "name": "donau_blok",
+  "variant": "basis",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "blok",
+  "wall": "eu_pleister",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 7206,
+  "m": [
+   21.93,
+   13.83,
+   13.82
+  ]
+ },
+ {
+  "name": "donau_schuur",
+  "variant": "basis",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "schuur",
+  "wall": "eu_eiken",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 144,
+  "m": [
+   15.4,
+   10.01,
+   25.07
+  ]
+ },
+ {
+  "name": "donau_loods",
+  "variant": "basis",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   23.28,
+   7.73,
+   30.28
+  ]
+ },
+ {
+  "name": "donau_dorp_galerij",
+  "variant": "galerij",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "dorp",
+  "wall": "eu_kalk",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 2364,
+  "m": [
+   11.52,
+   10.17,
+   12.58
+  ]
+ },
+ {
+  "name": "donau_smal_galerij",
+  "variant": "galerij",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "smal",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3340,
+  "m": [
+   8.75,
+   11.34,
+   12.71
+  ]
+ },
+ {
+  "name": "donau_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "herenhuis",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 6140,
+  "m": [
+   14.37,
+   14.6,
+   14.55
+  ]
+ },
+ {
+  "name": "donau_cottage_galerij",
+  "variant": "galerij",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "cottage",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 1024,
+  "m": [
+   12.35,
+   6.48,
+   9.17
+  ]
+ },
+ {
+  "name": "donau_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "tweeonderkap",
+  "wall": "eu_handvorm",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 3256,
+  "m": [
+   18.87,
+   10.56,
+   10.76
+  ]
+ },
+ {
+  "name": "donau_villa_galerij",
+  "variant": "galerij",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "villa",
+  "wall": "eu_crepi",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 3128,
+  "m": [
+   17.28,
+   10.37,
+   12.37
+  ]
+ },
+ {
+  "name": "donau_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "rijhuis",
+  "wall": "eu_crepi",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 2362,
+  "m": [
+   8.27,
+   8.37,
+   12.84
+  ]
+ },
+ {
+  "name": "donau_hof_galerij",
+  "variant": "galerij",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "hof",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 3184,
+  "m": [
+   20.34,
+   10.33,
+   10.31
+  ]
+ },
+ {
+  "name": "donau_winkel_galerij",
+  "variant": "galerij",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "winkel",
+  "wall": "eu_crepi",
+  "roof": "eu_romana",
+  "accent": "winkel",
+  "triangles": 5158,
+  "m": [
+   16.36,
+   13.31,
+   12.85
+  ]
+ },
+ {
+  "name": "donau_blok_galerij",
+  "variant": "galerij",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "blok",
+  "wall": "eu_pleister",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 8070,
+  "m": [
+   25.32,
+   13.83,
+   14.28
+  ]
+ },
+ {
+  "name": "donau_schuur_galerij",
+  "variant": "galerij",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "schuur",
+  "wall": "eu_eiken",
+  "roof": "eu_romana",
+  "accent": "stal",
+  "triangles": 228,
+  "m": [
+   17.22,
+   10.43,
+   22.33
+  ]
+ },
+ {
+  "name": "donau_loods_galerij",
+  "variant": "galerij",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   25.89,
+   7.73,
+   30.76
+  ]
+ },
+ {
+  "name": "donau_dorp_atelier",
+  "variant": "atelier",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "dorp",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2274,
+  "m": [
+   8.68,
+   7.9,
+   16.94
+  ]
+ },
+ {
+  "name": "donau_smal_atelier",
+  "variant": "atelier",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "smal",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2926,
+  "m": [
+   6.97,
+   11.96,
+   15.99
+  ]
+ },
+ {
+  "name": "donau_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "herenhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 4150,
+  "m": [
+   11.0,
+   13.12,
+   18.36
+  ]
+ },
+ {
+  "name": "donau_cottage_atelier",
+  "variant": "atelier",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "cottage",
+  "wall": "eu_kalk",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1030,
+  "m": [
+   9.63,
+   6.23,
+   11.53
+  ]
+ },
+ {
+  "name": "donau_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "tweeonderkap",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2358,
+  "m": [
+   13.88,
+   8.99,
+   13.2
+  ]
+ },
+ {
+  "name": "donau_villa_atelier",
+  "variant": "atelier",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "villa",
+  "wall": "eu_handvorm",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2110,
+  "m": [
+   13.54,
+   9.49,
+   15.79
+  ]
+ },
+ {
+  "name": "donau_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "rijhuis",
+  "wall": "eu_kalk",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2010,
+  "m": [
+   6.66,
+   8.82,
+   15.1
+  ]
+ },
+ {
+  "name": "donau_hof_atelier",
+  "variant": "atelier",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "hof",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2110,
+  "m": [
+   14.97,
+   8.76,
+   13.08
+  ]
+ },
+ {
+  "name": "donau_winkel_atelier",
+  "variant": "atelier",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "winkel",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "winkel",
+  "triangles": 3222,
+  "m": [
+   12.6,
+   13.4,
+   14.25
+  ]
+ },
+ {
+  "name": "donau_blok_atelier",
+  "variant": "atelier",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "blok",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 4832,
+  "m": [
+   19.79,
+   13.83,
+   16.22
+  ]
+ },
+ {
+  "name": "donau_schuur_atelier",
+  "variant": "atelier",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 288,
+  "m": [
+   12.84,
+   7.69,
+   29.1
+  ]
+ },
+ {
+  "name": "donau_loods_atelier",
+  "variant": "atelier",
+  "zone": "donau",
+  "region": "Donau en Balkan",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   19.9,
+   7.73,
+   40.24
+  ]
+ },
+ {
+  "name": "iberisch_dorp",
+  "variant": "basis",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "dorp",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "portiek",
+  "triangles": 2404,
+  "m": [
+   9.89,
+   9.36,
+   12.75
+  ]
+ },
+ {
+  "name": "iberisch_smal",
+  "variant": "basis",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "smal",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "balkon",
+  "triangles": 4142,
+  "m": [
+   8.0,
+   11.92,
+   13.84
+  ]
+ },
+ {
+  "name": "iberisch_herenhuis",
+  "variant": "basis",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "herenhuis",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "luiken",
+  "triangles": 5796,
+  "m": [
+   12.15,
+   12.8,
+   15.06
+  ]
+ },
+ {
+  "name": "iberisch_cottage",
+  "variant": "basis",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "cottage",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "kroon",
+  "triangles": 1048,
+  "m": [
+   11.37,
+   4.76,
+   8.63
+  ]
+ },
+ {
+  "name": "iberisch_tweeonderkap",
+  "variant": "basis",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "tweeonderkap",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "erker",
+  "triangles": 3020,
+  "m": [
+   15.63,
+   9.96,
+   12.07
+  ]
+ },
+ {
+  "name": "iberisch_villa",
+  "variant": "basis",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "balkon",
+  "triangles": 2652,
+  "m": [
+   15.03,
+   8.89,
+   14.04
+  ]
+ },
+ {
+  "name": "iberisch_rijhuis",
+  "variant": "basis",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "rijhuis",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "luiken",
+  "triangles": 2376,
+  "m": [
+   7.4,
+   7.87,
+   12.37
+  ]
+ },
+ {
+  "name": "iberisch_hof",
+  "variant": "basis",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "hof",
+  "wall": "eu_kalk",
+  "roof": "eu_hollepan",
+  "accent": "kroon",
+  "triangles": 3072,
+  "m": [
+   17.01,
+   8.95,
+   10.41
+  ]
+ },
+ {
+  "name": "iberisch_winkel",
+  "variant": "basis",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "winkel",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "winkel",
+  "triangles": 4478,
+  "m": [
+   14.12,
+   12.73,
+   12.2
+  ]
+ },
+ {
+  "name": "iberisch_blok",
+  "variant": "basis",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "blok",
+  "wall": "eu_zandsteen",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 7206,
+  "m": [
+   22.7,
+   13.83,
+   14.83
+  ]
+ },
+ {
+  "name": "iberisch_schuur",
+  "variant": "basis",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 144,
+  "m": [
+   14.86,
+   8.16,
+   23.72
+  ]
+ },
+ {
+  "name": "iberisch_loods",
+  "variant": "basis",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   22.01,
+   7.73,
+   33.18
+  ]
+ },
+ {
+  "name": "iberisch_dorp_galerij",
+  "variant": "galerij",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "dorp",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 2774,
+  "m": [
+   11.65,
+   8.28,
+   12.52
+  ]
+ },
+ {
+  "name": "iberisch_smal_galerij",
+  "variant": "galerij",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "smal",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 4450,
+  "m": [
+   8.73,
+   11.85,
+   12.61
+  ]
+ },
+ {
+  "name": "iberisch_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "herenhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 5590,
+  "m": [
+   13.75,
+   11.73,
+   14.41
+  ]
+ },
+ {
+  "name": "iberisch_cottage_galerij",
+  "variant": "galerij",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "cottage",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 932,
+  "m": [
+   13.01,
+   4.7,
+   9.42
+  ]
+ },
+ {
+  "name": "iberisch_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "tweeonderkap",
+  "wall": "eu_kalk",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3744,
+  "m": [
+   19.19,
+   8.18,
+   10.99
+  ]
+ },
+ {
+  "name": "iberisch_villa_galerij",
+  "variant": "galerij",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "villa",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3696,
+  "m": [
+   17.01,
+   10.09,
+   12.55
+  ]
+ },
+ {
+  "name": "iberisch_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "rijhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 2500,
+  "m": [
+   8.16,
+   7.64,
+   12.42
+  ]
+ },
+ {
+  "name": "iberisch_hof_galerij",
+  "variant": "galerij",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "hof",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 3714,
+  "m": [
+   19.52,
+   7.74,
+   10.65
+  ]
+ },
+ {
+  "name": "iberisch_winkel_galerij",
+  "variant": "galerij",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "winkel",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "winkel",
+  "triangles": 5062,
+  "m": [
+   15.77,
+   11.54,
+   11.8
+  ]
+ },
+ {
+  "name": "iberisch_blok_galerij",
+  "variant": "galerij",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "blok",
+  "wall": "eu_kalk",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 9530,
+  "m": [
+   25.9,
+   13.83,
+   14.24
+  ]
+ },
+ {
+  "name": "iberisch_schuur_galerij",
+  "variant": "galerij",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_romana",
+  "accent": "stal",
+  "triangles": 240,
+  "m": [
+   17.88,
+   9.52,
+   22.8
+  ]
+ },
+ {
+  "name": "iberisch_loods_galerij",
+  "variant": "galerij",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   25.46,
+   7.73,
+   28.45
+  ]
+ },
+ {
+  "name": "iberisch_dorp_atelier",
+  "variant": "atelier",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "dorp",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2274,
+  "m": [
+   8.81,
+   7.59,
+   16.42
+  ]
+ },
+ {
+  "name": "iberisch_smal_atelier",
+  "variant": "atelier",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "smal",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 3298,
+  "m": [
+   6.87,
+   11.43,
+   16.5
+  ]
+ },
+ {
+  "name": "iberisch_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "herenhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 3686,
+  "m": [
+   10.42,
+   10.89,
+   18.11
+  ]
+ },
+ {
+  "name": "iberisch_cottage_atelier",
+  "variant": "atelier",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "cottage",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1030,
+  "m": [
+   9.79,
+   5.78,
+   11.68
+  ]
+ },
+ {
+  "name": "iberisch_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "tweeonderkap",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2378,
+  "m": [
+   14.22,
+   9.4,
+   13.78
+  ]
+ },
+ {
+  "name": "iberisch_villa_atelier",
+  "variant": "atelier",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2110,
+  "m": [
+   13.6,
+   8.32,
+   15.71
+  ]
+ },
+ {
+  "name": "iberisch_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "rijhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1742,
+  "m": [
+   6.47,
+   7.23,
+   13.97
+  ]
+ },
+ {
+  "name": "iberisch_hof_atelier",
+  "variant": "atelier",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "hof",
+  "wall": "eu_zandsteen",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   14.49,
+   9.32,
+   12.81
+  ]
+ },
+ {
+  "name": "iberisch_winkel_atelier",
+  "variant": "atelier",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "winkel",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "winkel",
+  "triangles": 3150,
+  "m": [
+   12.78,
+   12.33,
+   15.57
+  ]
+ },
+ {
+  "name": "iberisch_blok_atelier",
+  "variant": "atelier",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "blok",
+  "wall": "eu_kalk",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 5328,
+  "m": [
+   19.56,
+   13.83,
+   17.1
+  ]
+ },
+ {
+  "name": "iberisch_schuur_atelier",
+  "variant": "atelier",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "schuur",
+  "wall": "eu_eiken",
+  "roof": "eu_romana",
+  "accent": "stal",
+  "triangles": 288,
+  "m": [
+   13.62,
+   7.33,
+   29.19
+  ]
+ },
+ {
+  "name": "iberisch_loods_atelier",
+  "variant": "atelier",
+  "zone": "iberisch",
+  "region": "Iberisch schiereiland",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   20.09,
+   7.73,
+   39.9
+  ]
+ },
+ {
+  "name": "mediterraan_dorp",
+  "variant": "basis",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "dorp",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "luiken",
+  "triangles": 2876,
+  "m": [
+   10.07,
+   8.78,
+   13.81
+  ]
+ },
+ {
+  "name": "mediterraan_smal",
+  "variant": "basis",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "smal",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "balkon",
+  "triangles": 3672,
+  "m": [
+   7.6,
+   10.91,
+   14.2
+  ]
+ },
+ {
+  "name": "mediterraan_herenhuis",
+  "variant": "basis",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "herenhuis",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "luifel",
+  "triangles": 5408,
+  "m": [
+   11.83,
+   13.2,
+   15.37
+  ]
+ },
+ {
+  "name": "mediterraan_cottage",
+  "variant": "basis",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "cottage",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "luifel",
+  "triangles": 850,
+  "m": [
+   11.26,
+   6.65,
+   9.27
+  ]
+ },
+ {
+  "name": "mediterraan_tweeonderkap",
+  "variant": "basis",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "tweeonderkap",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "luiken",
+  "triangles": 3344,
+  "m": [
+   16.39,
+   9.52,
+   11.56
+  ]
+ },
+ {
+  "name": "mediterraan_villa",
+  "variant": "basis",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "villa",
+  "wall": "eu_breuksteen",
+  "roof": "eu_hollepan",
+  "accent": "balkon",
+  "triangles": 2974,
+  "m": [
+   15.18,
+   9.11,
+   13.97
+  ]
+ },
+ {
+  "name": "mediterraan_rijhuis",
+  "variant": "basis",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "rijhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "luifel",
+  "triangles": 2086,
+  "m": [
+   7.15,
+   7.46,
+   12.07
+  ]
+ },
+ {
+  "name": "mediterraan_hof",
+  "variant": "basis",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "veranda",
+  "triangles": 2792,
+  "m": [
+   16.81,
+   8.83,
+   10.91
+  ]
+ },
+ {
+  "name": "mediterraan_winkel",
+  "variant": "basis",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "winkel",
+  "wall": "eu_breuksteen",
+  "roof": "eu_romana",
+  "accent": "winkel",
+  "triangles": 4928,
+  "m": [
+   13.67,
+   12.25,
+   13.16
+  ]
+ },
+ {
+  "name": "mediterraan_blok",
+  "variant": "basis",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "blok",
+  "wall": "eu_pleister",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 8902,
+  "m": [
+   22.11,
+   13.83,
+   14.41
+  ]
+ },
+ {
+  "name": "mediterraan_schuur",
+  "variant": "basis",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "schuur",
+  "wall": "eu_eiken",
+  "roof": "eu_romana",
+  "accent": "stal",
+  "triangles": 124,
+  "m": [
+   14.75,
+   7.36,
+   23.9
+  ]
+ },
+ {
+  "name": "mediterraan_loods",
+  "variant": "basis",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   22.76,
+   7.73,
+   32.56
+  ]
+ },
+ {
+  "name": "mediterraan_dorp_galerij",
+  "variant": "galerij",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "dorp",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3030,
+  "m": [
+   11.62,
+   10.28,
+   13.52
+  ]
+ },
+ {
+  "name": "mediterraan_smal_galerij",
+  "variant": "galerij",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "smal",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 4474,
+  "m": [
+   8.89,
+   12.52,
+   13.01
+  ]
+ },
+ {
+  "name": "mediterraan_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "herenhuis",
+  "wall": "eu_kalk",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 6570,
+  "m": [
+   14.15,
+   12.99,
+   15.0
+  ]
+ },
+ {
+  "name": "mediterraan_cottage_galerij",
+  "variant": "galerij",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "cottage",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 1162,
+  "m": [
+   12.94,
+   6.25,
+   9.44
+  ]
+ },
+ {
+  "name": "mediterraan_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "tweeonderkap",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 4092,
+  "m": [
+   18.53,
+   9.88,
+   11.49
+  ]
+ },
+ {
+  "name": "mediterraan_villa_galerij",
+  "variant": "galerij",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 3454,
+  "m": [
+   17.44,
+   9.22,
+   12.37
+  ]
+ },
+ {
+  "name": "mediterraan_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "rijhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 2278,
+  "m": [
+   8.64,
+   9.55,
+   11.85
+  ]
+ },
+ {
+  "name": "mediterraan_hof_galerij",
+  "variant": "galerij",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 3734,
+  "m": [
+   20.4,
+   9.54,
+   10.26
+  ]
+ },
+ {
+  "name": "mediterraan_winkel_galerij",
+  "variant": "galerij",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "winkel",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "winkel",
+  "triangles": 5182,
+  "m": [
+   16.71,
+   11.9,
+   12.06
+  ]
+ },
+ {
+  "name": "mediterraan_blok_galerij",
+  "variant": "galerij",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "blok",
+  "wall": "eu_kalk",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 10196,
+  "m": [
+   26.15,
+   13.83,
+   13.3
+  ]
+ },
+ {
+  "name": "mediterraan_schuur_galerij",
+  "variant": "galerij",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "schuur",
+  "wall": "eu_eiken",
+  "roof": "eu_romana",
+  "accent": "stal",
+  "triangles": 240,
+  "m": [
+   17.64,
+   8.98,
+   24.47
+  ]
+ },
+ {
+  "name": "mediterraan_loods_galerij",
+  "variant": "galerij",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   25.95,
+   7.73,
+   30.66
+  ]
+ },
+ {
+  "name": "mediterraan_dorp_atelier",
+  "variant": "atelier",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "dorp",
+  "wall": "eu_breuksteen",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2046,
+  "m": [
+   8.97,
+   8.75,
+   15.69
+  ]
+ },
+ {
+  "name": "mediterraan_smal_atelier",
+  "variant": "atelier",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "smal",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2906,
+  "m": [
+   6.92,
+   10.43,
+   15.74
+  ]
+ },
+ {
+  "name": "mediterraan_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "herenhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 3706,
+  "m": [
+   10.53,
+   11.99,
+   17.8
+  ]
+ },
+ {
+  "name": "mediterraan_cottage_atelier",
+  "variant": "atelier",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "cottage",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 1030,
+  "m": [
+   10.03,
+   5.81,
+   10.71
+  ]
+ },
+ {
+  "name": "mediterraan_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "tweeonderkap",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2358,
+  "m": [
+   14.06,
+   8.53,
+   14.18
+  ]
+ },
+ {
+  "name": "mediterraan_villa_atelier",
+  "variant": "atelier",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2358,
+  "m": [
+   13.04,
+   8.23,
+   16.87
+  ]
+ },
+ {
+  "name": "mediterraan_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "rijhuis",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2010,
+  "m": [
+   6.52,
+   8.33,
+   15.5
+  ]
+ },
+ {
+  "name": "mediterraan_hof_atelier",
+  "variant": "atelier",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "hof",
+  "wall": "eu_pleister",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2130,
+  "m": [
+   14.5,
+   9.45,
+   12.4
+  ]
+ },
+ {
+  "name": "mediterraan_winkel_atelier",
+  "variant": "atelier",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "winkel",
+  "wall": "eu_pleister",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 3118,
+  "m": [
+   12.12,
+   11.14,
+   14.4
+  ]
+ },
+ {
+  "name": "mediterraan_blok_atelier",
+  "variant": "atelier",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "blok",
+  "wall": "eu_pleister",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 5328,
+  "m": [
+   19.55,
+   13.83,
+   16.2
+  ]
+ },
+ {
+  "name": "mediterraan_schuur_atelier",
+  "variant": "atelier",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "schuur",
+  "wall": "eu_klinker",
+  "roof": "eu_hollepan",
+  "accent": "stal",
+  "triangles": 268,
+  "m": [
+   13.4,
+   6.44,
+   28.83
+  ]
+ },
+ {
+  "name": "mediterraan_loods_atelier",
+  "variant": "atelier",
+  "zone": "mediterraan",
+  "region": "Middellandse Zee",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   19.12,
+   7.73,
+   40.18
+  ]
+ },
+ {
+  "name": "adriatisch_dorp",
+  "variant": "basis",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "dorp",
+  "wall": "eu_kalk",
+  "roof": "eu_hollepan",
+  "accent": "luiken",
+  "triangles": 2536,
+  "m": [
+   10.46,
+   9.65,
+   13.05
+  ]
+ },
+ {
+  "name": "adriatisch_smal",
+  "variant": "basis",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "smal",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "veranda",
+  "triangles": 3090,
+  "m": [
+   8.0,
+   11.85,
+   14.09
+  ]
+ },
+ {
+  "name": "adriatisch_herenhuis",
+  "variant": "basis",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "herenhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "kroon",
+  "triangles": 5748,
+  "m": [
+   11.85,
+   11.35,
+   15.5
+  ]
+ },
+ {
+  "name": "adriatisch_cottage",
+  "variant": "basis",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "cottage",
+  "wall": "eu_kalk",
+  "roof": "eu_hollepan",
+  "accent": "balkon",
+  "triangles": 808,
+  "m": [
+   11.41,
+   6.0,
+   9.22
+  ]
+ },
+ {
+  "name": "adriatisch_tweeonderkap",
+  "variant": "basis",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "tweeonderkap",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "luiken",
+  "triangles": 3164,
+  "m": [
+   16.12,
+   9.46,
+   10.56
+  ]
+ },
+ {
+  "name": "adriatisch_villa",
+  "variant": "basis",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "villa",
+  "wall": "eu_breuksteen",
+  "roof": "eu_romana",
+  "accent": "veranda",
+  "triangles": 2834,
+  "m": [
+   15.18,
+   9.32,
+   14.44
+  ]
+ },
+ {
+  "name": "adriatisch_rijhuis",
+  "variant": "basis",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "rijhuis",
+  "wall": "eu_breuksteen",
+  "roof": "eu_romana",
+  "accent": "kroon",
+  "triangles": 1926,
+  "m": [
+   7.17,
+   8.46,
+   12.45
+  ]
+ },
+ {
+  "name": "adriatisch_hof",
+  "variant": "basis",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "balkon",
+  "triangles": 2662,
+  "m": [
+   17.3,
+   8.58,
+   11.1
+  ]
+ },
+ {
+  "name": "adriatisch_winkel",
+  "variant": "basis",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "winkel",
+  "wall": "eu_breuksteen",
+  "roof": "eu_romana",
+  "accent": "winkel",
+  "triangles": 4430,
+  "m": [
+   14.54,
+   12.61,
+   12.96
+  ]
+ },
+ {
+  "name": "adriatisch_blok",
+  "variant": "basis",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "blok",
+  "wall": "eu_kalk",
+  "roof": "eu_zink",
+  "accent": "blok",
+  "triangles": 7116,
+  "m": [
+   23.2,
+   13.83,
+   14.71
+  ]
+ },
+ {
+  "name": "adriatisch_schuur",
+  "variant": "basis",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_romana",
+  "accent": "stal",
+  "triangles": 124,
+  "m": [
+   15.26,
+   7.46,
+   25.55
+  ]
+ },
+ {
+  "name": "adriatisch_loods",
+  "variant": "basis",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "loods",
+  "wall": "eu_crepi",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 142,
+  "m": [
+   23.24,
+   7.73,
+   30.11
+  ]
+ },
+ {
+  "name": "adriatisch_dorp_galerij",
+  "variant": "galerij",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "dorp",
+  "wall": "eu_breuksteen",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 2722,
+  "m": [
+   11.61,
+   9.96,
+   12.54
+  ]
+ },
+ {
+  "name": "adriatisch_smal_galerij",
+  "variant": "galerij",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "smal",
+  "wall": "eu_breuksteen",
+  "roof": "eu_hollepan",
+  "accent": "galerij",
+  "triangles": 4474,
+  "m": [
+   8.91,
+   12.0,
+   12.85
+  ]
+ },
+ {
+  "name": "adriatisch_herenhuis_galerij",
+  "variant": "galerij",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "herenhuis",
+  "wall": "eu_breuksteen",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 5552,
+  "m": [
+   14.08,
+   12.16,
+   14.9
+  ]
+ },
+ {
+  "name": "adriatisch_cottage_galerij",
+  "variant": "galerij",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "cottage",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 932,
+  "m": [
+   12.92,
+   4.87,
+   9.61
+  ]
+ },
+ {
+  "name": "adriatisch_tweeonderkap_galerij",
+  "variant": "galerij",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "tweeonderkap",
+  "wall": "eu_crepi",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 3754,
+  "m": [
+   18.08,
+   9.31,
+   11.91
+  ]
+ },
+ {
+  "name": "adriatisch_villa_galerij",
+  "variant": "galerij",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "villa",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 3164,
+  "m": [
+   17.82,
+   9.64,
+   12.39
+  ]
+ },
+ {
+  "name": "adriatisch_rijhuis_galerij",
+  "variant": "galerij",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "rijhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 2480,
+  "m": [
+   8.24,
+   7.9,
+   12.69
+  ]
+ },
+ {
+  "name": "adriatisch_hof_galerij",
+  "variant": "galerij",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "hof",
+  "wall": "eu_breuksteen",
+  "roof": "eu_romana",
+  "accent": "galerij",
+  "triangles": 3744,
+  "m": [
+   19.12,
+   9.27,
+   10.3
+  ]
+ },
+ {
+  "name": "adriatisch_winkel_galerij",
+  "variant": "galerij",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "winkel",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "winkel",
+  "triangles": 5888,
+  "m": [
+   15.98,
+   11.51,
+   12.85
+  ]
+ },
+ {
+  "name": "adriatisch_blok_galerij",
+  "variant": "galerij",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "blok",
+  "wall": "eu_breuksteen",
+  "roof": "eu_zink",
+  "accent": "galerij",
+  "triangles": 8070,
+  "m": [
+   26.85,
+   13.83,
+   14.11
+  ]
+ },
+ {
+  "name": "adriatisch_schuur_galerij",
+  "variant": "galerij",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_romana",
+  "accent": "stal",
+  "triangles": 220,
+  "m": [
+   17.45,
+   7.99,
+   23.99
+  ]
+ },
+ {
+  "name": "adriatisch_loods_galerij",
+  "variant": "galerij",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 1114,
+  "m": [
+   26.05,
+   7.73,
+   31.59
+  ]
+ },
+ {
+  "name": "adriatisch_dorp_atelier",
+  "variant": "atelier",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "dorp",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2026,
+  "m": [
+   8.66,
+   7.57,
+   15.17
+  ]
+ },
+ {
+  "name": "adriatisch_smal_atelier",
+  "variant": "atelier",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "smal",
+  "wall": "eu_breuksteen",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 3298,
+  "m": [
+   7.13,
+   11.47,
+   16.86
+  ]
+ },
+ {
+  "name": "adriatisch_herenhuis_atelier",
+  "variant": "atelier",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "herenhuis",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 3706,
+  "m": [
+   10.42,
+   11.97,
+   19.19
+  ]
+ },
+ {
+  "name": "adriatisch_cottage_atelier",
+  "variant": "atelier",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "cottage",
+  "wall": "eu_crepi",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 1030,
+  "m": [
+   9.97,
+   5.81,
+   11.04
+  ]
+ },
+ {
+  "name": "adriatisch_tweeonderkap_atelier",
+  "variant": "atelier",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "tweeonderkap",
+  "wall": "eu_kalk",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2358,
+  "m": [
+   13.94,
+   8.29,
+   13.61
+  ]
+ },
+ {
+  "name": "adriatisch_villa_atelier",
+  "variant": "atelier",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "villa",
+  "wall": "eu_breuksteen",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 2378,
+  "m": [
+   13.03,
+   9.32,
+   16.83
+  ]
+ },
+ {
+  "name": "adriatisch_rijhuis_atelier",
+  "variant": "atelier",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "rijhuis",
+  "wall": "eu_kalkwit",
+  "roof": "eu_romana",
+  "accent": "atelier",
+  "triangles": 1762,
+  "m": [
+   6.44,
+   8.35,
+   14.7
+  ]
+ },
+ {
+  "name": "adriatisch_hof_atelier",
+  "variant": "atelier",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "hof",
+  "wall": "eu_kalkwit",
+  "roof": "eu_hollepan",
+  "accent": "atelier",
+  "triangles": 2038,
+  "m": [
+   15.23,
+   8.15,
+   12.73
+  ]
+ },
+ {
+  "name": "adriatisch_winkel_atelier",
+  "variant": "atelier",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "winkel",
+  "wall": "eu_breuksteen",
+  "roof": "eu_romana",
+  "accent": "winkel",
+  "triangles": 3222,
+  "m": [
+   12.9,
+   12.35,
+   15.44
+  ]
+ },
+ {
+  "name": "adriatisch_blok_atelier",
+  "variant": "atelier",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "blok",
+  "wall": "eu_kalk",
+  "roof": "eu_zink",
+  "accent": "atelier",
+  "triangles": 4832,
+  "m": [
+   20.03,
+   13.83,
+   16.26
+  ]
+ },
+ {
+  "name": "adriatisch_schuur_atelier",
+  "variant": "atelier",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "schuur",
+  "wall": "eu_lariks",
+  "roof": "eu_romana",
+  "accent": "stal",
+  "triangles": 268,
+  "m": [
+   13.31,
+   6.2,
+   28.56
+  ]
+ },
+ {
+  "name": "adriatisch_loods_atelier",
+  "variant": "atelier",
+  "zone": "adriatisch",
+  "region": "Adriatische en Egeïsche kust",
+  "type": "loods",
+  "wall": "eu_zink",
+  "roof": "eu_zink",
+  "accent": "hal",
+  "triangles": 298,
+  "m": [
+   20.38,
+   7.73,
+   38.4
+  ]
+ }
+]
