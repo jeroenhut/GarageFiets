@@ -1,3 +1,4 @@
+import { ripples } from './ripples.js';
 // Domaso – Livo (Lario): plaatsgebonden modellen, het meer met reflectie en animatie. Alleen voor deze rit.
 import { lakeTexture, attachLake, projection, weight } from './reflection.js';
 // Lario: share immutable geometry and materials, keep instance buffers per tile.
@@ -13,6 +14,7 @@ function water(panorama) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
     uniforms: {
+      field: { value: ripples() },
       bank: { value: lakeTexture() },
       mirrorVP: { value: projection },
       shore: weight,
@@ -23,23 +25,28 @@ function water(panorama) {
     vertexShader: `varying vec3 world;
       void main(){world=(modelMatrix*vec4(position,1.)).xyz;
       gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);}`,
-    fragmentShader: `uniform mat4 mirrorVP; uniform sampler2D bank; uniform float shore; uniform float t; uniform vec3 sun; uniform sampler2D panorama; varying vec3 world;
+    fragmentShader: `uniform mat4 mirrorVP; uniform sampler2D field; uniform sampler2D bank; uniform float shore; uniform float t; uniform vec3 sun; uniform sampler2D panorama; varying vec3 world;
       void main(){
         vec3 eye=normalize(cameraPosition-world);
         float dist=length(cameraPosition-world);
         vec2 p=world.xz;
-        vec2 slope=.034*vec2(sin(dot(p,vec2(.51,1.92))+t*.93)+cos(dot(p,vec2(1.3,1.9))-t*1.1),
-                            sin(dot(p,vec2(-.37,2.2))+t)+sin(p.y*.59-t*.4));
-        slope+=.019*vec2(cos(p.x*3.1+p.y*7.3+t*2.),sin(p.x*2.-p.y*9.7+t*2.7))*(1.-smoothstep(20.,230.,dist));
+        float wind=texture2D(field,p/891.+vec2(-.002,.001)*t).b;
+        vec2 turned=mat2(.8,.6,-.6,.8)*p;
+        vec2 a=texture2D(field,turned/7.3+vec2(-.051,.017)*t).rg*2.-1.;
+        vec2 b=texture2D(field,p/28.7+vec2(.009,-.024)*t).rg*2.-1.;
+        vec2 c=texture2D(field,p/173.+vec2(-.006,-.002)*t).rg*2.-1.;
+        float midFade=1.-smoothstep(100.,650.,dist);
+        vec2 slope=mat2(.8,-.6,.6,.8)*a*.079*(1.-smoothstep(25.,180.,dist));
+        slope+=b*.061*midFade+c*.028*(1.-smoothstep(480.,3200.,dist));
+        slope*=.55+.84*wind;
         vec3 n=normalize(vec3(slope.x,1.,slope.y));
         vec3 reflected=reflect(-eye,n);
         float f=pow(1.-clamp(dot(n,eye),0.,1.),4.);
-        vec3 col=mix(vec3(.015,.23,.27),vec3(.012,.097,.192),smoothstep(0.,900.,dist));
+        vec3 col=mix(vec3(.015,.20,.22),vec3(.012,.092,.154),smoothstep(30.,1100.,dist));
         col=mix(col,vec3(.135,.37,.54),.65*f);
         float glint=max(dot(reflected,sun),0.);
-        col+=vec3(1.,.86,.55)*(2.8*pow(glint,620.)+.24*pow(glint,30.));
-        float bands=.49+.47*sin(reflected.x*7.7+reflected.z*3.1)+.14*sin(reflected.x*25.);
-        float rim=smoothstep(.09,.29,reflected.y-.12*bands);
+        col+=vec3(1.,.86,.55)*(2.8*pow(glint,620.)+.24*pow(glint,30.))*(.13+.87*midFade);
+        float rim=smoothstep(.03,.24,reflected.y);
         float rot=atan(sun.x,sun.z)-.975;
         vec2 st=vec2(fract(.5-(atan(reflected.z,reflected.x)+rot)*.15915494),.5+asin(clamp(reflected.y,.015,.99))*.31830988);
         vec3 sky=min(texture2D(panorama,st).rgb,vec3(2.));
@@ -52,10 +59,7 @@ function water(panorama) {
         float mask=shore*smoothstep(0.,.04,min(bounds.x,bounds.y));
         reflection=mix(reflection,min(texture2D(bank,stMirror).rgb,vec3(2.)),mask);
         col=mix(col,reflection,.20+.59*f);
-        float ripples=sin(p.x*.89+p.y*1.841+slope.y*17.+t*.73)*sin(p.x*3.48-p.y*.48-t);
-        col+=.041*ripples*exp(-dist*.006);
-        col+=vec3(.55,.65,.6)*smoothstep(.85,1.,ripples)*exp(-dist*.013);
-        col+=.011*sin(dot(p,vec2(.19,.27))+slope.y*11.+t*.32)*exp(-dist*.002);
+        col+=vec3(.42,.93,1.)*(slope.y*.39+(wind-.5)*.034);
         col=mix(col,vec3(.53,.71,.86),smoothstep(700.,12000.,dist));
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>

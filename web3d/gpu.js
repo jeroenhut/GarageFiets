@@ -1,3 +1,4 @@
+import { ripples } from './ripples.js';
 import { projection, weight, lakeTexture } from './reflection.js';
 // Three.js r187. Shared meshes, PBR maps and camera, native TSL shading for WebGPU.
 import { WebGPURenderer, MeshBasicNodeMaterial, BackSide, DoubleSide, Color, Vector3 } from 'three/webgpu';
@@ -71,13 +72,24 @@ export function water(panorama) {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
   const q = P.xz,
     view = cameraPosition.sub(P).normalize();
-  const waves = sin(q.x.mul(2.4).add(q.y.mul(1.7)).add(t))
-    .mul(0.34)
-    .add(sin(q.y.mul(5.1).sub(q.x.mul(1.4)).sub(t.mul(1.9))).mul(0.32))
-    .add(cos(q.y.mul(1.4).add(t.mul(0.8))).mul(0.34));
-  const n = vec3(waves.mul(0.085), 1, sin(q.y.mul(3.2).add(t).add(waves)).mul(0.08)).normalize();
-  const spec = view.add(solar).normalize().dot(n).max(0).pow(180);
-  const glint = waves.mul(0.037);
+  // Houd de afstanden en windsnelheden gelijk aan het WebGL-pad in lario.js.
+  const field = ripples(), dist = cameraPosition.sub(P).length();
+  const wind = texture(field, q.div(891).add(vec2(-0.002, 0.001).mul(t))).b;
+  const slopeAt = (p, width, x, y) =>
+    texture(field, p.div(width).add(vec2(x, y).mul(t))).rg.mul(2).sub(1);
+  const turned = vec2(q.x.mul(0.8).sub(q.y.mul(0.6)), q.x.mul(0.6).add(q.y.mul(0.8)));
+  const a = slopeAt(turned, 7.3, -0.051, 0.017);
+  const b = slopeAt(q, 28.7, 0.009, -0.024);
+  const c = slopeAt(q, 173, -0.006, -0.002);
+  const near = smoothstep(25, 180, dist).oneMinus();
+  const mid = smoothstep(100, 650, dist).oneMinus();
+  const far = smoothstep(480, 3200, dist).oneMinus();
+  const fine = vec2(a.x.mul(0.8).add(a.y.mul(0.6)), a.y.mul(0.8).sub(a.x.mul(0.6)));
+  const slope = fine.mul(near).mul(0.079).add(b.mul(mid).mul(0.061))
+    .add(c.mul(far).mul(0.028)).mul(wind.mul(0.84).add(0.55));
+  const n = vec3(slope.x, 1, slope.y).normalize();
+  const spec = view.add(solar).normalize().dot(n).max(0).pow(180).mul(mid.mul(0.87).add(0.13));
+  const glint = slope.y.mul(0.39).add(wind.sub(0.5).mul(0.034));
   const ref = reflect(view.negate(), n),
     rot = atan(solar.x, solar.z).sub(0.975);
   const st = vec2(
@@ -102,7 +114,7 @@ export function water(panorama) {
   const mask = shore.mul(smoothstep(0, 0.04, bounds.x.min(bounds.y)));
   const bank = texture(lakeTexture(), coords).rgb.min(2);
   m.colorNode = mix(
-    vec3(0.015, 0.22, 0.21),
+    mix(vec3(0.015, 0.20, 0.22), vec3(0.012, 0.092, 0.154), smoothstep(30, 1100, dist)),
     mix(lake, bank, mask),
     view.dot(n).abs().oneMinus().pow(3).mul(0.59).add(0.2)
   )

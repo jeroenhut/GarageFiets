@@ -1,4 +1,5 @@
 import * as T from 'three';
+const clipMatrix = new T.Matrix4(), frustum = new T.Frustum(), bounds = new T.Box3();
 // Reproject the last low-resolution capture as the cyclist moves.
 const view = new T.PerspectiveCamera(),
   up = new T.Vector3(),
@@ -22,24 +23,36 @@ export function lakeTexture() {
 export function attachLake(mesh) {
   water = mesh;
   water.geometry.computeBoundingBox();
-  level = water.geometry.boundingBox.max.y;
+  water.updateWorldMatrix(true, false);
+  bounds.copy(water.geometry.boundingBox).applyMatrix4(water.matrixWorld);
+  level = bounds.max.y;
   last = -Infinity;
   weight.value = 0;
 }
 export function reflectLake(renderer, scene, camera, quality, time, force = false) {
   if (!water || !water.visible || !water.parent?.parent) return;
   const height = camera.position.y - level,
-    fade = 1 - T.MathUtils.smoothstep(height, 31, 76);
+    high = T.MathUtils.smoothstep(height, 31, 155),
+    fade = (1 - 0.48 * high) * (1 - T.MathUtils.smoothstep(height, 540, 860));
   if (height < 0.1 || fade <= 0 || (quality.software && !quality.photoState && !force)) {
     weight.value = 0;
     last = -Infinity;
     return;
   }
   camera.updateMatrixWorld();
+  clipMatrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+  frustum.setFromProjectionMatrix(clipMatrix, camera.coordinateSystem);
+  if (!frustum.intersectsBox(bounds)) {
+    weight.value = 0;
+    last = -Infinity;
+    return;
+  }
   camera.getWorldDirection(forward);
   const delta = previous.distanceTo(camera.position),
     turn = forward.dot(direction);
-  if (!force && delta < 3 && turn > 0.986 && time - last < (quality.integrated ? 180 : 82)) return;
+  // Van bovenaf beweegt het spiegelbeeld traag. Hergebruik het langer op de klim.
+  const interval = (quality.integrated ? 180 : 82) + high * 300;
+  if (!force && delta < 3 + high * 9 && turn > 0.986 && time - last < interval) return;
   if (!force && delta < 0.02 && turn > 0.999995 && time - last < 650) return;
   view.position.copy(camera.position);
   view.position.y = 2 * level - camera.position.y;

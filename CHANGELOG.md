@@ -15,6 +15,21 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [12.14] · Rustiger water op het Comomeer · 19 december 2026
+Gemaakt door: ChatGPT (OpenAI)
+
+### Veranderd
+- Drie bewegende schalen van rimpels met variatie door wind en filtering op afstand in WebGPU en WebGL 2. Dit vervangt de vaste banen van de oude sinusgolven.
+- Spiegeling tot hoger op de klim, met een lagere verversingsfrequentie. Sla de spiegelpass over als de begrenzing van het meer buiten het camerabeeld valt.
+
+### Opnieuw bouwen nodig?
+Nee. Herstart de app en ververs de pagina. [Vergelijkingspunten en uitleg](docs/LANDSCHAP.md).
+
+### Getest
+Three.js r187 genereerde de WebGPU-shadercode. Golfdata en beide camerastelsels gecontroleerd in V8 met een gesimuleerde renderer. Visuele vergelijking en fps op hardware staan open.
+
+---
+
 ## [12.13] · Bergen bij Domaso · 19 december 2026
 Gemaakt door: ChatGPT (OpenAI)
 

@@ -20,6 +20,7 @@ PY = [  # (module, langzaam?)
     ("tests.test_elevation", False),
     ("tests.test_builder", False),
     ("tests.test_server", False),
+    ("tests.test_horizon", True),
     ("tests.test_world", True),
     ("tests.test_pipeline", True),
     ("tests.check_bronnen", True),
@@ -29,7 +30,7 @@ PY = [  # (module, langzaam?)
     ("tests.check_pose", False),
     ("tests.check_nature", False),
 ]
-NODE = ["tests/biome.mjs", "tests/daylight.mjs"]
+NODE = ["tests/biome.mjs", "tests/daylight.mjs", "tests/water.mjs"]
 
 
 def main() -> int:
