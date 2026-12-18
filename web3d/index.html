@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <title>Garagefiets</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="stylesheet" href="/static3d/style3d.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three/webgpu": "/static3d/vendor/r187/build/three.webgpu.js",
+          "three/tsl": "/static3d/vendor/r187/build/three.tsl.js",
+          "three": "/static3d/vendor/r187/build/three.module.js",
+          "three/addons/": "/static3d/vendor/r187/examples/jsm/",
+          "three/examples/jsm/": "/static3d/vendor/r187/examples/jsm/",
+          "postprocessing": "/static3d/vendor/postprocessing/build/index.js"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <div id="larioLoad" hidden role="status">Domaso laden…</div>
+    <nav id="gfnav">
+      <b>🚴 Garagefiets</b> <button data-t="lib" class="on">Routes</button><button data-t="make">Route maken</button
+      ><button data-t="rides">Ritten</button><button data-t="settings">Instellingen</button>
+      <span style="flex: 1"></span><span class="mut" id="who"></span>
+    </nav>
+    <!-- ======================= routes en werelden ======================= -->
+    <section id="lib" class="on">
+      <header><b>Routes</b></header>
+      <div class="rendererBar">
+        <a style="color: #56d9cf" href="/static3d/atelier.html" target="_blank" rel="noopener">CUBE Attain in 3D ↗</a
+        ><label
+          >Seizoen
+          <select id="season">
+            <option value="lente">Lente</option>
+            <option value="zomer" selected>Zomer</option>
+            <option value="herfst">Herfst</option>
+            <option value="winter">Winter</option>
+          </select></label
+        ><label
+          >Weer
+          <select id="weather">
+            <option value="fair">Lichtbewolkt</option>
+            <option value="clear">Helder</option>
+            <option value="overcast">Bewolkt</option>
+            <option value="mist">Nevel</option>
+          </select></label
+        ><label
+          >Grafische weergave
+          <select id="apiMode">
+            <option value="auto">WebGPU · automatisch</option>
+            <option value="gl">WebGL 2 · compatibiliteit</option>
+          </select></label
+        ><span id="apiState" role="status">Wordt gestart bij de eerste rit</span>
+      </div>
+      <div class="euImport">
+        <button id="pickGpx" class="b" type="button">+ GPX importeren</button>
+        <input type="file" id="gpxInput" hidden accept=".gpx,application/gpx+xml" />
+        <span class="mut" id="gpxStatus" role="status"
+          >Kies een proefrit of maak een 3D-wereld van je eigen route.</span
+        >
+      </div>
+      <div id="list"></div>
+    </section>
+
+    <!-- ======================= route maken ======================= -->
+    <section id="make" class="mgmt">
+      <div id="map"></div>
+      <div id="panel">
+        <div class="ptabs">
+          <button class="pt on" data-p="draw">Tekenen</button><button class="pt" data-p="gen">Rondje zoeken</button>
+          <button class="pt" data-p="climb">Klimmen</button><button class="pt" data-p="seg">Strava</button>
+        </div>
+        <div class="pp" id="pp-draw">
+          <div class="mut">
+            Klik op de kaart om punten toe te voegen. Sleep een punt om het te verplaatsen, rechtsklik om het te
+            verwijderen.
+          </div>
+          <div class="row">
+            <select id="profile" aria-label="Routeprofiel">
+              <option value="fastbike">Racefiets</option>
+              <option value="trekking">Toerfiets</option>
+              <option value="safety">Rustige wegen</option>
+            </select>
+            <label class="mut"><input type="checkbox" id="loop" /> rondje</label>
+          </div>
+          <div class="row">
+            <button class="b" id="undo">Ongedaan</button><button class="b" id="clear">Wissen</button>
+            <label class="b">GPX importeren<input type="file" id="gpxfile" accept=".gpx" hidden /></label>
+          </div>
+        </div>
+        <div class="pp" id="pp-gen" hidden>
+          <div class="mut">
+            Klik op de kaart voor je startpunt. De app probeert rondjes in 8 richtingen en kiest de 3 die het best op de
+            gewenste lengte uitkomen, met het minste heen-en-weer.
+          </div>
+          <div class="row">
+            <input type="number" id="genKm" value="40" style="width: 80px" aria-label="Lengte in km" /> km
+            <button class="b p" id="genGo">Zoek rondjes</button>
+          </div>
+          <div id="genOut" class="mut"></div>
+        </div>
+        <div class="pp" id="pp-climb" hidden>
+          <div class="mut">
+            Opgezocht via OpenStreetMap en altijd bergop gerouteerd. Controleer even op de kaart of het de juiste weg
+            is.
+          </div>
+          <div id="climbList" class="climbs"></div>
+          <div id="climbOut" class="mut"></div>
+        </div>
+        <div class="pp" id="pp-seg" hidden>
+          <div class="mut">Plak de link van een Strava-segment. Strava moet gekoppeld zijn (Instellingen).</div>
+          <div class="row">
+            <input type="text" id="segUrl" placeholder="https://www.strava.com/segments/12345" style="width: 100%" />
+          </div>
+          <div class="row"><button class="b p" id="segGo">Ophalen</button></div>
+          <div id="segOut" class="mut"></div>
+        </div>
+        <div id="stats" class="mut" style="margin-top: 10px">Nog geen route</div>
+        <div class="row">
+          <input
+            type="text"
+            id="rname"
+            placeholder="Naam van de route"
+            style="width: 100%"
+            aria-label="Naam van de route"
+          />
+        </div>
+        <div class="row" id="saveRow"><button class="b p" id="save">Opslaan</button></div>
+        <div id="savedOut" style="margin-top: 10px"></div>
+      </div>
+    </section>
+
+    <!-- ======================= ritten ======================= -->
+    <section id="rides" class="mgmt pad">
+      <header><b>Ritten</b></header>
+      <div id="rideList"></div>
+    </section>
+
+    <!-- ======================= instellingen ======================= -->
+    <section id="settings" class="mgmt pad">
+      <header><b>Instellingen</b></header>
+      <div class="cols">
+        <div>
+          <h2>Atleet</h2>
+          <label>Gewicht (kg)</label><input data-s="athlete.weight" type="number" step="0.1" /> <label>FTP (watt)</label
+          ><input data-s="athlete.ftp" type="number" /> <label>Maximale hartslag</label
+          ><input data-s="athlete.max_hr" type="number" /> <label>Vermogenszones: bovengrens Z1–Z6 in % FTP</label>
+          <div class="zin" id="pzIn"></div>
+          <label>Hartslagzones: bovengrens Z1–Z4 in % max</label>
+          <div class="zin" id="hzIn"></div>
+          <div id="zoneTable"></div>
+          <h2>Fietsen</h2>
+          <div class="mut">
+            Gewicht, luchtweerstand (CdA: 0,25 = laag op de beugels, 0,40 = rechtop) en banden. Gravelbanden rollen
+            zwaarder op asfalt en lichter op grind.
+          </div>
+          <table class="bikes" id="bikesTbl"></table>
+          <div class="row"><button class="b" id="bikeAdd">+ fiets</button></div>
+          <h2>Rijden</h2>
+          <label class="chk"
+            ><input type="checkbox" data-s="corners" /> Afremmen voor bochten (realistische bochtsnelheid)</label
+          >
+          <label class="chk"><input type="checkbox" data-s="wind.enabled" /> Actuele wind standaard aan</label>
+          <label class="chk"><input type="checkbox" data-s="sound.enabled" /> Geluid standaard aan</label>
+          <label>Automatisch screenshot om de … km (0 = uit)</label><input data-s="screenshot_every_km" type="number" />
+          <label>Automatisch nieuwe ronde om de … km (0 = alleen handmatig met L)</label
+          ><input data-s="auto_lap_km" type="number" step="0.5" />
+          <label class="chk"
+            ><input type="checkbox" data-s="workout_laps" /> Elke workoutstap als ronde in het FIT-bestand</label
+          >
+          <h2>Sneltoetsen</h2>
+          <div class="mut">
+            Zwift Click/Play koppel je via de gratis app <b>BikeControl</b> (Windows): kies <i>Keyboard</i> en wijs per
+            knop een toets toe.
+          </div>
+          <table class="keys">
+            <tr>
+              <td>Esc / spatie / M</td>
+              <td>pauze en menu</td>
+            </tr>
+            <tr>
+              <td>L</td>
+              <td>nieuwe ronde</td>
+            </tr>
+            <tr>
+              <td>+ / −</td>
+              <td>workout-intensiteit ±5%</td>
+            </tr>
+            <tr>
+              <td>N</td>
+              <td>workoutstap overslaan</td>
+            </tr>
+            <tr>
+              <td>S</td>
+              <td>screenshot</td>
+            </tr>
+            <tr>
+              <td>G</td>
+              <td>geluid aan/uit</td>
+            </tr>
+            <tr>
+              <td>K</td>
+              <td>kaart: dichtbij, hele route, uit</td>
+            </tr>
+            <tr>
+              <td>C / [ / ]</td>
+              <td>camera</td>
+            </tr>
+            <tr>
+              <td>T / B</td>
+              <td>licht / weer</td>
+            </tr>
+            <tr>
+              <td>H</td>
+              <td>alles verbergen</td>
+            </tr>
+          </table>
+        </div>
+        <div>
+          <h2>Deze computer</h2>
+          <div class="mut">Naam: <b id="hostName"></b></div>
+          <label>Bibliotheekmap (bijv. <code>Z:\garagefiets</code>). Leeg = lokaal.</label
+          ><input data-l="library_dir" />
+          <label class="chk"
+            ><input type="checkbox" id="buildHere" /> Werelden op déze computer bouwen (aan op de pc, uit op de
+            laptop)</label
+          >
+          <label>Trainernaam bevat</label><input data-l="trainer_name" />
+          <label>Hartslagmeter-naam bevat (leeg = eerste die gevonden wordt)</label><input data-l="hr_name" />
+          <div id="sysInfo" class="mut" style="margin-top: 10px"></div>
+          <div class="row">
+            <button class="b" id="autoBtn">Automatisch starten</button
+            ><button class="b p" id="updBtn" hidden>Bijwerken</button><span class="mut" id="sysMsg"></span>
+          </div>
+          <div class="mut">
+            Bijwerken: zet een nieuwe Garagefiets-zip in de map <code>updates</code> in je bibliotheek. Elke computer
+            biedt hem dan hier aan.
+          </div>
+          <div>
+            <h2>Werelden bouwen</h2>
+            <div class="row">
+              <label
+                ><input type="checkbox" id="optOrtho" /> Luchtfoto's en satellietbeeld als ondergrond en voor de
+                bergen</label
+              >
+            </div>
+            <div class="row">
+              <span class="mut"
+                >Europa kiest automatisch de streek en het type bebouwing. Plaats optionele Copernicus CTY-bestanden
+                (.tif) in de map <b>gewassen</b> van je Garagefiets-bibliotheek.</span
+              >
+            </div>
+            <div class="mut">Gewijzigd? Klik bij een route op <i>Opnieuw bouwen</i>.</div>
+          </div>
+          <div>
+            <h2>Luchtfoto's (optioneel)</h2>
+            <div class="mut">
+              De bouwer kan lokale luchtfotodiensten gebruiken voor dakkleuren. Je kunt ook een Cesium ion-token voor
+              Bing instellen.
+            </div>
+            <div class="sens">
+              <span>Cesium ion</span
+              ><input id="ionTok" placeholder="toegangstoken (eyJ...)" style="grid-column: span 3" />
+            </div>
+          </div>
+
+          <h2>Strava</h2>
+          <div class="mut">
+            Maak eenmalig een API-app op
+            <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> met
+            <i>Authorization Callback Domain</i> = <code>127.0.0.1</code>.
+          </div>
+          <label>Client ID</label><input data-s="strava.client_id" /> <label>Client Secret</label
+          ><input data-s="strava.client_secret" type="password" />
+          <div class="row">
+            <a class="b" href="/gf/strava/login">Koppel Strava</a><span id="stravaState" class="mut"></span>
+          </div>
+          <label class="chk"
+            ><input type="checkbox" data-s="strava.auto_upload" /> Elke rit na afloop automatisch naar Strava</label
+          >
+          <h2>intervals.icu</h2>
+          <div class="mut">
+            Voor geplande workouts en automatisch uploaden: intervals.icu → Settings → Developer Settings.
+          </div>
+          <label>Athlete ID (bijv. i123456)</label><input data-s="intervals.athlete_id" /> <label>API key</label
+          ><input data-s="intervals.api_key" type="password" />
+          <label class="chk"
+            ><input type="checkbox" data-s="intervals.auto_upload" /> Elke rit na afloop automatisch naar
+            intervals.icu</label
+          >
+        </div>
+      </div>
+      <div class="row saveBar">
+        <button class="b p big" id="saveCfg">Opslaan</button><span id="cfgMsg" class="mut"></span>
+      </div>
+    </section>
+
+    <!-- ======================= fietsen ======================= -->
+    <section id="ride">
+      <canvas id="c3d"></canvas>
+      <div id="fps"></div>
+
+      <div id="tl" class="glass">
+        <div class="hd">
+          <span>RONDE <b id="lapN">1</b></span
+          ><span class="mut">L = ronde</span>
+        </div>
+        <div class="row3">
+          <div><b id="lapT">0:00</b><span>tijd</span></div>
+          <div><b id="lapW">0</b><span>gem W</span></div>
+          <div><b id="lapK">0.00</b><span>km</span></div>
+        </div>
+        <div class="hd"><span>TRAINING</span></div>
+        <div class="row3">
+          <div><b id="tW">0</b><span>gem W</span></div>
+          <div><b id="tKj">0</b><span>kJ</span></div>
+          <div><b id="tKmh">0.0</b><span>gem km/u</span></div>
+          <div><b id="tVam">0</b><span>VAM</span></div>
+        </div>
+      </div>
+      <div id="wind" class="glass" hidden><span id="windA">⬆</span><span id="windT"></span><b id="windW"></b></div>
+      <canvas id="minimap" width="360" height="360" title="Kaart (K)"></canvas>
+      <div id="tr">
+        <span id="rec">●</span><span class="glass timer" id="clock">00:00:00</span><button id="menuBtn">MENU</button>
+      </div>
+      <div id="wo" class="glass" hidden>
+        <div class="hd"><span id="woName">WORKOUT</span><span class="mut" id="woInt"></span></div>
+        <div class="row3">
+          <div><b id="woT">0</b><span>doel W</span></div>
+          <div><b id="woL">0:00</b><span id="woLbl">stap</span></div>
+        </div>
+        <div class="mut" id="woNext"></div>
+      </div>
+
+      <div id="bl">
+        <div class="pw">
+          <span class="bolt" id="bolt">⚡</span><b id="pw">0</b><i>W</i>
+          <div class="avg"><span class="mut">GEM</span><b id="pwAvg">0</b></div>
+        </div>
+        <div class="zbar" id="zbar"></div>
+        <div class="row3">
+          <div><b id="spd">0.0</b><span>km/u</span></div>
+          <div><b id="hr">--</b><span>bpm</span></div>
+          <div><b id="cad">0</b><span>rpm</span></div>
+        </div>
+      </div>
+      <div id="bc">
+        <canvas id="prof"></canvas>
+        <div class="pt">
+          <b id="dD">0.00 km</b> → <span id="dT"></span>&nbsp;&nbsp;&nbsp;<b id="cD">0 m</b> ↗ <span id="cT"></span>
+        </div>
+      </div>
+      <div id="br">
+        <div id="brake">🛑 REMMEN · BOCHT</div>
+        <div class="gr"><b id="grade">0.0</b><i>%</i></div>
+        <div class="mut" id="surf"></div>
+        <div class="mut" id="rname"></div>
+      </div>
+      <div id="toast"></div>
+      <div id="dbg" hidden></div>
+      <div id="demoTag" hidden>
+        DEMO · ↑/↓ sneller/langzamer · PgDn/PgUp ±250 m · B = weer · H = scherm leeg · K = kaart · S = foto
+      </div>
+
+      <div id="ov" class="ov">
+        <div class="card" id="startCard">
+          <div class="apiRide" id="apiRide"></div>
+          <h2 id="stTitle">Klaar?</h2>
+          <div class="sens">
+            <span>Trainer</span><span id="sTr" class="mut">-</span><button class="b" id="cTr">Kickr verbinden</button
+            ><button class="b" id="cSim">Simulator</button>
+          </div>
+          <div class="sens">
+            <span>Hartslag</span><span id="sHr" class="mut">-</span><button class="b" id="cHr">Verbinden</button
+            ><span></span>
+          </div>
+          <div class="sens">
+            <span>Fietser</span
+            ><select aria-label="Fietser" id="riderType">
+              <option value="man">Man</option>
+              <option value="vrouw">Vrouw</option></select
+            ><a id="viewCube" href="/static3d/atelier.html" target="_blank" rel="noopener" style="color: #56d9cf"
+              >CUBE Attain ↗</a
+            >
+          </div>
+          <div class="sens">
+            <span>Helm</span
+            ><select aria-label="Helm" id="riderTypeshell">
+              <option value="vent">Vent</option>
+              <option value="aero">Aero</option></select
+            ><span>Bril</span
+            ><select aria-label="Bril" id="riderTypelens">
+              <option value="ice">Ice</option>
+              <option value="split">Amber</option>
+            </select>
+          </div>
+          <div class="sens">
+            <span title="Fietsprofiel voor de weerstand">Profiel</span
+            ><select id="bike"></select
+            ><span></span><span></span>
+          </div>
+          <div class="sens">
+            <span>Camera</span><input type="range" class="camR" min="0" max="20" step="0.5" /><span
+              class="mut camL"
+            ></span
+            ><span></span>
+          </div>
+          <div class="sens">
+            <span>Workout</span
+            ><select id="woSel">
+              <option value="">Geen: vrij fietsen</option></select
+            ><span></span><span></span>
+          </div>
+          <div class="row">
+            <label><input type="checkbox" id="windOn" checked /> Actuele wind</label
+            ><label><input type="checkbox" id="soundOn" checked /> Geluid</label>
+            <label><input type="checkbox" id="autoQ" checked /> Automatische kwaliteit (60 fps)</label>
+          </div>
+          <div class="sens">
+            <span>Licht</span
+            ><select id="light">
+              <option value="middag">Zonnige middag</option>
+              <option value="ochtend">Ochtend</option>
+              <option value="avond">Avondzon</option>
+              <option value="echt">Zon op routelocatie</option></select
+            ><span></span><span></span>
+          </div>
+          <div class="sens" id="larioDemo" hidden>
+            <span>Demostart</span
+            ><select id="larioKm">
+              <option value="0">00,0 · Domaso</option>
+              <option value="430">00,4 · Langs het meer</option>
+              <option value="650">00,7 · Havenbocht</option>
+              <option value="2630">02,6 · Klim naar San Carlo</option>
+              <option value="6400">06,4 · Haarspeldbochten</option>
+              <option value="8270">08,3 · Peglio</option>
+              <option value="9660">09,7 · Livo</option>
+              <option value="9740">09,7 · Klokkentoren</option>
+              <option value="13800">13,8 · Afdaling</option>
+              <option value="14350">14,4 · Cipressen</option>
+              <option value="14990">15,0 · Panorama</option>
+              <option value="17100">17,1 · Terug aan het meer</option>
+              <option value="17885">17,9 · Dorpsstraat</option>
+              <option value="19000">19,0 · Gaggio</option>
+            </select>
+            <label title="Zet de resolutie op 100% en de schaduwkaart op 2048 pixels. Kan de rit vertragen."
+              ><input type="checkbox" id="fotoQ" /> Fotostand</label
+            >
+          </div>
+          <div class="row">
+            <button class="b p big" id="go">Start</button
+            ><button class="b" id="demo" title="Rijdt de route vanzelf af, zonder trainer en zonder rit op te slaan">
+              Demo (zelf rijdend)</button
+            ><button class="b" id="back">← Terug</button>
+          </div>
+          <div class="mut">
+            Esc/spatie = pauze, H = alles verbergen (foto's), T = licht, B = weer, L = ronde, +/− = workout-intensiteit,
+            N = stap overslaan, S = screenshot, G = geluid, F = fps tonen, C = camerastand, K = kaart, [ en
+            ] = camera dichterbij/verder.
+          </div>
+        </div>
+        <div class="card" id="menuCard" hidden>
+          <h2>Gepauzeerd</h2>
+          <div class="sens">
+            <span>Camera</span><input type="range" class="camR" min="0" max="20" step="0.5" /><span
+              class="mut camL"
+            ></span
+            ><span></span>
+          </div>
+          <div class="sens">
+            <span>Fietser</span
+            ><select aria-label="Fietser" id="pauseRider">
+              <option value="man">Man</option>
+              <option value="vrouw">Vrouw</option>
+            </select>
+          </div>
+          <div class="sens">
+            <span>Helm</span
+            ><select aria-label="Helm" id="pauseRidershell">
+              <option value="vent">Vent</option>
+              <option value="aero">Aero</option></select
+            ><span>Bril</span
+            ><select aria-label="Bril" id="pauseRiderlens">
+              <option value="ice">Ice</option>
+              <option value="split">Amber</option>
+            </select>
+          </div>
+          <div class="row">
+            <button class="b p big" id="resume">Verder fietsen</button
+            ><button class="b" id="lapBtn">Nieuwe ronde</button><button class="b" id="shot">Screenshot</button>
+          </div>
+          <div class="row">
+            <button class="b danger" id="stop">Stoppen en opslaan</button
+            ><button class="b" id="leave">Rit verlaten</button>
+          </div>
+        </div>
+        <div class="card" id="doneCard" hidden>
+          <h2>🏁 Rit opgeslagen</h2>
+          <div id="doneTxt" class="mut"></div>
+          <div class="row"><button class="b p" id="doneBack">Naar routes</button></div>
+        </div>
+      </div>
+    </section>
+
+    <script src="/static3d/audio.js"></script>
+    <script type="module" src="/static3d/app3d.js"></script>
+    <script type="module" src="/static3d/beheer.js"></script>
+  </body>
+</html>

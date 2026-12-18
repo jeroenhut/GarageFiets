@@ -1,0 +1,123 @@
+# Handleiding Garagefiets
+
+Deze handleiding beschrijft versie 12.12. Oudere uitgavenotities staan in [archief/](archief/). Ze beschrijven de toestand van toen. Waar ze afwijken van dit document, geldt dit document en de code.
+
+## 1. Opstelling
+
+Garagefiets is één programma. Het draait op poort 8001 en je bedient het in de browser. Je kunt het op één computer gebruiken, of verdelen over meerdere computers:
+
+```
+ Laptop (garage)  ──┐                          ┌── Pc met snelle videokaart
+ fietsen + trainer   │   NAS: \\SERVER\garagefiets │   werelden bouwen (wachtrij)
+ hartslag            ├──►  routes/  worlds/  rides/ ◄┤   'Werelden op deze computer bouwen' aan
+                     │     settings.json            │
+                     └──────────────────────────────┘
+```
+
+- **Bibliotheek**: één map met routes, gebouwde werelden, ritten en de gedeelde instellingen. Die map mag op een NAS staan. Elke computer stelt bij *Instellingen → Deze computer* dezelfde bibliotheekmap in.
+- **Bouwen**: zet *Werelden op deze computer bouwen* alleen aan op de computer die het werk moet doen. Klik je op de laptop op *3D-wereld bouwen*, dan pakt de pc de opdracht binnen ongeveer een halve minuut op. Een afgebroken bouw gaat na een herstart verder.
+- **Automatisch starten** (render-pc): *Instellingen → Onderhoud*. Garagefiets start dan na het inloggen zonder venster.
+- **Bijwerken**: zet een nieuwe Garagefiets-zip in de map `updates` van de bibliotheek. Bij *Instellingen → Onderhoud* verschijnt dan op elke computer **Bijwerken**. Instellingen, routes en ritten blijven staan.
+- **Nieuwe versie handmatig**: pak hem in een nieuwe map uit. Python-pakketten staan vast in `%LOCALAPPDATA%\Garagefiets\venv` en lokale instellingen in `%LOCALAPPDATA%\Garagefiets\data`, dus de nieuwe versie vindt alles terug.
+
+Op een NAS: open de share eerst één keer in Verkenner en laat Windows je wachtwoord onthouden.
+
+## 2. Instellingen
+
+| Onderdeel | Wat je instelt |
+|---|---|
+| Atleet | Gewicht, FTP, maximale hartslag, vermogens- en hartslagzones (standaard Coggan) |
+| Fietsen | Je fietsen met gewicht, CdA en banden (race of gravel). In het startscherm kies je welke je rijdt. |
+| Rijden | Wind aan/uit, afremmen voor bochten, automatische rondes, screenshots per km, geluid |
+| Deze computer | Bibliotheekmap, trainer en hartslagmeter, werelden bouwen op deze computer |
+| Luchtfoto's | Optioneel. Een Cesium ion-token geeft wereldwijd scherpere luchtfoto's. |
+| Strava | Client ID en Secret van je eigen Strava-app, automatisch uploaden |
+| intervals.icu | Athlete ID en API-key, automatisch uploaden, geplande workouts |
+
+Tokens en sleutels staan alleen in `settings.json` in je bibliotheek. Deel die map dus niet.
+
+**Strava koppelen**: maak op strava.com/settings/api een eigen app met *Authorization Callback Domain* `127.0.0.1`. Vul Client ID en Secret in en klik *Koppel Strava*. De Strava-API kan geen foto's uploaden, dus de screenshots voeg je zelf toe.
+
+## 3. Route maken
+
+Tabblad **Route maken**:
+
+- **Tekenen**: klik punten op de kaart. BRouter maakt er een fietsroute van.
+- **Rondje zoeken**: klik een startpunt en kies het aantal km. Je krijgt de drie beste rondjes, met de juiste lengte en zo weinig mogelijk heen-en-weer.
+- **Klimmen**: bekende klimmen in Nederland, België, de Alpen en de Pyreneeën, altijd bergop gerouteerd.
+- **Strava-segment**: plak de link van een segment.
+- **GPX importeren**: de route wordt meteen opgeslagen onder de naam uit het GPX-bestand. Kleine GPS-heen-en-weertjes (binnen 40 m terug op dezelfde plek) haalt de bouw eruit. Haarspeldbochten blijven staan.
+
+Klik daarna op **3D-wereld bouwen**. Een route van 40 km duurt enkele minuten. Werelden die met een oudere versie zijn gebouwd, krijgen nieuwe bouwregels pas na **Opnieuw bouwen**.
+
+### Extra lokale bronnen (optioneel)
+
+Zet je deze mappen in de bibliotheek, dan gebruikt de bouw ze. Garagefiets downloadt ze niet zelf.
+
+| Map | Inhoud |
+|---|---|
+| `dem` | GeoTIFF-hoogtebestanden (elke projectie). Gaan voor alle andere hoogtebronnen. |
+| `gebouwen` | GeoJSON met gebouwcontouren en `height` |
+| `boomhoogte` | GeoTIFF met boomhoogte boven maaiveld |
+| `gewassen` | Copernicus CTY-gewaskaart |
+| `kaartobjecten` | Vectortegels met objecten (lantaarnpalen, borden, bankjes) |
+| `straatbeelden` | Eigen foto's met een JSON-index, voor kleur en begroeiing langs de weg |
+
+Details en voorbeelden: [archief/VERSIE-2.md](archief/VERSIE-2.md).
+
+## 4. Fietsen
+
+1. Kies een route bij **Routes** en klik **Fietsen**.
+2. Verbind de trainer en de hartslagmeter (elke Bluetooth-borstband of een horloge met *hartslag uitzenden*). Sluit eerst de Wahoo-app, ROUVY en Zwift, want een sensor koppelt vaak met maar één app tegelijk.
+3. Kies fiets, renner, camera-afstand en eventueel een workout. Klik **Start**.
+
+Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgeslagen.
+
+| Toets | Functie |
+|---|---|
+| Esc / spatie / M | Pauze en opties |
+| L | Nieuwe ronde |
+| + / − | Workout-intensiteit ±5% |
+| N | Workoutstap overslaan |
+| S | Screenshot |
+| G | Geluid aan/uit |
+| H | Alles verbergen (voor foto's) |
+| K | Kaart: dichtbij / hele route / uit |
+| C, [ en ] | Camerastand, camera dichterbij/verder |
+| T / B | Licht (middag, ochtend, avond, actuele zon) / weer |
+| F | Prestatiegegevens |
+| ↑ / ↓, ← / → | Vermogen / cadans (alleen simulator en demo) |
+| Page Down / Page Up | 250 m vooruit / terug (alleen demo) |
+
+**Wat er wordt gesimuleerd**
+
+- **Helling**: de echte helling gaat onverzacht naar de trainer. De hoogte komt uit de gebouwde wereld, zodat weg, trainer en hoogteprofiel overeenkomen.
+- **Wind**: actuele wind en windstoten van Open-Meteo, per 20 m afgezwakt door hoogte, bebouwing, bos en heggen aan de windkant.
+- **Wegdek**: uit OpenStreetMap. Kasseien en grind geven meer rolweerstand en een ander bandengeluid. Gravelbanden rollen beter op grind en slechter op asfalt.
+- **Bochten**: per 10 m wordt de bochtstraal berekend. Je remt af tot een realistische bochtsnelheid (zijwaarts 3,5 m/s², remmen 3 m/s²).
+- **Snelheid**: uit vermogen, gewicht, helling, rolweerstand en luchtweerstand, zoals in Zwift en ROUVY.
+
+**Workouts**: kies in het startscherm een geplande workout uit intervals.icu of een eigen .zwo-, .erg- of .mrc-bestand. De trainer houdt het doelvermogen vast. Elke stap wordt een ronde in het FIT-bestand.
+
+**Zwift-knoppen**: de gratis app BikeControl zet Zwift Click/Play/Ride-knoppen om in toetsen.
+
+## 5. Na de rit
+
+- Je ziet tijd per zone en een rondetabel.
+- De rit staat in de map `rides` van de bibliotheek als FIT-bestand, met screenshots. Strava ziet hem als *Virtual Ride*.
+- Ook als de browser wegvalt, wordt de rit bewaard (na minstens 1 minuut rijden).
+- Uploaden kan automatisch (instellingen) of met de hand bij **Ritten**.
+
+## 6. Meegeleverde routes
+
+- **Domaso – Livo** (Comomeer, 21 km, 628 hm): een met de hand verfijnde wereld met fotopunten (N/V in de demo) en fotostand (P).
+- **Veldzoom, Bergweide, Sierra**: korte, fictieve proefritten in drie Europese streken.
+
+## 7. Problemen
+
+- **Trainer of hartslag niet gevonden**: sluit andere fiets-apps, trap even om de trainer wakker te maken, maak de borstband nat.
+- **Bibliotheekmap niet bereikbaar**: open de share eerst in Verkenner.
+- **Wind niet beschikbaar**: geen internet. De rit gaat door zonder wind.
+- **Oude bestanden in beeld na een update**: herlaad met Ctrl+F5.
+- **Grafische problemen**: kies in het startscherm **WebGL 2 · compatibiliteit** in plaats van WebGPU.
+- **Haperend beeld**: laat automatische kwaliteit aan en de fotostand uit.

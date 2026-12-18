@@ -1,0 +1,1641 @@
+"""Wereldbouwer: maakt van een route een 3D-wereld in tegels van 500 x 500 m.
+
+Lagen:
+1. Terrein uit het hoogtemodel, met een vlak wegbed langs de route en kleuren uit het landgebruik (OSM).
+2. Wegen als linten, gebouwen geëxtrudeerd met zadel- of plat dak.
+3. Bomen, heggen en objecten als 'instances' (één model, duizenden keren getekend: snel op de laptop).
+4. Optioneel: verrijking uit eigen straatbeelden (app3d.bronnen): groen, gevel- en wegkleur per zijkant,
+   extra bomen/heggen, palen en borden.
+
+Uitvoer: world.json + tiles/<tile>.glb + tiles/<tile>.json in de bibliotheek.
+"""
+
+from __future__ import annotations
+
+import json
+import math
+from pathlib import Path
+
+import cv2
+import numpy as np
+from scipy.spatial import cKDTree
+
+from app.route import R_EARTH, Route, to_local_xy
+
+from . import osm3d, europa, velden, bronnen, woodland
+from .glb import optimize_meshes, flat_normals, write_glb
+
+CELL = 5.0  # rasterresolutie terrein (m)
+CLAMP = CELL * 1.6 + 0.5  # zo ver naast de weg ligt het raster omlaag; daarboven ligt de fijne berm
+VERGE_OFFS = (
+    -0.25,
+    0.5,
+    1.3,
+    2.6,
+    4.3,
+    6.5,
+    9.0,
+    12.0,
+    CLAMP + CELL * 1.5 + 0.6,
+)  # rijen van de berm (m vanaf de wegrand)
+CORRIDOR = 300.0  # breedte van de wereld aan weerszijden van de route (m)
+TILE = 500.0  # tegelgrootte (m)
+STEP = 2.0  # routepunten (m)
+
+FACADES = [
+    (0.55, 0.30, 0.24),
+    (0.62, 0.38, 0.28),
+    (0.72, 0.60, 0.42),
+    (0.86, 0.84, 0.80),
+    (0.48, 0.27, 0.22),
+    (0.66, 0.64, 0.60),
+    (0.40, 0.36, 0.34),
+]
+ROOFS = [(0.50, 0.24, 0.18), (0.23, 0.23, 0.25), (0.33, 0.31, 0.30), (0.44, 0.20, 0.15), (0.28, 0.28, 0.30)]
+ROOFS_MED = [
+    (0.62, 0.30, 0.20),
+    (0.55, 0.26, 0.18),
+    (0.68, 0.38, 0.25),
+    (0.50, 0.24, 0.18),
+    (0.40, 0.38, 0.36),
+]  # terracotta
+
+
+def roof_from_ortho(image, poly):
+    """Median RGB of the visible roof interior. Work only inside this building's crop."""
+    x, y, w, h = cv2.boundingRect(poly)
+    u, v = max(0, x), max(0, y)
+    end_x, end_y = min(image.shape[1], x + w), min(image.shape[0], y + h)
+    if end_x - u < 4 or end_y - v < 4:
+        return None
+    mask = np.zeros((end_y - v, end_x - u), np.uint8)
+    cv2.fillPoly(mask, [poly - np.array([u, v], np.int32)], 1)
+    mask = cv2.erode(mask, np.ones((3, 3), np.uint8), borderType=cv2.BORDER_CONSTANT, borderValue=0)
+    pixels = image[v:end_y, u:end_x][mask > 0].astype(np.int16)
+    if len(pixels) < 13:
+        return None
+    b, g, r = pixels.T
+    canopy = (g > r + 12) & (g > b + 10) & (2 * g > r + b + 36)
+    good = ~canopy & (pixels.max(1) > 30) & (pixels.min(1) < 246)
+    if good.sum() < max(13, 0.45 * len(pixels)):
+        return None
+    return np.median(pixels[good], axis=0)[::-1] / 255.0
+
+
+def _app_version() -> str:
+    try:
+        return (Path(__file__).resolve().parents[1] / "VERSION").read_text().strip()
+    except OSError:
+        return "?"
+
+
+def _smoothstep(a, b, x):
+    t = np.clip((x - a) / (b - a), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+class Frame:
+    """Lokaal assenstelsel: x = oost, z = -noord (three.js), meters vanaf het routebegin."""
+
+    def __init__(self, lat0, lon0):
+        self.lat0, self.lon0 = lat0, lon0
+
+    def xz(self, lat, lon):
+        x, y = to_local_xy(lat, lon, self.lat0, self.lon0)
+        return np.asarray(x), -np.asarray(y)
+
+    def latlon(self, x, z):
+        lat = self.lat0 + np.degrees(-np.asarray(z) / R_EARTH)
+        lon = self.lon0 + np.degrees(np.asarray(x) / (R_EARTH * math.cos(math.radians(self.lat0))))
+        return lat, lon
+
+
+def build_world(
+    route: Route,
+    out_dir: Path,
+    *,
+    dem,
+    elements: list,
+    side_samples: list | None = None,
+    progress=None,
+    seed: int = 7,
+    far_dem=None,
+    ortho=None,
+    use_library=True,
+) -> dict:
+    """Bouw de 3D-wereld van een route in out_dir (world.json, tiles/, far.glb).
+
+    dem: hoogtemodel (DEM), elements: OpenStreetMap-elementen rond de route (osm3d.fetch_corridor),
+    side_samples: extra waarnemingen links/rechts van de weg [{'d': afstand, 'left': {...}, 'right': {...}}]
+    (komen ook uit eigen straatbeelden in bibliotheek/straatbeelden), far_dem/ortho: verre omgeving en luchtfoto's."""
+    rng = np.random.default_rng(seed)
+    prog = progress or (lambda stage, f: None)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / "tiles").mkdir(exist_ok=True)
+    from app.route import remove_backtracks
+
+    route = remove_backtracks(route)  # GPS-heen-en-weertjes van een paar meter vouwen de weg dubbel
+    rt = route.resample(STEP)
+    rt.dist = np.minimum(np.arange(len(rt.lat)) * STEP, route.length)
+    rt.dist[-1] = route.length
+    # Interpolate the already smoothed GPX once, in true route distance.
+    rt.ele = np.interp(rt.dist, route.dist, route.ele)
+    from .profiel import report
+
+    F = Frame(float(rt.lat[0]), float(rt.lon[0]))
+    rx, rz = F.xz(rt.lat, rt.lon)
+    from app import config as _cfg
+    from .elevation import LocalDTM
+
+    lib = _cfg.library() if use_library else out_dir / '__demo__'
+    tree_r = cKDTree(np.stack([rx, rz], 1))
+    local_photos = bronnen.photos(lib / 'straatbeelden', F, tree_r, rt)
+    has_photos = bool(side_samples) or bool(local_photos)
+    side_samples = list(side_samples or []) + local_photos
+    mapped = bronnen.vector_tiles(lib / 'kaartobjecten', F, tree_r)
+    heights = bronnen.Buildings(lib / 'gebouwen', F)
+    dtm = LocalDTM(lib / 'dem')
+    kit = europa.Kit(rt, side_samples)
+    parcels = velden.Parcels(kit)
+    landtags = {}
+    tree_tags = []
+    n_r = len(rx)
+
+    # --- hoogte: weg volgt het (gladde) routeprofiel, afgestemd op het hoogtemodel
+    prog("hoogtemodel", 0.02)
+    dem_r = dem.sample(rt.lat, rt.lon)
+    if dtm.files:
+        measured = dtm.sample(rt.lat, rt.lon)
+        dem_r = np.where(np.isfinite(measured), measured, dem_r)
+    bias = float(np.median(dem_r - rt.ele))
+    road_y_abs = rt.ele + bias
+    Y0 = float(road_y_abs[0])
+    road_y = road_y_abs - Y0
+
+    # --- OSM indelen
+    prog("OpenStreetMap verwerken", 0.08)
+    ways = {"buildings": [], "land": [], "roads": [], "hedges": [], "rows": [], "fences": [], "walls": [], "rails": []}
+    nodes = {
+        "trees": [],
+        "lamps": [],
+        "benches": [],
+        "bins": [],
+        "signals": [],
+        "crossings": [],
+        "bumps": [],
+        "places": [],
+    }
+
+    def geoms(el):
+        if el.get("type") == "way" and "geometry" in el:
+            return [el["geometry"]]
+        if el.get("type") == "relation":
+            return [m["geometry"] for m in el.get("members", []) if m.get("role") == "outer" and "geometry" in m]
+        return []
+
+    catalog_nodes = []
+    node_rules = [
+        rule['osm_match'] for rule in kit.catalog.assets if rule['placement'] == 'node' and rule.get('osm_match')
+    ]
+    for el in elements:
+        t = el.get("tags", {})
+        if el.get("type") == "node":
+            p = (el["lat"], el["lon"])
+            if any(t.get(k) in wanted for rule in node_rules for k, wanted in rule.items()):
+                catalog_nodes.append(dict(kind='catalog', lat=p[0], lon=p[1], tags=t, id=el.get('id', p)))
+            elif t.get("natural") == "tree":
+                nodes["trees"].append(p)
+                tree_tags.append(t)
+            elif t.get("highway") == "street_lamp":
+                nodes["lamps"].append(p)
+            elif t.get("highway") == "traffic_signals":
+                nodes["signals"].append(p)
+            elif t.get("highway") == "crossing" and t.get("crossing") not in ("unmarked", "no"):
+                nodes["crossings"].append(p)
+            elif t.get("traffic_calming"):
+                nodes["bumps"].append(p)
+            elif t.get("place") and t.get("name"):
+                nodes["places"].append((p[0], p[1], t["name"], t["place"]))
+            elif t.get("amenity") == "bench":
+                nodes["benches"].append(p)
+            elif t.get("amenity") == "waste_basket":
+                nodes["bins"].append(p)
+            continue
+        for g in geoms(el):
+            la = np.array([q["lat"] for q in g])
+            lo = np.array([q["lon"] for q in g])
+            x, z = F.xz(la, lo)
+            pts = np.stack([x, z], 1)
+            if "building" in t:
+                ways["buildings"].append((pts, t, el.get("id", 0)))
+            elif "highway" in t and t.get("area") != "yes":
+                ways["roads"].append((pts, t))
+            elif t.get("barrier") == "hedge":
+                ways["hedges"].append(pts)
+            elif t.get("barrier") in ("wall", "retaining_wall"):
+                ways["walls"].append(pts)
+            elif t.get("barrier") == "guard_rail":
+                ways["rails"].append(pts)
+            elif t.get("barrier") == "fence":
+                ways["fences"].append(pts)
+            elif t.get("natural") == "tree_row":
+                ways["rows"].append(pts)
+            elif t.get("railway") == "rail":
+                ways["land"].append((pts, "rail", True))
+            else:
+                c = osm3d.land_class(t)
+                if c:
+                    landtags[id(pts)] = (t, el.get("id", 0))
+                    ways["land"].append((pts, c, t.get("waterway") in ("river", "canal", "stream", "ditch")))
+                elif t.get("waterway") in ("river", "canal"):
+                    ways["land"].append((pts, "water", True))
+                elif t.get("waterway") in ("stream", "ditch"):
+                    # beekjes en sloten: in het echt vaak onzichtbaar onder struiken; geen blauwe strepen over de helling
+                    ways["land"].append((pts, "scrub", True))
+
+    # --- hoofdweg: breedte/kleur per 20 m uit de dichtstbijzijnde OSM-weg (+ wegkleur uit straatbeelden)
+    seg_n = int(math.ceil(rt.length / 20)) + 1
+    road_w = np.full(seg_n, 5.0)
+    road_c = np.tile(np.array([0.26, 0.27, 0.29]), (seg_n, 1))
+    road_mark = np.zeros(seg_n, int)
+    if ways["roads"]:
+        allp, info = [], []
+        for k, (pts, t) in enumerate(ways["roads"]):
+            for a, b in zip(pts[:-1], pts[1:]):
+                L = max(1, int(np.hypot(*(b - a)) // 4))
+                for s in np.linspace(0, 1, L, endpoint=False):
+                    allp.append(a + (b - a) * s)
+                    info.append(k)
+        kd = cKDTree(np.array(allp))
+        sx, sz = rx[::10][:seg_n], rz[::10][:seg_n]
+        dd, ii = kd.query(np.stack([sx, sz], 1))
+        for s, (d, i) in enumerate(zip(dd, ii)):
+            if d < 10:
+                t = ways["roads"][info[i]][1]
+                w, c = osm3d.road_style(t)
+                road_w[s], road_c[s] = max(2.5, w), c
+                hw = t.get("highway", "")
+                road_mark[s] = (
+                    2
+                    if hw in ("primary", "secondary", "trunk")
+                    else (1 if hw in ("tertiary", "unclassified") and w >= 5.5 else 0)
+                )
+    side_left = side_right = None
+    if side_samples:
+        sd = kit.sd
+        side_samples = kit.samples
+        segd = np.arange(seg_n) * 20.0
+        idx = np.clip(np.searchsorted(sd, segd), 0, len(sd) - 1)
+        prev = np.maximum(0, idx - 1)
+        idx = np.where(abs(sd[prev] - segd) < abs(sd[idx] - segd), prev, idx)
+        side_left = [kit.observe(d, 'left') for d in segd]
+        side_right = [kit.observe(d, 'right') for d in segd]
+        for s, i in enumerate(idx):
+            rc = side_samples[i].get("road")
+            if rc and abs(sd[i] - segd[s]) < 60:
+                r, g, b = rc
+                if r > g + 0.1 and r > b + 0.1:  # rood asfalt (fietspad) gezien
+                    road_c[s] = (0.55, 0.23, 0.21)
+                else:  # echte tint van het wegdek, iets naar het OSM-standaard getrokken
+                    road_c[s] = 0.5 * road_c[s] + 0.5 * np.clip(np.array(rc) * 0.9, 0.12, 0.7)
+    rw_pt = np.repeat(road_w, 10)[:n_r]
+    if len(rw_pt) < n_r:
+        rw_pt = np.concatenate([rw_pt, np.full(n_r - len(rw_pt), road_w[-1])])
+
+    # --- terreinraster
+    prog("terrein", 0.2)
+    xmin, xmax = rx.min() - CORRIDOR - CELL, rx.max() + CORRIDOR + CELL
+    zmin, zmax = rz.min() - CORRIDOR - CELL, rz.max() + CORRIDOR + CELL
+    xs = np.arange(xmin, xmax + CELL, CELL)
+    zs = np.arange(zmin, zmax + CELL, CELL)
+    GX, GZ = np.meshgrid(xs, zs)
+    dist = np.full(GX.shape, np.inf, np.float32)
+    nidx = np.zeros(GX.shape, np.int32)
+    flat = np.stack([GX.ravel(), GZ.ravel()], 1)
+    for a in range(0, len(flat), 500_000):
+        d, i = tree_r.query(flat[a : a + 500_000], distance_upper_bound=CORRIDOR + 3 * CELL)
+        dist.ravel()[a : a + 500_000] = d
+        nidx.ravel()[a : a + 500_000] = np.minimum(i, n_r - 1)
+    mask = dist <= CORRIDOR + CELL
+    H = np.zeros(GX.shape, np.float32)
+    la, lo = F.latlon(GX[mask], GZ[mask])
+    base_grid = dem.sample(la, lo)
+    valid_dtm = 0
+    if dtm.files:
+        measured = dtm.sample(la, lo)
+        valid = np.isfinite(measured)
+        base_grid = np.where(valid, measured, base_grid)
+        valid_dtm = int(valid.sum())
+        for f in dtm.files:
+            if 'ds' in f:
+                f['ds'].close()
+    H[mask] = base_grid - Y0
+    # wegbed
+    half = rw_pt[nidx] / 2
+    ry_n = road_y[nidx]
+    blend = _smoothstep(half + 1.5, half + 22, dist)
+    H = np.where(mask, ry_n - 0.15 + (H - (ry_n - 0.15)) * blend, 0).astype(np.float32)
+    HS = H.copy()  # het zichtbare oppervlak (zonder de verlaging onder de berm): voor berm, objecten en gras
+    # haarspeldbochten en kruisingen met de route zelf: elke cel onder of vlak naast een stuk weg mag nooit hoger
+    # liggen dan dat stuk weg (anders steekt het gras door het asfalt). Kijk naar ALLE routepunten in de buurt,
+    # niet alleen het dichtstbijzijnde.
+    near = np.argwhere(mask & (dist < float(rw_pt.max()) / 2 + CLAMP + 1.0))
+    if len(near):
+        pts = np.stack([GX[near[:, 0], near[:, 1]], GZ[near[:, 0], near[:, 1]]], 1)
+        for k, lst in enumerate(tree_r.query_ball_point(pts, float(rw_pt.max()) / 2 + CLAMP + 1.0)):
+            if not lst:
+                continue
+            lst = np.asarray(lst)
+            dd = np.hypot(rx[lst] - pts[k, 0], rz[lst] - pts[k, 1])
+            ok = dd < rw_pt[lst] / 2 + CLAMP
+            if ok.any():
+                i, j = near[k]
+                H[i, j] = min(H[i, j], float(road_y[lst[ok]].min()) - 0.25)
+
+    # landgebruik
+    def to_px(pts):
+        return np.round(np.stack([(pts[:, 0] - xmin) / CELL, (pts[:, 1] - zmin) / CELL], 1)).astype(np.int32)
+
+    land = np.zeros(GX.shape, np.uint8)
+    parcel_ids = np.zeros(land.shape, np.int32)
+    names = list(osm3d.LAND.keys())
+    order = sorted(ways["land"], key=lambda w: osm3d.LAND[w[1]][1])
+    for pts, cls, is_line in order:
+        if is_line:
+            cv2.polylines(parcel_ids, [to_px(pts)], False, 0, thickness=max(1, int(6 / CELL) + 1))
+            cv2.polylines(land, [to_px(pts)], False, names.index(cls) + 1, thickness=max(1, int(6 / CELL) + 1))
+        elif len(pts) >= 3:
+            poly = to_px(pts)
+            cv2.fillPoly(land, [poly], names.index(cls) + 1)
+            t, oid = landtags.get(id(pts), ({}, 0))
+            cx, cz = pts.mean(axis=0)
+            dr, ir = tree_r.query([cx, cz])
+            hd = math.radians(float(rt.heading[ir]))
+            side = 'right' if (cx - rx[ir]) * math.cos(hd) + (cz - rz[ir]) * math.sin(hd) > 0 else 'left'
+            pid = parcels.register(t, oid, pts, cls, ir, dr, side)
+            cv2.fillPoly(parcel_ids, [poly], pid)
+    # gaten in OpenStreetMap (buitenland!) vullen met ESA WorldCover: bos, weide, akker, rots, sneeuw, water
+    try:
+        from . import landcover
+
+        empty = land == 0
+        if empty.any():
+            la, lo = F.latlon(GX + CELL / 2, GZ + CELL / 2)
+            wc = landcover.sample(la, lo, cache=out_dir / "cache")
+            if wc is not None:
+                for code, cls in landcover.MAP.items():
+                    land[empty & (wc == code)] = names.index(cls) + 1
+                log_wc = int((empty & (wc > 0)).sum())
+                print(f"WorldCover: {log_wc} lege cellen ingevuld")
+    except Exception as e:
+        print("WorldCover overgeslagen:", e)
+    cols = np.array([osm3d.LAND["meadow"][0]] + [osm3d.LAND[n][0] for n in names], np.float32)
+    C = cols[land]
+    parcels.paint(C, land, names, parcel_ids, mask, dist, nidx, F, GX, GZ, lib / "gewassen")
+    noise = cv2.resize(
+        rng.normal(0, 1, (max(2, GX.shape[0] // 6), max(2, GX.shape[1] // 6))).astype(np.float32),
+        (GX.shape[1], GX.shape[0]),
+        interpolation=cv2.INTER_CUBIC,
+    )
+    C *= (1 + 0.09 * noise)[..., None]
+    verge = (dist > half + 0.5) & (dist < half + 5) & (land != names.index("water") + 1)
+    C[verge] = C[verge] * 0.34 + np.array([0.45, 0.56, 0.27]) * 0.66
+    grass_edge = mask & (land == names.index('farmland') + 1) & (dist < half + 5.9)
+    C[grass_edge] = np.array([0.48, 0.57, 0.27]) * (1 + noise[grass_edge, None] * 0.075)
+    water = land == names.index("water") + 1
+    shore = water & (dist < half + 6)
+    if shore.any():
+        land[shore] = names.index("meadow") + 1
+        C[shore] = np.array(osm3d.LAND["meadow"][0]) * (1 + 0.09 * noise[shore])[:, None]
+        water = land == names.index("water") + 1
+    # Echte plassen en meren liggen vlak: per watervlak één waterpeil (laag in het dal), oevers lopen ernaar af.
+    # Smalle of hellende 'water'-vlekken (sloot op een talud, WorldCover-ruis) worden weide: geen blauwe ondergrond.
+    wl = (water & (dist > half + 4)).astype(np.uint8)
+    if wl.any():
+        nlab, lab = cv2.connectedComponents(wl, connectivity=8)
+        for k in range(1, nlab):
+            cell = lab == k
+            hk = H[cell]
+            nk, rise = int(cell.sum()), float(np.ptp(hk))
+            if nk < 4 or (nk < 60 and rise > 1.2):  # vlekje op een helling: weide
+                land[cell] = names.index("meadow") + 1
+                C[cell] = np.array(osm3d.LAND["meadow"][0]) * (1 + 0.09 * noise[cell])[:, None]
+            elif rise <= 2.5:  # plas, vijver, meer: vlak waterpeil
+                H[cell] = float(np.percentile(hk, 20)) - 0.6
+            else:  # rivier of beek: volgt het dal
+                H[cell] -= 0.6
+        water = land == names.index("water") + 1
+    else:
+        H[water & (dist > half + 4)] -= 0.6
+    C = np.clip(C, 0, 1)
+    # normalen
+    gz_, gx_ = np.gradient(H, CELL)
+    N = np.dstack([-gx_, np.ones_like(H), -gz_])
+    N /= np.linalg.norm(N, axis=2, keepdims=True)
+
+    H32 = np.ascontiguousarray(
+        HS, np.float32
+    )  # objecten staan op het zichtbare oppervlak (berm), niet op het verlaagde raster
+
+    def h_at(x, z):
+        """Terreinhoogte op losse punten, met dezelfde driehoeken als het terreinnet
+        (diagonaal (r+1,c)-(r,c+1)); bilineair zweven objecten en gras op hellingen boven de grond."""
+        shp = np.shape(x)
+        fx = np.atleast_1d(np.asarray(x, float) - xmin) / CELL
+        fz = np.atleast_1d(np.asarray(z, float) - zmin) / CELL
+        c = np.clip(np.floor(fx).astype(int), 0, H32.shape[1] - 2)
+        r = np.clip(np.floor(fz).astype(int), 0, H32.shape[0] - 2)
+        u = np.clip(fx - c, 0, 1)
+        v = np.clip(fz - r, 0, 1)
+        a = H32[r, c]
+        b = H32[r, c + 1]
+        cc = H32[r + 1, c]
+        d = H32[r + 1, c + 1]
+        y = np.where(u + v <= 1, a + (b - a) * u + (cc - a) * v, d + (cc - d) * (1 - u) + (b - d) * (1 - v)).astype(
+            np.float32
+        )
+        return y.reshape(shp) if shp else y[0]
+
+    # wegen en gebouwen als masker (geen bomen op de weg of in een huis)
+    block = np.zeros(GX.shape, np.uint8)
+    for pts, t in ways["roads"]:
+        w, _ = osm3d.road_style(t)
+        cv2.polylines(block, [to_px(pts)], False, 1, thickness=max(1, int(round((w + 3) / CELL))))
+    for pts, _, _ in ways["buildings"]:
+        if len(pts) >= 3:
+            cv2.fillPoly(block, [to_px(pts)], 1)
+
+    tiles: dict[tuple[int, int], dict] = {}
+
+    def T(x, z):
+        key = (int(math.floor(x / TILE)), int(math.floor(z / TILE)))
+        if key not in tiles:
+            tiles[key] = {"walls": [], "roofs": [], "roads": [], "inst": {}, "b": {}}
+        return tiles[key]
+
+    water_id = names.index("water") + 1
+    CHECK = {"buildings_moved": 0, "buildings_removed": 0, "objects_moved": 0, "objects_removed": 0}
+
+    def clear_building(P):
+        """Gebouw vrij van de weg houden (GPS van de route en OSM liggen soms een paar meter uit elkaar).
+        -> verschoven voetafdruk, of None als het gebouw echt op de weg staat."""
+        for attempt in range(3):
+            nxt = np.roll(P, -1, 0)
+            S = np.concatenate(
+                [
+                    P[k] + (nxt[k] - P[k]) * np.linspace(0, 1, max(2, int(np.linalg.norm(nxt[k] - P[k])) + 1))[:, None]
+                    for k in range(len(P))
+                ]
+            )
+            d, i = tree_r.query(S)
+            deficit = rw_pt[i] / 2 + 0.6 - d
+            # weg dwars door het gebouw: routepunten binnen de voetafdruk
+            ext = float(np.linalg.norm(P - P.mean(0), axis=1).max())
+            near = tree_r.query_ball_point(P.mean(0), ext)
+            poly = P.astype(np.float32).reshape(-1, 1, 2)
+            inside = any(cv2.pointPolygonTest(poly, (float(rx[j]), float(rz[j])), False) >= 0 for j in near)
+            if deficit.max() <= 0 and not inside:
+                return P
+            if inside or deficit.max() > 5 or attempt == 2:
+                return None
+            bad = deficit > 0
+            v = (S[bad] - np.stack([rx[i[bad]], rz[i[bad]]], 1)).mean(0)
+            n = float(np.linalg.norm(v))
+            if n < 1e-3:
+                return None
+            P = P + v / n * (float(deficit.max()) + 0.3)
+        return None
+
+    def inst(kind, x, z, *rest):
+        # nooit op de weg: te dicht bij de route -> opzij schuiven tot naast de berm. Na het schuiven opnieuw
+        # controleren (in haarspeldbochten ligt er aan de andere kant weer weg); lukt het niet, dan weglaten.
+        if kind in ("hedge", "fence", "wall", "guardrail"):
+            # lange stukken: midden én beide uiteinden moeten naast de weg liggen (in bochten steekt het anders over het asfalt)
+            Lh = float(rest[0]) / 2 if rest else 1.0
+            ang_ = float(rest[1]) if len(rest) > 1 else 0.0
+            ex, ez = math.cos(ang_) * Lh, -math.sin(ang_) * Lh
+            for qx, qz in ((x, z), (x + ex, z + ez), (x - ex, z - ez)):
+                dq, iq = tree_r.query([qx, qz])
+                if dq < rw_pt[iq] / 2 + 0.25:
+                    CHECK["objects_removed"] += 1
+                    return
+        elif kind != "guardrail":
+            small = kind in (
+                "lamp",
+                "pole",
+                "signpole",
+                "trafficlight",
+                "bench",
+                "bin",
+                "hydrant",
+                "rack",
+                "mailbox",
+                "delineator",
+            ) or kind.startswith("sign")
+            for attempt in range(4):
+                dq, iq = tree_r.query([x, z])
+                need = rw_pt[iq] / 2 + (0.8 if small else 2.5)
+                if dq >= need - 1e-3:
+                    break
+                if attempt == 3:
+                    CHECK["objects_removed"] += 1
+                    return
+                vx, vz = x - rx[iq], z - rz[iq]
+                if dq < 1e-3:
+                    hd = math.radians(float(rt.heading[iq]))
+                    vx, vz = math.cos(hd), math.sin(hd)
+                    dq = 1.0
+                x, z = rx[iq] + vx / dq * (need + 0.05), rz[iq] + vz / dq * (need + 0.05)
+                CHECK["objects_moved"] += 1
+        ci, cj = int((z - zmin) / CELL), int((x - xmin) / CELL)
+        if 0 <= ci < land.shape[0] and 0 <= cj < land.shape[1] and land[ci, cj] == water_id and kind != "guardrail":
+            CHECK["objects_removed"] += 1  # geen bomen of palen in het meer
+            return
+        y = float(h_at([x], [z])[0])
+        T(x, z)["inst"].setdefault(kind, []).append(
+            [round(float(x), 2), round(y, 2), round(float(z), 2), *[round(float(r), 3) for r in rest]]
+        )
+        return True
+
+    from app import config as _cfg
+
+    _w3 = _cfg.shared().get("world3d") or {}
+    # --- terrein per tegel
+    prog("terreintegels", 0.35)
+    cell_ok = mask[:-1, :-1] & mask[1:, :-1] & mask[:-1, 1:] & mask[1:, 1:]
+    ci, cj = np.nonzero(cell_ok)
+    tkeys = np.stack([np.floor((xs[cj] + CELL / 2) / TILE), np.floor((zs[ci] + CELL / 2) / TILE)], 1).astype(int)
+    terrain_parts: dict[tuple[int, int], tuple] = {}
+    verge_parts: dict = {}
+    if len(ci):
+        uniq, inv = np.unique(tkeys, axis=0, return_inverse=True)
+        inv = inv.ravel()
+        for k, key in enumerate(uniq):
+            sel = inv == k
+            a, b = ci[sel], cj[sel]
+            quads = np.stack(
+                [
+                    a * GX.shape[1] + b,
+                    (a + 1) * GX.shape[1] + b,
+                    a * GX.shape[1] + b + 1,
+                    (a + 1) * GX.shape[1] + b + 1,
+                ],
+                1,
+            )
+            vids, remap = np.unique(quads.ravel(), return_inverse=True)
+            q = remap.reshape(-1, 4)
+            idx = np.concatenate([q[:, [0, 1, 2]], q[:, [2, 1, 3]]]).ravel()
+            pos = np.stack([GX.ravel()[vids], H.ravel()[vids], GZ.ravel()[vids]], 1)
+            terrain_parts[tuple(key)] = (pos, N.reshape(-1, 3)[vids], C.reshape(-1, 3)[vids], idx)
+            T(pos[0, 0] + CELL / 2, pos[0, 2] + CELL / 2)
+
+    # --- berm (zoals REZVIVO de weg uit het terrein snijdt): langs de weg een fijn net van wegrand tot ver in het land,
+    #     met de echte hoogtes; het grove raster ligt daaronder omlaag en kan dus nooit meer door de weg steken.
+    #     Bij haarspeldbochten houdt de berm op halverwege het andere stuk weg (beide kanten sluiten daar op elkaar aan).
+    verge_cov = np.zeros(GX.shape, np.uint8)  # rasterpunten waar de berm echt ligt (voor HSFIX)
+    try:
+        prog("berm", 0.42)
+        ev = max(1, int(round(3.0 / STEP)))
+        ids = np.arange(0, n_r, ev)
+        if ids[-1] != n_r - 1:
+            ids = np.append(ids, n_r - 1)
+        hd = np.arctan2(np.gradient(rz)[ids], np.gradient(rx)[ids])
+        nx_, nz_ = -np.sin(hd), np.cos(hd)
+        half_i = rw_pt[ids] / 2
+        R = len(VERGE_OFFS)
+        m = len(ids)
+        for side in (-1, 1):
+            X = np.zeros((m, R))
+            Z = np.zeros((m, R))
+            Y = np.zeros((m, R))
+            OK = np.ones((m, R), bool)
+            for k, of in enumerate(VERGE_OFFS):
+                o = side * (half_i + of)
+                X[:, k] = rx[ids] + nx_ * o
+                Z[:, k] = rz[ids] + nz_ * o
+                if k == 0:
+                    Y[:, k] = road_y[ids] - 0.005
+                elif k == 1:
+                    Y[:, k] = road_y[ids] + 0.02
+                else:
+                    Y[:, k] = h_at(X[:, k], Z[:, k]) + (0.06 if k < R - 1 else 0.02)
+                # Voronoi met de rest van de route: is een ander stuk weg dichterbij dan dit stuk, dan stopt de berm
+                dd, jj = tree_r.query(np.stack([X[:, k], Z[:, k]], 1))
+                other_edge = dd - rw_pt[jj] / 2
+                OK[:, k] = other_edge > max(
+                    -0.5, of - 0.3 - 0.2 * max(0.0, of)
+                )  # dichter bij (een ander stuk) weg dan bedoeld: stoppen
+                if k >= 1:  # nooit hoger dan een ANDER stuk weg vlak ernaast (haarspeld, taluds max ~63 graden);
+                    #              langs de eigen weg het echte talud, anders zakt de berm onder gras en struiken (zweven)
+                    other = np.abs(jj - ids) * STEP > 3 * (half_i + of + 5)
+                    cap = road_y[jj] + np.maximum(0.0, other_edge) * 2.0 - 0.03
+                    Y[:, k] = np.where(other, np.minimum(Y[:, k], cap), Y[:, k])
+            # na een ongeldige rij is alles verder naar buiten ook ongeldig
+            OK = np.logical_and.accumulate(OK, axis=1)
+            # Rijen die bij een ander stuk weg ophouden, lopen door tot precies de grens (halverwege) in plaats van een
+            # hele rij eerder te stoppen: anders blijven er bij haarspeldbochten gaten waardoor je het verlaagde raster
+            # ziet (en gras dat erboven zweeft). Wat verder naar buiten ligt, valt samen met dat grenspunt.
+            nv = OK.sum(1)
+            cut = np.nonzero((nv >= 2) & (nv < R))[0]
+            if len(cut):
+                lo_ = np.array([VERGE_OFFS[k - 1] for k in nv[cut]], float)
+                hi_ = np.array([VERGE_OFFS[k] for k in nv[cut]], float)
+
+                def _okat(of_):
+                    o_ = side * (half_i[cut] + of_)
+                    xx = rx[ids[cut]] + nx_[cut] * o_
+                    zz = rz[ids[cut]] + nz_[cut] * o_
+                    dd_, jj_ = tree_r.query(np.stack([xx, zz], 1))
+                    oe = dd_ - rw_pt[jj_] / 2
+                    return oe > np.maximum(-0.5, of_ - 0.3 - 0.2 * np.maximum(0.0, of_)), xx, zz, jj_, oe
+
+                for _ in range(7):
+                    mid_ = (lo_ + hi_) / 2
+                    good = _okat(mid_)[0]
+                    lo_ = np.where(good, mid_, lo_)
+                    hi_ = np.where(good, hi_, mid_)
+                _, xb, zb, jb, oeb = _okat(lo_)
+                yb = h_at(xb, zb) + 0.06
+                oth = np.abs(jb - ids[cut]) * STEP > 3 * (half_i[cut] + lo_ + 5)
+                yb = np.where(oth, np.minimum(yb, road_y[jb] + np.maximum(0.0, oeb) * 2.0 - 0.03), yb)
+                for q, t_ in enumerate(cut):
+                    X[t_, nv[t_] :] = xb[q]
+                    Z[t_, nv[t_] :] = zb[q]
+                    Y[t_, nv[t_] :] = yb[q]
+                    OK[t_, :] = True
+            # normalen uit het net zelf (dwars x langs)
+            P = np.stack([X, Y, Z], -1)
+            dA = np.gradient(P, axis=0)
+            dC = np.gradient(P, axis=1)
+            Nn = np.cross(dC, dA) * (-side)
+            Nn /= np.maximum(1e-6, np.linalg.norm(Nn, axis=-1, keepdims=True))
+            Nn[Nn[..., 1] < 0] *= -1
+            if len(cut):  # samengevallen punten: normaal van het grenspunt
+                for t_ in cut:
+                    Nn[t_, nv[t_] :] = Nn[t_, nv[t_]]
+            ci_ = np.clip(((Z - zmin) / CELL).astype(int), 0, H.shape[0] - 1)
+            cj_ = np.clip(((X - xmin) / CELL).astype(int), 0, H.shape[1] - 1)
+            col = C[ci_, cj_].copy()
+            col[:, :2] = (
+                col[:, :2] * 0.8 + np.array([0.46, 0.44, 0.40]) * 0.2
+            )  # berm direct naast de weg: wat stoffiger
+            for t in range(m - 1):
+                kmax = int(min(OK[t].sum(), OK[t + 1].sum()))
+                if kmax < 2:
+                    continue
+                key = (int(math.floor(X[t, 1] / TILE)), int(math.floor(Z[t, 1] / TILE)))
+                ext = verge_parts.setdefault(key, [[], [], [], [], 0])
+                pp = np.concatenate([P[t, :kmax], P[t + 1, :kmax]])
+                ring = np.concatenate([P[t, :kmax, ::2], P[t + 1, :kmax, ::2][::-1]])
+                cv2.fillPoly(verge_cov, [np.round((ring - [xmin, zmin]) / CELL * 16).astype(np.int32)], 1, shift=4)
+                ext[0].append(pp)
+                ext[1].append(np.concatenate([Nn[t, :kmax], Nn[t + 1, :kmax]]))
+                ext[2].append(np.concatenate([col[t, :kmax], col[t + 1, :kmax]]))
+                a0 = np.arange(kmax - 1)
+                b0 = a0 + kmax
+                tri = np.concatenate([np.stack([a0, b0, a0 + 1], 1), np.stack([a0 + 1, b0, b0 + 1], 1)])
+                if side < 0:
+                    tri = tri[:, [0, 2, 1]]
+                ext[3].append(tri.ravel() + ext[4])
+                ext[4] += 2 * kmax
+        for key, (pp, nn, cc, ii, _) in verge_parts.items():
+            pp = np.concatenate(pp).astype(np.float32)
+            nn = np.concatenate(nn).astype(np.float32)
+            cc = np.clip(np.concatenate(cc), 0, 1).astype(np.float32)
+            ii = np.concatenate(ii)
+            if key in terrain_parts:
+                p0, n0, c0, i0 = terrain_parts[key]
+                terrain_parts[key] = (
+                    np.concatenate([p0, pp]),
+                    np.concatenate([n0, nn]),
+                    np.concatenate([c0, cc]),
+                    np.concatenate([i0, ii + len(p0)]),
+                )
+            else:
+                terrain_parts[key] = (pp, nn, cc, ii)
+                T(float(pp[0, 0]), float(pp[0, 2]))
+        CHECK["verge_segments"] = int(sum(len(v[3]) for v in verge_parts.values()))
+    except Exception as e:  # berm is een verfraaiing: nooit de hele bouw laten mislukken
+        import traceback
+
+        traceback.print_exc()
+        print("berm overgeslagen:", e)
+
+    # --- zijwegen als doorlopende linten, aangesloten op de hoofdweg (kruisingen zoals in OpenStreetMap)
+    prog("wegen", 0.45)
+    junctions = []
+    rdx, rdz = np.gradient(rx), np.gradient(rz)
+
+    def _edge(p):
+        dd, jj = tree_r.query(p)
+        return dd - rw_pt[jj] / 2, jj
+
+    def _side_y(p, e, jj):
+        y = float(h_at([p[0]], [p[1]])[0]) + 0.11
+        t = float(_smoothstep(0.0, 7.0, max(0.0, e)))
+        return float(road_y[jj]) + 0.025 + (y - float(road_y[jj]) - 0.025) * t
+
+    def _ribbon(P, w, col, y_of):
+        """P: N x 2 punten; doorlopend lint met verstek in de knikken."""
+        if len(P) < 2:
+            return
+        d = np.gradient(P, axis=0)
+        d /= np.maximum(1e-6, np.linalg.norm(d, axis=1, keepdims=True))
+        nrm = np.stack([-d[:, 1], d[:, 0]], 1) * (w / 2)
+        L = P + nrm
+        Rr = P - nrm
+        yl = [y_of(q) for q in L]
+        yr = [y_of(q) for q in Rr]
+        for k in range(len(P) - 1):
+            a0 = np.array([L[k][0], yl[k], L[k][1]])
+            a1 = np.array([Rr[k][0], yr[k], Rr[k][1]])
+            b0 = np.array([L[k + 1][0], yl[k + 1], L[k + 1][1]])
+            b1 = np.array([Rr[k + 1][0], yr[k + 1], Rr[k + 1][1]])
+            mid = (P[k] + P[k + 1]) / 2
+            T(*mid)["roads"].append((np.array([a0, a1, b0, b0, a1, b1]), col))
+
+    def _yq(q):
+        e, jj = _edge(q)
+        return _side_y(q, e, jj)
+
+    for pts, t in ways["roads"]:
+        w, col = osm3d.road_style(t)
+        if len(pts) < 2:
+            continue
+        d_, _ = tree_r.query(pts)
+        if (d_ > CORRIDOR).all():
+            continue
+        # verdichten tot hoogstens 4 m, zodat het lint de helling volgt
+        dense = [pts[0]]
+        for a_, b_ in zip(pts[:-1], pts[1:]):
+            n = max(1, int(np.ceil(np.linalg.norm(b_ - a_) / 4.0)))
+            for k in range(1, n + 1):
+                dense.append(a_ + (b_ - a_) * k / n)
+        dense = np.array(dense)
+        e_all, j_all = tree_r.query(dense)
+        e_all = e_all - rw_pt[j_all] / 2
+        inside = e_all < 0.2
+        # dezelfde weg als de route (OSM-as wijkt een paar meter af van het GPS-spoor): evenwijdig en dichtbij -> niet dubbel tekenen
+        if len(dense) >= 2:
+            sd = np.gradient(dense, axis=0)
+            sd /= np.maximum(1e-6, np.linalg.norm(sd, axis=1, keepdims=True))
+            rdv = np.stack([rdx[j_all], rdz[j_all]], 1)
+            rdv /= np.maximum(1e-6, np.linalg.norm(rdv, axis=1, keepdims=True))
+            par = np.abs((sd * rdv).sum(1)) > 0.8
+            inside |= par & (e_all < np.maximum(3.5, w / 2 + 2.0))
+        far = e_all > CORRIDOR
+        # stukken buiten de hoofdweg; waar een stuk de hoofdweg raakt: afknippen op de wegrand (iets eroverheen)
+        run = []
+
+        def flush(run):
+            if len(run) >= 2:
+                _ribbon(np.array(run), w, col, _yq)
+
+        for k in range(len(dense)):
+            if inside[k] or far[k]:
+                if run and inside[k] and not far[k]:
+                    # overgang buiten -> binnen: snijpunt met de wegrand zoeken
+                    a_, b_ = np.array(run[-1]), dense[k]
+                    lo_, hi_ = 0.0, 1.0
+                    for _ in range(12):
+                        mm = (lo_ + hi_) / 2
+                        if _edge(a_ + (b_ - a_) * mm)[0] > 0.0:
+                            lo_ = mm
+                        else:
+                            hi_ = mm
+                    c0 = a_ + (b_ - a_) * hi_
+                    dirv = (b_ - a_) / max(1e-6, np.linalg.norm(b_ - a_))
+                    run.append(c0 + dirv * 0.8)  # 0,8 m onder het asfalt van de hoofdweg door
+                    junctions.append((c0, -dirv, w))
+                flush(run)
+                run = []
+                continue
+            if not run and k > 0 and inside[k - 1] and not far[k - 1]:
+                # overgang binnen -> buiten
+                a_, b_ = dense[k - 1], dense[k]
+                lo_, hi_ = 0.0, 1.0
+                for _ in range(12):
+                    mm = (lo_ + hi_) / 2
+                    if _edge(a_ + (b_ - a_) * mm)[0] > 0.0:
+                        hi_ = mm
+                    else:
+                        lo_ = mm
+                c0 = a_ + (b_ - a_) * hi_
+                dirv = (b_ - a_) / max(1e-6, np.linalg.norm(b_ - a_))
+                run.append(c0 - dirv * 0.8)
+                junctions.append((c0, dirv, w))
+            run.append(dense[k])
+        flush(run)
+    # kruisingsvlakken: verbreding met afgeronde hoeken + stopstreep, en de kantstreep van de hoofdweg onderbreken
+    road_junc = []
+    for c0, dirv, w in junctions:
+        e, jj = _edge(c0)
+        if e > 1.5 or w < 2.4:
+            continue
+        tng = np.array([rdx[jj], rdz[jj]])
+        tng /= max(1e-6, np.linalg.norm(tng))
+        perp = np.array([-dirv[1], dirv[0]])
+        flare = w / 2 + 2.2
+        cos_ = abs(float(np.dot(tng, perp)))
+        if cos_ < 0.25:
+            continue  # (bijna) evenwijdig: geen echte kruising
+        sgn = 1.0 if np.dot(tng, perp) > 0 else -1.0
+        e0 = c0 + tng * flare * sgn
+        e1 = c0 - tng * flare * sgn
+        o0 = c0 + dirv * 4.5 + perp * w / 2
+        o1 = c0 + dirv * 4.5 - perp * w / 2
+        m0 = c0 + dirv * 1.6 + perp * (w / 2 + 0.9)
+        m1 = c0 + dirv * 1.6 - perp * (w / 2 + 0.9)
+        ring = [e0, m0, o0, o1, m1, e1]
+        Pp = [np.array([q[0], _yq(q) + 0.004, q[1]]) for q in ring]
+        cen = c0 + dirv * 2.0
+        Pc = np.array([cen[0], _yq(cen) + 0.004, cen[1]])
+        tris = []
+        for k in range(len(Pp) - 1):
+            tris += [Pc, Pp[k], Pp[k + 1]]
+        tris += [Pc, Pp[-1], Pp[0]]
+        _, col = osm3d.road_style({"highway": "tertiary"})
+        T(*c0)["roads"].append((np.array(tris), col))
+        # stopstreep / haaientanden: wit, 1 m van de rand, over de rechterhelft van de zijweg (de kant die aankomt)
+        s0 = c0 + dirv * 1.2
+        s1 = c0 + dirv * 1.5
+        a0, a1, b0, b1 = s0 + perp * w / 2, s0, s1 + perp * w / 2, s1
+        y0 = _yq(s0) + 0.012
+        T(*c0)["roads"].append(
+            (
+                np.array(
+                    [
+                        [a0[0], y0, a0[1]],
+                        [a1[0], y0, a1[1]],
+                        [b0[0], y0, b0[1]],
+                        [b0[0], y0, b0[1]],
+                        [a1[0], y0, a1[1]],
+                        [b1[0], y0, b1[1]],
+                    ]
+                ),
+                (0.93, 0.93, 0.9),
+            )
+        )
+        side = 1 if (-rdz[jj] * (c0[0] - rx[jj]) + rdx[jj] * (c0[1] - rz[jj])) > 0 else -1
+        road_junc.append([round(float(rt.dist[jj]), 1), side, round(float(w), 1)])
+    CHECK["junctions"] = len(road_junc)
+
+    # --- luchtfoto's voor het terrein
+    ortho_ok: dict = {}
+    ortho_img: dict = {}
+    if ortho is not None:
+        from .ortho import tile_texture
+
+        keys = list(terrain_parts)
+        for k_i, key in enumerate(keys):
+            if k_i % 5 == 0:
+                prog(f"luchtfoto's ({k_i}/{len(keys)})", 0.45 + 0.08 * k_i / max(len(keys), 1))
+            try:
+                tex = tile_texture(ortho, F, key[0] * TILE, key[1] * TILE, TILE, 1024)
+            except Exception as e:
+                print("Luchtfoto mislukt:", e)
+                tex = None
+            if tex is not None:
+                cv2.imwrite(
+                    str(out_dir / "tiles" / f"{key[0]}_{key[1]}_ortho.jpg"), tex, [cv2.IMWRITE_JPEG_QUALITY, 82]
+                )
+                ortho_ok[key] = getattr(ortho, "last_src", "") or ""
+                ortho_img[key] = tex
+
+    # --- gebouwen
+    prog("gebouwen", 0.55)
+    import mapbox_earcut as earcut
+
+    nb = 0
+    wall_samples = []
+    from . import buildings
+
+    reg = buildings.region(F.lat0, F.lon0, float(np.median(rt.ele)))
+    bcent = []
+    footprints = []
+    # langs de route op volgorde: de foto's voor de gevels blijven dan in het geheugen (veel sneller)
+    blds = sorted(ways["buildings"], key=lambda w: int(tree_r.query(np.asarray(w[0], float).mean(0))[1]))
+    # Hoe stedelijk is de omgeving? Aantal gebouwen binnen 100 m: buitengebied, dorp, kleine stad, stad.
+    # Zonder hoogte in OSM bepaalt dat hoeveel verdiepingen een huis mag krijgen (anders worden boerderijen en
+    # dorpshuizen flats van drie lagen met een enorm dak).
+    _bc = np.array([np.asarray(w[0], float).mean(0) for w in blds]) if blds else np.zeros((0, 2))
+    _btree = cKDTree(_bc) if len(_bc) else None
+
+    def max_floors(cen, area, btype):
+        n100 = len(_btree.query_ball_point(cen, 100.0)) if _btree is not None else 0
+        if btype in ("apartments", "office", "hotel", "hospital", "school", "commercial", "retail"):
+            return 2 if n100 < 12 else 3 if n100 < 45 else 5
+        lim = 2 if n100 < 45 else 3 if n100 < 90 else 4  # buitengebied en dorp: hooguit 2 lagen
+        if area < 90 or (n100 < 12 and area < 160):
+            lim = min(lim, 1 if area < 55 else 2)
+        return lim
+
+    CHECK["floors_capped"] = 0
+    for bi, (pts, t, oid) in enumerate(blds):
+        if len(pts) < 4:
+            continue
+        P = pts[:-1] if np.allclose(pts[0], pts[-1]) else pts
+        if len(P) < 3:
+            continue
+        cen = P.mean(0)
+        dr, ir = tree_r.query(cen)
+        if dr > CORRIDOR:
+            continue
+        area = 0.5 * abs(np.dot(P[:, 0], np.roll(P[:, 1], 1)) - np.dot(P[:, 1], np.roll(P[:, 0], 1)))
+        if area < 6:
+            continue
+        t = heights.enrich(P, t)
+        P2 = clear_building(np.asarray(P, float))
+        if P2 is None:
+            CHECK["buildings_removed"] += 1
+            continue
+        if not np.allclose(P2, P):
+            CHECK["buildings_moved"] += 1
+            P = P2
+            cen = P.mean(0)
+            dr, ir = tree_r.query(cen)
+        wall_h, shape = osm3d.building_params(t, area)
+        base = float(h_at(P[:, 0], P[:, 1]).min()) - 0.2
+        top = base + 0.2 + wall_h
+        brng = np.random.default_rng(abs(int(oid)) % (2**32))
+        fac = np.array(FACADES[brng.integers(len(FACADES))], float)
+        hd = math.radians(float(rt.heading[ir]))
+        side = 'right' if (cen[0] - rx[ir]) * math.cos(hd) + (cen[1] - rz[ir]) * math.sin(hd) > 0 else 'left'
+        reg = europa.STYLES[kit.zone(ir)][1]
+        med = None
+        # dakkleur uit de luchtfoto (rood, grijs, zink, grind...)
+        okey = (int(math.floor(cen[0] / TILE)), int(math.floor(cen[1] / TILE)))
+        if (
+            okey in ortho_img
+            and ortho_ok.get(okey, "s2cloudless") != "s2cloudless"
+            and europa.rgb(europa.tag(t, "roof:colour", "roof:color")) is None
+        ):
+            oi = ortho_img[okey]
+            sc_ = oi.shape[1] / TILE
+            poly = np.round((P - np.array([okey[0] * TILE, okey[1] * TILE])) * sc_).astype(np.int32)
+            med = roof_from_ortho(oi, poly)
+        rect = cv2.minAreaRect(P.astype(np.float32))
+        (rcx, rcy), (rw_, rh_), ang = rect
+        rect_area = max(rw_ * rh_, 1e-6)
+        gable = shape != "flat" and area / rect_area > 0.65 and area < 1500  # ook L-vormige huizen een pannendak
+        tile = T(*cen)
+        bcent.append(cen)
+        footprints.append(P)
+        st = kit.choose(kit.zone(ir), t, oid, cen, area, min(rw_, rh_), int(ir) * STEP, side, dr, med)
+        roofc = st['roofcol']
+        if (
+            not (t.get('height') or t.get('building:levels'))
+            and not st['plain']
+            and t.get('building')
+            in ('house', 'detached', 'residential', 'yes', 'terrace', 'farm', 'semidetached_house', 'apartments')
+        ):
+            fl = europa.SHAPES[st['type']][2]
+            lim = max_floors(cen, area, t.get('building'))
+            if fl > lim:
+                fl = lim
+                CHECK["floors_capped"] += 1
+            wall_h = fl * brng.uniform(2.74, 3.10)
+            top = base + 0.2 + wall_h
+        if t.get('roof:shape'):
+            gable = t['roof:shape'] != 'flat' and area / rect_area > 0.65 and area < 1500
+        elif st['type'] in (9, 11):
+            gable = False
+        if gable and (t.get("roof:height") or t.get("height")):
+            try:
+                rise = float(str(t.get('roof:height', wall_h * 0.25)).split()[0])
+                if t.get('height'):
+                    top = base + 0.2 + max(2.45, float(str(t['height']).split()[0]) - rise)
+                st['pitch'] = math.degrees(math.atan2(max(0.3, rise), max(0.4, min(rw_, rh_) * 0.5)))
+            except (TypeError, ValueError):
+                pass
+        if not gable:
+            kit.audit[-1]["roof"] = st["roof"] if t.get("roof:material") else "eu_zink"
+        detailed = dr < 90  # alleen wat je vanaf de weg goed ziet krijgt ramen in 3D
+        out = buildings.Out()
+        if t.get("building") in ("church", "cathedral", "chapel", "basilica") or t.get("amenity") == "place_of_worship":
+            kit.audit[-1].update(model="kerk", detail="toren" if area > 110 else "kapel")
+            col_c = (
+                np.clip(np.array([0.86, 0.80, 0.68]) * 0.6 + fac * 0.4, 0.3, 0.95)
+                if reg in ("med", "alps")
+                else np.clip(fac, 0.3, 0.9)
+            )
+            buildings.church(
+                out,
+                P,
+                base,
+                rect,
+                brng,
+                reg,
+                col_c,
+                np.clip(np.power(np.clip(roofc * 1.1, 0.1, 0.9), 2.2) * 1.28, 0.03, 0.9),
+                campanile=area > 110 and t.get("building") != "chapel",
+            )
+            for m_, (pp, uu, cc) in out.d.items():
+                if pp:
+                    tile["b"].setdefault(m_, ([], [], []))
+                    tile["b"][m_][0].append(np.array(pp))
+                    tile["b"][m_][1].append(np.array(uu))
+                    tile["b"][m_][2].append(np.array(cc))
+            CHECK["churches"] = CHECK.get("churches", 0) + 1
+            nb += 1
+            continue
+        ring = np.vstack([P, P[:1]])
+        # straatgevel (deur): de langste gevel die naar de route kijkt
+        edges = []
+        for a, b in zip(ring[:-1], ring[1:]):
+            L = float(np.linalg.norm(b - a))
+            if L < 0.05:
+                continue
+            t2 = (b - a) / L
+            nrm2 = np.array([-t2[1], t2[0]])
+            mid = (a + b) / 2
+            if np.dot(nrm2, mid - cen) < 0:  # zorg dat a->b zo loopt dat de normaal naar buiten wijst
+                a, b = b, a
+                t2 = -t2
+                nrm2 = -nrm2
+            dw, iw = tree_r.query(mid)
+            facing = float(np.dot(nrm2, np.array([rx[iw], rz[iw]]) - mid)) > 0.3 * dw and dw < 70
+            edges.append((a, b, L, nrm2, facing, dw))
+        door_i = max(range(len(edges)), key=lambda k: (edges[k][4], edges[k][2] / max(edges[k][5], 4))) if edges else -1
+        if door_i >= 0 and dr < 42 and not st['plain']:
+            a, b, L, normal, facing, dw = edges[door_i]
+            gr = np.random.default_rng(europa.key('garden', oid))
+            if facing and L >= 7 and dw > 8 and gr.random() < 0.66:
+                q = (a + b) * 0.5 + normal * 2.7 + (b - a) * gr.choice([-0.255, 0.255])
+                ends = q + np.array([-1.45, 0.0, 1.45])[:, None] * (b - a) / L
+                distances, ii = tree_r.query(ends)
+                if (distances > rw_pt[ii] * 0.5 + 3).all() and np.ptp(h_at(*ends.T)) < 0.32:
+                    asset = kit.catalog.pick('garden', gr, t, kit.observe(ir * STEP, side))
+                    if asset:
+                        inst('eu_' + asset, *q, 1.0, math.atan2(normal[0], normal[1]))
+        for k, (a, b, L, nrm2, facing, dw) in enumerate(edges):
+            wall_samples.append(np.linspace(a, b, max(2, int(L) + 1)))
+            buildings.facade(
+                out,
+                a,
+                b,
+                base,
+                top,
+                nrm2,
+                st,
+                brng,
+                detailed=detailed and (facing or L > 4),
+                street=facing,
+                door=(k == door_i),
+            )
+        rtint = np.clip(roofc * 1.15, 0.08, 0.95)  # de daktextuur is grijs (structuur), de kleur komt hiervandaan
+        if not gable:
+            rtint = np.clip(rtint * 0.62, 0.25, 0.62)  # platte daken: grijs grind/bitumen, nooit spierwit
+        else:
+            # vertexkleuren worden in de browser als lineair gelezen: zonder omrekenen worden pannen zalmroze/wit
+            rtint = np.clip(np.power(rtint, 2.2) * 1.28, 0.03, 0.9)
+        if gable:
+            box = cv2.boxPoints(rect)
+            e0, e1 = np.linalg.norm(box[1] - box[0]), np.linalg.norm(box[2] - box[1])
+            if e0 > e1:  # box[0]->box[1] = korte zijde
+                box = np.roll(box, -1, axis=0)
+            pitch = st["pitch"]
+            # dak nooit hoger dan ~1,1 × de gevel en hooguit 7 m (brede gebouwen kregen piramides van 12 m)
+            half_w = float(min(e0, e1)) / 2
+            rise_max = min(7.0, max(2.2, 1.1 * (top - base)))
+            if half_w * math.tan(math.radians(pitch)) > rise_max:
+                pitch = math.degrees(math.atan2(rise_max, max(half_w, 0.4)))
+                st["pitch"] = pitch
+            buildings.gable_roof(
+                out,
+                box.astype(float),
+                top,
+                pitch,
+                st["roof"],
+                rtint,
+                st["wall"],
+                st["tint"],
+                brng,
+                hip=st.get("hip", False),
+            )
+            if detailed and area / rect_area > 0.88:
+                buildings.roof_detail(out, box.astype(float), top, st)
+        else:
+            tri = earcut.triangulate_float64(P.astype(np.float64), np.array([len(P)], np.uint32))
+            if len(tri):
+                arr = np.array([[P[i][0], top, P[i][1]] for i in tri])
+                nr = flat_normals(arr)
+                for kk in range(0, len(arr), 3):
+                    if nr[kk, 1] < 0:
+                        arr[[kk + 1, kk + 2]] = arr[[kk + 2, kk + 1]]
+                flatcol = rtint if (t.get("roof:colour") or t.get("roof:color")) else np.array([0.48, 0.5, 0.5])
+                out.tri(
+                    st["roof"] if t.get("roof:material") else "eu_zink", list(arr), [(v[0], v[2]) for v in arr], flatcol
+                )
+                for a, b, L, nrm2, facing, dw in edges:  # dakrand
+                    a3, b3 = np.array([a[0], 0, a[1]]), np.array([b[0], 0, b[1]])
+                    buildings.Out.box(
+                        out,
+                        st["wall"],
+                        (a3 + b3) / 2 + np.array([0, top + 0.2, 0]) - np.array([nrm2[0], 0, nrm2[1]]) * 0.12,
+                        (b3 - a3) / max(L, 1e-6),
+                        np.array([nrm2[0], 0, nrm2[1]]),
+                        L,
+                        0.45,
+                        0.25,
+                        st["tint"],
+                    )
+        for m_, (pp, uu, cc) in out.d.items():
+            if pp:
+                tile["b"].setdefault(m_, ([], [], []))
+                tile["b"][m_][0].append(np.array(pp))
+                tile["b"][m_][1].append(np.array(uu))
+                tile["b"][m_][2].append(np.array(cc))
+        nb += 1
+
+    # --- bomen, heggen
+    prog("bomen en groen", 0.68)
+    route_half = lambda i: rw_pt[i] / 2
+    forest_id, scrub_id, park_id, res_id = (names.index(n) + 1 for n in ("forest", "scrub", "park", "residential"))
+    ok_cells = mask & (block == 0) & (dist > half + 3)
+    parcels.populate(ok_cells, dist, half, xs, zs, N, h_at, T)
+    edge_rng = np.random.default_rng(seed + 937)
+    for ir in range(n_r):
+        alpha = math.radians(float(rt.heading[ir]))
+        for side in (-1, 1):
+            gap = edge_rng.uniform(2.10, 4.35) + route_half(ir)
+            x = rx[ir] + side * math.cos(alpha) * gap
+            z = rz[ir] + side * math.sin(alpha) * gap
+            ri, rj = round((z - zmin) / CELL), round((x - xmin) / CELL)
+            if (
+                land[ri, rj] in (res_id, water_id, names.index('industrial') + 1, names.index('pitch') + 1)
+                or block[ri, rj]
+            ):
+                continue
+            field = land[ri, rj] in (names.index('farmland') + 1, names.index('meadow') + 1)
+            if edge_rng.random() > (0.76 if field else 0.4):
+                continue
+            kind = 'flowers' if field or edge_rng.random() < 0.54 else 'fern'
+            inst('eu_' + kind, x, z, edge_rng.uniform(0.64, 1.27), edge_rng.random() * 6.28)
+            parcels.placements[kind] += 1
+    for cls_id, lam, kinds in (
+        (forest_id, 2.15, ("tree", "conifer")),
+        (scrub_id, 0.6, ("bush",)),
+        (park_id, 0.25, ("tree",)),
+        (res_id, 0.08, ("tree", "bush")),
+    ):
+        cells = np.argwhere((land == cls_id) & ok_cells)
+        if not len(cells):
+            continue
+        far = dist[cells[:, 0], cells[:, 1]] > 140
+        counts = rng.poisson(np.where(far, lam * 0.35, lam) * (CELL / 10.0) ** 2)
+        for (i, j), cnt in zip(cells, counts):
+            for _ in range(cnt):
+                x = xs[j] + rng.uniform(0, CELL)
+                z = zs[i] + rng.uniform(0, CELL)
+                k = kinds[0] if len(kinds) == 1 or rng.random() > 0.25 else kinds[1]
+                if cls_id == forest_id:
+                    pid = parcel_ids[i, j]
+                    rate = (
+                        parcels.rate[pid]
+                        if pid
+                        else (0.71 if kit.zone(nidx[i, j]) in ("noords", "alpen", "baltisch") else 0.28)
+                    )
+                    k = "conifer" if rng.random() < rate else "tree"
+                    if dist[i, j] < 65 and rng.random() < 0.34:
+                        inst('bush', x + 2.6, z - 1.6, rng.uniform(0.53, 1.45), rng.random() * 6.28)
+                # Preserve the seeded sequence for other props. Leave generic trees
+                # to the viewer instead of baking in a lowland species everywhere.
+                if k == "tree" and dist[i, j] < 95 and rng.random() < 0.54:
+                    rng.integers(4)
+                inst(k, x, z, rng.uniform(0.75, 1.3), rng.uniform(0, 6.28))
+    # bosbodem dichtbij de weg: varens, omgevallen stammen, boomstronken (echte modellen als die er zijn)
+    cells = np.argwhere((land == forest_id) & ok_cells & (dist < 60))
+    for i, j in cells:
+        for kind, lam in (("fern", 0.5), ("log", 0.04), ("stump", 0.06)):
+            for _ in range(rng.poisson(lam * (CELL / 10.0) ** 2)):
+                inst(
+                    kind,
+                    xs[j] + rng.uniform(0, CELL),
+                    zs[i] + rng.uniform(0, CELL),
+                    rng.uniform(0.7, 1.3),
+                    rng.uniform(0, 6.28),
+                )
+    tagged = measured = 0
+    for (la, lo), tags in zip(nodes["trees"], tree_tags):
+        x, z = F.xz(la, lo)
+        if tree_r.query([x, z])[0] > CORRIDOR:
+            continue
+        kind, scale, known = woodland.resolve(tags, rng.uniform(0.9, 1.3))
+        if inst(kind, x, z, scale, rng.uniform(0, 6.28)):
+            tagged += int(kind.startswith('eu_'))
+            measured += int(known)
+    for pts in ways["rows"]:
+        for a, b in zip(pts[:-1], pts[1:]):
+            L = float(np.linalg.norm(b - a))
+            for s in np.arange(0, L, 8.0):
+                p = a + (b - a) * s / max(L, 1e-6)
+                if tree_r.query(p)[0] < CORRIDOR:
+                    inst("tree", p[0], p[1], rng.uniform(0.85, 1.2), rng.uniform(0, 6.28))
+    for pts, kind in (
+        [(p, "hedge") for p in ways["hedges"]]
+        + [(p, "fence") for p in ways["fences"]]
+        + [(p, "wall") for p in ways["walls"]]
+        + [(p, "guardrail") for p in ways["rails"]]
+    ):
+        for a, b in zip(pts[:-1], pts[1:]):
+            L = float(np.linalg.norm(b - a))
+            if L < 0.5 or tree_r.query((a + b) / 2)[0] > CORRIDOR:
+                continue
+            # in stukken van hoogstens 8 m, elk op zijn eigen terreinhoogte (lange heggen gaan anders zweven)
+            k = max(
+                1, int(math.ceil(L / {"hedge": 3.0, "guardrail": 4.0}.get(kind, 2.0)))
+            )  # hekken/muren in vakken van 2 m
+            for q in range(k):
+                m = a + (b - a) * (q + 0.5) / k
+                inst(kind, m[0], m[1], L / k + 0.15, math.atan2(-(b - a)[1], (b - a)[0]))
+
+    # Straatbeelden: groen dat je op de foto's ziet maar dat (nog) niet in OSM staat
+    spacing = woodland.Spacing()
+    added = 0
+    if side_left is not None:
+        exist = []
+        for tl in tiles.values():
+            for k in (*woodland.KINDS, "bush", "hedge", "eu_hazel"):
+                exist += [(p[0], p[2]) for p in tl["inst"].get(k, [])]
+        kd_e = cKDTree(np.array(exist)) if exist else None
+        for s in range(seg_n):
+            i = min(n_r - 1, s * 10)
+            hd = math.radians(float(rt.heading[i]))
+            rvec = np.array([math.cos(hd), math.sin(hd)])  # rechts van de rijrichting in (x, z)
+            for sv, sgn in ((side_left[s], -1), (side_right[s], 1)):
+                off = route_half(i) + 3.0
+                if sv.get("coverage", 0) < 0.24:
+                    continue
+                vh, vl = sv.get("veg_high", 0), sv.get("veg_low", 0)
+                for k in range(2):
+                    along = rng.uniform(0, 20)
+                    j = min(n_r - 1, i + int(along / STEP))
+                    base = np.array([rx[j], rz[j]])
+                    if vh > 0.3 and rng.random() < vh * 1.2:
+                        p = base + sgn * rvec * (off + rng.uniform(2.5, 7))
+                        ci0, cj0 = int((p[1] - zmin) / CELL), int((p[0] - xmin) / CELL)
+                        if not (0 <= ci0 < block.shape[0] and 0 <= cj0 < block.shape[1]):
+                            continue
+                        if block[ci0, cj0] or land[ci0, cj0] in (water_id, names.index("farmland") + 1):
+                            continue
+                        if (kd_e is None or kd_e.query(p)[0] > 7) and spacing.accept(*p, 7):
+                            if inst("tree", *p, rng.uniform(0.8, 1.25), rng.uniform(0, 6.28)):
+                                added += 1
+                    elif vl > 0.3 and vh < 0.2 and k == 0:
+                        p = base + sgn * rvec * (off + 0.8)
+                        ci0, cj0 = int((p[1] - zmin) / CELL), int((p[0] - xmin) / CELL)
+                        if not (0 <= ci0 < block.shape[0] and 0 <= cj0 < block.shape[1]):
+                            continue
+                        if block[ci0, cj0] or land[ci0, cj0] in (water_id, names.index("farmland") + 1):
+                            continue
+                        if (kd_e is None or kd_e.query(p)[0] > 5) and spacing.accept(*p, 5):
+                            if inst("hedge", *p, 9.0, -hd + math.pi / 2):
+                                added += 1
+
+    # --- objecten: kaartobjecten uit eigen bronnen en OSM-lantaarnpalen
+    prog("objecten", 0.8)
+    # Same sign or street furniture may occur in multiple observations.
+    objs = catalog_nodes + mapped
+    matched = {}
+    kind_by_tag = {'bench': 'bench', 'post_box': 'mailbox', 'bicycle_parking': 'rack'}
+    objs += [{"kind": "lamp", "lat": a, "lon": b} for a, b in nodes["lamps"]]
+    objs += [{"kind": "bench", "lat": a, "lon": b} for a, b in nodes["benches"]]
+    objs += [{"kind": "bin", "lat": a, "lon": b} for a, b in nodes["bins"]]
+    objs += [{"kind": "trafficlight", "lat": a, "lon": b} for a, b in nodes["signals"]]
+    n_obj = 0
+    for o in objs:
+        x, z = F.xz(o["lat"], o["lon"])
+        x, z = float(x), float(z)
+        d, i = tree_r.query([x, z])
+        if d > 60:
+            continue
+        key = kind_by_tag.get(o.get('tags', {}).get('amenity'), o['kind'])
+        if key != 'catalog':
+            if key.startswith('sign'):
+                key = (key, o.get('value', ''))
+            cell = (math.floor(x / 3), math.floor(z / 3))
+            if any(
+                (x - a) ** 2 + (z - b) ** 2 < 6.25
+                for u in (-1, 0, 1)
+                for v in (-1, 0, 1)
+                for a, b in matched.get((key, cell[0] + u, cell[1] + v), [])
+            ):
+                continue
+            matched.setdefault((key, *cell), []).append((x, z))
+        # niet op de weg zelf: naar de berm schuiven
+        hd = math.radians(float(rt.heading[i]))
+        rvec = np.array([math.cos(hd), math.sin(hd)])  # rechts van de rijrichting in (x, z)
+        side = np.sign(np.dot([x - rx[i], z - rz[i]], rvec)) or 1
+        if d < route_half(i) + 0.8:
+            x, z = rx[i] + rvec[0] * side * (route_half(i) + 1.2), rz[i] + rvec[1] * side * (route_half(i) + 1.2)
+        rot = -hd + (0 if side > 0 else math.pi)  # rechts: naar de aankomende fietser gericht
+        if o['kind'] == 'catalog':
+            random_node = np.random.default_rng(europa.key('node', o['id']))
+            asset = kit.catalog.pick(
+                'node', random_node, o['tags'], kit.observe(i * STEP, 'right' if side > 0 else 'left')
+            )
+            if asset:
+                inst('eu_' + asset, x, z, 1.0, math.atan2(rx[i] - x, rz[i] - z))
+                n_obj += 1
+            continue
+        extra = []
+        if o["kind"].startswith("sign"):
+            v = o.get("value", "")
+            num = next((p for p in v.replace("--", "-").split("-") if p.isdigit()), "")
+            extra = [int(num) if num else 0]
+        inst(o["kind"], x, z, rot, *extra)
+        n_obj += 1
+
+    # bebouwde kom: stoep en stoeprand langs de weg waar huizen dicht langs staan
+    road_urban = [0] * len(road_w)
+    if bcent:
+        bt = cKDTree(np.array(bcent))
+        for k in range(len(road_w)):
+            i = min(len(rx) - 1, k * 10)
+            road_urban[k] = int(
+                len(bt.query_ball_point([rx[i], rz[i]], 30)) >= 5
+            )  # echte bebouwde kom, geen los huis aan een bergweg
+        # gaatjes van één stuk dichten
+        road_urban = [
+            1 if (road_urban[k] or (0 < k < len(road_urban) - 1 and road_urban[k - 1] and road_urban[k + 1])) else 0
+            for k in range(len(road_urban))
+        ]
+    # --- wegmeubilair buiten de bebouwde kom: reflectorpaaltjes, vangrails bij afgronden, rotsblokken op steile hellingen
+    prog("vangrails en bermpaaltjes", 0.81)
+    have_rail = (
+        cKDTree(np.array([[p[0], p[2]] for tl in tiles.values() for p in tl["inst"].get("guardrail", [])]))
+        if any(tl["inst"].get("guardrail") for tl in tiles.values())
+        else None
+    )
+    n_rail = n_post = n_rock = n_wall = 0
+    for i in range(0, n_r, 2):  # elke 4 m
+        s_ = min(len(road_urban) - 1, int(i * STEP // 20))
+        if road_urban[s_]:
+            continue
+        hd = math.radians(float(rt.heading[i]))
+        rv = np.array([math.cos(hd), math.sin(hd)])
+        hw = float(rw_pt[i]) / 2
+        for sgn in (-1, 1):
+            base = np.array([rx[i], rz[i]])
+            # afgrond naast de weg -> vangrail (alleen op wegen voor auto's, breder dan 4 m)
+            if hw >= 2.0:
+                q1, q2 = base + sgn * rv * (hw + 6), base + sgn * rv * (hw + 11)
+                h1, h2 = h_at([q1[0], q2[0]], [q1[1], q2[1]])
+                if road_y[i] - h1 > 0.9 or road_y[i] - h2 > 2.0:
+                    p = base + sgn * rv * (hw + 0.55)
+                    if have_rail is None or have_rail.query(p)[0] > 6:
+                        inst("guardrail", p[0], p[1], 4.15, math.pi / 2 - hd + (0 if sgn > 0 else math.pi))
+                        n_rail += 1
+                        continue
+            # helling omhoog naast de weg -> natuurstenen keermuurtje (zoals overal in de bergen)
+            if hw >= 1.8 and i % 2 == 0:
+                q1 = base + sgn * rv * (hw + 5)
+                rise = float(h_at([q1[0]], [q1[1]])[0]) - road_y[i]
+                if rise > 1.4:
+                    p = base + sgn * rv * (hw + 0.9)
+                    wh = float(np.clip(0.55 + rise * 0.32, 1.0, 2.8))  # hogere muur waar de helling steiler is
+                    inst("wall", p[0], p[1], 4.2, math.pi / 2 - hd, round(wh, 2))
+                    n_wall += 1
+                    continue
+            # reflectorpaaltjes om de 50 m (zoals in Duitsland, Oostenrijk, Frankrijk, Italië)
+            if hw >= 2.2 and int(rt.dist[i]) % 50 < 4:
+                p = base + sgn * rv * (hw + 0.7)
+                inst("delineator", p[0], p[1], -hd + (math.pi / 2 if sgn > 0 else -math.pi / 2))
+                n_post += 1
+        # rotsblokken: waar het terrein naast de weg steil is
+        if i % 6 == 0:
+            for sgn in (-1, 1):
+                off = hw + rng.uniform(3, 30)
+                p = np.array([rx[i], rz[i]]) + sgn * rv * off
+                h0, hx, hz = h_at([p[0], p[0] + 1.5, p[0]], [p[1], p[1], p[1] + 1.5])
+                slope = math.hypot(hx - h0, hz - h0) / 1.5
+                if slope > 0.55 and rng.random() < min(0.8, slope - 0.4):
+                    inst("rock", p[0], p[1], rng.uniform(0.5, 2.2) * (1 + slope * 0.4), rng.uniform(0, 6.28))
+                    n_rock += 1
+    log_extra = {"guardrails": n_rail, "delineators": n_post, "rocks": n_rock, "walls": n_wall}
+
+    canopy_n = bronnen.canopy(lib / 'boomhoogte', F, tiles)
+    # --- wegschrijven
+    prog("tegels schrijven", 0.9)
+    index = []
+    for key, tl in tiles.items():
+        meshes = []
+        if key in terrain_parts:
+            pos, nrm, col, idx = terrain_parts[key]
+            meshes.append(
+                {
+                    "name": "terrain",
+                    "pos": pos,
+                    "nrm": nrm,
+                    "col": col,
+                    "idx": idx,
+                    "uv": parcels.uv(pos, xmin, zmin, CELL),
+                }
+            )
+        for name in ("roads", "walls", "roofs"):
+            items = tl[name]
+            if not items:
+                continue
+            if name == "walls":
+                pos = np.concatenate([w[0] for w in items])
+                uv = np.concatenate([w[1] for w in items])
+                col = np.concatenate([np.tile(w[2], (len(w[0]), 1)) for w in items])
+                meshes.append({"name": "walls", "pos": pos, "nrm": flat_normals(pos), "col": col, "uv": uv})
+            else:
+                pos = np.concatenate([w[0] for w in items])
+                col = np.concatenate([np.tile(w[1], (len(w[0]), 1)) for w in items])
+                if (
+                    name == "roads"
+                ):  # alle wegdriehoeken met de voorkant omhoog (anders zijn ze onzichtbaar: donkere gaten)
+                    tri = pos.reshape(-1, 3, 3)
+                    ny_ = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])[:, 1]
+                    flip = ny_ < 0
+                    tri[flip] = tri[flip][:, [0, 2, 1]]
+                    pos = tri.reshape(-1, 3)
+                m_ = {
+                    "name": name,
+                    "pos": pos,
+                    "nrm": flat_normals(pos) if name == "roofs" else np.tile([0, 1, 0], (len(pos), 1)),
+                    "col": col,
+                }
+                if name == "roofs" and ortho_ok.get(key, "s2cloudless") != "s2cloudless":
+                    # scherpe luchtfoto: het echte dak er van bovenaf op
+                    m_["uv"] = np.stack([(pos[:, 0] - key[0] * TILE) / TILE, (pos[:, 2] - key[1] * TILE) / TILE], 1)
+                meshes.append(m_)
+        for m_, (pp, uu, cc) in tl["b"].items():
+            # Bij een vierkant schilddak vallen beide uiteinden van de nok samen.
+            # Laat dan de driehoeken zonder oppervlakte weg, ook na afronding naar GLB-precisie.
+            pos = np.concatenate(pp).astype(np.float32)
+            tri = pos.astype(np.float64).reshape(-1, 3, 3)
+            cross = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+            lengths = np.linalg.norm(cross, axis=1)
+            valid = lengths > 1e-8
+            if not np.any(valid):
+                continue
+            take = np.repeat(valid, 3)
+            norms = np.repeat(cross[valid] / lengths[valid, None], 3, axis=0)
+            meshes.append(
+                {
+                    "name": f"b_{m_}",
+                    "pos": pos[take],
+                    "nrm": norms,
+                    "col": np.concatenate(cc)[take],
+                    "uv": np.concatenate(uu)[take],
+                }
+            )
+        tid = f"{key[0]}_{key[1]}"
+        if meshes:
+            write_glb(out_dir / "tiles" / f"{tid}.glb", optimize_meshes(meshes))
+        (out_dir / "tiles" / f"{tid}.json").write_text(json.dumps(tl["inst"], separators=(",", ":")), "utf-8")
+        index.append(
+            {
+                "id": tid,
+                "x": key[0] * TILE,
+                "z": key[1] * TILE,
+                "glb": bool(meshes),
+                "ortho": key in ortho_ok,
+                "ortho_hr": ortho_ok.get(key, "s2cloudless") != "s2cloudless",
+                "n": {k: len(v) for k, v in tl["inst"].items()},
+            }
+        )
+    far = False
+    if far_dem is not None:
+        prog("bergen in de verte", 0.97)
+        try:
+            from .far import build_far
+
+            far = build_far(F, rx, rz, Y0, far_dem, out_dir / "far.glb", ortho=ortho, inner=CORRIDOR)
+        except Exception as e:
+            print("Verre omgeving mislukt:", e)
+
+    def _place_signs():
+        """Plaatsnaambord bij het binnenrijden en het verlaten van een dorp: lange stukken bebouwde kom langs de route
+        + de dichtstbijzijnde OSM-plaatsnaam."""
+        if not nodes["places"]:
+            return []
+        u = np.array(road_urban, int)
+        # kleine gaten dichten en korte stukjes weglaten
+        runs, k = [], 0
+        while k < len(u):
+            if u[k]:
+                j = k
+                while j < len(u) and (u[j] or (j + 15 < len(u) and u[j : j + 15].any())):
+                    j += 1
+                if (j - k) * 20 >= 150:
+                    runs.append((k * 20, j * 20))
+                k = j
+            else:
+                k += 1
+        pl = [(F.xz(np.array([la]), np.array([lo])), nm, kind) for la, lo, nm, kind in nodes["places"]]
+        out = []
+        for d0, d1 in runs:
+            for d, kind in ((max(5.0, d0 - 10.0), 0), (min(float(rt.dist[-1]) - 5, d1 + 5.0), 1)):
+                i = int(np.clip(np.searchsorted(rt.dist, d), 0, n_r - 1))
+                best = min(pl, key=lambda q: math.hypot(float(q[0][0][0]) - rx[i], float(q[0][1][0]) - rz[i]))
+                dist_ = math.hypot(float(best[0][0][0]) - rx[i], float(best[0][1][0]) - rz[i])
+                if dist_ < 2500:
+                    out.append([round(d, 1), best[1], kind])
+        return out
+
+    def _hs_fix():
+        """Rasterpunten onder de berm: hun zichtbare hoogte (voor gras en bloemen in de browser)."""
+        # alleen waar de berm er echt overheen ligt; waar hij ophoudt (binnenkant haarspeld) is het verlaagde raster zichtbaar
+        r, c = np.nonzero(mask & (HS - H > 0.05) & (verge_cov > 0))
+        return {"c": c.astype(int).tolist(), "r": r.astype(int).tolist(), "h": np.round(HS[r, c], 2).tolist()}
+
+    def _on_route(pts):
+        """Punten (lat, lon) die op de route liggen -> afstanden langs de route (m), gesorteerd."""
+        out = []
+        for la, lo in pts:
+            x, z = F.xz(np.array([la]), np.array([lo]))
+            dd, j = tree_r.query([float(x[0]), float(z[0])])
+            if dd < rw_pt[j] / 2 + 2.5:
+                out.append(round(float(rt.dist[j]), 1))
+        out = sorted(set(out))
+        return [d for k, d in enumerate(out) if k == 0 or d - out[k - 1] > 8]
+
+    sources = dict(
+        osmSpecies=tagged,
+        osmTreeHeights=measured,
+        photoGreen=added,
+        localPhotos=len(local_photos),
+        localObjects=len(mapped),
+        canopy=canopy_n,
+        dtm=valid_dtm,
+        heights=sum(x['heightSource'] not in ('OSM', 'model') for x in kit.audit),
+    )
+    audit = dict(
+        sources=sources,
+        buildings=kit.audit,
+        fields=[
+            dict(osm=int(oid), type=k, source=source, angle=round(float(a), 3))
+            for k, oid, a, rate, source, seed, f in parcels.items[1:]
+        ],
+    )
+    (out_dir / "keuzes.json").write_text(json.dumps(audit, separators=(",", ":")), "utf-8")
+    ao = velden.ambient(out_dir / "contact.png", xmin, zmin, xmax, zmax, footprints, tiles)
+    materials = sorted({m for tl in tiles.values() for m in tl["b"] if m.startswith("eu_")})
+    revision = str((out_dir / "contact.png").stat().st_mtime_ns)
+    eu = dict(
+        sources=sources,
+        ao=ao,
+        materials=materials,
+        revision=revision,
+        **kit.report(),
+        crops=dict(parcels.counts),
+        placements=dict(parcels.placements),
+        copernicus=sum(p[4] == "CTY" for p in parcels.items),
+    )
+    world = {
+        "version": 6,
+        "built": {
+            "app": _app_version(),
+            "date": __import__("time").strftime("%Y-%m-%d %H:%M"),
+            "backtracks_m": float(getattr(route, "backtracks_removed", 0.0)),
+        },
+        "profileV2": report(rt.dist, road_y),
+        "europa": eu,
+        "far": bool(far),
+        "far_ortho": far if isinstance(far, list) else False,
+        "grid": {"x0": float(xmin), "z0": float(zmin), "cell": CELL},
+        "name": route.name,
+        "length": float(rt.dist[-1]),
+        "tile": TILE,
+        "origin": {"lat": F.lat0, "lon": F.lon0, "ele": Y0},
+        "route": {
+            "step": STEP,
+            "x": np.round(rx, 2).tolist(),
+            "z": np.round(rz, 2).tolist(),
+            "y": np.round(road_y, 4).tolist(),
+        },
+        "hs": _hs_fix(),
+        "region": reg,
+        "road": {
+            "step": 20,
+            "width": np.round(road_w, 1).tolist(),
+            "color": np.round(road_c, 3).tolist(),
+            "marking": road_mark.tolist(),
+            "urban": road_urban,
+            "crossings": _on_route(nodes["crossings"]),
+            "bumps": _on_route(nodes["bumps"]),
+            "junctions": road_junc,
+            "places": _place_signs(),
+        },
+        "tiles": index,
+        "stats": {
+            "europa": eu,
+            "tiles": len(index),
+            "buildings": nb,
+            "objects": n_obj,
+            "photo_green": added,
+            **log_extra,
+            "check": CHECK,
+            "trees": int(sum(t["n"].get(k, 0) for t in index for k in woodland.KINDS)),
+            "street_photos": has_photos,
+            "ortho_tiles": len(ortho_ok),
+        },
+    }
+    (out_dir / "world.json").write_text(json.dumps(world, separators=(",", ":")), "utf-8")
+    prog("klaar", 1.0)
+    return world["stats"]

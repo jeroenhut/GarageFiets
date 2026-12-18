@@ -1,0 +1,5 @@
+web3d/vendor/
+web3d/packs/**/models/
+data/
+*.min.js
+web3d/larioStops.js

@@ -1,0 +1,14 @@
+# Windows-scripts houden CRLF, de rest LF
+*.bat   text eol=crlf
+*.ps1   text eol=crlf
+*.py    text eol=lf
+*.js    text eol=lf
+*.mjs   text eol=lf
+*.md    text eol=lf
+# grote binaire bestanden: zie docs/BIJDRAGEN.md over Git LFS
+*.glb   binary
+*.png   binary
+*.jpg   binary
+*.webp  binary
+*.ktx2  binary
+*.bin   binary

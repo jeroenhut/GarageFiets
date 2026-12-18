@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="nl">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Garagefiets · CUBE Attain</title>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/r187/build/three.module.js", "three/addons/": "./vendor/r187/examples/jsm/" } }
+  </script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      font: 15px system-ui;
+      color: #172528;
+      background: #e4eaeb;
+    }
+    canvas {
+      height: 100dvh;
+      width: 100%;
+      display: block;
+      touch-action: none;
+      cursor: grab;
+    }
+    header,
+    footer {
+      position: absolute;
+      left: 4%;
+      right: 4%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      top: 4%;
+    }
+    footer {
+      bottom: 4%;
+      justify-content: center;
+    }
+    h1 {
+      font-size: clamp(22px, 3vw, 38px);
+      letter-spacing: -0.05em;
+      margin: 2px 0;
+    }
+    small {
+      font-size: 11px;
+      letter-spacing: 3px;
+      font-weight: 800;
+      color: #14736f;
+    }
+    nav {
+      background: #ffffffda;
+      padding: 5px;
+      border-radius: 28px;
+      display: flex;
+      gap: 4px;
+      box-shadow: 0 5px 25px #19313b12;
+    }
+    button {
+      border: 0;
+      font: 600 14px system-ui;
+      padding: 10px 19px;
+      background: none;
+      border-radius: 22px;
+      color: #213438;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #dce9e7;
+    }
+    button[aria-pressed='true'] {
+      background: #123a3c;
+      color: white;
+    }
+    #hint {
+      width: 100%;
+      text-align: center;
+      font-size: 13px;
+      color: #405957;
+    }
+    #error {
+      position: absolute;
+      top: 45%;
+      width: 100%;
+      text-align: center;
+    }
+    @media (min-width: 950px) {
+      footer {
+        left: auto;
+        width: 330px;
+        right: 2%;
+        bottom: 3%;
+      }
+      footer button {
+        padding: 10px 13px;
+      }
+    }
+    @media (max-width: 600px) {
+      header {
+        justify-content: center;
+        text-align: center;
+      }
+      button {
+        padding: 9px 13px;
+      }
+      #hint {
+        font-size: 11px;
+      }
+    }
+    @media (max-height: 520px) {
+      header {
+        top: 2%;
+      }
+      footer {
+        bottom: 2%;
+      }
+      h1 {
+        font-size: 16px;
+      }
+      button {
+        font-size: 12px;
+        padding: 6px 10px;
+      }
+      #hint,
+      small {
+        display: none;
+      }
+    }
+    #spin {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #ffffffdc;
+      border-radius: 20px;
+      padding: 8px 14px;
+    }
+    #spin input {
+      accent-color: #14736f;
+      width: 144px;
+    }
+    #spin output {
+      width: 34px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    #saveGlb {
+      color: #176965;
+      background: #fff9;
+      font-size: 12px;
+      padding: 9px 14px;
+    }
+    #saveGlb[hidden] {
+      display: none;
+    }
+    @media (min-width: 950px) {
+      #saveGlb {
+        position: fixed;
+        left: 3%;
+        bottom: 4%;
+      }
+    }
+    @media (max-width: 949px) {
+      footer {
+        gap: 6px;
+        bottom: 2%;
+      }
+      #hint {
+        display: none;
+      }
+      header {
+        top: 2%;
+      }
+    }
+    @media (max-height: 520px) {
+      #spin {
+        padding: 5px 8px;
+      }
+      #spin input {
+        width: 91px;
+      }
+    }
+    @media (max-width: 600px) {
+      footer {
+        gap: 4px;
+      }
+      #spin {
+        font-size: 11px;
+        padding: 4px 8px;
+      }
+      #saveGlb {
+        padding: 5px 9px;
+      }
+      #spin input {
+        width: 93px;
+      }
+    }
+    #gear {
+      position: absolute;
+      top: calc(4% + 70px);
+      left: 4%;
+      display: grid;
+      gap: 6px;
+      color: #234447;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    #gear select {
+      border: none;
+      background: #fff9;
+      padding: 7px;
+      border-radius: 8px;
+      margin-left: 6px;
+    }
+    #gear[hidden] {
+      display: none;
+    }
+    #detail {
+      background: #123a3c;
+      color: white;
+    }
+    @media (max-width: 850px) {
+      #gear {
+        top: 16%;
+        display: flex;
+        flex-wrap: wrap;
+        font-size: 11px;
+      }
+      #detail {
+        padding: 6px;
+      }
+      #gear select {
+        font-size: 11px;
+      }
+    }
+    @media (max-width: 600px) {
+      #gear {
+        top: 126px;
+      }
+    }
+    @media (max-height: 500px) {
+      #gear {
+        top: 48px;
+      }
+    }
+  </style>
+  <canvas></canvas>
+  <header>
+    <div>
+      <small>GARAGEFIETS &nbsp; / &nbsp; 12.7</small>
+      <h1>CUBE Attain C:62</h1>
+    </div>
+    <nav>
+      <button data-r="man">Man</button><button data-r="vrouw">Vrouw</button><button data-r="fiets">Alleen fiets</button>
+    </nav>
+  </header>
+  <div id="gear">
+    <label
+      >Helm<select id="shell">
+        <option value="vent">Vent</option>
+        <option value="aero">Aero</option>
+      </select></label
+    ><label
+      >Bril<select id="lens">
+        <option value="ice">Ice</option>
+        <option value="split">Amber</option>
+      </select></label
+    ><button id="detail">Hoofd bekijken</button>
+  </div>
+  <footer>
+    <label id="spin"
+      >Pedaalstand <input type="range" min="0" max="359" step="1" value="0" id="phase" /><output
+        for="phase"
+        id="deg"
+      ></output
+    ></label>
+    <nav>
+      <button id="pause">Pauze</button><button id="side">Zijaanzicht</button><button id="back">Rijcamera</button>
+    </nav>
+    <button id="saveGlb">Exporteer 3D-model · GLB ↓</button>
+    <div id="hint">Sleep om te draaien · Scrol om in te zoomen</div>
+  </footer>
+  <div id="error">Model laden…</div>
+  <script type="module" src="./atelier.js"></script>
+</html>

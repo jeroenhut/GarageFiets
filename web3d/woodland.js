@@ -1,0 +1,152 @@
+// Bomen uit web3d/packs/woodland: soortkeuze per plek (biome.js), dichtbij 3D-takken, verderop kruisvlakken.
+import { mixFor } from './biome.js';
+import * as T from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const pack = new URL('./packs/woodland/', import.meta.url),
+  loader = new GLTFLoader();
+const trees = new Map(),
+  loads = new Map();
+let library;
+const names = [
+  'oak',
+  'beech',
+  'poplar',
+  'birch',
+  'apple',
+  'olive',
+  'spruce',
+  'fir',
+  'pine',
+  'cypress',
+  'plane',
+  'hazel',
+];
+export const isTree = k => names.includes(k);
+const colors = {
+  zomer: [1, 1, 1],
+  lente: [1.24, 1.28, 0.97],
+  herfst: [2.68, 0.74, 0.38],
+  winter: [1.36, 0.98, 1.06],
+};
+const up = new T.Vector3(0, 1, 0),
+  temp = new T.Object3D();
+function distant(h, w) {
+  const pos = [],
+    uv = [],
+    idx = [],
+    normal = [],
+    col = [];
+  for (const a of [0, Math.PI / 2]) {
+    const i = pos.length / 3,
+      dx = (w * Math.cos(a)) / 2,
+      dz = (w * Math.sin(a)) / 2;
+    pos.push(-dx, -0.04, -dz, dx, -0.04, dz, dx, h, dz, -dx, h, -dz);
+    uv.push(0.501, 0.993, 0.874, 0.993, 0.874, 0.003, 0.501, 0.003);
+    for (let j = 0; j < 4; j++) {
+      normal.push(0, 1, 0);
+      col.push(1, 1, 1);
+    }
+    idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
+  }
+  const geo = new T.BufferGeometry();
+  for (const [key, data, size] of [
+    ['position', pos, 3],
+    ['normal', normal, 3],
+    ['color', col, 3],
+    ['uv', uv, 2],
+  ])
+    geo.setAttribute(key, new T.Float32BufferAttribute(data, size));
+  geo.setIndex(idx);
+  return geo;
+}
+export async function prepareWoodland(w, season, plantLit, windify) {
+  library ||= await (await fetch(new URL('catalog.json', pack))).json();
+  const active = new Set([...mixFor(w).flat(), ...mixFor(w, 2000).flat(), ...mixFor(w, -2000).flat(), 'hazel']);
+  for (const tile of w.tiles)
+    for (const k of Object.keys(tile.n || {})) if (k.startsWith('eu_') && isTree(k.slice(3))) active.add(k.slice(3));
+  await Promise.all(
+    [...active].map(async name => {
+      if (!loads.has(name)) {
+        const spec = library[name];
+        const job = loader.loadAsync(new URL(spec.file, pack).href).then(({ scene }) => {
+          const map = scene.children[0].material.map;
+          const mat = plantLit(
+            windify(
+              new T.MeshLambertMaterial({
+                map,
+                vertexColors: true,
+                side: T.DoubleSide,
+                alphaTest: 0.285,
+              }),
+              0.009
+            )
+          );
+          const variants = scene.children.map(m => ({ parts: [{ geo: m.geometry, mat }] }));
+          trees.set(name, { variants, mat, summer: map, geo: distant(spec.height, spec.width) });
+        });
+        loads.set(name, job);
+      }
+      await loads.get(name);
+      const entry = trees.get(name),
+        { mat } = entry;
+      if (season === 'winter' && !library[name].evergreen) {
+        if (!entry.winter) {
+          entry.winter = await new T.TextureLoader().loadAsync(new URL(name + '-winter.png', pack));
+          entry.winter.flipY = false;
+          entry.winter.colorSpace = T.SRGBColorSpace;
+        }
+        mat.map = entry.winter;
+        mat.alphaTest = 0.225;
+      } else {
+        mat.map = entry.summer;
+        mat.alphaTest = 0.285;
+      }
+      mat.needsUpdate = true;
+      mat.color.fromArray(library[name].evergreen ? [1, 1, 1] : colors[season]);
+      if (season === 'herfst' && !library[name].evergreen) {
+        if (name === 'birch' || name === 'poplar') mat.color.setRGB(2.66, 1.32, 0.42);
+        if (name === 'beech') mat.color.setRGB(2.31, 0.45, 0.26);
+      }
+    })
+  );
+}
+// Deterministic species mosaics. Rows with an explicit species always take precedence.
+function noise(x, z) {
+  const n = Math.sin(23.217 * x + 11.381 * z) * 13413.714;
+  return n - Math.floor(n);
+}
+export function grow(group, inst, w, density) {
+  const batches = new Map();
+  for (const k of Object.keys(inst)) {
+    const species = k.startsWith('eu_') ? k.slice(3) : null;
+    if (!['tree', 'conifer', 'bush'].includes(k) && !isTree(species)) continue;
+
+    for (const row of inst[k]) {
+      const [x, y, z] = row;
+      const pool = mixFor(w, y)[k === 'conifer' ? 1 : 0];
+      if (!species && noise(z, x) > Math.max(0.38, density)) continue;
+      const n = (noise(Math.floor(x / 36), Math.floor(z / 36)) + 0.29 * noise(z, x)) % 1;
+      const name = species || (k === 'bush' ? 'hazel' : pool[Math.floor(n * pool.length)]);
+      const profile = trees.get(name) || trees.get(pool[0]);
+      if (!batches.has(profile)) batches.set(profile, []);
+      batches.get(profile).push(row);
+    }
+    delete inst[k];
+  }
+  for (const [{ geo, mat, variants }, arr] of batches) {
+    const im = new T.InstancedMesh(geo, mat, arr.length);
+    const mats = arr.map(([x, y, z, s, a], i) => {
+      temp.position.set(x, y, z);
+      temp.quaternion.setFromAxisAngle(up, a);
+      const width = s * (0.76 + noise(x, z) * 0.33);
+      temp.scale.set(width, s, width);
+      temp.updateMatrix();
+      im.setMatrixAt(i, temp.matrix);
+      return temp.matrix.clone();
+    });
+    im.computeBoundingSphere();
+    im.receiveShadow = true;
+    group.add(im);
+    (group.userData.veg ||= []).push({ arr, mats, ims: [im], variants, hidden: new Set() });
+  }
+}

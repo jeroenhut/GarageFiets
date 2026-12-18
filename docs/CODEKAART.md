@@ -1,0 +1,109 @@
+# Codekaart
+
+Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCHITECTUUR.md). De regelaantallen zijn bij benadering (versie 12.12) en geven aan hoe groot een bestand is.
+
+## Starten en installeren (hoofdmap)
+
+| Bestand | Doet |
+|---|---|
+| `install.bat` → `install.ps1` | Windows-installatie: Python 3.12 (winget), virtuele omgeving in `%LOCALAPPDATA%\Garagefiets\venv`, pakketten, snelkoppeling, optioneel automatisch starten (`-AutoStart`) |
+| `start.bat` | Start de server (`uvicorn app3d.server:app`, poort 8001) en opent Edge als los venster. `start.bat server` = zonder venster. Exitcode 3 = bijgewerkt, opnieuw starten. |
+| `start3d.bat` | Oude naam, roept `start.bat` aan |
+| `gfenv.bat` | Zet de paden (`PY`, `GF_DATA`) en verhuist eenmalig een oude `.venv` |
+| `requirements.txt` | Python-pakketten |
+| `VERSION` | Versienummer. Komt in de app, het debugpaneel en `world.json` (`built.app`). |
+| `pyproject.toml`, `.prettierrc.json` | Instellingen voor ruff (Python) en prettier (JavaScript), alleen voor ontwikkelaars |
+
+## `app/`: de kern (API onder `/gf`)
+
+| Bestand | Regels | Doet |
+|---|---:|---|
+| `server.py` | 1000 | FastAPI-app. Instellingen, routes (opslaan, GPX-import, BRouter, generator, klimmen, Strava-segment), systeem en updates, workouts, sensoren, ritten (lijst, FIT, screenshots, uploads), Strava-OAuth en de **rit-websocket** `ride()`: 10 Hz lus met trainer, fysica, wind, workout en opname. Klassen `Hub` (verbonden sensoren) en `Recorder` (ritopname). |
+| `config.py` | 200 | Instellingen. `LOCAL_DEFAULT` (deze computer, `local.json`) en `SHARED_DEFAULT` (bibliotheek, `settings.json`). `library()`, `shared()`, `save()`, `write_json()` (atomair schrijven, ook op een NAS). |
+| `route.py` | 220 | `Route`: GPX lezen, herbemonsteren, afstand, richting, helling, `to_local_xy`. `remove_backtracks` haalt GPS-heen-en-weertjes weg. |
+| `physics.py` | 105 | Fietsmodel: snelheid uit vermogen, helling, rolweerstand, luchtweerstand met wind, traagheid. Bochtsnelheid. |
+| `trainer.py` | 290 | Bluetooth FTMS (bleak): trainer en hartslag verbinden, vermogen en cadans lezen, helling (SIM) of doelvermogen (ERG) sturen. `SimTrainer` voor tests en demo. |
+| `weather.py` | 130 | Actuele wind en windstoten van Open-Meteo op meerdere punten langs de route |
+| `terrain.py` | 325 | Beschutting per 20 m uit OSM: bos, bebouwing, bomenrijen en heggen aan de windkant. Wegdek en rolweerstand. |
+| `workout.py` | 215 | Workouts lezen (.zwo, .erg, .mrc), intervals.icu (geplande workouts, upload) |
+| `fitfile.py` | 365 | FIT-bestanden schrijven (Garmin FIT-protocol): records, rondes, sessie |
+| `strava.py` | 115 | Strava OAuth en upload |
+| `generator.py` | 315 | Rondjes zoeken (BRouter in 8 richtingen, score op lengte en overlap), klimmenlijst, polyline-decoder, Strava-segment |
+| `system.py` | 150 | Beeldcache opruimen, updates uit de bibliotheek, automatisch starten (Windows), systeeminfo |
+
+## `app3d/`: hoofdserver en wereldbouwer
+
+| Bestand | Regels | Doet |
+|---|---:|---|
+| `server.py` | 245 | **Het programma.** Mount `app.server` onder `/gf`, serveert `web3d/` als `/static3d`, werelden (`/worlds/...`), modellen en materialen, `/api3d/worlds` (lijst en bouwopdracht), `map2d.json` (zo nodig achteraf gemaakt). Start de bouwer. |
+| `builder.py` | 65 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim + hartslag in `status.json`. |
+| `pipeline.py` | 155 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
+| `world.py` | 1640 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
+| `osm3d.py` | 290 | Overpass-query's (in stukken, met wisselende servers en cache), plaatsnamen, landgebruikklassen, wegstijl, gebouwparameters |
+| `dem.py` | 70 | Terrarium-hoogtetegels (AWS Open Data) |
+| `elevation.py` | 260 | Hoogteprofiel verbeteren: eigen GeoTIFF's, IGN Frankrijk, bruggen en tunnels, uitschieters, gladmaken |
+| `landcover.py` | 105 | ESA WorldCover (10 m) per stukje lezen via HTTP-range-requests |
+| `ortho.py` | 210 | Luchtfoto's per land (PDOK, IGN, swisstopo, basemap.at, PNOA, Bing via Cesium ion, anders Sentinel-2 cloudless) |
+| `far.py` | 140 | Verre omgeving tot ±9 km: één lichte mesh met satellietkleur en bosreliëf |
+| `kaart.py` | 305 | Minimapkaart `map2d.json` uit de gebouwde GLB's plus OSM-namen en hoofdwegen |
+| `buildings.py` | 665 | Huisgeometrie: gevels, ramen met kozijn, deuren, balkons, luiken, daken (zadel, schild, plat), kerken met toren |
+| `europa.py` | 580 | Europese bouwkit: streek bepalen, stijl en kleur per streek, plattegrondtypes |
+| `catalogus.py` | 65 | Modelkeuze uit `web3d/packs/*/catalog.json` per gebouw of object, met spreiding tegen herhaling |
+| `velden.py` | 315 | Percelen en gewassen (tags, Copernicus CTY, streek) |
+| `woodland.py` | 55 | Boomsoort uit OSM-tags vertalen. Onbekend blijft open voor de speler (biome.js). |
+| `bronnen.py` | 190 | Optionele lokale bronnen: gebouwen (GeoJSON), boomhoogte, kaartobjecten (vectortegels), straatbeelden |
+| `analyze.py` | 125 | Kleur en begroeiing uit eigen straatbeelden (OpenCV), objectklassen van vectortegels |
+| `assets.py`, `models.py` | 160, 140 | CC0-materialen (ambientCG, Poly Haven) en 3D-modellen eenmalig downloaden naar de bibliotheek |
+| `glb.py` | 140 | Minimale GLB-schrijver: posities, normalen, kleuren, uv, indices, instancing |
+| `profiel.py` | 110 | Eén hoogteprofiel voor weg, trainer en HUD (`for_ride`). `repair_lario`: hellingscorrectie, alleen voor Domaso. |
+
+## `web3d/`: de browser-app
+
+| Bestand | Regels | Doet |
+|---|---:|---|
+| `index.html` | 510 | De pagina: navigatie, schermen, HUD, importmap voor three.js |
+| `style3d.css` | | Opmaak |
+| `beheer.js` | 590 | Tabbladen Routes, Route maken (maplibre-kaart, tekenen, rondjes, klimmen, segmenten, GPX-import), Ritten, Instellingen |
+| `app3d.js` | 970 | Rijscherm: routelijst, startscherm, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
+| `world3d.js` | 3650 | De scène: wereld laden, tegels streamen, terrein en weg, instances, fietser, camera, licht, weer, kwaliteit, screenshots. `heightAt`, `posAt`. |
+| `minimap.js` | 300 | Ronde minimap (toets K) op een 2D-canvas uit `map2d.json` |
+| `gpu.js` | 250 | WebGPU-materialen in TSL: lucht, water, stam, blad, wind, bergen, oppervlak |
+| `luci.js` | 185 | WebGL-licht: contactschaduw, oppervlaktedetail, nevel in de verte |
+| `ambient.js` | 45 | Contactschaduw in schermruimte (WebGPU) |
+| `reflection.js` | 90 | Waterreflectie met een tweede camera op lage resolutie |
+| `daylight.js` | 35 | Zonnestand per plek, datum en seizoen |
+| `biome.js` | 40 | Vegetatie per streek en hoogte |
+| `woodland.js` | 150 | Bomen: soortkeuze, dichtbij 3D, verderop kruisvlakken |
+| `undergrowth.js` | 245 | Gras, bloemen, graan en bosbodem rond de fietser, live geplaatst |
+| `europa.js` | 160 | Europese planten, veldmodules en strooiobjecten |
+| `lod.js` | 55 | Detail per afstand (gedeelde indexbuffers) |
+| `lario.js`, `larioStops.js` | 280, 120 | Alleen Domaso: plaatsgebonden modellen, het meer, fotopunten |
+| `rider.js`, `anatomy.js` | 480, 420 | Renner op de fiets: vormen, houding, inverse kinematica, trappen |
+| `riderExport.js`, `atelier.js`, `atelier.html` | | Fietsviewer en GLB-export van renner plus fiets |
+| `audio.js` | 155 | Geluid zonder bestanden (Web Audio): wind, banden per wegdek, freewheel, vogels |
+| `vendor/` | | Meegeleverde bibliotheken: three.js r187, postprocessing, N8AO, maplibre. Niet aanpassen; vervangen door een nieuwere versie mag. |
+| `packs/` | | Modellen en texturen per pakket, elk met `catalog.json` en licentie. `europa/` en `lario/` hebben Python-scripts om de modellen opnieuw te maken en een viewer (`index.html`). |
+
+## Overige mappen
+
+| Map | Doet |
+|---|---|
+| `domaso/` | Meegeleverde wereld Domaso – Livo: `route/`, `world/`, `rijlijn.json` (voor eigen engines) |
+| `europa/` | Drie fictieve proefritten. `demo.py` bouwt ze opnieuw zonder netwerk. |
+| `tools/` | Hulpscripts: `compress.mjs` (Meshopt), `export_lario.py` (Domaso als losse GLB), `lario_upgrade.py`, `woodland.py`, `athletes.py`, `clouds.py`, `surfaces.py`, `detail.py`, `standalone_cube.py` |
+| `tests/` | Tests zonder internet. `run_all.py` draait ze allemaal. `test_*` = kern en bouw, `check_*` = meegeleverde werelden en pakketten, `*.mjs` = JavaScript. |
+| `docs/` | Deze documentatie. `archief/` bevat oude uitgavenotities. |
+
+## Waar moet ik zijn voor…
+
+| Ik wil… | Kijk in |
+|---|---|
+| een instelling toevoegen | `app/config.py` (standaard) + `web3d/index.html` (`data-s`/`data-l`) + `web3d/beheer.js` |
+| de trainer anders aansturen | `app/trainer.py`, de lus in `app/server.py` (`ride`) |
+| de snelheidsberekening veranderen | `app/physics.py` (rit), `web3d/app3d.js` `steadyV` (demo) |
+| huizen anders laten bouwen | `app3d/buildings.py`, `app3d/europa.py`, `web3d/packs/europa/catalog.json` |
+| een object of model toevoegen | `web3d/packs/<pakket>/catalog.json` + `models/` (zie [archief/VERSIE-2.md](archief/VERSIE-2.md)) |
+| iets aan terrein of berm doen | `app3d/world.py` (bouw) en `heightAt` in `web3d/world3d.js` (speler) |
+| licht, lucht of water | `web3d/gpu.js` (WebGPU), `web3d/luci.js` en `world3d.js` (WebGL) |
+| de minimap | `app3d/kaart.py` (kaartlaag), `web3d/minimap.js` (tekenen) |
+| een nieuwe databron | `app3d/bronnen.py` (lokaal) of `app3d/osm3d.py` (OSM) |

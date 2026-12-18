@@ -1,0 +1,28 @@
+# --- persoonlijke gegevens: nooit committen -------------------------------
+# lokale instellingen, bibliotheek (routes, ritten, settings.json met tokens), beeldcache
+data/
+local.json
+settings.json
+*.fit
+rides/
+# eigen GPX-bestanden kunnen Strava-metadata en je thuisadres bevatten
+/import/
+*.private.gpx
+
+# --- gegenereerd ------------------------------------------------------------
+__pycache__/
+*.py[cod]
+.ruff_cache/
+.pytest_cache/
+node_modules/
+.venv/
+venv/
+*.log
+Domaso-Livo*.glb
+
+# --- editors en systeem -----------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini

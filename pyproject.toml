@@ -1,0 +1,24 @@
+# Instellingen voor ontwikkelaars. De app zelf heeft dit bestand niet nodig.
+[project]
+name = "garagefiets"
+dynamic = ["version"]
+description = "Virtueel fietsen op je eigen routes in een 3D-wereld uit open kaartdata, met een slimme fietstrainer."
+requires-python = ">=3.11"
+license = { text = "GPL-3.0-or-later" }
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["web3d/vendor", "data"]
+
+[tool.ruff.lint]
+# F: echte fouten (ongebruikte imports, onbekende namen), E9: syntaxfouten
+select = ["F", "E9"]
+
+[tool.ruff.format]
+quote-style = "preserve"
+
+[tool.ruff.lint.per-file-ignores]
+# losse bouwscripts van de modelpakketten werken met 'from geometry import *'
+"web3d/packs/**" = ["F403", "F405"]
+"tests/**" = ["E402"]

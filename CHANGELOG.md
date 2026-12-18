@@ -1,0 +1,145 @@
+# Logboek
+
+Alle wijzigingen per versie, de nieuwste bovenaan. Schrijf bij elke nieuwe versie bovenaan een blok met dezelfde indeling:
+
+```
+## [x.y] · korte titel · datum
+Gemaakt door: wie (mens of AI-model)
+### Nieuw / Veranderd / Opgelost / Verwijderd
+- wat, en waarom als dat niet vanzelf spreekt
+### Opnieuw bouwen nodig?
+### Getest
+```
+
+De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Claude gebouwd. Daarna heeft de gebruiker 12.4 tot en met 12.9.1 met ChatGPT ontwikkeld. Vanaf 12.10 gaat het verder met Claude, op basis van 12.9.1. Een korte zijtak van Claude (ook "12.4" en "13" genoemd) is niet voortgezet. De bruikbare ideeën daaruit zitten in 12.10.
+
+---
+
+## [12.12] · Schoonmaak en opfrisbeurt · 18 december 2026
+Gemaakt door: Claude (Anthropic), in opdracht van de eigenaar
+
+Doel: de code opgeruimd, begrijpelijk en klaar voor publicatie als open source op GitHub. Voor de gebruiker verandert er weinig.
+
+### Verwijderd (niet meer gebruikt sinds 12.10)
+- De hele videoversie: Mapillary-download, renderwachtrij, video-encoder, RIFE-tussenbeelden, Real-ESRGAN, diepte-AI en eigen DJI-video (`app/mapillary.py`, `render.py`, `aiframes.py`, `rife40.py`, `ownvideo.py`, `effort.py`, de map `web/`).
+- 3D-experimenten met foto's: puntenwolk, Gaussian splats, fotogevels en fotowegdek (`app3d/photos.py`, `pointcloud.py`, `splats.py`, `splatbuild.py`, `roadstrip.py`), en de bijbehorende code in de speler (toets P voor de puntenwolk).
+- Restanten van de Unreal-versie en de oude avatar-upload.
+- De AI-installatiestap in `install.ps1` (PyTorch, ± 3 GB) en `requirements-ai.txt`. **Let op:** zonder deze correctie zou `install.bat` op een pc met NVIDIA-kaart mislukken.
+- De Visual Studio-stap in `start.bat` (was alleen voor de 3D-scan nodig).
+- Ongebruikte bibliotheken: ez-tree (3,9 MB), een tweede, oudere three.js (r170). De modelviewers gebruiken nu ook r187.
+- Pakket `imageio-ffmpeg`.
+- Lege velden `textures` en `strips` in nieuwe `world.json`-bestanden, en de bijbehorende serverroute.
+- Instellingen die niets meer doen (Mapillary-token, video, render, mix_own, Google-sleutel).
+
+### Veranderd
+- **Structuur**: documentatie in `docs/`, oude uitgavenotities in `docs/archief/`. De minimap staat in een eigen module `web3d/minimap.js` (was 300 regels in `world3d.js`). `audio.js` staat bij de rest in `web3d/`. `export_lario.py` staat in `tools/`, `rijlijn.json` in `domaso/`.
+- **Codestijl**: alle Python opgemaakt met ruff, alle JavaScript met prettier (regelbreedte 120). Instellingen in `pyproject.toml` en `.prettierrc.json`. Lint is schoon (ruff F/E9, eslint `no-undef`/`no-unused-vars`).
+- Elke module begint met een korte uitleg van wat hij doet. Verouderde commentaren over Mapillary zijn herschreven.
+- `generator.py`: de rondjeszoeker scoort alleen nog op lengte en overlap. De Mapillary-dekking is eruit, de functie is korter.
+- Systeeminfo leest de videokaart via `nvidia-smi` in plaats van PyTorch.
+- Standaard atleet voor nieuwe installaties: 75 kg, FTP 250 (waren persoonlijke waarden).
+- Het Cesium ion-token staat nu onder `world3d.ion_token`. Het oude veld `unreal.ion_token` wordt nog gelezen.
+
+### Opgelost
+- Instellingen opslaan op een half geladen scherm kon FTP of zones wissen. Lege of ongeldige getallen laten nu de oude waarde staan.
+- Windows-scripts houden CRLF-regeleinden (`.gitattributes`).
+
+### Privacy
+- De meegeleverde Domaso-GPX bevatte Strava-metadata (auteur en links). Die is verwijderd. Alleen de route en de OSM-vermelding blijven.
+- `.gitignore` houdt instellingen, tokens, ritten en de lokale datamap buiten Git.
+
+### Open source
+- `LICENSE` (GPL-3.0-or-later), `THIRD_PARTY.md` (licenties van alle meegeleverde onderdelen), `CONTRIBUTING.md`, `AGENTS.md`, `docs/ARCHITECTUUR.md`, `docs/CODEKAART.md`, `docs/ONTWIKKELPAD.md`, `docs/HANDLEIDING.md`.
+- Tests: `tests/run_all.py` draait alles zonder internet. Nieuw: `tests/test_core.py` (route, GPX-naam, heen-en-weertjes). Tests voor verwijderde onderdelen zijn weg.
+
+### Opnieuw bouwen nodig?
+Nee. Bestaande werelden werken zoals in 12.11.
+
+### Getest
+`python -m tests.run_all`: alle 19 onderdelen geslaagd (17 Python, 2 JavaScript), zonder internet. Browser (Chromium, SwiftShader): instellingen, GPX-import, bouwopdracht, ritten, wereld laden, demo met minimap, de drie modelviewers. Niet getest: Windows-installatie, echte trainer, echte videokaart.
+
+---
+
+## [12.11] · Rijlijn, bochten, Google-kaart, huizen en water · 18 december 2026
+Gemaakt door: Claude. Naar aanleiding van feedback op een eigen route (Bad Iburg).
+
+### Werkt meteen, ook in bestaande werelden
+- **Rijlijn**: de fietser blijft op een vaste lijn rechts van het midden, met de gemiddelde wegbreedte over 80 m. Hij slingerde eerst mee met de breedte per 20 m.
+- **Bochten in de demo**: afremmen tot een realistische bochtsnelheid, en geleidelijk optrekken.
+- **Debugpaneel in de demo**: versie, wereld en bouwversie, positie, helling, wegbreedte, snelheid, renderer, fps. H verbergt het.
+- **Minimap als Google Maps**: groter, plaatsnamen en straatnamen, gele en oranje hoofdwegen, 600 m zicht. Plaatsen tot 4 km rond de route.
+- Zijwegen even licht als de hoofdweg (geen donkere wiggen meer).
+- Stoep, berm en strepen klappen in scherpe binnenbochten niet meer over de weg.
+- Water alleen op vlak terrein (geen blauwe ondergrond op hellingen).
+
+### Na opnieuw bouwen
+- GPS-heen-en-weertjes (binnen 40 m terug) worden uit de route gehaald.
+- Huizen passen bij de bebouwingsdichtheid (buitengebied en dorp max. 2 lagen). Daken max. 1,1 × de gevel en 7 m.
+- Water ligt vlak, één peil per plas. Losse watervlekken op een helling worden weide.
+- Bos in de verte krijgt 14 m reliëf.
+- `world.json` vermeldt met welke versie de wereld is gebouwd.
+
+---
+
+## [12.10] · Eén programma, ronde minimap, gras op de grond · 18 december 2026
+Gemaakt door: Claude, op basis van 12.9.1 (ChatGPT-lijn)
+
+- **Eén programma** (`start.bat`, poort 8001) met tabbladen Routes, Route maken, Ritten en Instellingen. De Mapillary-videoversie is uit het scherm. De oude pagina op poort 8000 verwijst door.
+- Alle instellingen (atleet, fietsen, trainer, bibliotheek, Strava, intervals.icu, luchtfoto's, bouwen) in de 3D-app.
+- **Route maken** zonder Mapillary. GPX-import slaat meteen op, met de naam uit het bestand. Maplibre zit in de app zelf.
+- **Ronde minimap** (K), gemaakt uit de gebouwde wereld (`map2d.json`).
+- **Gras zweeft niet meer**: hoogte op precies dezelfde driehoeken als het terrein, in Python en JavaScript.
+- Berm loopt bij haarspeldbochten door tot het andere stuk weg. Zwarte bladvlekken in de berm opgelost.
+- Fiets: de CUBE Attain uit 12.9.1 is behouden.
+
+---
+
+## ChatGPT-lijn: 12.4 tot en met 12.9.1 (eind 2026)
+Gemaakt door: ChatGPT (OpenAI), in opdracht van de eigenaar, op basis van Claude 12.3. Volledige notities in [docs/archief/](docs/archief/).
+
+- **12.4 · Lario 2 en Europa 02**: Domaso – Livo als met de hand verfijnde referentierit (kade, boten, keermuren, 20 fotopunten), gecorrigeerd hoogteprofiel (max. 19,96%, 628 hm, `app3d/profiel.py`). Three.js r187 met **WebGPU** en WebGL 2-terugval. Europese bouwregels per streek met drie gevelvarianten (`app3d/europa.py`, `catalogus.py`). Drie fictieve proefritten. Optionele lokale databronnen (`bronnen.py`). Meshopt-compressie van tegels.
+- **12.5–12.7 · CUBE Attain**: de turquoise CUBE Attain C:62 met twee renners (Floris en Fenna, uit REZVIVO), helm- en brilkeuze, fietsviewer met GLB-export, demo met Page Down/Up.
+- **12.8–12.9 · Licht en natuur**: zonnestand per plek en seizoen, twaalf boomsoorten met elk vijf vormen, seizoenen, percelen en gewassen, gras en bosbodem dichtbij, waterreflectie, vier weertypen (B).
+- **12.9.1 · Correcties**: bergvegetatie op hoogte, detailkaarten voor asfalt, bodem en rots aangesloten.
+
+---
+
+## Claude-lijn tot en met 12.3
+
+### [12.3]
+- Videoversie: alleen 360°-beelden, tussenbeelden met RIFE 4.0.
+
+### [12.2]
+- Groene vlakken over de weg opgelost (verre bergmesh onder het terrein binnen 300 m). Wegdriehoeken altijd met de voorkant omhoog. Betere rennerhouding. Daken echt terracotta.
+
+### [12.1]
+- Weg en terrein waterdicht (fijne berm met echte hoogtes). Kruisingen zoals in OSM, met stopstreep. Kerken met campanile. Plaatsnaamborden. Scherpere bergen in de verte. Fietser kantelt mee met de helling.
+
+### [12] · met onderdelen uit REZVIVO
+- De weg ligt in het terrein, met een berm. Gerigde renner (REZVIVO, GPL-3.0) die meetrapt. Stenen keermuren (Streets GL). Putdeksels, zebrapaden, drempels. Geparkeerde auto's.
+
+### [11.2]
+- Terrein langs de weg op 5 m. Geen blauwe strepen op hellingen. 3D-graspollen. Verweerde gevels.
+
+### [11.1]
+- Geen gras door het asfalt in haarspeldbochten. Natuurstenen keermuurtjes. Italiaanse gevelkleuren.
+
+### [11] · op weg naar Biketerra-niveau
+- Ondergrond per soort land. ESA WorldCover vult gaten in OSM. Ambient occlusion (N8AO). Bomen uit de Quaternius MegaKit. **De Unreal-versie is gestopt en verwijderd.**
+
+### [10.1–10.8]
+- 10.1: CC0-materialen (ambientCG, Poly Haven), huizen per streek. 10.2: vangrails, reflectorpaaltjes, muurtjes, grindberm. 10.3: vaste plek voor Python-omgeving en instellingen in `%LOCALAPPDATA%`. 10.5: controle op objecten op de weg, CC0-modellen, bouwstijl per streek, minikaart. 10.6: meer modellen, scherpere luchtfoto's. 10.7: snelheid (lichte bomen, MegaKit). 10.8: fotogevels standaard uit.
+
+### [10] · Unreal-versie (experiment)
+- Een tweede weergave in Unreal Engine op de pc. Later gestopt omdat het te zwaar en te omslachtig was.
+
+### [9–9.5] · Garagefiets 3D
+- 9: eerste 3D-wereld uit OSM, hoogtemodel en Mapillary, 60 fps op een Iris Xe. Betere hoogteprofielen (eigen GeoTIFF, IGN, bruggen). 9.1: fotogevels en fotowegdek. 9.4: puntenwolk uit Mapillary-foto's en luchtfoto's als ondergrond. 9.5: betere fotogevels, demo, camera-afstand.
+
+### [2–8] · Videoversie
+- 2: route bouwen, hyperlapse-video uit Mapillary, fietsen op de trainer, FIT-bestand en Strava. Opzet met render-pc, laptop en NAS.
+- 3: realisme: echte helling, actuele wind met beschutting.
+- 4: eigen DJI-video met Wahoo-FIT, fietser in beeld.
+- 5: slim rekenplan (meer beelden bergop).
+- 7: rondjes, klimmen en Strava-segmenten zoeken, ERG-workouts en intervals.icu, wegdek en geluid, automatisch uploaden, Zwift-knoppen.
+- 8: AI-tussenbeelden en opschaling, fietsen en bochten.

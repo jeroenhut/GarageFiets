@@ -1,0 +1,246 @@
+"""Garagefiets: één programma (poort 8001) voor fietsen in een 3D-wereld.
+
+De 3D-app is de enige gebruikersomgeving: routes, route maken, ritten en instellingen. De onderdelen
+uit het pakket `app` (trainer, hartslag, workouts, wind, wegdek, bochten, rondes, FIT, Strava/intervals.icu)
+hangen onder /gf. Deze server levert daarnaast de 3D-app (/static3d) en de werelden (/worlds, /api3d).
+Werelden worden gebouwd op de computer waar 'Werelden op deze computer bouwen' aan staat.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import socket
+import time
+
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+
+from app import config
+from app import server as gf
+
+from . import pipeline
+
+HOST = socket.gethostname()
+WEB = config.ROOT / "web3d"
+app = FastAPI(title="Garagefiets")
+
+
+@app.get("/gf", include_in_schema=False)
+@app.get("/gf/", include_in_schema=False)
+def old_ui():
+    """De oude videoversie bestaat niet meer: alles zit in de 3D-app."""
+    return RedirectResponse("/")
+
+
+@app.get("/strava/callback", include_in_schema=False)
+def strava_callback(code: str = "", error: str = ""):
+    """Strava stuurt terug naar /strava/callback (zonder /gf): doorgeven aan de Garagefiets-server."""
+    return gf.strava_callback(code, error)
+
+
+app.mount("/gf", gf.app)
+
+# Draait Garagefiets 3D op de render-pc, dan bouwt hij zelf ook (de claim voorkomt dubbel werk met Garagefiets).
+from . import builder  # noqa: E402
+
+builder.start(gf.load_route, gf.routes_dir)
+
+
+@app.get("/api3d/worlds")
+def worlds():
+    import json
+
+    manifest = json.loads((config.ROOT / "domaso/world/world.json").read_text("utf-8"))
+    out = [
+        dict(
+            gf.read_meta(gf.LARIO_SLUG),
+            slug=gf.LARIO_SLUG,
+            builtin=True,
+            ready=True,
+            world={"state": "done", "stats": manifest["stats"]},
+        )
+    ]
+    for slug, folder in gf.EUROPA_SLUGS.items():
+        w = json.loads((config.ROOT / "europa" / folder / "world/world.json").read_text("utf-8"))
+        out.append(
+            dict(
+                gf.read_meta(slug),
+                slug=slug,
+                builtin=True,
+                europe=folder,
+                ready=True,
+                world={"state": "done", "stats": w["stats"]},
+            )
+        )
+    for r in gf.list_routes():
+        if r["slug"] == gf.LARIO_SLUG or r["slug"] in gf.EUROPA_SLUGS:
+            continue
+        s = pipeline.status(r["slug"])
+        wj = pipeline.worlds_dir() / r["slug"] / "world.json"
+        out.append(
+            {
+                "slug": r["slug"],
+                "name": r.get("name"),
+                "length": r.get("length"),
+                "climb": r.get("climb"),
+                "world": s,
+                "ready": wj.exists() and s.get("state") == "done",
+            }
+        )
+    return out
+
+
+@app.post("/api3d/worlds/{slug}/build")
+def build(slug: str):
+    if slug == gf.LARIO_SLUG or slug in gf.EUROPA_SLUGS:
+        raise HTTPException(409, "Ingebouwde rit, importeer de GPX voor een eigen kopie")
+    gf.load_route(slug)
+    s = pipeline.status(slug)
+    if s.get("state") in ("queued", "building") and time.time() - s.get("updated", 0) < 120:
+        return s
+    # Bouwen doet altijd de Garagefiets-server op de render-pc (die start automatisch); hier alleen inplannen.
+    pipeline.set_status(
+        slug,
+        state="queued",
+        host=None,
+        error=None,
+        pct=0,
+        stage="in wachtrij" if config.local()["render_here"] else "wacht op de pc",
+    )
+    return pipeline.status(slug)
+
+
+def world_root(slug):
+    if slug in gf.EUROPA_SLUGS:
+        return config.ROOT / "europa" / gf.EUROPA_SLUGS[slug] / "world"
+    if slug == gf.LARIO_SLUG:
+        return config.ROOT / "domaso/world"
+    return pipeline.worlds_dir() / gf.safe(slug)
+
+
+@app.get("/worlds/{slug}/world.json")
+def world_json(slug: str):
+    p = world_root(slug) / "world.json"
+    if not p.exists():
+        raise HTTPException(404, "Wereld nog niet gebouwd")
+    return FileResponse(p, media_type="application/json")
+
+
+@app.get("/worlds/{slug}/tiles/{name}")
+def world_tile(slug: str, name: str):
+    p = world_root(slug) / "tiles" / gf.safe(name)
+    if not p.exists():
+        raise HTTPException(404)
+    return FileResponse(p, media_type=_mime(name), headers={"Cache-Control": "max-age=3600"})
+
+
+def _mime(name: str) -> str:
+    return (
+        "model/gltf-binary"
+        if name.endswith(".glb")
+        else "image/jpeg"
+        if name.endswith(".jpg")
+        else "image/png"
+        if name.endswith(".png")
+        else "application/octet-stream"
+        if name.endswith(".pts")
+        else "application/json"
+    )
+
+
+@app.get("/assets/models/{path:path}")
+def model_file(path: str):
+    """3D-modellen (CC0, Poly Haven): glTF met bijbehorende .bin en texturen."""
+    from . import models
+
+    root = models.models_dir().resolve()
+    if path == "models.json":
+        return models.manifest()
+    p = (root / path).resolve()
+    if root not in p.parents or not p.is_file():
+        raise HTTPException(404)
+    return FileResponse(p, headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/assets/{cat}/{name}")
+def asset_file(cat: str, name: str):
+    """Materialen (CC0) uit de bibliotheek: kleur/reliëf/ruwheid per categorie, en de lucht (HDRI)."""
+    from . import assets
+
+    if cat == "_" and name in ("assets.json", "sky.hdr"):
+        p = assets.assets_dir() / name
+    else:
+        p = assets.assets_dir() / gf.safe(cat) / gf.safe(name)
+    if not p.exists():
+        if name == "assets.json":
+            return {}
+        raise HTTPException(404)
+    return FileResponse(p, headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/worlds/{slug}/map2d.json")
+def world_map2d(slug: str):
+    """Kaartlaag voor de minimap. Ontbreekt hij (oudere wereld), dan nu maken uit de tegels en bewaren."""
+    from . import kaart, osm3d
+
+    root = world_root(slug)
+    p = root / "map2d.json"
+    stale = False
+    if p.exists():  # kaart van 12.10 zonder namen: één keer aanvullen
+        try:
+            stale = "labels" not in json.loads(p.read_text("utf-8"))
+        except ValueError:
+            stale = True
+    if not p.exists() or stale:
+        if not (root / "world.json").exists():
+            raise HTTPException(404)
+        rd = gf.routes_dir() / slug
+        pc = rd / "places.json"
+        if rd.exists() and not pc.exists():
+            try:
+                osm3d.fetch_places(gf.load_route(slug), cache=pc)
+            except Exception as exc:
+                print("Plaatsnamen voor de kaart overgeslagen:", exc)
+        try:
+            return kaart.build_map2d(root, osm_cache=rd / "osm3d.json", places_cache=pc)
+        except OSError:
+            return kaart.build_map2d(root, write=False, osm_cache=rd / "osm3d.json", places_cache=pc)
+    return FileResponse(p, media_type="application/json", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/worlds/{slug}/{name}")
+def world_file(slug: str, name: str):
+    """Foto-texturen (road.jpg, grass.jpg) en de verre omgeving (far.glb)."""
+    if name == "keuzes.json":
+        p = world_root(slug) / name
+        if not p.is_file():
+            raise HTTPException(404)
+        return FileResponse(p, media_type="application/json", headers={"Cache-Control": "no-cache"})
+    if name not in (
+        "contact.png",
+        "road.jpg",
+        "grass.jpg",
+        "far.glb",
+        "far_ortho.jpg",
+        "Ombra.png",
+    ) and not re.fullmatch(r"far_\d_\d\.jpg", name):
+        raise HTTPException(404)
+    p = world_root(slug) / name
+    if not p.exists():
+        raise HTTPException(404)
+    return FileResponse(p, media_type=_mime(name), headers={"Cache-Control": "max-age=3600"})
+
+
+@app.get("/api3d/routes/{slug}")
+def route_profile(slug: str):
+    return gf.route_detail(slug)
+
+
+app.mount("/static3d", StaticFiles(directory=WEB), name="static3d")
+
+
+@app.get("/")
+def index():
+    return FileResponse(WEB / "index.html")
