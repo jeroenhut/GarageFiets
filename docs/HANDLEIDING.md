@@ -101,6 +101,15 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 
 **Zwift-knoppen**: de gratis app BikeControl zet Zwift Click/Play/Ride-knoppen om in toetsen.
 
+### Controleronde (ter beoordeling)
+
+Klik in het startscherm op **Controleronde**. De demo rijdt dan vanzelf langs relevante plekken: start en einde, elke paar honderd meter, de scherpste bochten, de steilste stukken, het hoogste punt en bij Domaso de 20 fotopunten. Op elke plek wacht hij tot alles geladen is, meet de beeldsnelheid en maakt een screenshot. Op het hoogste punt en op je eigen plekken kijkt hij ook naar links en rechts.
+
+- **Eigen plekken**: vul in het veld ernaast km-posities in, bijvoorbeeld `5,651; 6,505`. Gebruik de afstand uit de zwarte debugbalk.
+- **Stoppen**: Esc. Wat al gemaakt is, wordt bewaard.
+- **Resultaat**: een map en een zip in `controle` in je bibliotheek, met `overzicht.jpg` (alle plekken in één beeld), de screenshots, `logboek.json` (alle meetwaarden) en `LEESMIJ.md` (samenvatting). Met **Map openen** zie je de zip in Verkenner.
+- Stuur de zip met je opmerkingen (noem de nummers) om het te laten verbeteren. Er staan geen persoonlijke gegevens in. De laatste tien rondes blijven bewaard.
+
 ## 5. Na de rit
 
 - Je ziet tijd per zone en een rondetabel.

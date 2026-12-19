@@ -3146,7 +3146,14 @@ function loop() {
   camPos.lerp(want, k);
   camLook.lerp(look, k);
   camera.position.copy(camPos);
-  camera.lookAt(camLook);
+  if (Q.look) {
+    // zijwaarts kijken (controleronde): kijkrichting om de camera draaien, positief = naar rechts
+    const dx = camLook.x - camPos.x,
+      dz = camLook.z - camPos.z,
+      c = Math.cos(Q.look),
+      s = Math.sin(Q.look);
+    camera.lookAt(camPos.x + dx * c - dz * s, camLook.y, camPos.z + dx * s + dz * c);
+  } else camera.lookAt(camLook);
   // zon (met schaduwvak) volgt de fietser, iets vooruit; wolken en lucht schuiven mee
   const sd = sun.userData.dir,
     cx = p.x + (ahead.x - p.x) * 1.5,
@@ -3276,6 +3283,25 @@ function setShadow(n) {
 export function setCamera(m) {
   Q.cam = Math.max(0, Math.min(20, +m || 0));
   return Q.cam;
+}
+export function setLook(rad) {
+  Q.look = +rad || 0;
+}
+export function info() {
+  // vaste gegevens voor het logboek van de controleronde
+  return {
+    far: !!W?.far,
+    far_ortho: W?.far_ortho ?? null,
+    built: W?.built || null,
+    length: W?.length,
+    region: W?.region || null,
+    lario: !!W?.lario,
+    europa: !!W?.europa,
+    light: lightMode,
+    weather: skyMode,
+    cam: Q.cam,
+    canvas: renderer ? [renderer.domElement.width, renderer.domElement.height] : null,
+  };
 }
 export function toggleFps() {
   Q.showFps = !Q.showFps;

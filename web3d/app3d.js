@@ -3,6 +3,7 @@
 // (app/server.py); de demo rekent zelf (steadyV, cornerCap). De 3D-scène zit in world3d.js.
 import { seasonSetting } from './daylight.js';
 import { stops } from './larioStops.js';
+import { runTour } from './controle.js';
 const seasonMenu = document.querySelector('#season');
 seasonMenu.value = seasonSetting();
 seasonMenu.onchange = () => localStorage.setItem('gf3d.season', seasonMenu.value);
@@ -857,6 +858,13 @@ function demoTick() {
     dt = Math.min(0.1, (now - D.last) / 1000);
   D.last = now;
   if (R.state !== 'riding') return;
+  if (D.hold) {
+    // controleronde: stilstaan op de gekozen plek
+    D.v = 0;
+    World.state.v = 0;
+    World.state.d = D.d;
+    return;
+  }
   // ook in de demo: afremmen voor bochten (zoals 'Afremmen voor bochten' bij echt fietsen) en niet in één klap op snelheid
   const g = gradeAt(D.d),
     cap = cornerCap(D.d),
@@ -920,6 +928,30 @@ function stopDemo() {
 $('#demo').onclick = () => {
   Sound.setEnabled(false);
   startDemo();
+};
+// controleronde: demo starten en automatisch langs relevante plekken (web3d/controle.js)
+$('#tour').onclick = async () => {
+  Sound.setEnabled(false);
+  const extra = ($('#tourKm').value || '')
+    .split(/[;\s]+|,(?=\s)/)
+    .map(v => parseFloat(v.replace(',', '.')))
+    .filter(v => v >= 0 && v * 1000 <= R.W.length);
+  startDemo();
+  const demoText = $('#demoTag').textContent;
+  await runTour(
+    {
+      World,
+      R,
+      D,
+      gradeAt,
+      cornerCap,
+      stops,
+      version: () => APPV,
+      toast,
+      setDemoText: t => ($('#demoTag').textContent = t || demoText),
+    },
+    extra
+  );
 };
 document.addEventListener('keydown', e => {
   if (!$('#ride').classList.contains('on') || ['INPUT', 'SELECT'].includes(e.target.tagName)) return;

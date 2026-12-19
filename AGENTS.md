@@ -45,6 +45,9 @@ ruff check .                               # Python-lint
 | Verkeerde weerstand | `for_ride` in `app3d/profiel.py`; `ride` in `app/server.py` | `app/physics.py`, `app/trainer.py` |
 | Gras of objecten zweven | `heightAt` in `web3d/world3d.js` | `h_at` in `app3d/world.py` (moeten gelijk zijn) |
 | Minimap | `web3d/minimap.js` | `app3d/kaart.py` |
+| Controleronde | `web3d/controle.js` | `app3d/controle.py` (`test_controle`) |
+
+**Controleronde-zip** van de eigenaar: lees eerst `LEESMIJ.md` en bekijk `overzicht.jpg`. Open alleen de screenshots van de nummers die hij noemt of die opvallen (lage fps, fouten, laden ⚠). Meetwaarden staan in `logboek.json`. Code: `web3d/controle.js`, `app3d/controle.py`.
 
 Het **debugpaneel** in de demo (zwarte balk, H verbergt) toont versie, wereld, bouwversie, afstand en positie: `debugInfo` in `web3d/app3d.js`. Gebruik die afstand als routepositie.
 

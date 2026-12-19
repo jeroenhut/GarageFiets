@@ -15,6 +15,22 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [12.12.1] · Controleronde · 19 december 2026
+Gemaakt door: Claude
+
+### Nieuw
+- **Controleronde** (knop in het startscherm). De demo rijdt vanzelf langs relevante plekken: start, einde, vaste afstand (route/30, 250–1000 m), de 6 scherpste bochten, de 3 steilste stukken, het hoogste punt, bij Domaso de 20 fotopunten en eigen km-posities. Per plek: wachten tot de tegels geladen zijn, 2 s beeldsnelheid meten, screenshot (op uitzichtpunten en eigen plekken ook links en rechts). Waarom: feedback met vaste, vergelijkbare beelden en meetwaarden, zonder handwerk.
+- Uitvoer in `<bibliotheek>/controle/<route>-<datum-tijd>/` plus zip: `overzicht.jpg`, screenshots, `logboek.json`, `LEESMIJ.md`. De laatste tien rondes blijven bewaard.
+- `World.setLook()` (zijwaarts kijken) en `World.info()` in `world3d.js`.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+`test_controle`, `test_server`; in de browser (Chromium, software-weergave) een volledige ronde op Veldzoom met twee eigen plekken. Niet getest: Windows (Map openen), echte videokaart.
+
+---
+
 ## [12.12] · Schoonmaak en opfrisbeurt · 18 december 2026
 Gemaakt door: Claude (Anthropic), in opdracht van de eigenaar
 

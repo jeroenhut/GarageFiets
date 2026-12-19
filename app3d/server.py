@@ -40,6 +40,9 @@ def strava_callback(code: str = "", error: str = ""):
     return gf.strava_callback(code, error)
 
 
+from . import controle  # noqa: E402
+
+app.include_router(controle.router)  # controleronde: screenshots + logboek (web3d/controle.js)
 app.mount("/gf", gf.app)
 
 # Draait Garagefiets 3D op de render-pc, dan bouwt hij zelf ook (de claim voorkomt dubbel werk met Garagefiets).
