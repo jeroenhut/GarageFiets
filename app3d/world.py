@@ -1503,7 +1503,7 @@ def build_world(
     if far_dem is not None:
         prog("bergen in de verte", 0.97)
         try:
-            from .far import build_far
+            from .far import TONE_VERSION as FAR_TONE, build_far
 
             far = build_far(F, rx, rz, Y0, far_dem, out_dir / "far.glb", ortho=ortho, inner=CORRIDOR)
         except Exception as e:
@@ -1598,6 +1598,7 @@ def build_world(
         "europa": eu,
         "far": bool(far),
         "far_ortho": far if isinstance(far, list) else False,
+        "far_tone": FAR_TONE if isinstance(far, list) else 0,
         "grid": {"x0": float(xmin), "z0": float(zmin), "cell": CELL},
         "name": route.name,
         "length": float(rt.dist[-1]),

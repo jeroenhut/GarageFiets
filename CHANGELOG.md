@@ -15,6 +15,28 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [12.13] · Bergen, stap 1: geen zwarte schaduwkanten meer · 20 december 2026
+Gemaakt door: Claude. Naar aanleiding van de controleronde op een eigen Domaso-wereld (punt 23–24, 10,2 km).
+
+### Oorzaak
+De luchtbeelden op de bergen hebben ingebakken schaduw (lage zon). Op een helling van de zon af kwam daar de eigen belichting van de speler nog bij: dubbele schaduw, dus bijna zwart.
+
+### Veranderd
+- **Speler** (werkt meteen): het luchtbeeld op de bergen licht voor een deel zelf op (`emissiveMap`), zodat schaduwkanten niet meer zwart worden.
+- **Bouwer** (na opnieuw bouwen): `far.tone_shadows` haalt schaduwen in het luchtbeeld op (CLAHE + extra licht in het donkerste deel) en maakt ze groener in plaats van grijs. `world.json` krijgt `far_tone`.
+- **`tools/far_tone.py`**: dezelfde correctie op een al gebouwde wereld, zonder opnieuw te bouwen. Originelen blijven als `far_X_Y.orig.jpg`.
+
+### Nog niet opgelost
+- Rechthoekige vlakken met een andere kleur (herfst/zomer) in het luchtbeeld zelf: zo levert de bron het aan.
+
+### Opnieuw bouwen nodig?
+Nee voor het eerste deel. Voor de volledige correctie: opnieuw bouwen, of `tools/far_tone.py` op de wereldmap.
+
+### Getest
+`test_world`, `test_pipeline`; correctie op de 9 aangeleverde luchtbeelden van domaso-livo-2 (donkerste 10% pixels: 4–7% → 0%). Niet getest: in de game op een echte videokaart.
+
+---
+
 ## [12.12.1] · Controleronde · 19 december 2026
 Gemaakt door: Claude
 

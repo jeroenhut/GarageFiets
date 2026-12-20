@@ -92,7 +92,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 |---|---|
 | `domaso/` | Meegeleverde wereld Domaso – Livo: `route/`, `world/`, `rijlijn.json` (voor eigen engines) |
 | `europa/` | Drie fictieve proefritten. `demo.py` bouwt ze opnieuw zonder netwerk. |
-| `tools/` | Hulpscripts: `compress.mjs` (Meshopt), `export_lario.py` (Domaso als losse GLB), `lario_upgrade.py`, `woodland.py`, `athletes.py`, `clouds.py`, `surfaces.py`, `detail.py`, `standalone_cube.py` |
+| `tools/` | Hulpscripts: `compress.mjs` (Meshopt), `export_lario.py` (Domaso als losse GLB), `far_tone.py` (schaduwcorrectie bergbeelden in een bestaande wereld), `lario_upgrade.py`, `woodland.py`, `athletes.py`, `clouds.py`, `surfaces.py`, `detail.py`, `standalone_cube.py` |
 | `tests/` | Tests zonder internet. `run_all.py` draait ze allemaal. `test_*` = kern en bouw, `check_*` = meegeleverde werelden en pakketten, `*.mjs` = JavaScript. |
 | `docs/` | Deze documentatie. `archief/` bevat oude uitgavenotities. |
 

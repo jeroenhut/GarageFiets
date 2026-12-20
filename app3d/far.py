@@ -13,6 +13,30 @@ from .glb import write_glb
 RADIUS = 9000.0
 
 
+TONE_VERSION = 1  # verhogen als tone_shadows verandert (tools/far_tone.py werkt bestaande werelden bij)
+
+
+def tone_shadows(bgr: np.ndarray) -> np.ndarray:
+    """Luchtbeeld geschikt maken voor een belicht 3D-terrein.
+
+    Luchtfoto's van de bergen hebben ingebakken schaduw (vaak lage zon). Op een schaduwhelling komt daar in de
+    speler de eigen belichting nog bij, en dan wordt een berg bijna zwart. Daarom: schaduwen ophalen
+    (lokaal contrast met CLAHE + extra licht in het donkerste deel) en ze groener maken, zodat ze niet grijs worden.
+    """
+    import cv2
+
+    L, A, B = cv2.split(cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB))
+    Lc = cv2.createCLAHE(clipLimit=1.8, tileGridSize=(6, 6)).apply(L)
+    Lf = (0.5 * L.astype(np.float32) + 0.5 * Lc.astype(np.float32)) / 255
+    t = np.clip((Lf - 0.04) / 0.42, 0, 1)
+    m = 1 - t * t * (3 - 2 * t)  # 1 in diepe schaduw, 0 in licht
+    Lf = Lf + (1 - Lf) * 0.30 * m
+    a = (A.astype(np.float32) - 128) * (1 + 1.3 * m) - 7 * m
+    b = (B.astype(np.float32) - 128) * (1 + 1.3 * m) + 8 * m
+    lab = [np.clip(v, 0, 255).astype(np.uint8) for v in (Lf * 255, a + 128, b + 128)]
+    return cv2.cvtColor(cv2.merge(lab), cv2.COLOR_LAB2BGR)
+
+
 def build_far(
     F,
     rx,
@@ -132,7 +156,9 @@ def build_far(
             if (ti, tj) in texs:
                 import cv2
 
-                cv2.imwrite(str(path.parent / f"{name}.jpg"), texs[(ti, tj)][0], [cv2.IMWRITE_JPEG_QUALITY, 85])
+                cv2.imwrite(
+                    str(path.parent / f"{name}.jpg"), tone_shadows(texs[(ti, tj)][0]), [cv2.IMWRITE_JPEG_QUALITY, 85]
+                )
                 names.append(name)
     write_glb(path, parts)
     return names if names else True

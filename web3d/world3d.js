@@ -1386,9 +1386,15 @@ export async function loadWorld(s, canvas) {
               : fo.find(f => (o.name || '').startsWith(f) || (o.parent?.name || '').startsWith(f));
           if (key) {
             if (!mats[key]) {
-              const t = photoTex(`/worlds/${slug}/${key}.jpg?v=${W.version}`, false);
+              const t = photoTex(`/worlds/${slug}/${key}.jpg?v=${W.version}.${W.far_tone || 0}`, false);
               t.anisotropy = 8;
-              mats[key] = new THREE.MeshLambertMaterial({ map: t });
+              // het luchtbeeld heeft zijn schaduw al: een deel zelf laten oplichten, anders wordt de schaduwkant zwart
+              mats[key] = new THREE.MeshLambertMaterial({
+                map: t,
+                emissive: 0xffffff,
+                emissiveMap: t,
+                emissiveIntensity: W.far_tone ? 0.12 : 0.22,
+              });
             }
             o.material = mats[key];
           } else o.material = plain;

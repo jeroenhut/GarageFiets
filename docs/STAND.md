@@ -2,18 +2,15 @@
 
 Korte overdracht tussen sessies en AI-modellen. **Overschrijf** dit bestand bij elke wissel of onafgemaakte taak (geen logboek: dat is `CHANGELOG.md`, en de commits). Houd het onder de 15 regels.
 
-**Bijgewerkt:** 19 dec 2026 · door Claude · code 12.12.1 (controleronde erbij) · Domaso-wereld gebouwd vóór 12.10
+**Bijgewerkt:** 20 dec 2026 · door Claude · code 12.13
 
-**Huidige taak:** bergproef Domaso op 6,505 km (46.15942, 9.28536): steile wand links met uitgerekte strepen. Wordt versie 12.13.
+**Huidige taak:** bergen (12.13). Stap 1 klaar: zwarte schaduwkanten door dubbele schaduw (luchtbeeld + belichting) → speler licht luchtbeeld deels op, bouwer haalt schaduwen op (`far.tone_shadows`, `tools/far_tone.py`).
 
-**Al bekend:**
-- `domaso/world/world.json` heeft `far: true`, `far_ortho: false`, en `far.glb` bevat geen afbeeldingen. Er wordt dus géén luchtbeeld op de bergen geladen; de kleur komt uit `mountains()` in `web3d/gpu.js` (WebGPU) of het WebGL-pad in `world3d.js`.
-- Verre terrein: ±9 km, raster ≥ 60 m (`app3d/far.py`). Ortho-bronnen in `app3d/ortho.py` (Italië valt nu op Sentinel-2 cloudless: CC BY-NC-SA).
+**Wacht op:** nieuwe controleronde van domaso-livo-2 (na `tools/far_tone.py` of opnieuw bouwen), eigen plekken `10,3; 6,505`.
 
-**Wacht op:** controleronde-zip van Domaso met eigen plekken `5,651; 6,505; 7,339; 0,120; 0,287; 2,218`.
+**Bekend, nog open:**
+- Luchtbeeld bevat rechthoekige vlakken in herfst-/zomerkleur (bron-mosaïek), zichtbaar in far_0_0 en far_0_2.
+- Bad Iburg 7,144 km (punt 12): route over smal pad (3,5 m) door park, asfalt alleen in stukken, fietser op gras. Ook 10,45 en 21,85 km (2,5 m). Zoeken in weglint/terrein bij smalle wegen in `app3d/world.py`.
+- Prestaties pc: 165–170 fps, geen consolefouten.
 
-**Volgende vraag:** komen de strepen van de kleurtoewijzing op steile vlakken (projectie van bovenaf) of van het grove reliëf? Proef: A = huidig, B = zelfde reliëf met uitgelijnd zomerbeeld, zelfde camera en nevel.
-
-**Daarna (voorlopig):** 12.14 water Comomeer · 12.15 dak op 2,218 km. Referentiepunten: zie het overzicht van de eigenaar (5,651 / 6,505 / 7,339 / 0,120 / 0,287 / 2,218 km).
-
-**Open beslissing:** licentie. REZVIVO-renner mag eruit volgens de eigenaar, maar Floris en Fenna zijn erop gebouwd. Tot de repo openbaar wordt: laten zoals het is.
+**Open beslissing:** licentie (REZVIVO-renner). Tot de repo openbaar wordt: laten zoals het is.
