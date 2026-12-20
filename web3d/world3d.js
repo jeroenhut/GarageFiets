@@ -1372,6 +1372,7 @@ export async function loadWorld(s, canvas) {
       .then(g => {
         if (requested !== W) return;
         far = g.scene;
+        far.name = 'verre-bergen';
         const plain = new THREE.MeshLambertMaterial({ vertexColors: true, color: W.lario ? 0x8a9ba8 : 0xffffff });
         if (W.lario || (W.europa && W.europa.styles.includes('Alpen en hoogland')))
           (gpu3.active ? gpu3.mountains : distant)(plain, A.rock.map, A.grass.map);
@@ -1692,6 +1693,7 @@ function buildRoad(W) {
     n = R.x.length,
     step = R.step,
     g = new THREE.Group();
+  g.name = 'weg-route';
   // ribbon(off0, off1, y, kleur, every, dash, keep): lint langs de route tussen twee zijafstanden (meters vanaf het midden).
   // keep(d) bepaalt welke stukjes meedoen; dash = [lengte, elke n-de] voor onderbroken strepen; uv in meters.
   const ribbon = (off0, off1, y, colorFn, every = 1, dash = null, keep = null) => {
@@ -2211,6 +2213,7 @@ function streamTiles(x, z) {
 }
 async function loadTile(t) {
   const rec = { group: new THREE.Group(), state: 'loading' };
+  rec.group.name = 'tegel ' + t.id;
   tiles.set(t.id, rec);
   loading++;
   try {
@@ -3289,6 +3292,33 @@ function setShadow(n) {
 export function setCamera(m) {
   Q.cam = Math.max(0, Math.min(20, +m || 0));
   return Q.cam;
+}
+// Peiling voor de controleronde: wat ligt er onder en vlak naast de route op afstand d? Per zijafstand de eerste
+// vlakken die een straal van 1 m boven de weg naar beneden raakt, met hun hoogte t.o.v. het wegdek (dy, m).
+// Zo is te zien of er gras, berm of terrein óp de weg ligt, en welk onderdeel dat is.
+export function probe(d) {
+  const p = posAt(d),
+    a = posAt(Math.max(0, d - 2)),
+    b = posAt(Math.min(W.length, d + 2));
+  const L = Math.hypot(b.x - a.x, b.z - a.z) || 1,
+    nx = -(b.z - a.z) / L,
+    nz = (b.x - a.x) / L; // rechts van de rijrichting
+  const ray = new THREE.Raycaster(),
+    down = new THREE.Vector3(0, -1, 0),
+    out = {};
+  ray.far = 4;
+  const label = o => {
+    const names = [];
+    for (let q = o; q && names.length < 2; q = q.parent) if (q.name) names.push(q.name);
+    return names.reverse().join('/') || o.type;
+  };
+  for (const off of [-2.5, -1, 0, 1, 2.5]) {
+    ray.set(new THREE.Vector3(p.x + nx * off, p.y + 1, p.z + nz * off), down);
+    const hits = ray.intersectObjects(scene.children, true).filter(h => h.object.visible && !h.object.isSprite);
+    out[off] = hits.slice(0, 4).map(h => [label(h.object), +(h.point.y - p.y).toFixed(2)]);
+  }
+  const t = heightAt(p.x, p.z);
+  return { weg_y: +p.y.toFixed(2), terrein_y: t ? +t.y.toFixed(2) : null, raak: out };
 }
 export function setLook(rad) {
   Q.look = +rad || 0;

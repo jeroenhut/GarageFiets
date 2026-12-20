@@ -248,6 +248,12 @@ export async function runTour(ctx, extraKm = []) {
         }
       }
       World.setLook(0);
+      let peiling = null;
+      try {
+        peiling = World.probe(p.d);
+      } catch (e) {
+        peiling = { fout: String(e).slice(0, 120) };
+      }
       const wi = W.road.width[Math.min(W.road.width.length - 1, Math.floor(p.d / 20))];
       log.punten.push({
         nr: i + 1,
@@ -271,6 +277,7 @@ export async function runTour(ctx, extraKm = []) {
         schaduw: st.shadows,
         draw_calls: st.calls,
         driehoeken_m: +(st.tris / 1e6).toFixed(2),
+        peiling, // wat ligt er onder/naast de weg (zijafstand m -> [[onderdeel, hoogte t.o.v. wegdek]])
         fouten: errs.splice(0),
         bestanden: files,
       });
@@ -306,6 +313,17 @@ export async function runTour(ctx, extraKm = []) {
   }
 }
 
+// ligt er iets anders dan wegdek bovenop de weg (midden en ±1 m)? -> korte omschrijving, anders ''
+function blocked(pe) {
+  if (!pe?.raak) return '';
+  const bad = [];
+  for (const off of ['-1', '0', '1']) {
+    const top = pe.raak[off]?.find(([n]) => !/rider|fiets|renner|bike/i.test(n));
+    if (top && !/weg-route|roads/.test(top[0]) && top[1] > -0.05) bad.push(`${off} m: ${top[0]} (${top[1]} m)`);
+  }
+  return bad.join('; ');
+}
+
 // leesbare samenvatting (LEESMIJ.md in de map)
 function summary(log) {
   const P = log.punten,
@@ -314,7 +332,7 @@ function summary(log) {
     s = log.systeem;
   const rows = P.map(
     p =>
-      `| ${p.nr} | ${p.km.toFixed(3)} | ${p.waarom.join('; ')} | ${p.helling_pct}% | ${p.beeld.fps} / ${p.beeld.ms_p95} ms | ${(p.laden_ms / 1000).toFixed(1)} s${p.laden_te_lang ? ' ⚠' : ''} | ${p.fouten.length || ''} | ${p.bestanden.join(', ')} |`
+      `| ${p.nr} | ${p.km.toFixed(3)} | ${p.waarom.join('; ')} | ${p.helling_pct}% | ${p.beeld.fps} / ${p.beeld.ms_p95} ms | ${(p.laden_ms / 1000).toFixed(1)} s${p.laden_te_lang ? ' ⚠' : ''} | ${p.fouten.length || ''} | ${blocked(p.peiling) ? '⚠ ' + blocked(p.peiling) : 'vrij'} | ${p.bestanden.join(', ')} |`
   );
   const slow = [...P].sort((a, b) => a.beeld.fps - b.beeld.fps).slice(0, 3);
   const errs = P.flatMap(p => p.fouten.map(f => `- punt ${p.nr}: ${f}`));
@@ -329,8 +347,8 @@ function summary(log) {
 
 \`overzicht.jpg\` toont alle plekken in één beeld. Per plek staat \`NN-vooruit.jpg\` in de map, op uitzichtpunten ook \`-links\` en \`-rechts\`. Alle meetwaarden staan in \`logboek.json\`.
 
-| Nr | km | Waarom | Helling | fps / p95 | Laden | Fouten | Bestanden |
-|---|---|---|---|---|---|---|---|
+| Nr | km | Waarom | Helling | fps / p95 | Laden | Fouten | Weg (peiling) | Bestanden |
+|---|---|---|---|---|---|---|---|---|
 ${rows.join('\n')}
 ${errs.length ? '\n## Fouten\n\n' + errs.join('\n') + '\n' : ''}
 ## Opmerkingen van de gebruiker

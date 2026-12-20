@@ -15,6 +15,22 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [12.13.1] · Peiling in de controleronde · 20 december 2026
+Gemaakt door: Claude
+
+### Nieuw
+- **Peiling** per plek (`World.probe`): stralen van 1 m boven het wegdek naar beneden, op het midden en 1 en 2,5 m links en rechts. Het logboek toont per zijafstand welke onderdelen geraakt worden (bijv. `tegel -1_-5/terrain`, `weg-route`) en hoe hoog ten opzichte van het wegdek. `LEESMIJ.md` heeft een kolom *Weg (peiling)* met ⚠ als er iets anders dan wegdek op de weg ligt.
+- Waarom: bij Bad Iburg 7,144 km rijdt de fietser over gras. De route gaat daar heen en terug over hetzelfde pad naar de top. Zonder de wereldbestanden is niet te zien of het gras terrein, berm of iets anders is; de peiling laat dat zien.
+- Onderdelen in de scène hebben nu namen (`weg-route`, `verre-bergen`, `tegel x_z`).
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+In de browser (Chromium, software) op Veldzoom: peiling geeft wegdek, terrein (−0,27 m) en een geparkeerde auto correct terug.
+
+---
+
 ## [12.13] · Bergen, stap 1: geen zwarte schaduwkanten meer · 20 december 2026
 Gemaakt door: Claude. Naar aanleiding van de controleronde op een eigen Domaso-wereld (punt 23–24, 10,2 km).
 
