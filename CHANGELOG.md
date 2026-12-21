@@ -15,6 +15,16 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [12.13.2] · Schaduwcorrectie bergen gaat vanzelf · 21 december 2026
+Gemaakt door: Claude
+
+- De server past de schaduwcorrectie van 12.13 zelf toe wanneer een wereld met luchtbeeld op de bergen wordt geopend en `far_tone` ontbreekt of verouderd is (eenmalig, enkele seconden). Waarom: het handmatige commando bleek lastig in de opdrachtprompt en PowerShell.
+- `tools/far_tone.py` blijft bestaan voor handmatig gebruik; de functie zelf staat nu in `app3d/far.py` (`retone_world`).
+
+Opnieuw bouwen nodig? Nee. Getest: `test_server`, bijwerken en niet-dubbel-bijwerken op een kopie van de domaso-livo-2-luchtbeelden.
+
+---
+
 ## [12.13.1] · Peiling in de controleronde · 20 december 2026
 Gemaakt door: Claude
 

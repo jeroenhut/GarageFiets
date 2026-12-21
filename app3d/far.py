@@ -37,6 +37,31 @@ def tone_shadows(bgr: np.ndarray) -> np.ndarray:
     return cv2.cvtColor(cv2.merge(lab), cv2.COLOR_LAB2BGR)
 
 
+def retone_world(world) -> int:
+    """Schaduwcorrectie toepassen op een al gebouwde wereld (originelen blijven als far_X_Y.orig.jpg)."""
+    import json, shutil
+    from pathlib import Path
+
+    import cv2
+
+    world = Path(world)
+    wj = world / "world.json"
+    W = json.loads(wj.read_text("utf-8"))
+    names = W.get("far_ortho")
+    if not isinstance(names, list) or not names:
+        print(f"{world.name}: geen luchtbeeld op de bergen, niets te doen")
+        return 0
+    for n in names:
+        jpg, orig = world / f"{n}.jpg", world / f"{n}.orig.jpg"
+        if not orig.exists():
+            shutil.copy2(jpg, orig)
+        cv2.imwrite(str(jpg), tone_shadows(cv2.imread(str(orig))), [cv2.IMWRITE_JPEG_QUALITY, 85])
+    W["far_tone"] = TONE_VERSION
+    wj.write_text(json.dumps(W, separators=(",", ":")), "utf-8")
+    print(f"{world.name}: {len(names)} luchtbeelden bijgewerkt (toon {TONE_VERSION})")
+    return len(names)
+
+
 def build_far(
     F,
     rx,

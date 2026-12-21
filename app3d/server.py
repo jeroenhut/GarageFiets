@@ -128,7 +128,20 @@ def world_json(slug: str):
     p = world_root(slug) / "world.json"
     if not p.exists():
         raise HTTPException(404, "Wereld nog niet gebouwd")
+    _upgrade_far(p)
     return FileResponse(p, media_type="application/json")
+
+
+def _upgrade_far(p):
+    """Werelden met luchtbeeld op de bergen van vóór de schaduwcorrectie: eenmalig bijwerken (enkele seconden)."""
+    from .far import TONE_VERSION, retone_world
+
+    try:
+        W = json.loads(p.read_text("utf-8"))
+        if isinstance(W.get("far_ortho"), list) and W.get("far_tone", 0) < TONE_VERSION:
+            retone_world(p.parent)
+    except Exception as e:  # bijwerken is een extraatje: de wereld laadt ook zonder
+        print("schaduwcorrectie bergen overgeslagen:", e)
 
 
 @app.get("/worlds/{slug}/tiles/{name}")
