@@ -1,6 +1,8 @@
 // Bomen uit web3d/packs/woodland: soortkeuze per plek (biome.js), dichtbij 3D-takken, verderop kruisvlakken.
 import { mixFor } from './biome.js';
 import * as T from 'three';
+import { modern } from './gpu.js';
+import { tree } from './bomen.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const pack = new URL('./packs/woodland/', import.meta.url),
   loader = new GLTFLoader();
@@ -59,29 +61,36 @@ function distant(h, w) {
   geo.setIndex(idx);
   return geo;
 }
-export async function prepareWoodland(w, season, plantLit, windify) {
+export async function prepareWoodland(w, season, plantLit, windify, renderer) {
   library ||= await (await fetch(new URL('catalog.json', pack))).json();
   const active = new Set([...mixFor(w).flat(), ...mixFor(w, 2000).flat(), ...mixFor(w, -2000).flat(), 'hazel']);
   for (const tile of w.tiles)
     for (const k of Object.keys(tile.n || {})) if (k.startsWith('eu_') && isTree(k.slice(3))) active.add(k.slice(3));
+  if (modern) {
+    // nieuw beeld: bomen groeien in de speler (bomen.js); steeds even ademhalen zodat het laadscherm blijft lopen
+    for (const name of active) {
+      const made = tree(name, season, renderer);
+      if (made) trees.set(name, made);
+      await new Promise(done => setTimeout(done));
+    }
+    return;
+  }
   await Promise.all(
     [...active].map(async name => {
       if (!loads.has(name)) {
         const spec = library[name];
         const job = loader.loadAsync(new URL(spec.file, pack).href).then(({ scene }) => {
           const map = scene.children[0].material.map;
-          const mat = plantLit(
-            windify(
-              new T.MeshLambertMaterial({
-                map,
-                vertexColors: true,
-                side: T.DoubleSide,
-                alphaTest: 0.285,
-              }),
-              0.009
-            )
-          );
-          const variants = scene.children.map(m => ({ parts: [{ geo: m.geometry, mat }] }));
+          const raw = new T.MeshLambertMaterial({
+            map,
+            vertexColors: true,
+            side: T.DoubleSide,
+            alphaTest: 0.285,
+          });
+          const mat = plantLit(windify(raw, 0.009));
+          const variants = scene.children.map(m => ({
+            parts: [{ geo: m.geometry, mat }],
+          }));
           trees.set(name, { variants, mat, summer: map, geo: distant(spec.height, spec.width) });
         });
         loads.set(name, job);
@@ -133,7 +142,7 @@ export function grow(group, inst, w, density) {
     }
     delete inst[k];
   }
-  for (const [{ geo, mat, variants }, arr] of batches) {
+  for (const [{ geo, mat, variants, mids }, arr] of batches) {
     const im = new T.InstancedMesh(geo, mat, arr.length);
     const mats = arr.map(([x, y, z, s, a], i) => {
       temp.position.set(x, y, z);
@@ -146,7 +155,8 @@ export function grow(group, inst, w, density) {
     });
     im.computeBoundingSphere();
     im.receiveShadow = true;
+    im.castShadow = modern;
     group.add(im);
-    (group.userData.veg ||= []).push({ arr, mats, ims: [im], variants, hidden: new Set() });
+    (group.userData.veg ||= []).push({ arr, mats, ims: [im], variants, mids, hidden: new Set() });
   }
 }

@@ -1,0 +1,163 @@
+// Nieuw beeld (13.0), alleen WebGPU op een losse videokaart: schaduw over grote afstand, omgevingsschaduw, gloed,
+// zonnige nevel en een rustig kleurpalet. Alles wat hier staat is nabewerking of schaduw; de modellen, het gras
+// (gras.js) en het blad (gpu.js) hebben hun eigen aandeel. Mislukt er iets, dan valt world3d.js terug op ambient.js.
+import { RenderPipeline, Vector3, Color } from 'three/webgpu';
+import {
+  pass,
+  screenUV,
+  uniform,
+  vec2,
+  vec3,
+  vec4,
+  float,
+  mix,
+  smoothstep,
+  clamp,
+  renderOutput,
+  getViewPosition,
+  luminance,
+} from 'three/tsl';
+import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { smaa } from 'three/addons/tsl/display/SMAANode.js';
+
+// ------------------------------------------------------------------ schaduw
+// Vier schaduwvakken achter elkaar: scherp bij de fietser, grover tot 420 m. Eén vak van 90 m (het oude beeld) liet
+// bomen verderop zonder schaduw staan, en juist die lange schaduwen over weg en veld maken het licht geloofwaardig.
+const FAR = 420,
+  SPLITS = [16, 52, 150, FAR];
+export function longShadows(sun) {
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 900;
+  const csm = new CSMShadowNode(sun, {
+    cascades: SPLITS.length,
+    maxFar: FAR,
+    mode: 'custom',
+    lightMargin: 260,
+    customSplitsCallback: (n, near, far, target) => SPLITS.forEach(s => target.push(s / far)),
+  });
+  csm.fade = true;
+  sun.shadow.shadowNode = csm;
+  let tuned = false;
+  return {
+    node: csm,
+    // grovere vakken hebben grotere schaduwpixels: daar moet het vergelijkingspunt verder van het oppervlak af
+    tune() {
+      if (tuned || !csm.lights.length) return;
+      csm.lights.forEach((l, i) => {
+        l.shadow.normalBias = [0.025, 0.06, 0.16, 0.42][i];
+        l.shadow.bias = -0.00012 * (i + 1);
+        l.shadow.radius = [2.2, 1.8, 1.4, 1.1][i];
+      });
+      tuned = true;
+    },
+    resize() {
+      if (csm.mainFrustum) csm.updateFrustums();
+    },
+  };
+}
+
+// ------------------------------------------------------------------ nabewerking
+export function modernPass(renderer, scene, camera, shadows) {
+  const beauty = pass(scene, camera, { samples: 0 }),
+    color = beauty.getTextureNode('output'),
+    depth = beauty.getTextureNode('depth');
+  const projInv = uniform(camera.projectionMatrixInverse),
+    camWorld = uniform(camera.matrixWorld);
+  const u = {
+    sunDir: uniform(new Vector3(0, 1, 0)),
+    sunView: uniform(new Vector3(0, 1, 0)),
+    glow: uniform(new Color(1, 0.86, 0.62)),
+    haze: uniform(0.00042),
+    shafts: uniform(0),
+    sunUV: uniform(new Vector3(0.5, 0.5, 0)),
+    warm: uniform(0.5),
+    up: uniform(new Vector3(0, 1, 0)),
+  };
+  // omgevingsschaduw op halve resolutie: onder struiken, langs stoepen, in portieken
+  const gtao = ao(depth, null, camera);
+  gtao.resolutionScale = 0.5;
+  gtao.radius.value = 1.15;
+  gtao.thickness.value = 1.6;
+  gtao.samples.value = 12;
+  gtao.distanceFallOff.value = 0.9;
+  const aoTex = gtao.getTextureNode();
+  const px = vec2(1).div(vec2(aoTex.size()));
+  // kleine vervaging: de helft-resolutie geeft anders ruis
+  let shade = aoTex.sample(screenUV).r.mul(2);
+  for (const [x, y] of [
+    [1.2, 0.4],
+    [-0.4, 1.2],
+    [-1.2, -0.4],
+    [0.4, -1.2],
+  ])
+    shade = shade.add(aoTex.sample(screenUV.add(px.mul(vec2(x, y)))).r);
+  shade = shade.div(6);
+
+  const z = depth.sample(screenUV).r,
+    isSky = z.greaterThanEqual(0.99999),
+    vp = getViewPosition(screenUV, z, projInv),
+    dist = vp.length(),
+    toward = vp.normalize().dot(u.sunView).max(0);
+  const occ = mix(float(1), shade, smoothstep(70, 220, dist).oneMinus().mul(0.9));
+  let c = color.rgb.mul(mix(vec3(0.34, 0.36, 0.42), vec3(1), occ));
+  // nevel met zon erin: verderop lichter en, tegen de zon in, warmer
+  const air = float(1).sub(dist.sub(25).max(0).mul(u.haze).negate().exp()).mul(0.8);
+  const airCol = mix(vec3(0.62, 0.74, 0.86), u.glow.mul(1.5), toward.pow(2.5).mul(0.85));
+  // de lucht loopt aan de horizon over in diezelfde nevel, anders steekt het land er hard tegen af
+  const rise = vp.normalize().dot(u.up).max(0);
+  const skyCol = mix(color.rgb.mul(1.12), airCol, rise.mul(-7.5).exp().mul(0.72));
+  c = isSky.select(skyCol, mix(c, airCol, air));
+  // zonnestralen: hoeveel lucht is er zichtbaar op de lijn naar de zon?
+  let open = float(0);
+  const step = u.sunUV.xy.sub(screenUV).mul(0.055);
+  for (let i = 1; i <= 14; i++)
+    open = open.add(
+      depth
+        .sample(clamp(screenUV.add(step.mul(i)), 0.001, 0.999))
+        .r.greaterThanEqual(0.99999)
+        .select(float(1 - i / 22), float(0))
+    );
+  c = c.add(u.glow.mul(open.div(14)).mul(toward.pow(5)).mul(u.shafts));
+
+  const hdr = vec4(c, 1);
+  const glare = bloom(hdr, 0.16, 0.62, 0.92);
+  const mapped = renderOutput(hdr.add(glare)).rgb;
+  // kleurpalet: schaduw iets blauwgroen, licht warm, groen minder fel en meer één familie
+  const l = luminance(mapped);
+  const split = mix(vec3(0.98, 1.0, 1.015), mix(vec3(1), vec3(1.045, 1.01, 0.945), u.warm), smoothstep(0.08, 0.72, l));
+  let g = mapped.mul(split);
+  const greenness = clamp(g.g.sub(g.r.max(g.b)).mul(4), 0, 1);
+  g = mix(g, vec3(g.r.mul(1.03).add(0.008), g.g.mul(0.965), g.b.mul(0.9).add(0.006)), greenness);
+  g = mix(vec3(luminance(g)), g, 1.07);
+  g = mix(g, smoothstep(0, 1, g), 0.12); // zachte S-curve
+  const edge = screenUV.sub(0.5).length();
+  g = g.mul(smoothstep(0.95, 0.42, edge).mul(0.13).add(0.87));
+
+  const pipe = new RenderPipeline(renderer);
+  pipe.outputColorTransform = false;
+  pipe.outputNode = smaa(vec4(g, 1));
+  const v = new Vector3();
+  return {
+    modern: true,
+    uniforms: u,
+    render() {
+      shadows?.tune();
+      projInv.value = camera.projectionMatrixInverse;
+      camWorld.value = camera.matrixWorld;
+      u.up.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);
+      u.sunView.value.copy(u.sunDir.value).transformDirection(camera.matrixWorldInverse);
+      v.copy(camera.position).addScaledVector(u.sunDir.value, 5000).project(camera);
+      u.sunUV.value.set(v.x * 0.5 + 0.5, 0.5 - v.y * 0.5, 0);
+      const ahead = -u.sunView.value.z;
+      u.shafts.value = Math.max(0, ahead) * 0.55;
+      pipe.render();
+    },
+    setSize() {
+      shadows?.resize();
+    },
+    setPixelRatio() {},
+  };
+}

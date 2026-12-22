@@ -1,0 +1,766 @@
+// Bomen voor het nieuwe beeld (13.0), volledig in de speler gemaakt: geen modelbestanden, alles eigen werk.
+// Per soort groeien drie varianten: stam, takken, bladtrossen op de kroonvorm, en per tros kaartjes met een twijg vol
+// blaadjes. Drie detailniveaus uit dezelfde trossen, zodat ze in elkaar overgaan:
+//   hi   dichtbij (±6000 driehoeken)   mid   tot ±200 m (±900)   ver   kruisvlak met een foto van de boom zelf
+// De blaadjes worden hier getekend, per seizoen. De WebGL-weergave en de laptopstand houden packs/woodland.
+import * as T from 'three';
+import { crown, crownFar, bark as barkMaterial } from './gpu.js';
+
+// w/h: breedte en hoogte in meters (gelijk aan packs/woodland, zodat plekken en schalen blijven kloppen)
+// clear: deel van de hoogte zonder blad; shape(t): breedte van de kroon op relatieve hoogte t (0 = onderkant)
+const round = t => Math.sqrt(Math.max(0, 1 - Math.pow(2 * t - 0.92, 2) / 1.18)),
+  egg = t => Math.pow(Math.sin(Math.PI * Math.pow(t * 0.94 + 0.05, 0.72)), 0.72),
+  column = t => Math.pow(Math.sin(Math.PI * Math.pow(t * 0.96 + 0.03, 0.62)), 0.55),
+  spire = t => Math.pow(1 - t, 0.82) * (t < 0.06 ? 0.72 + t * 4.6 : 1),
+  umbrella = t => Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.34) / 0.68, 2)));
+export const SPECIES = {
+  oak: {
+    h: 12.1,
+    w: 13.4,
+    clear: 0.17,
+    shape: round,
+    n: 104,
+    leaf: 'lobe',
+    size: 1.2,
+    bark: 0x6b5d4c,
+    green: [88, 0.39, 0.3],
+  },
+  beech: {
+    h: 13.9,
+    w: 12.4,
+    clear: 0.15,
+    shape: egg,
+    n: 108,
+    leaf: 'oval',
+    size: 1.15,
+    bark: 0x8c8a82,
+    green: [92, 0.42, 0.33],
+  },
+  poplar: {
+    h: 15.8,
+    w: 6.6,
+    clear: 0.1,
+    shape: column,
+    n: 96,
+    leaf: 'heart',
+    size: 1,
+    bark: 0x77705f,
+    green: [86, 0.34, 0.36],
+    rise: 1.1,
+  },
+  birch: {
+    h: 10.2,
+    w: 7.4,
+    clear: 0.2,
+    shape: egg,
+    n: 74,
+    leaf: 'small',
+    size: 0.95,
+    bark: 0xd9d6cb,
+    green: [82, 0.4, 0.4],
+    droop: 0.5,
+  },
+  apple: {
+    h: 4.9,
+    w: 6.6,
+    clear: 0.24,
+    shape: round,
+    n: 58,
+    leaf: 'oval',
+    size: 0.72,
+    bark: 0x6c5b4a,
+    green: [90, 0.36, 0.33],
+  },
+  plane: {
+    h: 11.1,
+    w: 12.6,
+    clear: 0.24,
+    shape: round,
+    n: 96,
+    leaf: 'maple',
+    size: 1.25,
+    bark: 0xa09a83,
+    green: [85, 0.36, 0.35],
+  },
+  hazel: {
+    h: 1.78,
+    w: 2.5,
+    clear: 0.02,
+    shape: round,
+    n: 34,
+    leaf: 'oval',
+    size: 0.42,
+    bark: 0x6f5c45,
+    green: [90, 0.4, 0.31],
+    stems: 5,
+  },
+  olive: {
+    h: 5.7,
+    w: 7.6,
+    clear: 0.22,
+    shape: round,
+    n: 62,
+    leaf: 'slim',
+    size: 0.78,
+    bark: 0x746c5c,
+    green: [78, 0.17, 0.44],
+    ever: true,
+  },
+  spruce: {
+    h: 14.5,
+    w: 7.2,
+    clear: 0.05,
+    shape: spire,
+    n: 118,
+    leaf: 'needle',
+    size: 1.25,
+    bark: 0x5d4634,
+    green: [118, 0.3, 0.24],
+    ever: true,
+    whorl: true,
+    droop: 0.34,
+  },
+  fir: {
+    h: 17.1,
+    w: 7.2,
+    clear: 0.07,
+    shape: spire,
+    n: 126,
+    leaf: 'needle',
+    size: 1.25,
+    bark: 0x6a5a4c,
+    green: [128, 0.27, 0.25],
+    ever: true,
+    whorl: true,
+    droop: 0.12,
+  },
+  pine: {
+    h: 12.9,
+    w: 10.6,
+    clear: 0.5,
+    shape: umbrella,
+    n: 66,
+    leaf: 'tuft',
+    size: 1.15,
+    bark: 0x9a5f3c,
+    green: [100, 0.28, 0.3],
+    ever: true,
+  },
+  cypress: {
+    h: 10.2,
+    w: 3.3,
+    clear: 0.03,
+    shape: column,
+    n: 84,
+    leaf: 'scale',
+    size: 0.8,
+    bark: 0x6d5a48,
+    green: [104, 0.32, 0.22],
+    ever: true,
+    rise: 1.4,
+  },
+};
+const AUTUMN = {
+  oak: [34, 0.62, 0.36],
+  beech: [24, 0.72, 0.38],
+  poplar: [48, 0.8, 0.46],
+  birch: [46, 0.82, 0.48],
+  plane: [36, 0.6, 0.42],
+};
+
+function random(seed) {
+  let a = seed | 0;
+  return () => {
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// ------------------------------------------------------------------ blad
+const CELL = 512; // 2 × 2 twijgen op één plaatje van 1024 px
+function outline(c, kind, L) {
+  // blaadje van (0,0) naar (0,-L)
+  c.beginPath();
+  c.moveTo(0, 0);
+  if (kind === 'lobe') {
+    for (const s of [1, -1]) {
+      const pts = [
+        [0.1, 0.12],
+        [0.2, 0.2],
+        [0.13, 0.3],
+        [0.29, 0.42],
+        [0.18, 0.53],
+        [0.33, 0.68],
+        [0.2, 0.78],
+        [0.17, 0.92],
+        [0, 1],
+      ];
+      if (s < 0) (pts.pop(), pts.reverse(), pts.push([0, 0]));
+      let prev = null;
+      for (const [x, y] of pts) {
+        if (prev)
+          c.quadraticCurveTo(s * prev[0] * L, -prev[1] * L, (s * (prev[0] + x) * L) / 2, (-(prev[1] + y) * L) / 2);
+        prev = [x, y];
+      }
+      c.lineTo(s * prev[0] * L, -prev[1] * L);
+    }
+  } else if (kind === 'maple') {
+    const p = [
+      [0.12, 0.1],
+      [0.42, 0.05],
+      [0.33, 0.26],
+      [0.56, 0.42],
+      [0.36, 0.5],
+      [0.34, 0.74],
+      [0.17, 0.68],
+      [0, 1],
+    ];
+    for (const [x, y] of p) c.lineTo(x * L, -y * L);
+    for (const [x, y] of p.slice(0, -1).reverse()) c.lineTo(-x * L, -y * L);
+  } else {
+    const w = { oval: 0.34, heart: 0.5, small: 0.36, slim: 0.12 }[kind] * L,
+      low = kind === 'heart' ? 0.02 : 0.16;
+    c.bezierCurveTo(w * 1.25, -L * low, w * 0.95, -L * 0.72, 0, -L);
+    c.bezierCurveTo(-w * 0.95, -L * 0.72, -w * 1.25, -L * low, 0, 0);
+  }
+  c.closePath();
+}
+function drawTwigs(spec, tone, bare, seed) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = CELL * 2;
+  const c = cv.getContext('2d', { willReadFrequently: true }),
+    r = random(seed),
+    [H, S, L] = tone,
+    needles = /needle|tuft|scale/.test(spec.leaf);
+  const col = (dl, dh = 0, ds = 0) =>
+    `hsl(${H + dh},${Math.max(0, S + ds) * 100}%,${Math.min(0.9, Math.max(0.03, L + dl)) * 100}%)`;
+  const wood = '#' + new T.Color(spec.bark).multiplyScalar(0.62).getHexString();
+  for (let cell = 0; cell < 4; cell++) {
+    c.save();
+    c.beginPath();
+    c.rect((cell % 2) * CELL + 3, Math.floor(cell / 2) * CELL + 3, CELL - 6, CELL - 6);
+    c.clip();
+    c.translate(((cell % 2) + 0.5) * CELL, (Math.floor(cell / 2) + 1) * CELL - 8);
+    // twijg met zijtakjes; elk punt draagt blad
+    const tips = [];
+    const branch = (x, y, a, len, w, depth) => {
+      const n = 7;
+      let px = x,
+        py = y;
+      for (let i = 1; i <= n; i++) {
+        a += (r() - 0.5) * 0.16;
+        const nx = px + (Math.sin(a) * len) / n,
+          ny = py - (Math.cos(a) * len) / n;
+        c.strokeStyle = wood;
+        c.lineWidth = w * (1 - (0.7 * i) / n);
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(px, py);
+        c.lineTo(nx, ny);
+        c.stroke();
+        tips.push([nx, ny, a, depth, i / n]);
+        if (depth < 2 && i > 0 && i < n && (depth === 0 || i % 2)) {
+          const s = (i + cell) % 2 ? 1 : -1;
+          branch(
+            nx,
+            ny,
+            a + s * (0.62 + r() * 0.3),
+            len * (depth ? 0.42 : 0.58) * (1.08 - (0.5 * i) / n),
+            w * 0.55,
+            depth + 1
+          );
+        }
+        px = nx;
+        py = ny;
+      }
+    };
+    branch(0, 0, (r() - 0.5) * 0.12, CELL * 0.86, spec.leaf === 'needle' ? 9 : 7, 0);
+    if (!bare) {
+      if (needles) {
+        const long = { needle: 25, tuft: 58, scale: 15 }[spec.leaf],
+          per = { needle: 30, tuft: 22, scale: 17 }[spec.leaf];
+        for (const pass of [0, 1])
+          for (const [x, y, a, depth, f] of tips) {
+            if (spec.leaf === 'tuft' && f < 0.45) continue;
+            for (let k = 0; k < per; k++) {
+              const s = k % 2 ? 1 : -1,
+                b = a + s * (spec.leaf === 'tuft' ? r() * 1.5 : 0.45 + r() * 0.75),
+                q = long * (0.65 + r() * 0.5) * (depth ? 1 : 1.1),
+                ox = (r() - 0.5) * 7 - Math.sin(a) * r() * 28 * (depth ? 0.7 : 1),
+                oy = (r() - 0.5) * 7 + Math.cos(a) * r() * 28 * (depth ? 0.7 : 1);
+              c.strokeStyle = col(pass ? -0.02 + r() * 0.16 : -0.15 + r() * 0.07, r() * 12 - 6);
+              c.lineWidth = spec.leaf === 'scale' ? 5.5 : 3;
+              c.beginPath();
+              c.moveTo(x + ox, y + oy);
+              c.lineTo(x + ox + Math.sin(b) * q, y + oy - Math.cos(b) * q);
+              c.stroke();
+            }
+          }
+      } else {
+        const len = { lobe: 66, oval: 56, heart: 54, small: 36, maple: 74, slim: 60 }[spec.leaf],
+          per = { small: 3, slim: 3 }[spec.leaf] || 2;
+        // eerst de achterste (donkere) laag, dan de voorste
+        for (const pass of [0, 1])
+          for (const [x, y, a, depth, f] of tips) {
+            if (depth === 0 && f < 0.3) continue;
+            for (let k = 0; k < per; k++) {
+              if (r() < 0.16) continue;
+              c.save();
+              c.translate(x + (r() - 0.5) * 12, y + (r() - 0.5) * 12);
+              c.rotate(a + (k % 2 ? 1 : -1) * (0.35 + r() * 1.15));
+              c.scale(0.62 + r() * 0.38, 1); // blaadjes staan schuin op het beeld
+              const q = len * (0.68 + r() * 0.45),
+                dl = pass ? -0.03 + r() * 0.13 : -0.17 + r() * 0.08,
+                dh = r() * 16 - 8;
+              if (pass) {
+                c.shadowColor = 'rgba(0,0,0,.42)';
+                c.shadowBlur = 7;
+                c.shadowOffsetY = 4;
+              }
+              const g = c.createLinearGradient(-q * 0.3, 0, q * 0.3, 0);
+              g.addColorStop(0, col(dl - 0.045, dh));
+              g.addColorStop(0.49, col(dl, dh));
+              g.addColorStop(0.51, col(dl + 0.05, dh));
+              g.addColorStop(1, col(dl + 0.02, dh));
+              c.fillStyle = g;
+              outline(c, spec.leaf, q);
+              c.fill();
+              c.shadowColor = 'transparent';
+              c.strokeStyle = col(dl + 0.1, dh, -0.1);
+              c.lineWidth = 1.6;
+              c.beginPath();
+              c.moveTo(0, 0);
+              c.lineTo(0, -q * 0.9);
+              c.stroke();
+              c.restore();
+            }
+          }
+      }
+    }
+    c.restore();
+  }
+  return leafTexture(
+    c.getImageData(0, 0, CELL * 2, CELL * 2),
+    bare ? new T.Color(wood) : new T.Color().setHSL(H / 360, S, L * 0.8)
+  );
+}
+// Kleur doorlopend achter het blad (geen zwarte randjes) en per verkleining evenveel dekking (bomen worden in de verte
+// anders kaal: gemiddelde doorzichtigheid zakt onder de snijgrens).
+const CUT = 0.42;
+function leafTexture(img, back) {
+  const n = img.width,
+    d = img.data,
+    bg = [back.r, back.g, back.b].map(v => 255 * Math.pow(v, 1 / 2.2));
+  let cover = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    const a = d[i + 3] / 255;
+    for (let k = 0; k < 3; k++) d[i + k] = d[i + k] * a + bg[k] * (1 - a);
+    if (a > CUT) cover++;
+  }
+  cover /= n * n;
+  const mips = [{ data: new Uint8Array(d.buffer), width: n, height: n }];
+  let prev = new Float32Array(d);
+  for (let s = n >> 1; s >= 1; s >>= 1) {
+    const cur = new Float32Array(s * s * 4),
+      p = s * 2;
+    for (let y = 0; y < s; y++)
+      for (let x = 0; x < s; x++)
+        for (let k = 0; k < 4; k++)
+          cur[(y * s + x) * 4 + k] =
+            (prev[(y * 2 * p + x * 2) * 4 + k] +
+              prev[(y * 2 * p + x * 2 + 1) * 4 + k] +
+              prev[((y * 2 + 1) * p + x * 2) * 4 + k] +
+              prev[((y * 2 + 1) * p + x * 2 + 1) * 4 + k]) /
+            4;
+    // versterking zoeken waarbij evenveel punten boven de snijgrens blijven
+    let lo = 0.6,
+      hi = 6;
+    for (let it = 0; it < 9; it++) {
+      const m = (lo + hi) / 2;
+      let q = 0;
+      for (let i = 3; i < cur.length; i += 4) if (cur[i] * m > CUT * 255) q++;
+      if (q / (s * s) < cover) lo = m;
+      else hi = m;
+    }
+    const out = new Uint8Array(cur.length);
+    for (let i = 0; i < cur.length; i++) out[i] = Math.min(255, i % 4 === 3 ? cur[i] * hi : cur[i]);
+    mips.push({ data: out, width: s, height: s });
+    prev = cur;
+  }
+  const t = new T.DataTexture(mips[0].data, n, n, T.RGBAFormat);
+  t.mipmaps = mips;
+  t.generateMipmaps = false;
+  t.colorSpace = T.SRGBColorSpace;
+  t.magFilter = T.LinearFilter;
+  t.minFilter = T.LinearMipmapLinearFilter;
+  t.anisotropy = 4;
+  t.needsUpdate = true;
+  return t;
+}
+let barkMap = null;
+function barkTexture() {
+  if (barkMap) return barkMap;
+  const n = 256,
+    cv = document.createElement('canvas');
+  cv.width = cv.height = n;
+  const c = cv.getContext('2d'),
+    r = random(99);
+  c.fillStyle = '#b9b2a6';
+  c.fillRect(0, 0, n, n);
+  for (let i = 0; i < 900; i++) {
+    const x = r() * n,
+      y = r() * n,
+      l = 14 + r() * 46,
+      v = Math.round(60 + r() * 170);
+    c.strokeStyle = `rgba(${v},${v * 0.96},${v * 0.9},${0.16 + r() * 0.3})`;
+    c.lineWidth = 1 + r() * 4;
+    for (const [ox, oy] of [
+      [0, 0],
+      [n, 0],
+      [0, -n],
+    ]) {
+      c.beginPath();
+      c.moveTo(x - ox, y + oy);
+      c.quadraticCurveTo(x - ox + r() * 10 - 5, y + oy + l / 2, x - ox + r() * 6 - 3, y + oy + l);
+      c.stroke();
+    }
+  }
+  barkMap = new T.CanvasTexture(cv);
+  barkMap.wrapS = barkMap.wrapT = T.RepeatWrapping;
+  barkMap.colorSpace = T.SRGBColorSpace;
+  barkMap.anisotropy = 4;
+  return barkMap;
+}
+
+// ------------------------------------------------------------------ groei
+class Mesh {
+  constructor() {
+    this.p = [];
+    this.n = [];
+    this.u = [];
+    this.c = [];
+    this.i = [];
+  }
+  vert(p, n, u, v, r, g, b) {
+    this.p.push(p.x, p.y, p.z);
+    this.n.push(n.x, n.y, n.z);
+    this.u.push(u, v);
+    this.c.push(r, g, b);
+    return this.p.length / 3 - 1;
+  }
+  // buis langs punten (Vector3 met straal in rad[])
+  tube(pts, rad, sides, v0 = 0) {
+    const t = new T.Vector3(),
+      a = new T.Vector3(),
+      b = new T.Vector3(),
+      q = new T.Vector3(),
+      n = new T.Vector3();
+    let len = v0;
+    const base = this.p.length / 3;
+    pts.forEach((p, k) => {
+      t.subVectors(pts[Math.min(pts.length - 1, k + 1)], pts[Math.max(0, k - 1)]).normalize();
+      a.set(1, 0, 0.3).cross(t).normalize();
+      b.crossVectors(t, a);
+      if (k) len += p.distanceTo(pts[k - 1]);
+      for (let s = 0; s <= sides; s++) {
+        const f = (s / sides) * Math.PI * 2;
+        n.copy(a).multiplyScalar(Math.cos(f)).addScaledVector(b, Math.sin(f));
+        q.copy(p).addScaledVector(n, rad[k]);
+        const shade = 0.62 + 0.38 * Math.min(1, p.y / 0.8);
+        this.vert(q, n, (s / sides) * Math.max(1, Math.round(rad[0] * 5)), len * 0.7, shade, shade, shade);
+      }
+    });
+    for (let k = 0; k < pts.length - 1; k++)
+      for (let s = 0; s < sides; s++) {
+        const o = base + k * (sides + 1) + s,
+          w = sides + 1;
+        this.i.push(o, o + 1, o + w + 1, o, o + w + 1, o + w);
+      }
+  }
+  geometry() {
+    const g = new T.BufferGeometry(),
+      norm = new Int8Array((this.n.length / 3) * 4),
+      col = new Uint8Array((this.c.length / 3) * 4);
+    for (let i = 0; i < this.n.length / 3; i++)
+      for (let k = 0; k < 3; k++) {
+        norm[i * 4 + k] = Math.round(Math.max(-1, Math.min(1, this.n[i * 3 + k])) * 127);
+        col[i * 4 + k] = Math.round(Math.max(0, Math.min(1, this.c[i * 3 + k])) * 255);
+      }
+    for (let i = 3; i < col.length; i += 4) col[i] = 255;
+    g.setAttribute('position', new T.Float32BufferAttribute(this.p, 3));
+    g.setAttribute('normal', new T.BufferAttribute(norm, 4, true));
+    g.setAttribute('uv', new T.Float32BufferAttribute(this.u, 2));
+    g.setAttribute('color', new T.BufferAttribute(col, 4, true));
+    g.setIndex(this.i);
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+const curve = (a, b, c, n) =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const t = i / n,
+      s = 1 - t;
+    return new T.Vector3(
+      s * s * a.x + 2 * s * t * b.x + t * t * c.x,
+      s * s * a.y + 2 * s * t * b.y + t * t * c.y,
+      s * s * a.z + 2 * s * t * b.z + t * t * c.z
+    );
+  });
+function grow(spec, seed, bare) {
+  const r = random(seed),
+    { h, w, clear } = spec,
+    y0 = h * clear,
+    ch = h - y0,
+    R = w / 2;
+  // --- trossen op en in de kroonvorm, met onderlinge afstand en wat bulten in de omtrek
+  const lump = [r() * 6, r() * 6, r() * 6],
+    bulge = (a, t) =>
+      1 +
+      0.1 * Math.sin(a * 3 + lump[0] + t * 5) +
+      0.07 * Math.sin(a * 5 + lump[1]) +
+      0.06 * Math.sin(t * 11 + lump[2]);
+  const at = [];
+  let gap = Math.cbrt((ch * w * w) / spec.n) * 0.62;
+  for (let tries = 0; at.length < spec.n && tries < 9000; tries++) {
+    if (tries % 900 === 899) gap *= 0.86;
+    let t = r(),
+      a = r() * 6.283;
+    if (spec.whorl) t = (Math.floor(t * 13) + 0.3 + r() * 0.3) / 13;
+    const edge = R * spec.shape(t) * bulge(a, t);
+    if (r() > 0.25 + 0.75 * (edge / R)) continue;
+    const k = r() < 0.72 ? 0.8 + r() * 0.2 : Math.sqrt(r()) * 0.8,
+      p = new T.Vector3(Math.cos(a) * edge * k * 0.9, y0 + t * ch * 0.94 + 0.02 * ch, Math.sin(a) * edge * k * 0.9);
+    if (spec.whorl) p.y -= Math.hypot(p.x, p.z) * spec.droop;
+    if (at.some(o => o.distanceTo(p) < gap)) continue;
+    p.edge = k;
+    at.push(p);
+  }
+  // --- hout
+  const wood = new Mesh(),
+    woodMid = new Mesh(),
+    thick = spec.stems ? h * 0.012 : 0.017 * h + 0.008 * w + 0.04,
+    lean = new T.Vector3((r() - 0.5) * 0.06 * h, 0, (r() - 0.5) * 0.06 * h),
+    top = spec.whorl || spec.rise ? 0.97 : 0.78,
+    stem = t =>
+      new T.Vector3(
+        lean.x * t * t + Math.sin(t * 5 + lump[0]) * 0.012 * h * t,
+        t * h * top,
+        lean.z * t * t + Math.cos(t * 4 + lump[1]) * 0.012 * h * t
+      ),
+    girth = t => thick * (t < 0.03 ? 1.55 : t < 0.08 ? 1.18 : 1) * Math.pow(1 - t * 0.93, 0.85);
+  const levels = [-0.012, 0.03, 0.08, 0.18, 0.32, 0.48, 0.64, 0.82, 1];
+  for (let s = 0; s < (spec.stems || 1); s++) {
+    const a = (s / (spec.stems || 1)) * 6.28,
+      off = t =>
+        spec.stems ? new T.Vector3(Math.cos(a) * t * R * 0.6, 0, Math.sin(a) * t * R * 0.6) : new T.Vector3();
+    wood.tube(
+      levels.map(t => stem(t).add(off(t))),
+      levels.map(girth),
+      9
+    );
+    woodMid.tube(
+      [-0.012, 0.06, 0.4, 1].map(t => stem(t).add(off(t))),
+      [-0.012, 0.06, 0.4, 1].map(girth),
+      5
+    );
+  }
+  if (!spec.stems)
+    for (const p of at) {
+      const out = Math.hypot(p.x, p.z),
+        from = Math.max(
+          clear * 0.75,
+          Math.min(0.96, (p.y - out * (spec.whorl ? -spec.droop * 0.6 : spec.rise || 0.72)) / (h * top))
+        ),
+        a = stem(from),
+        m = new T.Vector3().lerpVectors(a, p, 0.5);
+      m.y += spec.whorl ? out * 0.05 : out * 0.1;
+      const rad = Math.min(girth(from) * 0.62, 0.018 + 0.011 * a.distanceTo(p));
+      wood.tube(
+        curve(a, m, p, 4),
+        [1, 0.8, 0.6, 0.4, 0.18].map(k => k * rad),
+        4
+      );
+      if (r() < (bare ? 1 : 0.3)) woodMid.tube(curve(a, m, p, 2), [rad, rad * 0.6, rad * 0.2], 3);
+    }
+  // --- blad: kaartjes rond elke tros
+  const centre = new T.Vector3(0, y0 + ch * 0.45, 0),
+    make = (cards, scale, salt) => {
+      const g = new Mesh(),
+        q = random(seed + salt),
+        d = new T.Vector3(),
+        u = new T.Vector3(),
+        v = new T.Vector3(),
+        nn = new T.Vector3(),
+        o = new T.Vector3(),
+        c0 = new T.Vector3(),
+        spread = gapSpread;
+      for (const p of at) {
+        const tint = 0.9 + q() * 0.2,
+          warm = 0.96 + q() * 0.08;
+        for (let k = 0; k < cards; k++) {
+          // richting waarin de twijg groeit: vanaf de tros naar buiten, iets naar het licht
+          d.set(q() - 0.5, q() - 0.42, q() - 0.5).normalize();
+          o.subVectors(p, centre).normalize();
+          if (spec.whorl) {
+            o.set(p.x, 0, p.z).normalize();
+            d.multiplyScalar(0.55).addScaledVector(o, 0.9);
+            d.y = -spec.droop * 0.5 + (q() - 0.5) * 0.35;
+          } else {
+            d.addScaledVector(o, 0.55);
+            if (spec.rise) d.y += spec.rise * 0.7;
+            if (spec.droop) d.y -= spec.droop;
+          }
+          d.normalize();
+          const s = spec.size * scale * (0.78 + q() * 0.44);
+          c0.copy(p).addScaledVector(d, -s * 0.25);
+          c0.x += (q() - 0.5) * spread;
+          c0.y += (q() - 0.5) * spread * 0.85;
+          c0.z += (q() - 0.5) * spread;
+          u.set(q() - 0.5, spec.whorl ? 0.12 * (q() - 0.5) : q() - 0.5, q() - 0.5)
+            .cross(d)
+            .normalize();
+          if (spec.whorl) u.set(-d.z, (q() - 0.5) * 0.5, d.x).normalize();
+          const cell = Math.floor(q() * 4),
+            ux = (cell % 2) * 0.5,
+            uy = Math.floor(cell / 2) * 0.5,
+            ids = [];
+          for (const [a, b] of [
+            [-0.5, 0],
+            [0.5, 0],
+            [0.5, 1],
+            [-0.5, 1],
+          ]) {
+            v.copy(c0)
+              .addScaledVector(u, a * s)
+              .addScaledVector(d, b * s);
+            // belichting: half de bol van de kroon, half de bol van de tros: zo krijgt de kroon bulten
+            nn.subVectors(v, centre)
+              .divideScalar(R)
+              .multiplyScalar(0.75)
+              .add(o.subVectors(v, p).divideScalar(spread + s))
+              .normalize();
+            const depth = Math.min(1, Math.hypot(v.x / R, (v.y - centre.y) / (ch * 0.55), v.z / R)),
+              under = 0.5 + 0.5 * Math.max(-1, Math.min(1, (v.y - p.y) / (spread * 0.9))),
+              ao = (0.42 + 0.58 * Math.pow(depth, 1.3)) * (0.74 + 0.26 * under) * tint;
+            ids.push(g.vert(v, nn, ux + (a + 0.5) * 0.5, uy + (1 - b) * 0.5, ao * warm, ao, ao * 0.96));
+          }
+          g.i.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
+        }
+      }
+      return g.geometry();
+    };
+  const gapSpread = Math.max(0.3 * spec.size, gap * 0.95);
+  return {
+    hi: { leaf: make(spec.whorl ? 15 : 21, 1, 7), wood: wood.geometry() },
+    mid: { leaf: make(spec.whorl ? 3 : 4, 2.15, 13), wood: woodMid.geometry() },
+  };
+}
+
+// ------------------------------------------------------------------ verre bomen: foto van de eigen boom
+function portrait(renderer, geos, leafMat, spec) {
+  const px = 384,
+    rt = new T.RenderTarget(px, px, {
+      type: T.HalfFloatType,
+      generateMipmaps: true,
+      minFilter: T.LinearMipmapLinearFilter,
+    });
+  const s = new T.Scene(),
+    leaf = new T.MeshBasicMaterial({
+      map: leafMat.map,
+      vertexColors: true,
+      alphaTest: CUT,
+      side: T.DoubleSide,
+      color: leafMat.color,
+    }),
+    wood = new T.MeshBasicMaterial({ color: spec.bark, vertexColors: true });
+  s.add(new T.Mesh(geos.leaf, leaf), new T.Mesh(geos.wood, wood));
+  const cam = new T.OrthographicCamera(-spec.w * 0.56, spec.w * 0.56, spec.h * 1.03, -0.05 * spec.h, 0.1, 80);
+  cam.position.set(0, 0, 40);
+  const old = renderer.getRenderTarget(),
+    clear = renderer.getClearColor(new T.Color()),
+    alpha = renderer.getClearAlpha(),
+    tm = renderer.toneMapping;
+  renderer.toneMapping = T.NoToneMapping;
+  renderer.setClearColor(0x000000, 0);
+  renderer.setRenderTarget(rt);
+  renderer.render(s, cam);
+  renderer.setRenderTarget(old);
+  renderer.setClearColor(clear, alpha);
+  renderer.toneMapping = tm;
+  leaf.dispose();
+  wood.dispose();
+  return rt.texture;
+}
+function cross(spec) {
+  const g = new Mesh(),
+    p = new T.Vector3(),
+    n = new T.Vector3(),
+    w = spec.w * 0.56,
+    lo = -0.05 * spec.h,
+    hi = spec.h * 1.03;
+  for (const a of [0.2, 0.2 + Math.PI / 2]) {
+    const id = [];
+    for (const [x, y] of [
+      [-1, 0],
+      [1, 0],
+      [1, 1],
+      [-1, 1],
+    ]) {
+      p.set(Math.cos(a) * x * w, lo + y * (hi - lo), Math.sin(a) * x * w);
+      n.set(p.x / w, y ? 0.9 : -0.1, p.z / w).normalize();
+      id.push(g.vert(p, n, (x + 1) / 2, 1 - y, 1, 1, 1));
+    }
+    g.i.push(id[0], id[1], id[2], id[0], id[2], id[3]);
+  }
+  return g.geometry();
+}
+
+const made = new Map();
+export function tree(name, season, renderer) {
+  const spec = SPECIES[name];
+  if (!spec) return null;
+  const kind = spec.ever ? 'zomer' : season,
+    key = name + kind;
+  if (made.has(key)) return made.get(key);
+  const seed = [...name].reduce((a, ch) => (Math.imul(a, 31) + ch.charCodeAt(0)) | 0, 7),
+    bare = kind === 'winter';
+  let tone = spec.green;
+  if (kind === 'lente') tone = [tone[0] - 10, Math.min(0.62, tone[1] + 0.06), tone[2] + 0.08];
+  if (kind === 'herfst') tone = AUTUMN[name] || [40, 0.6, 0.4];
+  const map = drawTwigs(spec, tone, bare, seed);
+  const leafMat = crown(
+      new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: CUT }),
+      spec.h,
+      bare
+    ),
+    woodMat = barkMaterial(
+      new T.MeshLambertMaterial({ map: barkTexture(), color: spec.bark, vertexColors: true }),
+      spec.h
+    );
+  const variants = [],
+    mids = [];
+  let first;
+  for (let i = 0; i < 3; i++) {
+    const g = grow(spec, seed + i * 101, bare);
+    first ||= g;
+    variants.push({
+      parts: [
+        { geo: g.hi.leaf, mat: leafMat },
+        { geo: g.hi.wood, mat: woodMat },
+      ],
+    });
+    mids.push({
+      parts: [
+        { geo: g.mid.leaf, mat: leafMat },
+        { geo: g.mid.wood, mat: woodMat },
+      ],
+    });
+  }
+  const photo = portrait(renderer, first.hi, leafMat, spec),
+    far = crownFar(new T.MeshLambertMaterial({ side: T.DoubleSide, alphaTest: 0.3 }), photo);
+  const entry = { variants, mids, mat: far, geo: cross(spec) };
+  made.set(key, entry);
+  return entry;
+}

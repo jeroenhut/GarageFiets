@@ -2,6 +2,7 @@
 // bomen, gras en objecten als instances, fietser en camera, licht en weer, automatische kwaliteit.
 // Hoogte op het terrein: heightAt (zelfde driehoeken als h_at in app3d/world.py). Minimap: minimap.js.
 import { roadside } from './undergrowth.js';
+import { meadow } from './gras.js';
 import { addRoadMesh, clearMask, isRoadMesh, onSideRoad } from './wegmasker.js';
 let verge;
 import { reflectLake, captures } from './reflection.js';
@@ -442,14 +443,21 @@ function updateCover(d) {
     });
   });
 }
+const HI_TREES = 54;
 const nearPool = new Map(); // variant -> [InstancedMesh per onderdeel]
 let nearAt = { x: 1e9, z: 1e9, n: -1 };
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 function updateNearTrees(x, z) {
   if (Math.hypot(x - nearAt.x, z - nearAt.z) < 8 && nearAt.n === tiles.size) return;
   nearAt = { x, z, n: tiles.size };
-  const R = 90 + 70 * Q.density,
-    cap = Q.software ? 38 : Q.integrated ? 90 : Math.round(70 + 90 * Math.min(1, Q.density));
+  const R = Q.modern ? 210 * Math.min(1, 0.4 + 0.6 * Q.density) : 90 + 70 * Q.density,
+    cap = Q.software
+      ? 38
+      : Q.integrated
+        ? 90
+        : Q.modern
+          ? Math.round(420 * Math.min(1, Q.density))
+          : Math.round(70 + 90 * Math.min(1, Q.density));
   const cand = [];
   for (const rec of tiles.values())
     for (const e of rec.group?.userData.veg || []) {
@@ -485,8 +493,9 @@ function updateNearTrees(x, z) {
     }
   // echte bomen per variant
   const byVar = new Map();
-  cand.forEach(([, e, i]) => {
-    const vs = e.variants;
+  cand.forEach(([d2, e, i], nr) => {
+    // nieuw beeld: de dichtstbijzijnde bomen in volle uitvoering, daarachter dezelfde bomen lichter
+    const vs = e.mids && (nr >= HI_TREES * Q.density || d2 > 65 * 65) ? e.mids : e.variants;
     const v = vs[((Math.round(e.arr[i][0] * 7 + e.arr[i][2] * 13) % vs.length) + vs.length) % vs.length];
     (byVar.get(v) || byVar.set(v, []).get(v)).push(e.mats[i]);
   });
@@ -1280,7 +1289,7 @@ export async function loadWorld(s, canvas) {
       winter: [1.21, 0.85, 0.98],
     }[season]
   );
-  await prepareWoodland(w, season, plantLit, windify);
+  await prepareWoodland(w, season, plantLit, windify, renderer);
   if (euLight) {
     euLight.texture.dispose();
     euLight = null;
@@ -1466,6 +1475,11 @@ async function init(canvas) {
       powerPreference: 'high-performance',
       preserveDrawingBuffer: false,
     });
+  // 'Nieuw beeld' (beeld.js): WebGPU op een losse videokaart, tenzij de gebruiker 'klassiek' kiest. 'test' dwingt het af.
+  const look = localStorage.getItem('gf3d.look');
+  if (look === 'test') Q.software = Q.integrated = false;
+  Q.modern = gpu3.active && look !== 'klassiek' && !Q.integrated;
+  gpu3.setModern(Q.modern);
   // ingebouwde grafische chip (laptop): meteen in de lichte stand beginnen, anders hapert de eerste minuut
   Q.backend = gpu3.active ? 'WebGPU' : 'WebGL 2';
   inform(
@@ -1575,14 +1589,26 @@ async function init(canvas) {
   window.addEventListener('resize', resize);
   resize();
   if (gpu3.active) {
-    composer = ambientPass(renderer, scene, camera);
+    if (Q.modern)
+      try {
+        const { longShadows, modernPass } = await import('./beeld.js');
+        composer = modernPass(renderer, scene, camera, longShadows(sun));
+        Q.pixelRatio = Math.min(1.5, devicePixelRatio);
+        Q.drawDist = 1200;
+        renderer.setPixelRatio(Q.pixelRatio);
+        setSun();
+      } catch (err) {
+        console.warn('Nieuw beeld niet beschikbaar', err);
+        composer = null;
+      }
+    composer ||= ambientPass(renderer, scene, camera);
     Q.ao = !Q.integrated;
   } else if (!Q.software) initAO();
   requestAnimationFrame(loop);
 }
 
 // licht: standaard een zonnige middag (zoals in Zwift); 'echt' = de tijd van nu, 'avond' = laag, warm licht
-const LIGHT = { middag: 13.5, ochtend: 9.5, avond: 19.0 };
+const LIGHT = { middag: 13.5, laat: 17, ochtend: 9.5, avond: 19.0 };
 let lightMode = 'middag',
   skyMode = 'fair';
 const skies = {
@@ -1621,6 +1647,18 @@ function setSun() {
   hemi.intensity = (1.61 - 0.19 * low) * (1 - night * 0.44);
   renderer.toneMappingExposure = 0.88 + 0.063 * low;
   dusk.value = low * (1 - night);
+  if (Q.modern) {
+    // laag licht warm en sterk, de schaduw juist koel en niet te donker: dat geeft het zomerse contrast
+    const gold = Math.min(1, low * 1.6) * (1 - night);
+    sun.color
+      .copy(mix(0xfff1da, 0xffd49a, gold))
+      .lerp(new THREE.Color(0xffa05a), Math.max(0, low - 0.55) * 1.8 * (1 - night));
+    sun.intensity = (4.6 + 0.9 * gold) * (1 - 0.88 * night);
+    hemi.color.set(0xd9e4f5);
+    hemi.groundColor.set(0xb8b08a);
+    hemi.intensity = (2.05 - 0.15 * gold) * (1 - night * 0.5);
+    renderer.toneMappingExposure = 1.04;
+  }
   scene.fog.color.copy(mix(0xabc8e2, 0xf2ba92, low)).lerp(new THREE.Color(0x8294b7), night);
   const air = skies[skyMode];
   const haze = air.haze * (1 + 0.38 * low + (lightMode === 'ochtend' ? 0.32 : 0) + (season === 'winter' ? 0.27 : 0));
@@ -1631,6 +1669,16 @@ function setSun() {
     u[key].value.lerp(new THREE.Color(c), air.grey * (1 - night));
   }
   scene.fog.color.lerp(new THREE.Color(0xc8d3d9), air.grey * (1 - night));
+  if (Q.modern) {
+    gpu3.setSunLight(sun.color, sun.intensity / 3.1);
+    if (composer?.modern) {
+      const cu = composer.uniforms;
+      cu.sunDir.value.copy(v);
+      cu.glow.value.copy(sun.color);
+      cu.haze.value = 0.00085 * haze;
+      cu.warm.value = 1 - air.grey;
+    }
+  }
   if (clouds) {
     clouds.material.opacity = air.cloud + (lightMode === 'avond' ? 0.19 : 0) * (1 - air.cloud);
     highClouds.material.opacity = air.high;
@@ -1898,8 +1946,13 @@ function buildRoad(W) {
     const shMat = A.gravel ? pbr('gravel', {}) : new THREE.MeshLambertMaterial({ vertexColors: true });
     const sc = () => (A.gravel ? [0.9, 0.87, 0.8] : [0.42, 0.4, 0.36]);
     for (const side of [-1, 1]) {
+      // nieuw beeld: een smalle, begroeide rand in plaats van een kale strook van 70 cm
       const outer = (w, d) =>
-        w / 2 + 0.68 + 0.13 * Math.sin(d * 0.91 + side) + 0.18 * Math.sin(d * 0.33 + side) + 0.055 * Math.cos(d * 1.46);
+        w / 2 +
+        (Q.modern ? 0.4 : 0.68) +
+        0.13 * Math.sin(d * 0.91 + side) +
+        0.18 * Math.sin(d * 0.33 + side) +
+        0.055 * Math.cos(d * 1.46);
       const m = new THREE.Mesh(
         ribbon(
           (w, d) => (side > 0 ? w / 2 : -outer(w, d)),
@@ -1917,7 +1970,7 @@ function buildRoad(W) {
       for (let i = 0; i < col.count; i++) {
         const d = coords.getY(i),
           edge = Math.abs(coords.getX(i)) - widthAt(W, d) * 0.5;
-        if (edge > 0.23) col.setXYZ(i, 0.61, 0.77, 0.39);
+        if (edge > (Q.modern ? 0.05 : 0.23)) col.setXYZ(i, 0.61, 0.77, 0.39);
       }
       m.receiveShadow = true;
       g.add(m);
@@ -2752,7 +2805,7 @@ function heightGrid(geo, add) {
     }
     const hf = HSFIX && HSFIX.get(k); // onder de berm: de hoogte van de berm, niet van het verlaagde raster
     const green = g >= r && g > b * 1.1;
-    HG.set(k, [hf ?? p.getY(i), green, green && r < 0.325 && g < 0.49]);
+    HG.set(k, [hf ?? p.getY(i), green, green && r < 0.325 && g < 0.49, r, g, b]);
   }
 }
 export function heightAt(x, z) {
@@ -2778,6 +2831,9 @@ export function heightAt(x, z) {
     y,
     green: a[1] && b[1] && c[1] && d[1],
     wood: a[2] || b[2] || c[2] || d[2],
+    r: a[3] + (b[3] - a[3]) * u + (c[3] - a[3]) * v, // grondkleur (voor de voet van het gras)
+    g: a[4] + (b[4] - a[4]) * u + (c[4] - a[4]) * v,
+    b: a[5] + (b[5] - a[5]) * u + (c[5] - a[5]) * v,
     nx: (low ? a[0] - b[0] : c[0] - d[0]) / G.cell,
     nz: (low ? a[0] - c[0] : b[0] - d[0]) / G.cell,
   };
@@ -3048,7 +3104,30 @@ function updateGrass3D(d) {
   grass3d.instanceMatrix.needsUpdate = true;
   if (grass3d.instanceColor) grass3d.instanceColor.needsUpdate = true;
 }
+let lawn = null;
 function updateGrass(d) {
+  if (Q.modern) {
+    if (Q.grass > 0) {
+      lawn ||= meadow(scene);
+      lawn.update(d, {
+        W,
+        posAt,
+        widthAt,
+        heightAt,
+        onRoad,
+        onSideRoad,
+        season,
+        tiles: tiles.size,
+        amount: Q.grass,
+      });
+    }
+    if (lawn) lawn.mesh.visible = Q.grass > 0;
+    if (Math.floor(d / 12) === Math.floor(grassAt / 12)) return;
+    grassAt = d;
+    verge ||= roadside(scene, windify, plantLit);
+    verge.update(d, W, season, Q, posAt, widthAt, heightAt, onRoad, tiles, onSideRoad);
+    return;
+  }
   if (Math.floor(d / 12) === Math.floor(grassAt / 12)) return;
   grassAt = d;
   verge ||= roadside(scene, windify, plantLit);
@@ -3288,15 +3367,16 @@ function loop() {
     animateLario(now, sun.userData.dir);
     for (const rec of tiles.values()) detailRange(rec.group, p.x, p.z, Q.integrated ? 110 : 180);
   }
-  if (W.europa) for (const rec of tiles.values()) europeRange(rec.group, p.x, p.z, Q.integrated ? 0.74 : 1);
+  if (W.europa)
+    for (const rec of tiles.values()) europeRange(rec.group, p.x, p.z, Q.integrated ? 0.74 : Q.modern ? 1.7 : 1);
   drawMinimap(now, W, state.d, posAt);
-  for (const rec of tiles.values()) updateDetails(rec, p.x, p.z, Q.integrated ? 0.81 : 1);
+  for (const rec of tiles.values()) updateDetails(rec, p.x, p.z, Q.integrated ? 0.81 : Q.modern ? 1.6 : 1);
   streamTiles(p.x, p.z);
   if (gpu3.active) {
     renderer.info.reset();
     gpu3.tick(now, sd, dusk.value);
   }
-  drawScene(false);
+  if (!Q.still) drawScene(false);
 }
 function drawScene(force) {
   if (W?.lario) {
@@ -3319,6 +3399,7 @@ function drawScene(force) {
 
 // ------------------------------------------------------------------ automatische kwaliteit: 60 fps vasthouden
 function adapt(dt) {
+  if (Q.still) return;
   Q.fpsHist.push(dt);
   if (Q.fpsHist.length < 90) return;
   const fps = Q.fpsHist.length / Q.fpsHist.reduce((a, b) => a + b, 0);
@@ -3332,7 +3413,8 @@ function adapt(dt) {
   if (!Q.auto || Q.software) return;
   // stappen omlaag: gras, schaduw 1024, resolutie, schaduw uit, zichtafstand, bomen. Omhoog in omgekeerde volgorde.
   const steps = [
-    () => Q.ao && ((Q.ao = false), true),
+    () => Q.modern && Q.pixelRatio > 1 && ((Q.pixelRatio = Math.max(1, Q.pixelRatio - 0.15)), true),
+    () => !Q.modern && Q.ao && ((Q.ao = false), true),
     () => Q.grass > 0.5 && ((Q.grass = 0.5), true),
     () => Q.shadows > 1024 && (setShadow(1024), true),
     () => Q.pixelRatio > 0.8 && ((Q.pixelRatio = Math.max(0.8, Q.pixelRatio - 0.1)), true),
@@ -3347,7 +3429,9 @@ function adapt(dt) {
     () => Q.drawDist < 1200 && ((Q.drawDist += 50), true),
     () => Q.shadows === 0 && (setShadow(1024), true),
     () => Q.grass < 0.5 && ((Q.grass = 0.5), true),
-    () => Q.pixelRatio < Math.min(1, devicePixelRatio) && ((Q.pixelRatio = Math.min(1, Q.pixelRatio + 0.05)), true),
+    () =>
+      Q.pixelRatio < (Q.modern ? Math.min(1.5, devicePixelRatio) : Math.min(1, devicePixelRatio)) &&
+      ((Q.pixelRatio = Q.pixelRatio + 0.05), true),
     () => Q.shadows < 2048 && (setShadow(2048), true),
     () => Q.grass < 1 && ((Q.grass = 1), (grassAt = -1e9), true),
     () => composer && !Q.ao && ((Q.ao = true), true),
@@ -3359,6 +3443,8 @@ function adapt(dt) {
   resize();
 }
 function setShadow(n) {
+  // het nieuwe beeld heeft vier eigen schaduwvakken (beeld.js): alleen aan of uit
+  if (Q.modern && n && Q.shadows) return void (Q.shadows = n);
   Q.shadows = n;
   sun.castShadow = n > 0;
   renderer.shadowMap.enabled = n > 0;
@@ -3478,6 +3564,10 @@ export function stats() {
     calls: renderer?.info.render.drawCalls ?? renderer?.info.render.calls,
     tris: renderer?.info.render.triangles,
   };
+}
+// test: de lus laat de wereld doorlopen maar tekent niet; alleen snapshot() tekent (rekenen zonder videokaart is traag)
+export function still(on) {
+  Q.still = on;
 }
 export function snapshot() {
   drawScene(true);

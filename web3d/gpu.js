@@ -26,9 +26,96 @@ import {
   fract,
   cameraPosition,
   normalWorld,
+  normalViewGeometry,
   vertexColor,
 } from 'three/tsl';
 export let active = false;
+// 'Nieuw beeld' (13.0): bolle belichting en doorschijnend blad, dicht gras, rustiger terrein. Zie beeld.js.
+export let modern = false;
+export function setModern(on) {
+  modern = on;
+}
+const sunLight = uniform(new Color(1, 0.9, 0.7)); // kleur × sterkte van de zon, voor licht dat door blad schijnt
+export function setSunLight(color, strength) {
+  sunLight.value.copy(color).multiplyScalar(strength);
+}
+// Hoeveel zonlicht komt er van achteren door een blad? Alleen als je naar de zon toe kijkt.
+const through = () => {
+  const look = P.sub(cameraPosition).normalize();
+  return look.dot(solar).max(0).pow(2.2).mul(0.75).add(0.13);
+};
+// Boomkroon en struik: normalen van de kroon als bol (gezet in woodland.js), deels omhoog gericht.
+export function leaves(m) {
+  const n = mix(normalViewGeometry, transformNormalToView(vec3(0, 1, 0)), 0.22).normalize();
+  m.normalNode = n;
+  const leaf = materialColor.rgb;
+  m.emissiveNode = leaf
+    .mul(vec3(0.95, 1.0, 0.36))
+    .mul(sunLight)
+    .mul(through())
+    .mul(0.3)
+    .add(leaf.mul(vec3(0.075, 0.105, 0.075)));
+  return m;
+}
+// --- bomen uit bomen.js: blad, verre bomen en stam. Wind werkt op wereldmaat, hoger in de boom sterker.
+const swayTree = (h, flutter) => {
+  const lift = local.y.div(h).max(0),
+    phase = P.x.mul(0.21).add(P.z.mul(0.17)).add(t.mul(1.15)),
+    quick = local.x.mul(2.3).add(local.z.mul(1.9)).add(local.y.mul(1.7)).add(t.mul(3.1));
+  return vec3(sin(phase), 0, cos(phase.mul(0.83)))
+    .mul(lift.mul(lift).mul(h * 0.0065))
+    .add(vec3(sin(quick), cos(quick.mul(1.3)), sin(quick.mul(0.8))).mul(flutter));
+};
+// Zonnevlekken: gaten in de schaduw, gemeten op het vlak loodrecht op de zon. Daardoor valt het licht door alle
+// bladlagen heen op dezelfde plek op de weg, zoals door een echte kroon.
+const sunFlecks = () => {
+  const e1 = solar.cross(vec3(0.0, 1.0, 0.001)).normalize(),
+    e2 = solar.cross(e1).normalize(),
+    q = vec2(P.dot(e1), P.dot(e2));
+  const n = sin(q.x.mul(2.1).add(sin(q.y.mul(1.7)).mul(1.6)))
+    .mul(cos(q.y.mul(2.4).add(sin(q.x.mul(1.3)).mul(1.5))))
+    .add(sin(q.x.mul(5.3).add(q.y.mul(3.9))).mul(0.42));
+  return n.lessThan(0.22);
+};
+export function crown(m, h, bare) {
+  leaves(m);
+  if (!bare) m.maskShadowNode = sunFlecks();
+  m.positionNode = positionLocal.add(swayTree(h, 0.012));
+  return m;
+}
+export function crownFar(m, photo) {
+  const s = texture(photo, uv()),
+    leaf = s.rgb.div(s.a.max(0.04));
+  m.colorNode = vec4(leaf, s.a);
+  m.normalNode = mix(normalViewGeometry, transformNormalToView(vec3(0, 1, 0)), 0.3).normalize();
+  m.emissiveNode = leaf
+    .mul(vec3(0.95, 1.0, 0.36))
+    .mul(sunLight)
+    .mul(through())
+    .mul(0.3)
+    .add(leaf.mul(vec3(0.075, 0.105, 0.075)));
+  return m;
+}
+export function bark(m, h) {
+  m.positionNode = positionLocal.add(swayTree(h, 0));
+  m.emissiveNode = materialColor.rgb.mul(0.05);
+  return m;
+}
+export function grassBlades(m) {
+  const blade = attribute('blade', 'vec2'),
+    h = blade.x;
+  const gust = signal(P.xz.mul(0.06).add(vec2(t.mul(0.5), t.mul(0.22))));
+  const phase = P.x.mul(0.9).add(P.z.mul(0.7)).add(t.mul(2.1));
+  m.positionNode = positionLocal.add(
+    vec3(sin(phase).mul(0.05).add(gust.mul(0.16)), 0, cos(phase.mul(0.8)).mul(0.045)).mul(h.mul(h))
+  );
+  m.normalNode = transformNormalToView(vec3(0.05, 1, 0.05)).normalize();
+  // instantiekleur = grondkleur. Voet donker (schaduw tussen de sprieten), top lichter en geler.
+  const tone = mix(vec3(0.75, 0.78, 0.8), vec3(2.5, 2.3, 1.35), h.pow(0.8)).mul(blade.y.mul(0.5).add(0.75));
+  m.colorNode = vec4(tone.mul(vec3(0.62, 0.63, 0.74)), 1);
+  m.emissiveNode = vec3(0.12, 0.165, 0.03).mul(sunLight).mul(through()).mul(h.mul(h)).mul(0.34);
+  return m;
+}
 const t = uniform(0),
   evening = uniform(0),
   solar = uniform(new Vector3(0, 1, 0));
@@ -120,6 +207,7 @@ export function trunk(m, bark) {
   m.emissiveNode = vec3(0.002, 0.003, 0.001);
 }
 export function foliage(m) {
+  if (modern && m.userData.crown) return leaves(m);
   m.normalNode = transformNormalToView(vec3(0.12, 0.98, 0.14)).normalize();
   m.emissiveNode = vec3(0.014, 0.019, 0.005);
 }
@@ -129,7 +217,8 @@ export function wind(m, strength) {
     // All crop cards approximate foliage receiving light from above, even from the back.
     m.normalNode = transformNormalToView(vec3(0.12, 0.98, 0.14)).normalize();
     m.emissiveNode = materialColor.rgb.mul(0.15);
-  } else if (m.map) m.emissiveNode = materialColor.rgb.mul(0.094);
+  } else if (modern && m.userData.crown) leaves(m);
+  else if (m.map) m.emissiveNode = materialColor.rgb.mul(0.094);
   const phase = positionLocal.x.mul(0.62).add(positionLocal.z.mul(0.37)).add(t.mul(1.38));
   m.positionNode = positionLocal.add(
     vec3(sin(phase), 0, cos(phase.mul(0.93)).mul(0.45))
