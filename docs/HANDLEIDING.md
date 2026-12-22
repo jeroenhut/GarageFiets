@@ -30,6 +30,7 @@ Op een NAS: open de share eerst één keer in Verkenner en laat Windows je wacht
 | Fietsen | Je fietsen met gewicht, CdA en banden (race of gravel). In het startscherm kies je welke je rijdt. |
 | Rijden | Wind aan/uit, afremmen voor bochten, automatische rondes, screenshots per km, geluid |
 | Beeldkwaliteit (startscherm) | *Nieuw beeld op een losse videokaart* is standaard. Een laptop met ingebouwde chip krijgt het lichtere klassieke beeld; je kunt het nieuwe daar ook aanzetten. |
+| Verkeer en mensen (startscherm) | *Rustig* is standaard. *Druk* geeft ongeveer twee keer zoveel wandelaars, fietsers en auto's, *Geen* laat de weg leeg. Hapert het beeld, zet dit dan eerst lager. |
 | Deze computer | Bibliotheekmap, trainer en hartslagmeter, werelden bouwen op deze computer |
 | Luchtfoto's | Optioneel. Een Cesium ion-token geeft wereldwijd scherpere luchtfoto's. |
 | Strava | Client ID en Secret van je eigen Strava-app, automatisch uploaden |
@@ -53,7 +54,7 @@ Klik daarna op **3D-wereld bouwen**. Een route van 40 km duurt enkele minuten. W
 
 ### Herkenbare gebouwen
 
-Winkels, scholen, apotheken, brandweer en dergelijke komen uit OpenStreetMap. Klopt er een niet of ontbreekt hij, dan is hij daar niet of anders ingetekend. Verbeteren op openstreetmap.org helpt iedereen; bouw de wereld daarna opnieuw.
+Winkels, scholen, apotheken, brandweer en dergelijke komen uit OpenStreetMap. Klopt er een niet of ontbreekt hij, dan is hij daar niet of anders ingetekend. Verbeteren op openstreetmap.org helpt iedereen; bouw de wereld daarna opnieuw. Hetzelfde geldt voor water, bruggen, spoorlijnen, overwegen, sportvelden, campings en monumenten.
 
 ### Extra lokale bronnen (optioneel)
 

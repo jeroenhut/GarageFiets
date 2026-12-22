@@ -19,6 +19,7 @@ PY = [  # (module, langzaam?)
     ("tests.test_controle", False),
     ("tests.test_zijwegen", False),
     ("tests.test_functies", False),
+    ("tests.test_omgeving", False),
     ("tests.test_overpass", False),
     ("tests.test_elevation", False),
     ("tests.test_builder", False),

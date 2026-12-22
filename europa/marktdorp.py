@@ -94,7 +94,15 @@ def elementen():
     # buiten het dorp: rode fietsstroken
     weg(
         dict(highway='tertiary', width='6.2', surface='asphalt', cycleway='lane'),
-        [xy(s, 0) for s in range(753, LENGTE + 70, 7)],
+        [xy(s, 0) for s in range(753, 1207, 7)],
+    )
+    weg(
+        dict(highway='tertiary', width='6.2', surface='asphalt', cycleway='lane', bridge='yes', layer='1'),
+        [xy(s, 0) for s in np.linspace(1203, 1229, 6)],
+    )
+    weg(
+        dict(highway='tertiary', width='6.2', surface='asphalt', cycleway='lane'),
+        [xy(s, 0) for s in range(1229, LENGTE + 70, 7)],
     )
     # --- winkelstraat: 60 tot 330 m
     for n, (k, v, naam) in enumerate(WINKELS):
@@ -166,6 +174,37 @@ def elementen():
     punt(dict(man_made='windmill', name='De Hoop'), 1110, -46)
     punt({'power': 'generator', 'generator:source': 'wind'}, 1290, 175)
     weg(dict(power='line'), [xy(1240, -270), xy(1265, -95), xy(1300, 85), xy(1330, 265)])
+    # --- 13.1: water met brug, spoor, sport, camping, begraafplaats, markt, kas en monumenten
+    weg(dict(natural='water', water='canal'), [(-300, 1209), (300, 1204), (300, 1222), (-300, 1227), (-300, 1209)])
+    vlak(dict(natural='water', water='pond'), 1290, 1345, -14, -46)
+    weg(
+        dict(railway='rail', electrified='contact_line', usage='main'),
+        [(-290, 1408), (-120, 1404), (0, 1401), (130, 1398), (290, 1390)],
+    )
+    x_ = min(np.arange(1380, 1425, 0.5), key=lambda s: abs(xy(s, 0)[1] - 1401))
+    punt(dict(railway='level_crossing'), float(x_), 0)
+    vlak(dict(leisure='pitch', sport='soccer'), 800, 868, 12, 60)
+    vlak(dict(leisure='pitch', sport='tennis'), 880, 916, 12, 48)
+    vlak(dict(tourism='camp_site', name='Camping De Meent'), 1235, 1290, 12, 62)
+    vlak(dict(landuse='cemetery'), 205, 262, -56, -92)
+    vlak(dict(amenity='marketplace'), 391, 411, 8, 25)
+    huis(960, 34, 34, 22, dict(building='greenhouse'))
+    for s, q, t in (
+        (396, 9, dict(historic='memorial', memorial='statue')),
+        (404, -11, dict(amenity='fountain')),
+        (398, -8, dict(man_made='water_well')),
+        (1175, 15, dict(historic='archaeological_site', site_type='megalith', name='Hunebed D99')),
+        (930, -13, dict(tourism='information', information='guidepost')),
+        (1360, 20, dict(amenity='hunting_stand')),
+        (1375, -12, dict(historic='wayside_cross')),
+        (1500, 26, dict(man_made='beehive')),
+        (1350, -60, {'man_made': 'tower', 'tower:type': 'observation'}),
+        (1560, 90, dict(man_made='mast')),
+        (1150, -24, dict(man_made='nesting_site')),
+        (760, 8, dict(historic='wayside_shrine')),
+        (522, 6.4, dict(highway='bus_stop', shelter='yes')),
+    ):
+        punt(t, s, q)
     weg(dict(highway='residential', width='5'), [xy(345, 0), xy(347, 40), xy(352, 90)])
     weg(dict(highway='residential', width='5'), [xy(415, 0), xy(413, -45), xy(404, -100)])
     punt(dict(place='village', name=NAAM), 200, -16)

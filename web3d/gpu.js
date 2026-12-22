@@ -14,6 +14,7 @@ import {
   uv,
   uniform,
   texture,
+  float,
   vec2,
   vec3,
   vec4,
@@ -152,6 +153,29 @@ export function sky() {
     sun = v.dot(solar).max(0);
   const c = mix(mix(u.hor, u.mid, smoothstep(0, 0.14, h)), u.top, smoothstep(0.13, 0.64, h));
   m.colorNode = c.add(vec3(1, 0.74, 0.43).mul(sun.pow(600).mul(2.4).add(sun.pow(14).mul(0.31))));
+  return m;
+}
+// Kanalen, plassen en vijvers (13.1): golfjes, spiegeling van de lucht, zonneschittering en donker water recht onder je.
+export function pond(m) {
+  const q = P.xz,
+    wave = (k, a, b, s) => sin(q.x.mul(a).add(q.y.mul(b)).add(t.mul(s))).mul(k);
+  const nx = wave(0.028, 1.9, 0.7, 1.1)
+      .add(wave(0.02, -3.1, 4.3, 1.7))
+      .add(wave(0.014, 7.9, 5.1, 2.6)),
+    nz = wave(0.026, -0.8, 2.3, 0.9)
+      .add(wave(0.02, 4.7, 2.9, 1.5))
+      .add(wave(0.014, -5.3, 8.3, 2.9));
+  // in de verte vlakker, anders gaan de golfjes flikkeren
+  const kalm = clamp(float(26).div(cameraPosition.distance(P).max(1)), 0.06, 1);
+  const n = vec3(nx.mul(kalm), 1, nz.mul(kalm)).normalize(),
+    view = cameraPosition.sub(P).normalize(),
+    ref = reflect(view.negate(), n),
+    fresnel = view.dot(n).max(0).oneMinus().pow(4).mul(0.86).add(0.07);
+  const lucht = mix(vec3(0.36, 0.45, 0.52), vec3(0.12, 0.23, 0.42), smoothstep(0.02, 0.5, ref.y)).mul(
+      mix(vec3(1), vec3(1, 0.72, 0.5), evening.mul(0.7))
+    ),
+    diep = mix(vec3(0.022, 0.05, 0.043), vec3(0.05, 0.085, 0.06), signal(q.mul(0.11)));
+  m.colorNode = mix(diep, lucht, fresnel).add(sunLight.mul(ref.dot(solar).max(0).pow(420)).mul(1.3));
   return m;
 }
 export function water(panorama) {

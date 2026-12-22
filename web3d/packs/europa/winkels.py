@@ -805,6 +805,8 @@ def zacht(p, hoek=48.0):
     return uit
 
 
+# mag de bouwer willekeurig in een tuin zetten: model -> (plek, gewicht)
+TUIN = {'tuinset': ('garden', 0.5)}
 MODELLEN = {
     'fruitstal': 'Kisten met groente en fruit', 'bloemenstal': 'Emmers met bloemen', 'stoepbord': 'Krijtbord op de stoep',
     'terras': 'Terras met twee tafels', 'terras_parasol': 'Terras met parasol', 'winkelwagens': 'Rij winkelwagens',
@@ -818,25 +820,29 @@ MODELLEN = {
 }  # fmt: skip
 
 
-def main(namen=None):
+def main(namen=None, modellen=None, waar=None):
+    """modellen/waar: ook te gebruiken door omgeving.py, met eigen lijst en eigen functies."""
+    modellen, waar = modellen or MODELLEN, waar or globals()
     index = json.loads((D / 'index.json').read_bytes())
     cat = json.loads((D.parent / 'catalog.json').read_bytes())
     bekend = {a['id'] for a in cat['assets']}
-    for k, label in MODELLEN.items():
+    for k, label in modellen.items():
         if namen and k not in namen:
             continue
-        globals()[k]()
+        waar[k]()
         p, c = np.array(V, float), np.array(C)
         V.clear()
         C.clear()
-        p[:, 1] -= min(0, p[:, 1].min())
+        if waar is globals():  # omgeving.py: y = 0 is het wegdek of de waterlijn, daar mag een deel onder zitten
+            p[:, 1] -= min(0, p[:, 1].min())
         path = D / (k + '.glb')
         write_glb(path, [dict(name=k, pos=p, col=c, nrm=zacht(p), uv=p[:, [0, 1]], idx=np.arange(len(p)))])
         material(path)
         index[k] = dict(m=np.ptp(p, axis=0).round(2).tolist(), triangles=len(p) // 3, label=label, doubleSided=True)
         if k not in bekend:
             # 'functie': wordt geplaatst door app3d/functies.py, niet willekeurig gekozen
-            cat['assets'].append(dict(id=k, label=label, placement='functie', weight=1, doubleSided=True))
+            plek, gewicht = TUIN.get(k, ('functie', 1))
+            cat['assets'].append(dict(id=k, label=label, placement=plek, weight=gewicht, doubleSided=True))
         print(f'{k:18} {len(p) // 3:6} driehoeken  {index[k]["m"]}')
     (D / 'index.json').write_text(json.dumps(index, ensure_ascii=False, indent=1), 'utf-8')
     regel = lambda rijen: ',\n'.join('  ' + json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in rijen)

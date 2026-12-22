@@ -15,6 +15,39 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [13.1] · Water, spoor, mensen en verkeer · 22 december 2026
+Gemaakt door: Claude. De eigenaar vroeg om de 3D-modellen die het meest ontbraken. Vooral het leven op straat en alles rond water en spoor was leeg.
+
+### Werkt meteen, ook in bestaande werelden
+- **Mensen en verkeer** (`web3d/leven.js`): wandelaars, honden, hardlopers, fietsers, bakfiets, racers, bestelbus, vrachtwagen, lijnbus en trekker met kar rond de fietser. 25 bewegende figuren uit `web3d/packs/leven/maak.py`. Instelling **Verkeer en mensen**: Rustig (standaard), Druk of Geen. Een laptop krijgt de helft.
+- Geparkeerde auto's staan half op de stoep, zodat ze niet op de rijlijn staan.
+- Sportvelden hebben kort gemaaid gras (nieuw beeld).
+
+### Na opnieuw bouwen van een wereld
+- **44 nieuwe modellen** (`web3d/packs/europa/omgeving.py`), geplaatst uit OpenStreetMap door `app3d/omgeving.py`:
+  - water: brugleuning, sloep, roeiboot, zeilboot, steiger, zwaan, eend, reiger;
+  - spoor: rails, bovenleiding, overweg met bomen;
+  - dorp: marktkraam, fontein, standbeeld, waterpomp, bushokje, kapelletje, wegkruis, grafstenen;
+  - land: hunebed, uitkijktoren, zendmast, hoogzit, wegwijzer, weidehek, bijenkasten, trekker, silo, kas, ooievaarsnest, ree;
+  - sport en kamperen: voetbaldoel, tennisnet, basket, tent, caravan, camper;
+  - tuin: trampoline, schuur, zwembad, wasmolen, tuinset.
+- **Echt wateroppervlak** voor vijvers, kanalen en rivieren: vlak op één peil, met golfjes en luchtspiegeling, in plaats van blauwe verf op het gras.
+- **Bruggen** krijgen leuningen en houden het water eronder vrij.
+- **Spoorlijnen** worden getekend en er rijdt af en toe een trein.
+- Terrassen hebben gasten.
+- Proefrit **Marktdorp** heeft nu een kanaal met brug, vijver, spoor met overweg, markt, sportvelden, camping, begraafplaats en hunebed.
+
+### Opgelost
+- Bomen, struiken en andere voorwerpen kwamen aan de oever in het water terecht. De bouwer haalt ze weg (`Omgeving.in_water`).
+
+### Opnieuw bouwen nodig?
+Voor mensen en verkeer niet. Voor water, bruggen, spoor en de nieuwe voorwerpen wel. Oude werelden blijven gewoon werken.
+
+### Getest
+- Alle tests zonder internet, met nieuw `test_omgeving` (spoor sluit aan, waterpeil, geen bomen in het water, modellen bestaan).
+- Beelden van Marktdorp in WebGPU en WebGL 2, en van Domaso, allemaal met software-rendering.
+- **Niet getest:** beeldsnelheid op een echte videokaart, Windows, laptop, trainer, de uitgebreide vraag aan de echte OpenStreetMap-server en een eigen route.
+
 ## [13.0] · Nieuw beeld, herkenbare gebouwen, nieuwe modellen · 22 december 2026
 Gemaakt door: Claude. De eigenaar wilde een compleet nieuwe versie: zwaarder beeld in de stijl van een JOIN-plaatje (laag zonlicht, lange schaduwen, volle bermen), en gebouwen die laten zien wat ze zijn.
 

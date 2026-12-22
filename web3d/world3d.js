@@ -4,6 +4,7 @@
 import { roadside } from './undergrowth.js';
 import { meadow } from './gras.js';
 import { puien } from './puien.js';
+import { zetLeven, beweegLeven, ruimLeven, levenStats } from './leven.js';
 import { addRoadMesh, clearMask, isRoadMesh, onSideRoad } from './wegmasker.js';
 let verge;
 import { reflectLake, captures } from './reflection.js';
@@ -1436,6 +1437,8 @@ export async function loadWorld(s, canvas) {
     const near = W.tiles.filter(t => tileDist(t, p.x, p.z) < 70);
     await Promise.all(near.filter(t => !tiles.has(t.id)).map(loadTile));
   }
+  // mensen, fietsers en verkeer (leven.js); mislukt dat, dan gewoon een lege weg
+  zetLeven(scene, W, levenEnv).catch(err => console.warn('Verkeer niet beschikbaar', err));
   [startLine, finishLine].forEach(m => m && scene.remove(m));
   startLine = groundBanner('start', 12);
   finishLine = groundBanner('finish', W.length - 1);
@@ -2317,9 +2320,9 @@ async function placeCars(W, g, urban, rnd) {
         }
       }
     });
-    const lat = -(w / 2 - 1.05); // links (overkant): de fietser rijdt rechts
+    const lat = -(w / 2 + 0.45); // links, half op de stoep: dan kan het verkeer erlangs (leven.js)
     if (onOtherPass(p.x + Math.cos(p.h) * lat, p.z + Math.sin(p.h) * lat, d, 2.0)) continue;
-    car.position.set(p.x + Math.cos(p.h) * lat, p.y + 0.04, p.z + Math.sin(p.h) * lat);
+    car.position.set(p.x + Math.cos(p.h) * lat, p.y + 0.1, p.z + Math.sin(p.h) * lat);
     car.rotation.y = Math.PI - p.h + (rnd() - 0.5) * 0.04; // neus met de rijrichting mee (model kijkt langs +z)
     g.add(car);
   }
@@ -2329,6 +2332,23 @@ function widthAt(W, d) {
   return W.road.width[Math.min(W.road.width.length - 1, Math.floor(d / 20))];
 }
 
+const isUrban = d => (W.road.urban || [])[Math.min((W.road.urban || [0]).length - 1, Math.floor(d / 20))] === 1;
+const levenEnv = {
+  posAt,
+  heightAt,
+  urban: isUrban,
+  widthAt: (w, d) => widthAt(w, Math.max(0, d)),
+  opAnder: (x, z, d) => onOtherPass(x, z, d, 0.2),
+  wereld: () => W,
+  get licht() {
+    return Q.integrated;
+  },
+};
+export function herzetLeven() {
+  if (!W) return;
+  ruimLeven(scene);
+  return zetLeven(scene, W, levenEnv);
+}
 function groundBanner(kind, d) {
   const t = canvasTex(
     512,
@@ -2532,6 +2552,9 @@ function materialFor(name) {
       new THREE.MeshLambertMaterial({ vertexColors: true, map: TEX.facade, side: THREE.DoubleSide })
     );
     MATS.roofs = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, flatShading: true });
+    MATS.water = gpu3.active
+      ? gpu3.pond(new THREE.MeshBasicMaterial())
+      : new THREE.MeshStandardMaterial({ color: 0x2c4d52, roughness: 0.16, metalness: 0.25 });
     MATS.roads = A.asphalt
       ? pbr('asphalt', { side: THREE.FrontSide, polygonOffset: true, polygonOffsetFactor: -1 })
       : new THREE.MeshLambertMaterial({
@@ -3354,6 +3377,7 @@ function loop() {
     riderShadow.position.set(rider.position.x, p.y + 0.06, rider.position.z);
     riderShadow.rotation.set(-Math.PI / 2, 0, -p.h);
   }
+  beweegLeven(dt, d, state.running ? state.v : 0, levenEnv);
   // camera: 0 = eigen ogen (vanaf het stuur), anders zoveel meter achter de fietser, vloeiend
   const cd = Q.cam,
     eyes = cd < 0.5;
@@ -3636,6 +3660,7 @@ export function stats() {
     at: lastDistance,
     backend: Q.backend,
     beeld: Q.modern ? 'nieuw' : 'klassiek',
+    leven: levenStats(),
     gpu: Q.gpu,
     pending: loading,
     ready: Array.from(tiles.values()).filter(r => r.state === 'ready').length,

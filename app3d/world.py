@@ -22,7 +22,7 @@ from scipy.spatial import cKDTree
 
 from app.route import R_EARTH, Route, to_local_xy
 
-from . import osm3d, europa, functies, velden, bronnen, woodland
+from . import osm3d, europa, functies, omgeving, velden, bronnen, woodland
 from .zijwegen import SURFACES, SideRoads
 from .glb import optimize_meshes, flat_normals, write_glb
 
@@ -173,7 +173,7 @@ def build_world(
     F = Frame(float(rt.lat[0]), float(rt.lon[0]))
     rx, rz = F.xz(rt.lat, rt.lon)
     from app import config as _cfg
-    from .elevation import LocalDTM
+    from .elevation import LocalDTM, structures
 
     lib = _cfg.library() if use_library else out_dir / '__demo__'
     tree_r = cKDTree(np.stack([rx, rz], 1))
@@ -447,7 +447,15 @@ def build_world(
     grass_edge = mask & (land == names.index('farmland') + 1) & (dist < half + 5.9)
     C[grass_edge] = np.array([0.48, 0.57, 0.27]) * (1 + noise[grass_edge, None] * 0.075)
     water = land == names.index("water") + 1
-    shore = water & (dist < half + 6)
+    # op een brug (OSM bridge=*) loopt het water onder de weg door; elders blijft er een strook land langs de weg
+    om = omgeving.Omgeving(elements, F.xz)
+    bruggen = [
+        (a, b) for a, b, s in structures(rt, elements, np.arange(n_r) * STEP, rt.lat[:n_r], rt.lon[:n_r]) if s == "brug"
+    ]
+    brug = np.zeros(n_r, bool)
+    for a, b in bruggen:
+        brug[int(a / STEP) : int(b / STEP) + 1] = True
+    shore = water & (dist < half + 6) & ~brug[nidx]
     if shore.any():
         land[shore] = names.index("meadow") + 1
         C[shore] = np.array(osm3d.LAND["meadow"][0]) * (1 + 0.09 * noise[shore])[:, None]
@@ -471,6 +479,13 @@ def build_world(
         water = land == names.index("water") + 1
     else:
         H[water & (dist > half + 4)] -= 0.6
+    nat = om.water(
+        H, HS, C, xs, zs, np.stack([rx, rz], 1), rw_pt / 2, brug, [p for p, t in ways["roads"] if not t.get("tunnel")]
+    )
+    # rasterpunten die (door de 5 m-cellen) net buiten het echte watervlak vallen: oever, geen blauwe verf
+    rand = water & ~nat & om.oever if om.peilen else np.zeros_like(water)
+    land[rand] = names.index("meadow") + 1
+    C[rand] = np.array(osm3d.LAND["meadow"][0]) * (1 + 0.09 * noise[rand])[:, None]
     C = np.clip(C, 0, 1)
     side_roads = SideRoads(ways["roads"], rx, rz, road_y, rw_pt, tree_r, CORRIDOR)
     CHECK_LEVEL = side_roads.level_terrain(H, HS, xs, zs, CELL, np.where(mask, dist, np.inf), half, water)
@@ -516,7 +531,7 @@ def build_world(
     def T(x, z):
         key = (int(math.floor(x / TILE)), int(math.floor(z / TILE)))
         if key not in tiles:
-            tiles[key] = {"walls": [], "roofs": [], **{k: [] for k in SURFACES}, "inst": {}, "b": {}}
+            tiles[key] = {"walls": [], "roofs": [], "water": [], **{k: [] for k in SURFACES}, "inst": {}, "b": {}}
         return tiles[key]
 
     water_id = names.index("water") + 1
@@ -581,7 +596,7 @@ def build_world(
                     "delineator",
                 )
                 or kind.startswith("sign")
-                or kind[3:] in functies.KLEIN
+                or kind[3:] in functies.KLEIN | omgeving.KLEIN
             )
             for attempt in range(4):
                 dq, iq = tree_r.query([x, z])
@@ -774,6 +789,7 @@ def build_world(
 
     # --- zijwegen: linten met rand, stoep en belijning, aangesloten op de route (app3d/zijwegen.py)
     prog("wegen", 0.45)
+    om.teken_water(T, TILE)
     side_roads.draw(h_at, T, np.array([p.mean(axis=0) for p, _, _ in ways["buildings"] if len(p) >= 3]).reshape(-1, 2))
     road_junc = side_roads.road_junctions(rt.dist)
     CHECK["junctions"] = len(road_junc)
@@ -843,6 +859,11 @@ def build_world(
             dq > rw_pt[iq] / 2 + ruimte + 0.35 and not side_roads.on_road(np.array([x]), np.array([z]), ruimte + 0.2)[0]
         )
 
+    def kas_neer(model, x, y, z, hoek):
+        T(x, z)["inst"].setdefault("eu_" + model, []).append(
+            [round(float(x), 2), round(y, 2), round(float(z), 2), 1.0, round(hoek, 3)]
+        )
+
     for bi, (pts, t, oid) in enumerate(blds):
         if len(pts) < 4:
             continue
@@ -905,6 +926,9 @@ def build_world(
         tile = T(*cen)
         bcent.append(cen)
         footprints.append(P)
+        if t.get('building') == 'greenhouse' and area > 30 and omgeving.kassen(P, kas_neer, h_at):
+            CHECK["greenhouses"] = CHECK.get("greenhouses", 0) + 1
+            continue
         st = kit.choose(kit.zone(ir), t, oid, cen, area, min(rw_, rh_), int(ir) * STEP, side, dr, med)
         roofc = st['roofcol']
         if heel in functies.STIJL:
@@ -1332,6 +1356,20 @@ def build_world(
     # schoolpleinen, speeltuinen, vee, molens, hoogspanning en fietsknooppunten (functies.py)
     weiden = [(p, landtags.get(id(p), ({}, 0))) for p, c, lijn in ways["land"] if c == "meadow" and not lijn]
     n_obj += functies.terrein(werk, inst, vrij, h_at, T, tree_r, footprints, weiden, (rx, rz, rw_pt, rt.heading))
+    # water, bruggen, spoor, sportvelden, campings, monumenten en erven (omgeving.py)
+    n_om, spoor = om.plaats(
+        inst,
+        vrij,
+        h_at,
+        T,
+        tree_r,
+        footprints,
+        blds,
+        (rx, rz, road_y, rw_pt, rt.heading),
+        bruggen,
+        side_roads._strip,
+    )
+    n_obj += n_om
 
     # bebouwde kom: stoep en stoeprand langs de weg waar huizen dicht langs staan
     road_urban = [0] * len(road_w)
@@ -1414,6 +1452,7 @@ def build_world(
                 ang = np.array([p[4] if len(p) > 4 else 0 for p in items], float)
                 for sg in (-0.9, 0.9):
                     hit |= side_roads.on_road(a[:, 0] + sg * L * np.cos(ang), a[:, 1] - sg * L * np.sin(ang), 0.1)
+            hit |= om.in_water(kind, a[:, 0], a[:, 1])
             if hit.any():
                 CHECK["objects_removed"] += int(hit.sum())
                 tl["inst"][kind] = [p for p, h in zip(items, hit) if not h]
@@ -1436,7 +1475,7 @@ def build_world(
                     "uv": parcels.uv(pos, xmin, zmin, CELL),
                 }
             )
-        for name in (*SURFACES, "walls", "roofs"):
+        for name in (*SURFACES, "water", "walls", "roofs"):
             items = tl[name]
             if not items:
                 continue
@@ -1449,7 +1488,7 @@ def build_world(
                 pos = np.concatenate([w[0] for w in items])
                 col = np.concatenate([np.broadcast_to(w[1], (len(w[0]), 3)) for w in items])
                 if (
-                    name in SURFACES
+                    name in SURFACES or name == "water"
                 ):  # alle wegdriehoeken met de voorkant omhoog (anders zijn ze onzichtbaar: donkere gaten)
                     tri = pos.reshape(-1, 3, 3)
                     ny_ = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])[:, 1]
@@ -1628,6 +1667,7 @@ def build_world(
             "junctions": road_junc,
             "places": _place_signs(),
         },
+        "spoor": spoor,
         "tiles": index,
         "stats": {
             "europa": eu,

@@ -385,14 +385,26 @@ def stoep(s: str, breed: float, rng):
                 x = rng.uniform(0.9 + ruimte, max(1.0 + ruimte, breed / 2 - ruimte * 0.5)) * rng.choice([-1, 1])
                 if all(math.hypot(x - q[0], uitstek - q[1]) > ruimte + q[2] for q in bezet):
                     bezet.append((x, uitstek, ruimte))
-                    uit.append((model, float(x), uitstek + float(rng.uniform(0, 0.15)), ruimte))
+                    vol = model.startswith('terras') and rng.random() < 0.65  # aan de meeste tafels zit iemand
+                    uit.append(
+                        (model + '_bezet' if vol else model, float(x), uitstek + float(rng.uniform(0, 0.15)), ruimte)
+                    )
                     break
     return uit
 
 
 # voorwerpen die dicht langs de weg mogen staan (world.inst schuift grote dingen anders de gevel in)
 KLEIN = {m for vs in STOEP.values() for m, *_ in vs} - {'brandweerauto', 'ambulance'}
-KLEIN |= {'schoolhek', 'laadpaal', 'glascontainer', 'infobord', 'knoop', 'boom_bak'}
+KLEIN |= {
+    'terras_bezet',
+    'terras_parasol_bezet',
+    'schoolhek',
+    'laadpaal',
+    'glascontainer',
+    'infobord',
+    'knoop',
+    'boom_bak',
+}
 MASTEN = 280.0  # m: zo ver van de route worden hoogspanningsmasten nog neergezet
 
 

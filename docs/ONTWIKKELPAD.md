@@ -26,13 +26,17 @@ Deze principes wegen zwaar. Wie er een wil veranderen, moet dat extra goed onder
 
 Gerangschikt op wat de gebruiker het meest merkt. De nummers zijn een volgorde, geen belofte.
 
+**Advies na 13.1:** nu geen modellen meer erbij, maar eerst de rit zelf betrouwbaar maken (A), daarna de gebouwen echt laten lijken (eerste punt van B).
+
 ### A. Eerst: controleren op echte hardware
 - [ ] Windows-installatie van 12.12 op een schone pc (install.bat, start.bat, bijwerken via de bibliotheek).
 - [ ] Echte trainer (KICKR CORE) en hartslagmeter: verbinden, helling, ERG, FIT-bestand in Strava.
 - [ ] Frametijden meten op de laptop (Iris Xe) en de pc (RTX), WebGPU tegen WebGL 2, op vaste punten: Domaso-kade, Veldzoom-bos, een eigen route.
 - [ ] De Bad Iburg-route opnieuw bouwen en vergelijken met de feedback (rijlijn, huizen, water, minimap).
+- [ ] **Twee hoogtes op dezelfde weg** (Domaso 19,395 km: 1,71 m) oplossen. Raakt de weerstand van de trainer.
 
 ### B. Wat vanaf de fiets opvalt
+- [ ] **Officiële 3D-gebouwen** in plaats van verzonnen daken. Nederland: 3DBAG (alle panden met echte dakvorm, CC BY 4.0, op te vragen per gebied). Nedersaksen: LGLN LoD2 (gratis, CityGML). De gevels, puien en kleuren van Garagefiets blijven; vorm, nok en hoogte komen uit de bron. Elders blijft de huidige bouwer werken.
 - [ ] **Kruisingen**: de aansluiting van zijwegen op de hoofdweg (vorm, stoepranden, markering).
 - [ ] **Groene rechthoeken op gras**: oorzaak opsporen (waarschijnlijk perceel- of veldmodules).
 - [ ] **Horizon** in droge streken (Sierra): bergen in de verte te vaag of te licht.

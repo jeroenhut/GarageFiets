@@ -107,7 +107,8 @@ export function meadow(scene) {
         h = heightAt(x, z);
       if (!h?.green || onRoad(x, z, urban ? 1.9 : 0.1) || onSideRoad(x, z, 0.32)) continue;
       const patch = 0.5 + 0.28 * Math.sin(x * 0.42 + z * 0.23) + 0.22 * Math.sin(z * 0.61 - x * 0.37);
-      const mown = urban ? 0.2 : 0.3 + 0.7 * Math.min(1, Math.max(0, (out - 0.35) / 1.3)); // stadsgras en de rand langs de weg blijven kort
+      const veld = h.g - h.r > 0.235; // sportveld: te herkennen aan zijn eigen groen (osm3d.LAND['pitch'])
+      const mown = urban || veld ? 0.2 : 0.3 + 0.7 * Math.min(1, Math.max(0, (out - 0.35) / 1.3)); // stadsgras en de rand langs de weg blijven kort
       const tall = (0.24 + 0.36 * patch * patch + 0.12 * r1) * (h.wood ? 0.62 : 1) * mown * (winter ? 0.6 : 1);
       const wide = (0.85 + out * 0.055) * (0.85 + r2 * 0.4);
       // vlak langs het asfalt ligt de grindrand iets hoger dan het terrein

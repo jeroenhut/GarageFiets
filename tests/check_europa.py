@@ -140,7 +140,7 @@ def test_rides():
     models = json.loads((pack / 'models/index.json').read_text())
     houses = json.loads((pack / 'huizen/index.json').read_text('utf-8'))
     textures = json.loads((pack / 'textures/assets.json').read_text())
-    assert len(models) >= 37 and len(houses) == 504 and len(textures) == 24
+    assert len(models) >= 110 and len(houses) == 504 and len(textures) == 24
     for k in textures:
         assert set(textures[k]['files']) == {'color', 'normal', 'rough'}
         for f in textures[k]['files'].values():

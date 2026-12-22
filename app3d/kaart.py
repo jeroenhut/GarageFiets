@@ -216,6 +216,8 @@ def build_map2d(
                     idx = _tris(P, I)
                     if name in ("roads", "tracks", "setts"):
                         fill(roads, P, idx)
+                    elif name == "water":
+                        fill(water, P, idx)
                     elif name.startswith("b_"):
                         fill(blds, P, idx)
                     elif name == "terrain" and C is not None:

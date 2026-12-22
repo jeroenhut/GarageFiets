@@ -38,6 +38,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `server.py` | 245 | **Het programma.** Mount `app.server` onder `/gf`, serveert `web3d/` als `/static3d`, werelden (`/worlds/...`), modellen en materialen, `/api3d/worlds` (lijst en bouwopdracht), `map2d.json` (zo nodig achteraf gemaakt). Start de bouwer. |
 | `controle.py` | 110 | Bewaart een controleronde (screenshots, `logboek.json`, `LEESMIJ.md`) in `<bibliotheek>/controle/` en maakt er een zip van |
 | `functies.py` | 560 | Wat voor gebouw is het? OSM-punten en -terreinen aan gebouwen koppelen, puien over gevels verdelen, spullen op straat, speeltuinen, vee, masten, knooppunten, fietsstroken |
+| `omgeving.py` | 630 | Water op peil, bruggen, spoor en losse voorwerpen (monumenten, sport, camping, tuin, dieren) uit OpenStreetMap |
 | `zijwegen.py` | 400 | Zijwegen: linten, aansluitingen, berm, stoep, belijning, terrein eronder vlak leggen |
 | `builder.py` | 65 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim + hartslag in `status.json`. |
 | `pipeline.py` | 155 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
@@ -78,6 +79,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `bomen.js` | 690 | Bomen en struiken voor het nieuwe beeld: groei, blad per seizoen, drie detailniveaus |
 | `gras.js` | 200 | Dicht gras langs de weg voor het nieuwe beeld |
 | `puien.js` | 1400 | Winkelpuien en ingangen: etalages, opschriften, uithangborden, pictogrammen, knooppuntborden, hoogspanningslijnen |
+| `leven.js` | 456 | Wandelaars, honden, fietsers, auto's en treinen rond de fietser. Alleen beeld, geen invloed op de rit. |
 | `ambient.js` | 45 | Contactschaduw in schermruimte (WebGPU, klassiek beeld) |
 | `reflection.js` | 90 | Waterreflectie met een tweede camera op lage resolutie |
 | `daylight.js` | 35 | Zonnestand per plek, datum en seizoen |
@@ -91,7 +93,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `riderExport.js`, `atelier.js`, `atelier.html` | | Fietsviewer en GLB-export van renner plus fiets |
 | `audio.js` | 155 | Geluid zonder bestanden (Web Audio): wind, banden per wegdek, freewheel, vogels |
 | `vendor/` | | Meegeleverde bibliotheken: three.js r187, postprocessing, N8AO, maplibre. Niet aanpassen; vervangen door een nieuwere versie mag. |
-| `packs/` | | Modellen en texturen per pakket, elk met `catalog.json` en licentie. `europa/` en `lario/` hebben Python-scripts om de modellen opnieuw te maken en een viewer (`index.html`). |
+| `packs/` | | Modellen en texturen per pakket, elk met `catalog.json` en licentie. `europa/` en `lario/` hebben Python-scripts om de modellen opnieuw te maken en een viewer (`index.html`). `leven/` bevat de bewegende figuren (`maak.py`). |
 
 ## Overige mappen
 
@@ -111,7 +113,9 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | de trainer anders aansturen | `app/trainer.py`, de lus in `app/server.py` (`ride`) |
 | de snelheidsberekening veranderen | `app/physics.py` (rit), `web3d/app3d.js` `steadyV` (demo) |
 | een winkelsoort toevoegen of veranderen | `app3d/functies.py` (SOORTEN, STOEP), `web3d/puien.js` (SOORT, PICTO, ETALAGE) |
-| een los 3D-model toevoegen | `web3d/packs/europa/winkels.py` |
+| een los 3D-model toevoegen | `web3d/packs/europa/winkels.py` (bij gebouwen) of `omgeving.py` (landschap, water, spoor) |
+| een wandelaar, fietser of voertuig toevoegen | `web3d/packs/leven/maak.py`, gedrag in `web3d/leven.js` |
+| een OSM-voorwerp een model geven | `app3d/omgeving.py` (VOORWERP) |
 | licht, schaduw en kleur van het nieuwe beeld | `web3d/beeld.js`, `setSun()` in `web3d/world3d.js` |
 | huizen anders laten bouwen | `app3d/buildings.py`, `app3d/europa.py`, `web3d/packs/europa/catalog.json` |
 | een object of model toevoegen | `web3d/packs/<pakket>/catalog.json` + `models/` (zie [archief/VERSIE-2.md](archief/VERSIE-2.md)) |

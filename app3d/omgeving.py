@@ -1,0 +1,630 @@
+"""Water, bruggen, spoor en losse voorwerpen in het landschap (13.1). Gebouwen en winkels staan in functies.py.
+
+De bouwer (world.py) roept dit in vier stappen aan:
+  1. Omgeving(elements, xz)   verzamelen wat er in OpenStreetMap staat
+  2. water(...)               waterpeil per plas of kanaal, terrein eronder verlagen
+  3. teken_water(...)         watervlak per tegel (mesh 'water', materiaal in de speler)
+  4. plaats(...)              modellen neerzetten; geeft ook de spoorlijnen voor de treinen (world.json: spoor)
+De modellen komen uit web3d/packs/europa/omgeving.py."""
+
+import math
+
+import numpy as np
+
+# (sleutel, waarde) -> model; punten en middens van terreinen
+VOORWERP = {
+    ('historic', 'memorial'): 'standbeeld',
+    ('historic', 'monument'): 'standbeeld',
+    ('historic', 'statue'): 'standbeeld',
+    ('tourism', 'artwork'): 'standbeeld',
+    ('historic', 'wayside_cross'): 'wegkruis',
+    ('man_made', 'cross'): 'wegkruis',
+    ('historic', 'wayside_shrine'): 'kapelletje',
+    ('amenity', 'fountain'): 'fontein',
+    ('man_made', 'water_well'): 'waterpomp',
+    ('man_made', 'mast'): 'zendmast',
+    ('man_made', 'communications_tower'): 'zendmast',
+    ('amenity', 'hunting_stand'): 'hoogzit',
+    ('man_made', 'beehive'): 'bijenkasten',
+    ('landuse', 'apiary'): 'bijenkasten',
+    ('man_made', 'silo'): 'silo',
+    ('man_made', 'nesting_site'): 'ooievaarsnest',
+    ('barrier', 'bollard'): 'paaltje',
+    ('barrier', 'gate'): 'weidehek',
+    ('barrier', 'lift_gate'): 'weidehek',
+}
+# ver zichtbaar: tot deze afstand van de route neerzetten (m)
+VER = {'zendmast': 280, 'uitkijktoren': 280, 'silo': 200, 'hunebed': 120, 'ooievaarsnest': 120}
+RUIMTE = {
+    'zendmast': 1.5,
+    'uitkijktoren': 3,
+    'silo': 4,
+    'hunebed': 4.5,
+    'fontein': 2.2,
+    'kapelletje': 1.3,
+    'bushokje': 1.9,
+}
+# mogen vlak langs de weg staan (world.inst schuift grote voorwerpen anders 2,5 m weg)
+KLEIN = {'paaltje', 'weidehek', 'wegwijzer', 'wegkruis', 'bushokje', 'waterpomp', 'standbeeld', 'overweg'}
+DRIJFT = {'eu_' + m for m in ('sloep', 'roeiboot', 'zeilboot', 'steiger', 'zwaan', 'eend', 'brugleuning', 'reeds')}
+QUERY = """ nwr({a})["historic"~"^(memorial|monument|statue|wayside_cross|wayside_shrine|archaeological_site|tomb)$"];
+ node({a})["tourism"="artwork"];
+ nwr({a})["tourism"~"^(camp_site|caravan_site)$"];
+ nwr({a})["amenity"~"^(fountain|hunting_stand|marketplace|grave_yard)$"];
+ nwr({a})["man_made"~"^(mast|tower|communications_tower|silo|beehive|water_well|nesting_site|cross|pier)$"];
+ node({a})["barrier"~"^(bollard|gate|lift_gate)$"];
+ node({a})["railway"="level_crossing"];
+"""
+TUIN = ('trampoline', 'tuinschuur', 'tuinschuur', 'zwembad', 'wasmolen', 'tuinset', 'tuinset')
+
+
+def voorwerp(t: dict):
+    """OSM-kenmerken -> model, of None. Plaquettes en struikelstenen zijn wel een 'memorial', maar geen beeld."""
+    if t.get('memorial') in ('plaque', 'stolperstein', 'stone', 'bench', 'plate', 'blue_plaque'):
+        return None
+    if t.get('artwork_type') in ('mural', 'graffiti', 'mosaic', 'painting', 'azulejo', 'tilework'):
+        return None
+    if t.get('tourism') == 'information':
+        return 'wegwijzer' if t.get('information') == 'guidepost' else None
+    if t.get('man_made') == 'tower':
+        soort = t.get('tower:type', '')
+        return 'uitkijktoren' if soort == 'observation' else 'zendmast' if soort == 'communication' else None
+    if t.get('historic') in ('archaeological_site', 'tomb'):
+        steen = ' '.join(
+            str(t.get(k, '')) for k in ('site_type', 'archaeological_site', 'megalith_type', 'tomb', 'name')
+        )
+        return (
+            'hunebed' if any(w in steen.lower() for w in ('megalith', 'dolmen', 'hunebed', 'passage_grave')) else None
+        )
+    if (t.get('amenity') == 'shelter' and t.get('shelter_type') == 'public_transport') or (
+        t.get('highway') == 'bus_stop' and t.get('shelter') == 'yes'
+    ):
+        return 'bushokje'
+    return next((m for (k, v), m in VOORWERP.items() if t.get(k) == v), None)
+
+
+class Omgeving:
+    def __init__(self, elements, xz):
+        self.punten, self.sport, self.graven, self.camping, self.markt = [], [], [], [], []
+        self.spoor, self.overwegen, self.steigers, self.bos, self.nat = [], [], [], [], []
+        self.peilen = []  # [(veelhoek, waterpeil)], gevuld door water()
+        gezien = set()
+        for el in elements:
+            t = el.get('tags') or {}
+            sleutel = (el.get('type'), el.get('id'))
+            if not t or sleutel in gezien:
+                continue
+            gezien.add(sleutel)
+            if el.get('type') == 'node':
+                p = np.array([float(v) for v in xz(el['lat'], el['lon'])])
+                if t.get('railway') == 'level_crossing':
+                    self.overwegen.append(p)
+                m = voorwerp(t)
+                if m:
+                    self.punten.append((m, p, el.get('id', 0)))
+                continue
+            vormen = (
+                [el['geometry']]
+                if el.get('type') == 'way' and 'geometry' in el
+                else [m['geometry'] for m in el.get('members', []) if m.get('role') == 'outer' and 'geometry' in m]
+            )
+            for g in vormen:
+                x, z = xz(np.array([q['lat'] for q in g]), np.array([q['lon'] for q in g]))
+                P = np.stack([x, z], 1).astype(float)
+                self._vlak(P, t, el.get('id', 0))
+
+    def _vlak(self, P, t, oid):
+        dicht = len(P) > 3 and np.allclose(P[0], P[-1], atol=0.5)
+        if t.get('railway') == 'rail':
+            if t.get('tunnel') in (None, 'no') and t.get('bridge') in (None, 'no'):
+                self.spoor.append((P, t))
+        elif t.get('waterway') in ('river', 'canal') and not dicht:
+            try:
+                breed = float(str(t.get('width', '')).split()[0].replace(',', '.'))
+            except (ValueError, IndexError):
+                breed = 9.0
+            self.nat.append((P, min(60.0, max(4.0, breed))))
+        elif not dicht:
+            if t.get('man_made') == 'pier':
+                self.steigers.append(P)
+        elif (
+            t.get('natural') == 'water'
+            or t.get('landuse') in ('reservoir', 'basin')
+            or t.get('waterway') == 'riverbank'
+        ):
+            if t.get('intermittent') != 'yes' and t.get('basin') not in ('detention', 'infiltration'):
+                self.nat.append((P, None))
+        elif t.get('leisure') == 'pitch':
+            self.sport.append((P, t, oid))
+        elif t.get('landuse') == 'cemetery' or t.get('amenity') == 'grave_yard':
+            self.graven.append((P, oid))
+        elif t.get('tourism') in ('camp_site', 'caravan_site'):
+            self.camping.append((P, oid))
+        elif t.get('amenity') == 'marketplace':
+            self.markt.append((P, oid))
+        elif t.get('landuse') == 'forest' or t.get('natural') == 'wood':
+            self.bos.append((P, oid))
+        elif 'building' not in t:
+            m = voorwerp(t)
+            if m:
+                self.punten.append((m, P.mean(0), oid))
+
+    # ---------------------------------------------------------------- water
+    def water(self, H, HS, C, xs, zs, route, half, brug, zijwegen=()):
+        """Eén peil per plas, vijver of kanaal; het terrein eronder zakt, zodat de oever vanzelf in het water loopt.
+        route: (N x 2), half: halve wegbreedte per punt, brug: per punt of de route daar op een brug ligt.
+        Alleen water dat (bijna) vlak ligt: een bergrivier houdt de oude weergave. Geeft de cellen terug."""
+        from shapely import contains_xy
+        from shapely.geometry import LineString, Polygon
+        from shapely.ops import unary_union
+
+        nat = np.zeros(H.shape, bool)
+        self.oever = np.zeros(H.shape, bool)
+        delen = []
+        for P, breed in self.nat:
+            v = LineString(P).buffer(breed / 2, cap_style='flat') if breed else Polygon(P).buffer(0)
+            if not v.is_empty:
+                delen.append(v)
+        if not delen:
+            return nat
+        lijn = LineString(route)
+        geheel = unary_union(delen).intersection(lijn.buffer(285))
+        # de weg zelf blijft droog, behalve op een brug: daar loopt het water eronderdoor
+        droog, i = [], 0
+        while i < len(route):
+            j = i
+            while j + 1 < len(route) and brug[j + 1] == brug[i]:
+                j += 1
+            if not brug[i] and j > i:
+                droog.append(LineString(route[i : j + 1]).buffer(float(half[i : j + 1].max()) + 2.2, cap_style='flat'))
+            i = j + 1
+        dicht = [LineString(p).buffer(4.0) for p in zijwegen if len(p) > 1]  # zijwegen: dam in plaats van brug
+        droog += [v for v in dicht if v.intersects(geheel)]
+        if droog:
+            geheel = geheel.difference(unary_union(droog))
+        for v in getattr(geheel, 'geoms', [geheel]):
+            if v.geom_type != 'Polygon' or v.area < 45:
+                continue
+            x0, z0, x1, z1 = v.bounds
+            c0, c1 = np.searchsorted(xs, [x0, x1])
+            r0, r1 = np.searchsorted(zs, [z0, z1])
+            sl = (slice(max(0, r0 - 3), r1 + 3), slice(max(0, c0 - 3), c1 + 3))
+            gx, gz = np.meshgrid(xs[sl[1]], zs[sl[0]])
+            # iets ruimer dan de vorm zelf: een smalle sloot valt anders tussen de rasterpunten door
+            nat_ = contains_xy(v.buffer(1.2), gx, gz)
+            if not nat_.any():
+                continue
+            hoogte = HS[sl][nat_]
+            if np.ptp(hoogte) > max(1.6, 0.012 * v.length):
+                continue
+            peil = float(np.percentile(hoogte, 15)) - 0.55
+            for G in (H, HS):
+                G[sl][nat_] = np.minimum(G[sl][nat_], peil - 0.6)
+            C[sl][nat_] = (0.33, 0.29, 0.21)  # modder; niet groen, dan groeit er ook geen gras uit het water
+            nat[sl] |= nat_
+            self.oever[sl] |= contains_xy(v.buffer(11), gx, gz) & ~nat_
+            self.peilen.append((v, peil))
+        return nat
+
+    def in_water(self, kind, x, z):
+        """Welke voorwerpen van deze soort staan in het water en horen daar niet?"""
+        from shapely import contains_xy
+
+        uit = np.zeros(len(x), bool)
+        if kind not in DRIJFT:
+            for v, _ in self.peilen:
+                uit |= contains_xy(v.buffer(-0.2), x, z)
+        return uit
+
+    def teken_water(self, T, tegel):
+        """Watervlakken in driehoeken, per tegel geknipt. 3 m ruimer dan de oever: het terrein snijdt de waterlijn af."""
+        import mapbox_earcut as earcut
+        from shapely.geometry import box
+
+        for v, peil in self.peilen:
+            ruim = v.buffer(3.0, join_style='mitre').simplify(0.2)
+            x0, z0, x1, z1 = ruim.bounds
+            for a in range(math.floor(x0 / tegel), math.floor(x1 / tegel) + 1):
+                for b in range(math.floor(z0 / tegel), math.floor(z1 / tegel) + 1):
+                    stuk = ruim.intersection(box(a * tegel, b * tegel, (a + 1) * tegel, (b + 1) * tegel))
+                    for g in getattr(stuk, 'geoms', [stuk]):
+                        if g.geom_type != 'Polygon' or g.area < 1:
+                            continue
+                        ringen = [np.array(g.exterior.coords)[:-1]] + [np.array(r.coords)[:-1] for r in g.interiors]
+                        pts = np.concatenate(ringen)
+                        idx = earcut.triangulate_float64(pts, np.cumsum([len(r) for r in ringen]).astype(np.uint32))
+                        if len(idx):
+                            q = pts[idx]
+                            T((a + 0.5) * tegel, (b + 0.5) * tegel)['water'].append(
+                                (np.stack([q[:, 0], np.full(len(q), peil), q[:, 1]], 1), np.array([0.2, 0.38, 0.45]))
+                            )
+
+    # ---------------------------------------------------------------- voorwerpen
+    def plaats(self, inst, vrij, h_at, T, tree_r, footprints, gebouwen, weg, bruggen, strook):
+        """Zet alles neer. weg: (rx, rz, ry, breedte, koers in graden); strook: SideRoads._strip voor lijnen op het veld.
+        Geeft (aantal, spoorlijnen) terug."""
+        from shapely.geometry import Point, Polygon
+
+        from .europa import key
+        from .functies import _afstand, binnen
+
+        rx, rz, ry, breed, koers = weg
+        teller = [0]
+        from scipy.spatial import cKDTree
+
+        huizen = cKDTree(np.array([p.mean(0) for p in footprints])) if len(footprints) else None
+
+        def in_huis(p, marge):
+            return huizen is not None and any(
+                binnen(footprints[i], p) or _afstand(footprints[i], p) < marge for i in huizen.query_ball_point(p, 45)
+            )
+
+        def nat(p, marge=0.5):
+            q = Point(*p)
+            return any(v.distance(q) < marge for v, _ in self.peilen)
+
+        def direct(model, x, y, z, hoek, helling=(0.0, 0.0), schaal=1.0):
+            """Zonder de regels van world.inst (die houdt alles van de weg en uit het water)."""
+            T(x, z)['inst'].setdefault('eu_' + model, []).append(
+                [round(float(v), 3) for v in (x, y, z, schaal, hoek, *(helling if any(helling) else ()))]
+            )
+            teller[0] += 1
+
+        def zet(model, p, ruimte, hoek, maat=1.0):
+            if in_huis(p, ruimte) or not vrij(p[0], p[1], ruimte) or nat(p, ruimte):
+                return False
+            if inst('eu_' + model, float(p[0]), float(p[1]), maat, float(hoek)):
+                teller[0] += 1
+                return True
+            return False
+
+        def naar_weg(p):
+            d, i = tree_r.query(p)
+            return float(d), int(i), math.atan2(rx[i] - p[0], rz[i] - p[1])
+
+        # --- losse voorwerpen
+        for m, p, oid in self.punten:
+            d, i, hoek = naar_weg(p)
+            if d > VER.get(m, 70):
+                continue
+            r = RUIMTE.get(m, 0.4)
+            if m in KLEIN and d < breed[i] / 2 + r + 0.5:
+                # punt op of vlak langs de weg: naar de kant schuiven waar het hoort
+                h = math.radians(float(koers[i]))
+                rechts = np.array([math.cos(h), math.sin(h)])
+                kant = 1.0 if (p - [rx[i], rz[i]]) @ rechts >= 0 else -1.0
+                if m in ('paaltje', 'weidehek'):
+                    continue  # een paaltje of hek op de route zelf: je fietst erlangs, niet ertegenaan
+                p = np.array([rx[i], rz[i]]) + rechts * kant * (breed[i] / 2 + r + 0.6)
+            zet(m, p, r * 0.8, hoek + (math.pi / 2 if m == 'weidehek' else 0))
+
+        self._bruggen(bruggen, direct, weg)
+        lijnen = self._spoor(direct, h_at, tree_r, weg)
+        self._water(direct, zet, tree_r, naar_weg, Point)
+
+        # --- sportvelden: lijnen en doelen
+        wit = np.array([0.93, 0.93, 0.9])
+        for P, t, oid in self.sport:
+            if naar_weg(P.mean(0))[0] > 170:
+                continue
+            import cv2
+
+            (cx, cz), (a, b), g = cv2.minAreaRect(P.astype(np.float32))
+            u = np.array([math.cos(math.radians(g)), math.sin(math.radians(g))])
+            if a < b:
+                a, b, u = b, a, np.array([-u[1], u[0]])
+            w, m = np.array([-u[1], u[0]]), np.array([cx, cz])
+            soort = str(t.get('sport', '')).split(';')[0]
+            if not soort:
+                soort = 'soccer' if a > 60 else ''
+
+            def streep(p, q):
+                n = max(2, int(np.linalg.norm(q - p) / 3) + 1)
+                r = p + (q - p) * np.linspace(0, 1, n)[:, None]
+                s = (q - p) / max(1e-6, np.linalg.norm(q - p))
+                o = np.array([-s[1], s[0]]) * 0.06
+                L, R = r + o, r - o
+                strook('marks', L, R, h_at(L[:, 0], L[:, 1]) + 0.05, h_at(R[:, 0], R[:, 1]) + 0.05, wit, wit)
+
+            def kader(m, L, B):
+                h = [m + u * i * L / 2 + w * j * B / 2 for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+                for i in range(4):
+                    streep(h[i], h[(i + 1) % 4])
+
+            richting = lambda v: math.atan2(v[0], v[1])
+            if soort in ('soccer', 'football', 'field_hockey', 'hockey', 'korfball') and a > 30:
+                L, B = a - 4, b - 4
+                kader(m, L, B)
+                streep(m - w * B / 2, m + w * B / 2)
+                for s in (-1, 1):
+                    zet('voetbaldoel', m + u * s * (L / 2 + 0.1), 0.5, richting(-u * s))
+                    kader(m + u * s * (L / 2 - 8), 16, min(40, B * 0.6))
+            elif soort == 'tennis' and a > 18:
+                # meerdere banen naast elkaar: een baan is 18 × 36 m
+                naast, ln = (max(1, round(a / 18)), u) if b > 28 else (max(1, round(b / 18)), w)
+                dwars = w if ln is u else u
+                breedte = (a if ln is u else b) / naast
+                for k in range(min(naast, 8)):
+                    c = m + ln * ((k + 0.5) * breedte - (a if ln is u else b) / 2)
+                    zet('tennisnet', c, 0.4, richting(dwars))
+                    for s in (-1, 1):
+                        streep(c - dwars * 11.9 + ln * s * 5.48, c + dwars * 11.9 + ln * s * 5.48)
+                        streep(c + dwars * s * 11.9 - ln * 5.48, c + dwars * s * 11.9 + ln * 5.48)
+                        streep(c + dwars * s * 6.4 - ln * 4.1, c + dwars * s * 6.4 + ln * 4.1)
+            elif soort in ('basketball', 'streetball', 'multi') and a > 8:
+                kader(m, a - 1.5, b - 1.5)
+                for s in (-1, 1):
+                    zet('basket', m + u * s * (a / 2 - 1), 0.4, richting(-u * s))
+
+        # --- begraafplaats, camping, markt: vakken in een raster langs de langste zijde
+        def raster(P, stap, dwars, marge, ver, maximaal):
+            r = np.diff(np.vstack([P, P[:1]]), axis=0)
+            u = r[np.argmax(np.hypot(*r.T))]
+            u = u / max(1e-6, np.linalg.norm(u))
+            w = np.array([-u[1], u[0]])
+            m = P.mean(0)
+            a, b = (P - m) @ u, (P - m) @ w
+            uit = []
+            for i in np.arange(a.min() + stap / 2, a.max(), stap):
+                for j in np.arange(b.min() + dwars / 2, b.max(), dwars):
+                    q = m + u * i + w * j
+                    if binnen(P, q) and _afstand(P, q) > marge and tree_r.query(q)[0] < ver:
+                        uit.append((tree_r.query(q)[0], q))
+            uit.sort(key=lambda k: k[0])
+            return [q for _, q in uit[:maximaal]], math.atan2(-u[1], u[0])
+
+        for P, _ in self.graven:
+            vakken, hoek = raster(P, 9.5, 8.5, 4.2, 130, 40)
+            for q in vakken:
+                zet('grafstenen', q, 3.8, hoek)
+        for P, oid in self.camping:
+            rng = np.random.default_rng(key('camping', oid))
+            vakken, hoek = raster(P, 11, 11, 4.5, 150, 36)
+            for q in vakken:
+                if rng.random() < 0.72:
+                    m = str(rng.choice(['tent', 'caravan', 'camper'], p=[0.4, 0.38, 0.22]))
+                    zet(m, q + rng.uniform(-1.2, 1.2, 2), 2.6, hoek + rng.choice([0, math.pi / 2]) + rng.normal(0, 0.2))
+        for P, oid in self.markt:
+            vakken, hoek = raster(P, 5.2, 7.5, 2.2, 80, 14)
+            for k, q in enumerate(vakken):
+                zet('marktkraam', q, 2.0, hoek + (math.pi if k % 2 else 0))
+
+        # --- boerderij en achtertuin
+        for P, t, oid in gebouwen:
+            P = np.asarray(P, float)
+            P = P[:-1] if len(P) > 3 and np.allclose(P[0], P[-1]) else P
+            if len(P) < 3:
+                continue
+            m = P.mean(0)
+            d, i, hoek = naar_weg(m)
+            b = t.get('building')
+            if d > 110:
+                continue
+            rng = np.random.default_rng(key('erf', oid))
+            straal = float(np.sqrt(((P - m) ** 2).sum(1)).max())
+            weg_ = np.array([math.sin(hoek), math.cos(hoek)])
+            zij = np.array([weg_[1], -weg_[0]])
+            opp = Polygon(P).area
+            if b in ('farm', 'barn', 'farm_auxiliary', 'cowshed', 'stable'):
+                if rng.random() < 0.7:
+                    for s in rng.permutation([-1, 1]):
+                        if zet('trekker', m + zij * s * (straal + 3.2) + weg_ * 2, 2.2, hoek + rng.normal(0, 0.9)):
+                            break
+                if opp > 260 and rng.random() < 0.35:
+                    zet('silo', m - weg_ * (straal + 5), 4.0, hoek)
+            elif b in ('house', 'detached', 'residential', 'semidetached_house', 'yes') and 45 < opp < 230 and d < 75:
+                if rng.random() < 0.5:
+                    achter = m - weg_ * (straal + rng.uniform(2.6, 5)) + zij * rng.uniform(-3, 3)
+                    zet(TUIN[int(rng.integers(len(TUIN)))], achter, 1.7, hoek + math.pi + rng.normal(0, 0.3))
+
+        # --- reeën aan de bosrand
+        for P, oid in self.bos:
+            rng = np.random.default_rng(key('ree', oid))
+            if rng.random() > 0.3:
+                continue
+            for a, b in zip(P[:-1], P[1:]):
+                q = (a + b) / 2
+                if 18 < tree_r.query(q)[0] < 75 and np.linalg.norm(b - a) > 12:
+                    for _ in range(int(rng.integers(1, 4))):
+                        zet('ree', q + rng.uniform(-4, 4, 2), 0.8, rng.uniform(0, 6.28))
+                    break
+        return teller[0], lijnen
+
+    @staticmethod
+    def _bruggen(bruggen, direct, weg):
+        rx, rz, ry, breed, _ = weg
+        s = np.r_[0, np.cumsum(np.hypot(np.diff(rx), np.diff(rz)))]
+        for d0, d1 in bruggen:
+            n = max(1, round((d1 - d0) / 2.5))
+            for k in range(n):
+                a, b = d0 + (d1 - d0) * k / n, d0 + (d1 - d0) * (k + 1) / n
+                p, q = (np.array([np.interp(v, s, rx), np.interp(v, s, ry), np.interp(v, s, rz)]) for v in (a, b))
+                m, r = (p + q) / 2, q - p
+                L = max(1e-6, math.hypot(r[0], r[2]))
+                u, h = np.array([r[0], r[2]]) / L, r[1] / L
+                w = float(np.interp((a + b) / 2, s, breed)) / 2 + 0.3
+                for kant in (-1, 1):
+                    n_ = np.array([-u[1], u[0]]) * kant  # naar buiten
+                    direct(
+                        'brugleuning',
+                        m[0] + n_[0] * w,
+                        m[1],
+                        m[2] + n_[1] * w,
+                        math.atan2(n_[0], n_[1]),
+                        (-h * u[0], -h * u[1]),
+                    )
+
+    def _spoor(self, direct, h_at, tree_r, weg):
+        """Ballast en rails in stukken van 5 m, overwegen op de route, en de doorgaande lijnen voor de treinen."""
+        from scipy.ndimage import gaussian_filter1d
+
+        rx, rz, ry, breed, koers = weg
+        lijnen, gehad = [], []
+        for P, t in _ketens(self.spoor):
+            s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+            n = int(s[-1] // 5)
+            if n < 2:
+                continue
+            q = np.linspace(0, s[-1], n + 1)
+            Q = np.stack([np.interp(q, s, P[:, k]) for k in (0, 1)], 1)
+            d, i = tree_r.query(Q)
+            goed = d < 285
+            if goed.sum() < 3:
+                continue
+            y = gaussian_filter1d(h_at(Q[:, 0], Q[:, 1]).astype(float), 3, mode='nearest') + 0.16
+            # op een overweg liggen de rails gelijk met het wegdek; de hoogte loopt daar in 30 m naartoe
+            kruis = []
+            for k in range(1, len(Q) - 1):
+                if d[k] < 6 and d[k] == d[max(0, k - 4) : k + 5].min():
+                    kruis.append(k)
+            for k in kruis:
+                f = np.exp(-(((np.arange(len(y)) - k) / 5.0) ** 2))
+                y += (ry[i[k]] - 0.36 - y[k]) * f
+            draad = t.get('electrified') not in (None, 'no')
+            for k in range(len(Q) - 1):
+                if not (goed[k] and goed[k + 1]):
+                    continue
+                m, r = (Q[k] + Q[k + 1]) / 2, Q[k + 1] - Q[k]
+                L = max(1e-6, float(np.linalg.norm(r)))
+                hel = (y[k + 1] - y[k]) / L
+                hoek = math.atan2(r[0], r[1])
+                e, j = tree_r.query(m)
+                kantel = (-hel * r[0] / L, -hel * r[1] / L)
+                if e < breed[j] / 2 + 2.4:
+                    direct('overwegvloer', m[0], float(ry[j]) + 0.045, m[1], hoek)
+                else:
+                    direct('spoor', m[0], (y[k] + y[k + 1]) / 2, m[1], hoek, kantel)
+                    if draad and k % 10 == 5:
+                        direct('bovenleidingpaal', m[0], (y[k] + y[k + 1]) / 2, m[1], hoek)
+            over = []
+            for k in kruis:
+                j = int(i[k])
+                at = j * 2.0
+                over.append(round(at, 1))
+                if any(abs(at - g) < 12 for g in gehad):
+                    continue  # dubbelspoor: één stel slagbomen
+                gehad.append(at)
+                if not any(np.hypot(*(Q[k] - o)) < 25 for o in self.overwegen):
+                    continue
+                for richting in (1, -1):
+                    jj = int(np.clip(j - richting * 3, 0, len(rx) - 1))
+                    h = math.radians(float(koers[jj]))
+                    zij = np.array([math.cos(h), math.sin(h)]) * richting * (breed[jj] / 2 + 0.75)
+                    direct(
+                        'overweg',
+                        rx[jj] + zij[0],
+                        float(ry[jj]),
+                        rz[jj] + zij[1],
+                        -h + (0 if richting > 0 else math.pi),
+                    )
+            if t.get('service') is None and t.get('usage') != 'industrial':
+                # langste aaneengesloten stuk binnen de wereld
+                k0, best = None, (0, 0)
+                for k in range(len(Q) + 1):
+                    if k < len(Q) and goed[k]:
+                        k0 = k if k0 is None else k0
+                    elif k0 is not None:
+                        best = max(best, (k - k0, k0))
+                        k0 = None
+                n_, k0 = best
+                if n_ > 20:
+                    sel = slice(k0, k0 + n_, 2)
+                    punten = np.round(np.stack([Q[sel, 0], y[sel], Q[sel, 1]], 1), 2).tolist()
+                    lijnen.append({'p': punten, 'over': over})
+        return lijnen[:6]
+
+    def _water(self, direct, zet, tree_r, naar_weg, Point):
+        from .europa import key
+
+        for v, peil in self.peilen:
+            rng = np.random.default_rng(key('water', round(v.centroid.x), round(v.centroid.y)))
+            rand = v.exterior
+            boten, vogels, gezet = min(5, int(v.area / 700)), min(3, 1 + int(v.area / 1500)), []
+            smal = v.buffer(-3.2).is_empty  # sloot of smalle beek: geen boot
+            for _ in range(90):
+                a = rng.uniform(0, rand.length)
+                p, q = (np.array(rand.interpolate(k).coords[0]) for k in (a, a + 1.0))
+                u = (q - p) / max(1e-6, np.linalg.norm(q - p))
+                for n in ((-u[1], u[0]), (u[1], -u[0])):
+                    if v.contains(Point(*(p + np.array(n) * 1.2))):
+                        break
+                else:
+                    continue
+                n = np.array(n)
+                if tree_r.query(p)[0] > 130 or any(np.hypot(*(p - g)) < 9 for g in gezet):
+                    continue
+                langs = math.atan2(u[0], u[1]) + (math.pi if rng.random() < 0.5 else 0)
+                if boten and not smal and rng.random() < 0.6:
+                    c = p + n * 2.6
+                    if tree_r.query(c)[0] < 9 or not v.buffer(-1.6).contains(Point(*c)):
+                        continue
+                    if v.area > 9000 and rng.random() < 0.35:
+                        c = p + n * rng.uniform(14, 40)
+                        if not v.buffer(-6).contains(Point(*c)):
+                            continue
+                        direct('zeilboot', c[0], peil, c[1], rng.uniform(0, 6.28))
+                    else:
+                        direct(str(rng.choice(['sloep', 'roeiboot'])), c[0], peil, c[1], langs)
+                        if rng.random() < 0.45:
+                            direct('steiger', *(p + n * 0.9)[[0]], peil, *(p + n * 0.9)[[1]], math.atan2(n[0], n[1]))
+                    boten -= 1
+                    gezet.append(c)
+                elif vogels:
+                    c = p + n * rng.uniform(1.0, 2.2)
+                    if not v.contains(Point(*c)):
+                        continue
+                    soort = 'zwaan' if v.area > 300 and rng.random() < 0.4 else 'eend'
+                    for k in range(2 if soort == 'zwaan' else int(rng.integers(2, 5))):
+                        e = c + rng.uniform(-1.6, 1.6, 2)
+                        if v.contains(Point(*e)):
+                            direct(soort, e[0], peil, e[1], rng.uniform(0, 6.28))
+                    if rng.random() < 0.5:
+                        zet('reiger', p - n * 2.6, 0.3, math.atan2(n[0], n[1]))
+                    vogels -= 1
+                    gezet.append(c)
+
+
+def _ketens(wegen):
+    """Losse OSM-stukken spoor aan elkaar rijgen waar ze op elkaar aansluiten."""
+    over = [(np.asarray(P, float), t) for P, t in wegen if len(P) > 1]
+    uit = []
+    while over:
+        P, t = over.pop()
+        verder = True
+        while verder:
+            verder = False
+            for k, (Q, t2) in enumerate(over):
+                if t2.get('service') != t.get('service'):
+                    continue
+                for a, b in ((P, Q), (P, Q[::-1]), (P[::-1], Q), (P[::-1], Q[::-1])):
+                    if np.hypot(*(a[-1] - b[0])) < 0.6:
+                        r, s = a[-1] - a[-2], b[1] - b[0]
+                        if r @ s > 0.7 * np.linalg.norm(r) * np.linalg.norm(s):  # geen scherpe hoek bij een wissel
+                            P = np.vstack([a, b[1:]])
+                            over.pop(k)
+                            verder = True
+                            break
+                if verder:
+                    break
+        uit.append((P, t))
+    return uit
+
+
+def kassen(P, inst, h_at):
+    """Kas van glas in delen van 3,2 × 4 m binnen de plattegrond, in plaats van een stenen hal."""
+    import cv2
+
+    (cx, cz), (a, b), g = cv2.minAreaRect(P.astype(np.float32))
+    u = np.array([math.cos(math.radians(g)), math.sin(math.radians(g))])
+    w = np.array([-u[1], u[0]])
+    na, nb = max(1, round(a / 3.2)), max(1, round(b / 4))
+    if na * nb > 420:
+        return 0
+    y = float(h_at(P[:, 0], P[:, 1]).max())
+    n = 0
+    for i in range(na):
+        for j in range(nb):
+            q = np.array([cx, cz]) + u * (i - (na - 1) / 2) * 3.2 + w * (j - (nb - 1) / 2) * 4
+            inst('kas', q[0], y, q[1], math.atan2(w[0], w[1]))
+            n += 1
+    return n

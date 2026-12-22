@@ -33,6 +33,12 @@ lookMode.onchange = () => {
   localStorage.setItem('gf3d.look', lookMode.value);
   location.reload();
 };
+const levenMode = $('#levenMode');
+levenMode.value = localStorage.getItem('gf3d.leven') || 'rustig';
+levenMode.onchange = () => {
+  localStorage.setItem('gf3d.leven', levenMode.value);
+  World.herzetLeven();
+};
 window.addEventListener('gf-renderer', e => {
   $('#apiRide').textContent = $('#apiState').textContent = e.detail;
 });

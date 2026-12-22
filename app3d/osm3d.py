@@ -7,6 +7,7 @@ import httpx
 from app.route import Route
 
 from .functies import QUERY
+from .omgeving import QUERY as QUERY2
 
 OVERPASS = "https://overpass-api.de/api/interpreter"  # (eerste van MIRRORS)
 UA = {"User-Agent": "Garagefiets3D/1.0 (persoonlijke fietsapp)"}
@@ -23,7 +24,7 @@ PIECE = 6000.0  # m route per aanvraag: kleine vragen lukken ook als de server d
 
 def _query(pts: str, radius: int) -> str:
     a = f"around:{radius},{pts}"
-    extra = QUERY.replace("{a}", a)  # winkels, scholen, speeltuinen... (functies.py)
+    extra = (QUERY + QUERY2).replace("{a}", a)  # winkels, scholen (functies.py), monumenten, spoor... (omgeving.py)
     return f"""[out:json][timeout:180][maxsize:536870912];
 (
  way({a})["building"];
@@ -61,13 +62,13 @@ def fetch_corridor(
     r = route.resample(120)
     # sleutel: grof (lengte, begin, eind, middenpunt) zodat een fijner hoogteprofiel de cache niet ongeldig maakt
     mid = len(r.lat) // 2
-    # "eu3" = wat _query ophaalt; ophogen als daar iets bij komt, dan haalt opnieuw bouwen de kaart vers op
-    key, vorige = (
+    # "eu4" = wat _query ophaalt; ophogen als daar iets bij komt, dan haalt opnieuw bouwen de kaart vers op
+    key, *vorige = (
         hashlib.sha1(
             f"{v}|{radius}|{round(route.length, -1)}|{r.lat[0]:.4f},{r.lon[0]:.4f}|{r.lat[-1]:.4f},{r.lon[-1]:.4f}|"
             f"{r.lat[mid]:.3f},{r.lon[mid]:.3f}".encode()
         ).hexdigest()[:16]
-        for v in ("eu3", "eu2")
+        for v in ("eu4", "eu3", "eu2")
     )
     oud = None
     if cache is not None and cache.exists():
@@ -75,7 +76,7 @@ def fetch_corridor(
             c = json.loads(cache.read_text("utf-8"))
             if c.get("key") == key:
                 return c["elements"]
-            if c.get("key") == vorige:
+            if c.get("key") in vorige:
                 oud = c["elements"]
         except (ValueError, KeyError):
             pass
@@ -108,7 +109,9 @@ def fetch_corridor(
                     sleep(min(60, 5 * (attempt + 1)))
             else:
                 if oud is not None:
-                    print("Overpass onbereikbaar: ik gebruik de eerder opgehaalde kaart (zonder winkels en scholen)")
+                    print(
+                        "Overpass onbereikbaar: ik gebruik de eerder opgehaalde kaart (zonder nieuwere soorten gebouwen en voorwerpen)"
+                    )
                     return oud
                 raise RuntimeError(f"OpenStreetMap (Overpass) is nu overbelast, probeer het later opnieuw: {last}")
             for el in els:
@@ -186,7 +189,7 @@ LAND = {  # klasse -> (kleur RGB 0..1, prioriteit)
     "wetland": ((0.36, 0.50, 0.33), 4),
     "water": ((0.20, 0.38, 0.52), 9),
     "park": ((0.32, 0.58, 0.26), 4),
-    "pitch": ((0.30, 0.62, 0.25), 6),
+    "pitch": ((0.34, 0.61, 0.27), 6),
     "rail": ((0.42, 0.38, 0.33), 7),
     "rock": ((0.56, 0.54, 0.51), 5),
     "snow": ((0.92, 0.93, 0.95), 6),
