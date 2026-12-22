@@ -76,13 +76,15 @@ export function meadow(scene) {
     nrm = new T.Vector3(),
     yaw = new T.Quaternion();
   let tilesSeen = -1,
+    amountSeen = 1,
     world = null;
-  function fill(slot, s, env) {
+  // berekent plukken `from` tot `to` van strook s; elke pluk heeft een eigen zaad, dus in delen rekenen mag
+  function fill(slot, s, env, from, to) {
     const { W, posAt, widthAt, heightAt, onRoad, onSideRoad, season, amount } = env,
-      rnd = random(Math.imul(s, 73856093) ^ 0x5bd1),
       base = slot * PER,
       winter = season === 'winter';
-    for (let i = 0; i < PER; i++) {
+    for (let i = from; i < to; i++) {
+      const rnd = random(Math.imul(s, 73856093) ^ Math.imul(i + 1, 19349663));
       const at = base + i,
         dd = s * STRIP + rnd() * STRIP,
         side = rnd() < 0.5 ? -1 : 1,
@@ -91,15 +93,17 @@ export function meadow(scene) {
         r2 = rnd(),
         r3 = rnd();
       mesh.setMatrixAt(at, zero);
-      if (dd < 0 || dd > W.length || i / PER > amount) continue;
+      if (dd > W.length + 14 || i / PER > amount) continue;
+      // ook voor de start en na de finish: de camera kijkt over de fietser heen
       const p = posAt(dd),
+        over = dd < 0 ? dd : Math.max(0, dd - W.length),
         half = widthAt(W, dd) / 2,
         urban = W.road.urban?.[Math.min(W.road.urban.length - 1, Math.floor(dd / 20))] === 1;
       // dichtst bij de weg, naar buiten toe ijler en groter
       const out = 0.12 + Math.pow(q, 1.6) * 21 + (urban ? 1.8 : 0),
         lat = side * (half + out),
-        x = p.x + Math.cos(p.h) * lat,
-        z = p.z + Math.sin(p.h) * lat,
+        x = p.x + Math.cos(p.h) * lat + Math.sin(p.h) * over,
+        z = p.z + Math.sin(p.h) * lat - Math.cos(p.h) * over,
         h = heightAt(x, z);
       if (!h?.green || onRoad(x, z, urban ? 1.9 : 0.1) || onSideRoad(x, z, 0.32)) continue;
       const patch = 0.5 + 0.28 * Math.sin(x * 0.42 + z * 0.23) + 0.22 * Math.sin(z * 0.61 - x * 0.37);
@@ -120,27 +124,41 @@ export function meadow(scene) {
       mesh.setColorAt(at, c);
     }
   }
+  let job = null; // strook die nog niet af is: { slot, s, i }
   return {
     mesh,
     update(d, env) {
       const now = Math.floor(d / STRIP);
-      if (world !== env.W || Math.abs(tilesSeen - env.tiles) > 0) {
-        // andere wereld, of er is een tegel bijgekomen: stroken zonder terrein opnieuw proberen
+      if (world !== env.W || tilesSeen !== env.tiles || amountSeen !== env.amount) {
+        // andere wereld, of er is een tegel bijgekomen: alles opnieuw nalopen (plekken zonder terrein kunnen nu wel)
         slots.fill(-1e9);
+        job = null;
         world = env.W;
         tilesSeen = env.tiles;
+        amountSeen = env.amount;
       }
-      let changed = 0;
-      mesh.instanceMatrix.clearUpdateRanges();
-      mesh.instanceColor.clearUpdateRanges();
+      // (three wist de bijgewerkte stukken zelf na het versturen naar de videokaart; hier dus niet, anders raken ze kwijt
+      // als er een beeld wordt overgeslagen)
+      // Per beeld een vast budget: een verre strook mag er een paar beelden over doen (geen hapering), vlak voor de
+      // fietser (start, sprong in de demo) moet het meteen goed staan.
+      let budget = 300,
+        changed = false;
       for (let s = now - BACK; s < now + AHEAD; s++) {
         const slot = ((s % slots.length) + slots.length) % slots.length;
         if (slots[slot] === s) continue;
+        const near = s < now + 9;
+        if (!near && budget <= 0) break;
+        if (job?.s !== s) job = { slot, s, i: 0 };
+        const to = near ? PER : Math.min(PER, job.i + budget);
+        fill(slot, s, env, job.i, to);
+        mesh.instanceMatrix.addUpdateRange((slot * PER + job.i) * 16, (to - job.i) * 16);
+        mesh.instanceColor.addUpdateRange((slot * PER + job.i) * 3, (to - job.i) * 3);
+        changed = true;
+        budget -= to - job.i;
+        job.i = to;
+        if (to < PER) break;
         slots[slot] = s;
-        fill(slot, s, env);
-        mesh.instanceMatrix.addUpdateRange(slot * PER * 16, PER * 16);
-        mesh.instanceColor.addUpdateRange(slot * PER * 3, PER * 3);
-        if (++changed >= 6 && s > now + 4) break; // hooguit zes stroken per beeld: geen hapering bij een sprong
+        job = null;
       }
       if (changed) {
         mesh.instanceMatrix.needsUpdate = true;

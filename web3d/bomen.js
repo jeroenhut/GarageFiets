@@ -17,7 +17,7 @@ export const SPECIES = {
   oak: {
     h: 12.1,
     w: 13.4,
-    clear: 0.17,
+    clear: 0.25,
     shape: round,
     n: 104,
     leaf: 'lobe',
@@ -28,7 +28,7 @@ export const SPECIES = {
   beech: {
     h: 13.9,
     w: 12.4,
-    clear: 0.15,
+    clear: 0.24,
     shape: egg,
     n: 108,
     leaf: 'oval',
@@ -39,7 +39,7 @@ export const SPECIES = {
   poplar: {
     h: 15.8,
     w: 6.6,
-    clear: 0.1,
+    clear: 0.12,
     shape: column,
     n: 96,
     leaf: 'heart',
@@ -51,7 +51,7 @@ export const SPECIES = {
   birch: {
     h: 10.2,
     w: 7.4,
-    clear: 0.2,
+    clear: 0.28,
     shape: egg,
     n: 74,
     leaf: 'small',
@@ -74,7 +74,7 @@ export const SPECIES = {
   plane: {
     h: 11.1,
     w: 12.6,
-    clear: 0.24,
+    clear: 0.31,
     shape: round,
     n: 96,
     leaf: 'maple',
@@ -659,6 +659,8 @@ function grow(spec, seed, bare) {
 }
 
 // ------------------------------------------------------------------ verre bomen: foto van de eigen boom
+// uitsnede van de foto: bladkaartjes steken buiten de kroonmaat uit; te krap geeft platte toppen
+const kader = s => ({ w: s.w * 0.5 + s.size * 1.2, lo: -0.05 * s.h, hi: s.h + s.size * 1.25 });
 function portrait(renderer, geos, leafMat, spec) {
   const px = 384,
     rt = new T.RenderTarget(px, px, {
@@ -676,7 +678,7 @@ function portrait(renderer, geos, leafMat, spec) {
     }),
     wood = new T.MeshBasicMaterial({ color: spec.bark, vertexColors: true });
   s.add(new T.Mesh(geos.leaf, leaf), new T.Mesh(geos.wood, wood));
-  const cam = new T.OrthographicCamera(-spec.w * 0.56, spec.w * 0.56, spec.h * 1.03, -0.05 * spec.h, 0.1, 80);
+  const cam = new T.OrthographicCamera(-kader(spec).w, kader(spec).w, kader(spec).hi, kader(spec).lo, 0.1, 80);
   cam.position.set(0, 0, 40);
   const old = renderer.getRenderTarget(),
     clear = renderer.getClearColor(new T.Color()),
@@ -697,9 +699,7 @@ function cross(spec) {
   const g = new Mesh(),
     p = new T.Vector3(),
     n = new T.Vector3(),
-    w = spec.w * 0.56,
-    lo = -0.05 * spec.h,
-    hi = spec.h * 1.03;
+    { w, lo, hi } = kader(spec);
   for (const a of [0.2, 0.2 + Math.PI / 2]) {
     const id = [];
     for (const [x, y] of [
@@ -760,7 +760,7 @@ export function tree(name, season, renderer) {
   }
   const photo = portrait(renderer, first.hi, leafMat, spec),
     far = crownFar(new T.MeshLambertMaterial({ side: T.DoubleSide, alphaTest: 0.3 }), photo);
-  const entry = { variants, mids, mat: far, geo: cross(spec) };
+  const entry = { variants, mids, mat: far, geo: cross(spec), small: spec.h < 3 };
   made.set(key, entry);
   return entry;
 }

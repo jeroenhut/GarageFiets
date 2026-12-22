@@ -191,6 +191,7 @@ export async function runTour(ctx, extraKm = []) {
     wereld: base,
     systeem: {
       renderer: World.stats().backend,
+      beeld: World.stats().beeld,
       gpu: World.stats().gpu,
       browser: navigator.userAgent,
       scherm: [screen.width, screen.height, devicePixelRatio],

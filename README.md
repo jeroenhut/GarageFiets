@@ -17,7 +17,7 @@ Het programma draait helemaal lokaal op Windows, in de browser (Edge of Chrome).
 1. Pak de map uit, bijvoorbeeld naar `C:\Garagefiets`.
 2. Dubbelklik op **`install.bat`**. Die installeert Python 3.12 als dat nodig is, maakt een Python-omgeving in `%LOCALAPPDATA%\Garagefiets\venv` en zet een snelkoppeling op het bureaublad.
 3. Start **`start.bat`** (of de snelkoppeling). De app opent als los venster op `http://127.0.0.1:8001`.
-4. Probeer eerst een meegeleverde route zonder trainer: **Veldzoom → Fietsen → Demo (zelf rijdend)**.
+4. Probeer eerst een meegeleverde route zonder trainer: **Marktdorp → Fietsen → Demo (zelf rijdend)**.
 
 Voor bouwen met meerdere computers (een pc die werelden bouwt, een laptop in de garage en een NAS als opslag) en voor alle bediening, zie de [handleiding](docs/HANDLEIDING.md).
 

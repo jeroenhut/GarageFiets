@@ -37,6 +37,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 |---|---:|---|
 | `server.py` | 245 | **Het programma.** Mount `app.server` onder `/gf`, serveert `web3d/` als `/static3d`, werelden (`/worlds/...`), modellen en materialen, `/api3d/worlds` (lijst en bouwopdracht), `map2d.json` (zo nodig achteraf gemaakt). Start de bouwer. |
 | `controle.py` | 110 | Bewaart een controleronde (screenshots, `logboek.json`, `LEESMIJ.md`) in `<bibliotheek>/controle/` en maakt er een zip van |
+| `functies.py` | 560 | Wat voor gebouw is het? OSM-punten en -terreinen aan gebouwen koppelen, puien over gevels verdelen, spullen op straat, speeltuinen, vee, masten, knooppunten, fietsstroken |
 | `zijwegen.py` | 400 | Zijwegen: linten, aansluitingen, berm, stoep, belijning, terrein eronder vlak leggen |
 | `builder.py` | 65 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim + hartslag in `status.json`. |
 | `pipeline.py` | 155 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
@@ -73,7 +74,11 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `minimap.js` | 300 | Ronde minimap (toets K) op een 2D-canvas uit `map2d.json` |
 | `gpu.js` | 250 | WebGPU-materialen in TSL: lucht, water, stam, blad, wind, bergen, oppervlak |
 | `luci.js` | 185 | WebGL-licht: contactschaduw, oppervlaktedetail, nevel in de verte |
-| `ambient.js` | 45 | Contactschaduw in schermruimte (WebGPU) |
+| `beeld.js` | 190 | **Nieuw beeld** (WebGPU, losse kaart): schaduwvakken, omgevingsschaduw, gloed, nevel, kleurpalet |
+| `bomen.js` | 690 | Bomen en struiken voor het nieuwe beeld: groei, blad per seizoen, drie detailniveaus |
+| `gras.js` | 200 | Dicht gras langs de weg voor het nieuwe beeld |
+| `puien.js` | 1400 | Winkelpuien en ingangen: etalages, opschriften, uithangborden, pictogrammen, knooppuntborden, hoogspanningslijnen |
+| `ambient.js` | 45 | Contactschaduw in schermruimte (WebGPU, klassiek beeld) |
 | `reflection.js` | 90 | Waterreflectie met een tweede camera op lage resolutie |
 | `daylight.js` | 35 | Zonnestand per plek, datum en seizoen |
 | `biome.js` | 40 | Vegetatie per streek en hoogte |
@@ -93,7 +98,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | Map | Doet |
 |---|---|
 | `domaso/` | Meegeleverde wereld Domaso – Livo: `route/`, `world/`, `rijlijn.json` (voor eigen engines) |
-| `europa/` | Drie fictieve proefritten. `demo.py` bouwt ze opnieuw zonder netwerk. |
+| `europa/` | Vier fictieve proefritten. `demo.py` en `marktdorp.py` bouwen ze opnieuw zonder netwerk. |
 | `tools/` | Hulpscripts: `compress.mjs` (Meshopt), `export_lario.py` (Domaso als losse GLB), `far_tone.py` (schaduwcorrectie bergbeelden in een bestaande wereld), `lario_upgrade.py`, `woodland.py`, `athletes.py`, `clouds.py`, `surfaces.py`, `detail.py`, `standalone_cube.py` |
 | `tests/` | Tests zonder internet. `run_all.py` draait ze allemaal. `test_*` = kern en bouw, `check_*` = meegeleverde werelden en pakketten, `*.mjs` = JavaScript. |
 | `docs/` | Deze documentatie. `archief/` bevat oude uitgavenotities. |
@@ -105,6 +110,9 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | een instelling toevoegen | `app/config.py` (standaard) + `web3d/index.html` (`data-s`/`data-l`) + `web3d/beheer.js` |
 | de trainer anders aansturen | `app/trainer.py`, de lus in `app/server.py` (`ride`) |
 | de snelheidsberekening veranderen | `app/physics.py` (rit), `web3d/app3d.js` `steadyV` (demo) |
+| een winkelsoort toevoegen of veranderen | `app3d/functies.py` (SOORTEN, STOEP), `web3d/puien.js` (SOORT, PICTO, ETALAGE) |
+| een los 3D-model toevoegen | `web3d/packs/europa/winkels.py` |
+| licht, schaduw en kleur van het nieuwe beeld | `web3d/beeld.js`, `setSun()` in `web3d/world3d.js` |
 | huizen anders laten bouwen | `app3d/buildings.py`, `app3d/europa.py`, `web3d/packs/europa/catalog.json` |
 | een object of model toevoegen | `web3d/packs/<pakket>/catalog.json` + `models/` (zie [archief/VERSIE-2.md](archief/VERSIE-2.md)) |
 | iets aan terrein of berm doen | `app3d/world.py` (bouw) en `heightAt` in `web3d/world3d.js` (speler) |

@@ -25,6 +25,14 @@ mode.onchange = () => {
   localStorage.setItem('gf3d.renderer', mode.value);
   location.reload();
 };
+const lookMode = $('#lookMode');
+lookMode.value = ['nieuw', 'klassiek'].includes(localStorage.getItem('gf3d.look'))
+  ? localStorage.getItem('gf3d.look')
+  : 'auto';
+lookMode.onchange = () => {
+  localStorage.setItem('gf3d.look', lookMode.value);
+  location.reload();
+};
 window.addEventListener('gf-renderer', e => {
   $('#apiRide').textContent = $('#apiState').textContent = e.detail;
 });
@@ -209,7 +217,7 @@ async function loadList() {
     <h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><button class="b p" data-ride="${r.slug}">Fietsen</button></div></article>`
     )
     .join('');
-  const panel = `<div class="euHeader"><div><strong>Europa</strong> <span>Drie fictieve proefritten · offline</span></div>
+  const panel = `<div class="euHeader"><div><strong>Europa</strong> <span>Vier fictieve proefritten · offline</span></div>
     <a target="_blank" rel="noopener" href="/static3d/packs/europa/index.html">Modellen en materialen ↗</a></div>
     <div class="euList">${cards}</div>`;
   $('#list').innerHTML = list.length
@@ -706,9 +714,14 @@ function setLight(m, quiet) {
   if (!quiet) toast('☀️ Licht: ' + $('#light').selectedOptions[0].textContent);
 }
 $('#light').onchange = () => setLight($('#light').value, true);
-let savedLight = 'middag';
+let savedLight = 'laat'; // lange schaduwen: het mooiste licht van het nieuwe beeld
 try {
-  savedLight = localStorage.getItem('gf3d.light') || 'middag';
+  // eenmalig bij de overstap naar 13: wie nog op de oude standaard stond, krijgt het nieuwe licht te zien
+  if (!localStorage.getItem('gf3d.v13')) {
+    if (localStorage.getItem('gf3d.light') === 'middag') localStorage.setItem('gf3d.light', 'laat');
+    localStorage.setItem('gf3d.v13', '1');
+  }
+  savedLight = localStorage.getItem('gf3d.light') || 'laat';
 } catch {}
 
 // ------------------------------------------------------------------ demo: de route rijdt vanzelf (voor foto's en testen)

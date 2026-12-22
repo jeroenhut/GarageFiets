@@ -3,6 +3,7 @@
 // Hoogte op het terrein: heightAt (zelfde driehoeken als h_at in app3d/world.py). Minimap: minimap.js.
 import { roadside } from './undergrowth.js';
 import { meadow } from './gras.js';
+import { puien } from './puien.js';
 import { addRoadMesh, clearMask, isRoadMesh, onSideRoad } from './wegmasker.js';
 let verge;
 import { reflectLake, captures } from './reflection.js';
@@ -456,13 +457,14 @@ function updateNearTrees(x, z) {
       : Q.integrated
         ? 90
         : Q.modern
-          ? Math.round(420 * Math.min(1, Q.density))
+          ? Math.round(560 * Math.min(1, Q.density))
           : Math.round(70 + 90 * Math.min(1, Q.density));
   const cand = [];
   for (const rec of tiles.values())
     for (const e of rec.group?.userData.veg || []) {
       e.arr.forEach((p, i) => {
-        const d2 = (p[0] - x) ** 2 + (p[2] - z) ** 2;
+        // struiken en heggen tellen minder zwaar mee dan bomen: daar volstaat op 70 m de verre versie
+        const d2 = ((p[0] - x) ** 2 + (p[2] - z) ** 2) * (e.small ? 9 : 1);
         if (d2 < R * R) cand.push([d2, e, i]);
       });
     }
@@ -1477,7 +1479,7 @@ async function init(canvas) {
     });
   // 'Nieuw beeld' (beeld.js): WebGPU op een losse videokaart, tenzij de gebruiker 'klassiek' kiest. 'test' dwingt het af.
   const look = localStorage.getItem('gf3d.look');
-  if (look === 'test') Q.software = Q.integrated = false;
+  if (look === 'test' || (look === 'nieuw' && !Q.software)) Q.software = Q.integrated = false;
   Q.modern = gpu3.active && look !== 'klassiek' && !Q.integrated;
   gpu3.setModern(Q.modern);
   // ingebouwde grafische chip (laptop): meteen in de lichte stand beginnen, anders hapert de eerste minuut
@@ -1653,11 +1655,11 @@ function setSun() {
     sun.color
       .copy(mix(0xfff1da, 0xffd49a, gold))
       .lerp(new THREE.Color(0xffa05a), Math.max(0, low - 0.55) * 1.8 * (1 - night));
-    sun.intensity = (4.6 + 0.9 * gold) * (1 - 0.88 * night);
-    hemi.color.set(0xd9e4f5);
+    sun.intensity = (4.5 + 0.6 * gold) * (1 - 0.88 * night);
+    hemi.color.set(0xe6e8ea);
     hemi.groundColor.set(0xb8b08a);
     hemi.intensity = (2.05 - 0.15 * gold) * (1 - night * 0.5);
-    renderer.toneMappingExposure = 1.04;
+    renderer.toneMappingExposure = 1.0;
   }
   scene.fog.color.copy(mix(0xabc8e2, 0xf2ba92, low)).lerp(new THREE.Color(0x8294b7), night);
   const air = skies[skyMode];
@@ -1869,6 +1871,18 @@ function buildRoad(W) {
   const urban = d => (W.road.urban || [])[Math.min((W.road.urban || [0]).length - 1, Math.floor(d / 20))] === 1;
   const JN = W.road.junctions || [];
   const atJunction = (side, d) => JN.some(j => j[1] === side && Math.abs(j[0] - d) < j[2] / 2 + 3.5); // kantstreep onderbreken bij een zijweg
+  // Ligt de stoep, berm of streep hier op een ander stuk van dezelfde route (rondje dat eindigt waar het begint, met een
+  // andere wegbreedte)? Dan hoort hij er niet te liggen.
+  const seen = new Map();
+  const covered = (side, d, off = 0.7) => {
+    const key = side * (Math.round(d) * 10 + Math.round(off * 5) + 5);
+    if (!seen.has(key)) {
+      const p = posAt(d),
+        lat = side * (widthAt(W, d) / 2 + off);
+      seen.set(key, onOtherPass(p.x + Math.cos(p.h) * lat, p.z + Math.sin(p.h) * lat, d, Math.min(-0.1, off - 0.4)));
+    }
+    return seen.get(key);
+  };
   if ((W.road.urban || []).some(u => u)) {
     const walkMat = A.paving ? pbr('paving', {}) : new THREE.MeshLambertMaterial({ vertexColors: true });
     if (A.paving) walkMat.color.setScalar(W.lario ? 1.66 : 0.8);
@@ -1895,7 +1909,7 @@ function buildRoad(W) {
           grey,
           1,
           null,
-          d => urban(d) && !atJunction(side, d)
+          d => urban(d) && !atJunction(side, d) && !covered(side, d)
         ),
         walkMat
       );
@@ -1907,7 +1921,8 @@ function buildRoad(W) {
         uv = [];
       for (let i = 0; i < n - 1; i++) {
         if (W.lario && W.lario.omit[i]) continue;
-        if (!urban(i * step + step / 2) || atJunction(side, i * step + step / 2)) continue;
+        if (!urban(i * step + step / 2) || atJunction(side, i * step + step / 2) || covered(side, i * step + step / 2))
+          continue;
         const pt = k => {
           const k2 = Math.min(n - 1, k + 1),
             k1 = Math.max(0, k - 1);
@@ -1961,7 +1976,7 @@ function buildRoad(W) {
           sc,
           1,
           null,
-          d => shoulder(d) && !atJunction(side, d)
+          d => shoulder(d) && !atJunction(side, d) && !covered(side, d, 0.3)
         ),
         shMat
       );
@@ -1982,16 +1997,70 @@ function buildRoad(W) {
   lineMat.polygonOffset = true;
   lineMat.polygonOffsetFactor = lineMat.polygonOffsetUnits = -4;
   if (W.lario || euLight) finish(lineMat, 'strisce', euLight, A);
+  // fietsstroken uit OSM (cycleway=lane): in Nederland rood, met een onderbroken streep aan de binnenkant
+  const laneAt = (side, d) =>
+    ((W.road.lane?.[Math.min(W.road.lane.length - 1, Math.floor(d / 20))] || 0) & (side > 0 ? 1 : 2)) > 0;
+  const laneW = w => Math.min(1.7, w * 0.27);
+  if (W.road.lane?.some(Boolean)) {
+    const redMat = A.asphalt ? pbr('asphalt', {}) : new THREE.MeshLambertMaterial({ vertexColors: true });
+    redMat.color.setScalar(A.asphalt ? 1.5 : 1);
+    redMat.polygonOffset = true;
+    redMat.polygonOffsetFactor = redMat.polygonOffsetUnits = -2;
+    const lint = (side, a, b, y, k, dash) =>
+      ribbon(
+        w => (side > 0 ? a(w) : -b(w)),
+        w => (side > 0 ? b(w) : -a(w)),
+        y,
+        k,
+        1,
+        dash,
+        d => laneAt(side, d) && !(dash && atJunction(side, d))
+      );
+    for (const side of [1, -1]) {
+      if (W.road.lane_red) {
+        const m = new THREE.Mesh(
+          lint(
+            side,
+            w => w / 2 - laneW(w),
+            w => w / 2 - 0.02,
+            0.048,
+            () => [0.78, 0.27, 0.21]
+          ),
+          redMat
+        );
+        m.receiveShadow = true;
+        g.add(m);
+      }
+      const m = new THREE.Mesh(
+        lint(
+          side,
+          w => w / 2 - laneW(w) - 0.12,
+          w => w / 2 - laneW(w),
+          0.05,
+          white,
+          [2, 2]
+        ),
+        lineMat
+      );
+      m.receiveShadow = true;
+      g.add(m);
+    }
+  }
   // kantstrepen en middenstreep alleen waar geen foto-wegdek ligt (daar staat de echte belijning al op)
   const edge = side =>
     ribbon(
-      w => side * (w / 2 - 0.35),
-      w => side * (w / 2 - 0.22),
+      // van links naar rechts opgeven: andersom ligt het lint ondersteboven en zie je de linker streep niet
+      w => (side > 0 ? w / 2 - 0.35 : -(w / 2 - 0.22)),
+      w => (side > 0 ? w / 2 - 0.22 : -(w / 2 - 0.35)),
       0.05,
       d => (markAt(d) >= 1 ? white() : roadCol(d)),
       1,
       null,
-      d => (!(W.lario || W.europa) || markAt(d) >= 1) && !atJunction(side, d)
+      d =>
+        (!(W.lario || W.europa) || markAt(d) >= 1) &&
+        !atJunction(side, d) &&
+        !laneAt(side, d) &&
+        !covered(side, d, -0.2)
     );
   [
     edge(1),
@@ -2003,7 +2072,7 @@ function buildRoad(W) {
       d => (markAt(d) >= 2 ? white() : roadCol(d)),
       1,
       [3, 3],
-      d => !(W.lario || W.europa) || markAt(d) >= 2
+      d => (!(W.lario || W.europa) || markAt(d) >= 2) && !(laneAt(1, d) && laneAt(-1, d))
     ),
   ].forEach(geo => {
     const m = new THREE.Mesh(geo, lineMat);
@@ -2236,6 +2305,12 @@ async function placeCars(W, g, urban, rnd) {
       if (o.isMesh) {
         o.castShadow = true;
         o.receiveShadow = true;
+        // de modellen zijn van spiegelend metaal; zonder omgeving om te spiegelen worden ze bijna zwart
+        if (o.material.metalnessMap) {
+          o.material.metalnessMap = o.material.roughnessMap = null;
+          o.material.metalness = 0.1;
+          o.material.roughness = 0.36;
+        }
         if (/body/i.test(o.material?.name || '')) {
           o.material = o.material.clone();
           o.material.color = col;
@@ -2425,7 +2500,11 @@ async function loadTile(t) {
       delete inst.lario;
     }
     rec.group.userData.grains = [...(inst.eu_wheat || []), ...(inst.eu_barley || [])];
+    // nieuw beeld: heggen krijgen dezelfde struiken als de rest (bomen.js) in plaats van donkere bollen
+    const plants = Q.modern ? hedgesToBushes(inst) : inst;
+    if (plants !== inst) ((inst.bush = plants.bush), delete inst.hedge);
     grow(rec.group, inst, W, Q.density);
+    if (inst.pui || inst.knoop || inst.kabel) rec.own = (rec.own || []).concat(puien(rec.group, inst));
     if (W.europa) scatter(rec.group, inst, season);
     addInstances(rec.group, inst);
     if (tiles.get(t.id) !== rec) return;
@@ -2838,9 +2917,7 @@ export function heightAt(x, z) {
     nz: (low ? a[0] - c[0] : b[0] - d[0]) / G.cell,
   };
 }
-function addInstances(group, inst) {
-  const dummy = new THREE.Object3D(),
-    tint = new THREE.Color();
+function hedgesToBushes(inst) {
   // heggen als rij struiken in plaats van een groen blok: ziet er veel natuurlijker uit
   if (inst.hedge?.length) {
     inst = { ...inst, bush: [...(inst.bush || [])] };
@@ -2856,6 +2933,12 @@ function addInstances(group, inst) {
     }
     delete inst.hedge;
   }
+  return inst;
+}
+function addInstances(group, inst) {
+  const dummy = new THREE.Object3D(),
+    tint = new THREE.Color();
+  inst = hedgesToBushes(inst);
   for (const [kind, list] of Object.entries(inst)) {
     if (kind.startsWith('sign')) {
       // borden: paal + bordje (per snelheidsgetal eigen materiaal)
@@ -3408,7 +3491,7 @@ function adapt(dt) {
   const el = document.getElementById('fps');
   if (el)
     el.textContent = Q.showFps
-      ? `${fps.toFixed(0)} fps · ${Math.round(Q.drawDist)} m · ${Q.pixelRatio.toFixed(2)}x · schaduw ${Q.shadows || 'uit'} · gras ${Math.round(Q.grass * 100)}% · AO ${Q.ao ? 'aan' : 'uit'}`
+      ? `${fps.toFixed(0)} fps · ${Math.round(Q.drawDist)} m · ${Q.pixelRatio.toFixed(2)}x · schaduw ${Q.shadows || 'uit'} · gras ${Math.round(Q.grass * 100)}% · AO ${Q.ao ? 'aan' : 'uit'} · beeld ${Q.modern ? 'nieuw' : 'klassiek'}`
       : '';
   if (!Q.auto || Q.software) return;
   // stappen omlaag: gras, schaduw 1024, resolutie, schaduw uit, zichtafstand, bomen. Omhoog in omgekeerde volgorde.
@@ -3552,6 +3635,7 @@ export function stats() {
     elevation: sun?.userData.elevation,
     at: lastDistance,
     backend: Q.backend,
+    beeld: Q.modern ? 'nieuw' : 'klassiek',
     gpu: Q.gpu,
     pending: loading,
     ready: Array.from(tiles.values()).filter(r => r.state === 'ready').length,

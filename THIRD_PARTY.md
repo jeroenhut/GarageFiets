@@ -6,7 +6,7 @@ De eigen code van Garagefiets valt onder **GPL-3.0-or-later** ([LICENSE](LICENSE
 
 | Onderdeel | Map | Licentie |
 |---|---|---|
-| three.js r187 | `web3d/vendor/r187/` | MIT (`LICENSE`) |
+| three.js r187, met de onderdelen CSM, GTAO, Bloom, SMAA en SimplexNoise uit `examples/jsm` | `web3d/vendor/r187/` | MIT (`LICENSE`) |
 | postprocessing (Raoul van Rüschen) | `web3d/vendor/postprocessing/` | Zlib (`LICENSE.md`) |
 | N8AO (N8programs) | `web3d/vendor/N8AO.js` | CC0 1.0 (`N8AO-LICENSE.txt`) |
 | MapLibre GL JS | `web3d/vendor/maplibre/` | BSD-3-Clause (`LICENSE.txt`) |

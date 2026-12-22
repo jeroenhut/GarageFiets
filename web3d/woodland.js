@@ -142,7 +142,7 @@ export function grow(group, inst, w, density) {
     }
     delete inst[k];
   }
-  for (const [{ geo, mat, variants, mids }, arr] of batches) {
+  for (const [{ geo, mat, variants, mids, small }, arr] of batches) {
     const im = new T.InstancedMesh(geo, mat, arr.length);
     const mats = arr.map(([x, y, z, s, a], i) => {
       temp.position.set(x, y, z);
@@ -157,6 +157,6 @@ export function grow(group, inst, w, density) {
     im.receiveShadow = true;
     im.castShadow = modern;
     group.add(im);
-    (group.userData.veg ||= []).push({ arr, mats, ims: [im], variants, mids, hidden: new Set() });
+    (group.userData.veg ||= []).push({ arr, mats, ims: [im], variants, mids, small, hidden: new Set() });
   }
 }

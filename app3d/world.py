@@ -22,7 +22,7 @@ from scipy.spatial import cKDTree
 
 from app.route import R_EARTH, Route, to_local_xy
 
-from . import osm3d, europa, velden, bronnen, woodland
+from . import osm3d, europa, functies, velden, bronnen, woodland
 from .zijwegen import SURFACES, SideRoads
 from .glb import optimize_meshes, flat_normals, write_glb
 
@@ -286,6 +286,7 @@ def build_world(
     road_w = np.full(seg_n, 5.0)
     road_c = np.tile(np.array([0.26, 0.27, 0.29]), (seg_n, 1))
     road_mark = np.zeros(seg_n, int)
+    road_lane = np.zeros(seg_n, int)  # fietsstrook: 1 rechts, 2 links, 3 beide
     if ways["roads"]:
         allp, info, adir = [], [], []
         for k, (pts, t) in enumerate(ways["roads"]):
@@ -313,6 +314,8 @@ def build_world(
                 w, c = osm3d.road_style(t)
                 road_w[s], road_c[s] = max(2.5, w), c
                 hw = t.get("highway", "")
+                mee = float(adir[i] @ [math.sin(hd_[s]), -math.cos(hd_[s])]) > 0
+                road_lane[s] = functies.fietsstrook(t, mee) if w >= 4.6 else 0
                 road_mark[s] = (
                     2
                     if hw in ("primary", "secondary", "trunk")
@@ -320,6 +323,7 @@ def build_world(
                 )
         for s in range(len(sx), seg_n):  # laatste stukje korter dan 20 m
             road_w[s], road_c[s], road_mark[s] = road_w[s - 1], road_c[s - 1], road_mark[s - 1]
+            road_lane[s] = road_lane[s - 1]
     side_left = side_right = None
     if side_samples:
         sd = kit.sd
@@ -562,18 +566,23 @@ def build_world(
                     CHECK["objects_removed"] += 1
                     return
         elif kind != "guardrail":
-            small = kind in (
-                "lamp",
-                "pole",
-                "signpole",
-                "trafficlight",
-                "bench",
-                "bin",
-                "hydrant",
-                "rack",
-                "mailbox",
-                "delineator",
-            ) or kind.startswith("sign")
+            small = (
+                kind
+                in (
+                    "lamp",
+                    "pole",
+                    "signpole",
+                    "trafficlight",
+                    "bench",
+                    "bin",
+                    "hydrant",
+                    "rack",
+                    "mailbox",
+                    "delineator",
+                )
+                or kind.startswith("sign")
+                or kind[3:] in functies.KLEIN
+            )
             for attempt in range(4):
                 dq, iq = tree_r.query([x, z])
                 need = rw_pt[iq] / 2 + (0.8 if small else 2.5)
@@ -821,6 +830,19 @@ def build_world(
         return lim
 
     CHECK["floors_capped"] = 0
+    # wat voor gebouw is het? (functies.py)
+    werk = functies.Functies(elements, F.xz)
+    functie_van = werk.koppel(blds)
+    streektaal = functies.taal(F.lat0, F.lon0)
+    soorten = {}
+
+    def vrij(x, z, ruimte):
+        """Kan hier iets staan zonder op de route, een zijweg of het fietspad te komen?"""
+        dq, iq = tree_r.query([x, z])
+        return (
+            dq > rw_pt[iq] / 2 + ruimte + 0.35 and not side_roads.on_road(np.array([x]), np.array([z]), ruimte + 0.2)[0]
+        )
+
     for bi, (pts, t, oid) in enumerate(blds):
         if len(pts) < 4:
             continue
@@ -844,6 +866,18 @@ def build_world(
             P = P2
             cen = P.mean(0)
             dr, ir = tree_r.query(cen)
+        # functies van dit gebouw; een heel gebouw (school, brandweer) krijgt ook de bijpassende vorm
+        fs = functie_van.get(bi, []) if dr < 160 else []
+        heel = next((f[0] for f in fs if f[0] in functies.HEEL), None)
+        if heel and area > 45 and t.get('building') in (None, 'yes', 'public', 'civic', 'commercial', 'retail'):
+            t = {
+                **t,
+                'building': 'retail'
+                if heel in ('supermarkt', 'bouwmarkt', 'garage')
+                else 'yes'
+                if heel in ('hotel', 'dorpshuis', 'museum', 'station')
+                else 'school',
+            }
         wall_h, shape = osm3d.building_params(t, area)
         base = float(h_at(P[:, 0], P[:, 1]).min()) - 0.2
         top = base + 0.2 + wall_h
@@ -873,6 +907,8 @@ def build_world(
         footprints.append(P)
         st = kit.choose(kit.zone(ir), t, oid, cen, area, min(rw_, rh_), int(ir) * STEP, side, dr, med)
         roofc = st['roofcol']
+        if heel in functies.STIJL:
+            st.update(functies.STIJL[heel], accent='', shop=False, plain=False)
         if (
             not (t.get('height') or t.get('building:levels'))
             and not st['plain']
@@ -950,7 +986,7 @@ def build_world(
         if door_i >= 0 and dr < 42 and not st['plain']:
             a, b, L, normal, facing, dw = edges[door_i]
             gr = np.random.default_rng(europa.key('garden', oid))
-            if facing and L >= 7 and dw > 8 and gr.random() < 0.66:
+            if facing and L >= 7 and dw > 8 and not fs and gr.random() < 0.66:
                 q = (a + b) * 0.5 + normal * 2.7 + (b - a) * gr.choice([-0.255, 0.255])
                 ends = q + np.array([-1.45, 0.0, 1.45])[:, None] * (b - a) / L
                 distances, ii = tree_r.query(ends)
@@ -958,6 +994,61 @@ def build_world(
                     asset = kit.catalog.pick('garden', gr, t, kit.observe(ir * STEP, side))
                     if asset:
                         inst('eu_' + asset, *q, 1.0, math.atan2(normal[0], normal[1]))
+        # --- puien: welke gevel, welk stuk (zie functies.gevel). Grote gebouwen zie je ook van verder dan 70 m.
+        puien = {}
+        if fs and edges and top - base > 2.3:
+            voor = door_i
+            if not edges[voor][4]:
+                voor = max(
+                    range(len(edges)),
+                    key=lambda k: (
+                        edges[k][2]
+                        * max(0.0, float(np.dot(edges[k][3], [rx[ir] - cen[0], rz[ir] - cen[1]])) / max(dr, 1))
+                    ),
+                )
+            fh = min(3.7, (top - base - 0.3) / max(1, round((top - base - 0.3) / 3.0)))
+            for k, soort_, naam, s0, s1 in functies.gevel(edges, fs, voor):
+                a, b, L, normal, _, dw = edges[k]
+                along = (b - a) / L
+                mid = a + along * (s0 + s1) / 2
+                hoek = math.atan2(normal[0], normal[1])
+                grond = max(base + 0.2, *[float(h_at(*(mid + along * u + normal * 0.5))) for u in (-1.5, 0, 1.5)])
+                if grond > base + 1.6:  # helling: de gevel zit hier half in de grond
+                    continue
+                puien.setdefault(k, []).append((s0, s1))
+                tl_ = T(*mid)["inst"]
+                rij = [
+                    round(float(mid[0]), 2),
+                    round(grond, 2),
+                    round(float(mid[1]), 2),
+                    round(hoek, 3),
+                    round(s1 - s0, 2),
+                    round(min(fh, top - grond), 2),
+                    soort_,
+                    naam[:40],
+                    streektaal,
+                    round(top - grond, 2),
+                ]
+                tl_.setdefault("pui", []).append(rij)
+                soorten[soort_] = soorten.get(soort_, 0) + 1
+                # verharding tussen pui en stoep: voor een winkel ligt geen gras
+                breed = (s1 - s0) / 2 + 0.3 if soort_ not in functies.HEEL else min(2.6, (s1 - s0) / 2)
+                verder = dw - rw_pt[tree_r.query(mid)[1]] / 2 - 1.7
+                if 0.4 < verder < 26:
+                    uit_ = np.linspace(0, verder, max(2, int(verder / 1.6) + 2))
+                    A, B = (mid + along * o * breed + normal * uit_[:, None] for o in (-1, 1))
+                    ya, yb = (h_at(q[:, 0], q[:, 1]) + 0.05 for q in (A, B))
+                    ya[0], yb[0] = max(ya[0], grond), max(yb[0], grond)
+                    grijs = np.array([0.74, 0.73, 0.71])
+                    side_roads.T = T
+                    side_roads._strip("pavement", A, B, ya, yb, grijs, grijs)
+                if dw < 75:
+                    srng = np.random.default_rng(europa.key('stoep', oid, soort_))
+                    for model, u, uit_, ruimte in functies.stoep(soort_, s1 - s0, srng):
+                        q = mid + along * u + normal * (uit_ + 0.1)
+                        if vrij(*q, ruimte):
+                            draai = srng.uniform(-0.14, 0.14) + (math.pi / 2 if model == 'fietsenrek' else 0)
+                            inst('eu_' + model, *q, 1.0, hoek + draai)
         for k, (a, b, L, nrm2, facing, dw) in enumerate(edges):
             wall_samples.append(np.linspace(a, b, max(2, int(L) + 1)))
             buildings.facade(
@@ -972,6 +1063,7 @@ def build_world(
                 detailed=detailed and (facing or L > 4),
                 street=facing,
                 door=(k == door_i),
+                puien=puien.get(k, ()),
             )
         rtint = np.clip(roofc * 1.15, 0.08, 0.95)  # de daktextuur is grijs (structuur), de kleur komt hiervandaan
         if not gable:
@@ -1237,6 +1329,10 @@ def build_world(
         inst(o["kind"], x, z, rot, *extra)
         n_obj += 1
 
+    # schoolpleinen, speeltuinen, vee, molens, hoogspanning en fietsknooppunten (functies.py)
+    weiden = [(p, landtags.get(id(p), ({}, 0))) for p, c, lijn in ways["land"] if c == "meadow" and not lijn]
+    n_obj += functies.terrein(werk, inst, vrij, h_at, T, tree_r, footprints, weiden, (rx, rz, rw_pt, rt.heading))
+
     # bebouwde kom: stoep en stoeprand langs de weg waar huizen dicht langs staan
     road_urban = [0] * len(road_w)
     if bcent:
@@ -1308,7 +1404,7 @@ def build_world(
     # --- niets op een zijweg: planten, hekken, muurtjes en vangrails die eroverheen staan vallen weg
     for tl in tiles.values():
         for kind, items in tl["inst"].items():
-            if not items or not isinstance(items, list):
+            if not items or not isinstance(items, list) or kind in ("pui", "kabel", "knoop"):
                 continue
             a = np.array([[p[0], p[2]] for p in items], float)
             big = kind in ("tree", "conifer") or kind in woodland.KINDS
@@ -1524,6 +1620,8 @@ def build_world(
             "width": np.round(road_w, 1).tolist(),
             "color": np.round(road_c, 3).tolist(),
             "marking": road_mark.tolist(),
+            "lane": road_lane.tolist(),
+            "lane_red": streektaal == "nl",
             "urban": road_urban,
             "crossings": _on_route(nodes["crossings"]),
             "bumps": _on_route(nodes["bumps"]),
@@ -1539,6 +1637,7 @@ def build_world(
             "photo_green": added,
             **log_extra,
             "check": CHECK,
+            "functies": soorten,
             "trees": int(sum(t["n"].get(k, 0) for t in index for k in woodland.KINDS)),
             "street_photos": has_photos,
             "ortho_tiles": len(ortho_ok),

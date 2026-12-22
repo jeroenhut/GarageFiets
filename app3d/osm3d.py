@@ -6,6 +6,8 @@ import httpx
 
 from app.route import Route
 
+from .functies import QUERY
+
 OVERPASS = "https://overpass-api.de/api/interpreter"  # (eerste van MIRRORS)
 UA = {"User-Agent": "Garagefiets3D/1.0 (persoonlijke fietsapp)"}
 
@@ -21,6 +23,7 @@ PIECE = 6000.0  # m route per aanvraag: kleine vragen lukken ook als de server d
 
 def _query(pts: str, radius: int) -> str:
     a = f"around:{radius},{pts}"
+    extra = QUERY.replace("{a}", a)  # winkels, scholen, speeltuinen... (functies.py)
     return f"""[out:json][timeout:180][maxsize:536870912];
 (
  way({a})["building"];
@@ -40,7 +43,7 @@ def _query(pts: str, radius: int) -> str:
  node({a})["place"~"^(city|town|village|hamlet|suburb|neighbourhood)$"];
  node({a})["amenity"~"^(bench|waste_basket|post_box|bicycle_parking)$"];
  node({a})["leisure"="picnic_table"];
-);
+{extra});
 out geom;"""
 
 
@@ -58,15 +61,22 @@ def fetch_corridor(
     r = route.resample(120)
     # sleutel: grof (lengte, begin, eind, middenpunt) zodat een fijner hoogteprofiel de cache niet ongeldig maakt
     mid = len(r.lat) // 2
-    key = hashlib.sha1(
-        f"eu2|{radius}|{round(route.length, -1)}|{r.lat[0]:.4f},{r.lon[0]:.4f}|{r.lat[-1]:.4f},{r.lon[-1]:.4f}|"
-        f"{r.lat[mid]:.3f},{r.lon[mid]:.3f}".encode()
-    ).hexdigest()[:16]
+    # "eu3" = wat _query ophaalt; ophogen als daar iets bij komt, dan haalt opnieuw bouwen de kaart vers op
+    key, vorige = (
+        hashlib.sha1(
+            f"{v}|{radius}|{round(route.length, -1)}|{r.lat[0]:.4f},{r.lon[0]:.4f}|{r.lat[-1]:.4f},{r.lon[-1]:.4f}|"
+            f"{r.lat[mid]:.3f},{r.lon[mid]:.3f}".encode()
+        ).hexdigest()[:16]
+        for v in ("eu3", "eu2")
+    )
+    oud = None
     if cache is not None and cache.exists():
         try:
             c = json.loads(cache.read_text("utf-8"))
             if c.get("key") == key:
                 return c["elements"]
+            if c.get("key") == vorige:
+                oud = c["elements"]
         except (ValueError, KeyError):
             pass
     own = client is None
@@ -97,6 +107,9 @@ def fetch_corridor(
                     mirror += 1  # volgende server
                     sleep(min(60, 5 * (attempt + 1)))
             else:
+                if oud is not None:
+                    print("Overpass onbereikbaar: ik gebruik de eerder opgehaalde kaart (zonder winkels en scholen)")
+                    return oud
                 raise RuntimeError(f"OpenStreetMap (Overpass) is nu overbelast, probeer het later opnieuw: {last}")
             for el in els:
                 k = (el.get("type"), el.get("id"))

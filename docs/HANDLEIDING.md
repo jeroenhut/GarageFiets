@@ -29,6 +29,7 @@ Op een NAS: open de share eerst één keer in Verkenner en laat Windows je wacht
 | Atleet | Gewicht, FTP, maximale hartslag, vermogens- en hartslagzones (standaard Coggan) |
 | Fietsen | Je fietsen met gewicht, CdA en banden (race of gravel). In het startscherm kies je welke je rijdt. |
 | Rijden | Wind aan/uit, afremmen voor bochten, automatische rondes, screenshots per km, geluid |
+| Beeldkwaliteit (startscherm) | *Nieuw beeld op een losse videokaart* is standaard. Een laptop met ingebouwde chip krijgt het lichtere klassieke beeld; je kunt het nieuwe daar ook aanzetten. |
 | Deze computer | Bibliotheekmap, trainer en hartslagmeter, werelden bouwen op deze computer |
 | Luchtfoto's | Optioneel. Een Cesium ion-token geeft wereldwijd scherpere luchtfoto's. |
 | Strava | Client ID en Secret van je eigen Strava-app, automatisch uploaden |
@@ -49,6 +50,10 @@ Tabblad **Route maken**:
 - **GPX importeren**: de route wordt meteen opgeslagen onder de naam uit het GPX-bestand. Kleine GPS-heen-en-weertjes (binnen 40 m terug op dezelfde plek) haalt de bouw eruit. Haarspeldbochten blijven staan.
 
 Klik daarna op **3D-wereld bouwen**. Een route van 40 km duurt enkele minuten. Werelden die met een oudere versie zijn gebouwd, krijgen nieuwe bouwregels pas na **Opnieuw bouwen**.
+
+### Herkenbare gebouwen
+
+Winkels, scholen, apotheken, brandweer en dergelijke komen uit OpenStreetMap. Klopt er een niet of ontbreekt hij, dan is hij daar niet of anders ingetekend. Verbeteren op openstreetmap.org helpt iedereen; bouw de wereld daarna opnieuw.
 
 ### Extra lokale bronnen (optioneel)
 
@@ -84,7 +89,7 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 | H | Alles verbergen (voor foto's) |
 | K | Kaart: dichtbij / hele route / uit |
 | C, [ en ] | Camerastand, camera dichterbij/verder |
-| T / B | Licht (middag, ochtend, avond, actuele zon) / weer |
+| T / B | Licht (late middag, middag, ochtend, avond, actuele zon) / weer |
 | F | Prestatiegegevens |
 | ↑ / ↓, ← / → | Vermogen / cadans (alleen simulator en demo) |
 | Page Down / Page Up | 250 m vooruit / terug (alleen demo) |
@@ -120,6 +125,7 @@ Klik in het startscherm op **Controleronde**. De demo rijdt dan vanzelf langs re
 ## 6. Meegeleverde routes
 
 - **Domaso – Livo** (Comomeer, 21 km, 628 hm): een met de hand verfijnde wereld met fotopunten (N/V in de demo) en fotostand (P).
+- **Marktdorp**: een verzonnen Nederlands dorp met winkelstraat, school, brandweer, molen en vee. Hier zie je alle soorten gebouwen bij elkaar.
 - **Veldzoom, Bergweide, Sierra**: korte, fictieve proefritten in drie Europese streken.
 
 ## 7. Problemen

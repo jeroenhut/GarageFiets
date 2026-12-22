@@ -193,6 +193,11 @@ class SideRoads:
     def _join(self, run, out, inn, r, end):
         c0 = self._clip(out, inn)
         u = (out - inn) / max(1e-6, np.linalg.norm(out - inn))  # van de route af
+        _, j = self._edge(c0)
+        if j in (0, len(self.route) - 1) and abs(float(np.dot(u, self.tng[j]))) > 0.8:
+            # begin of eind van de route: het lint van de route houdt daar recht op, dus doortrekken tot dat punt
+            run.append(self.route[j] - u * 0.4)
+            return
         run.append(c0 - u * 0.8)  # 0,8 m onder het asfalt van de route door
         self.junctions.append((c0, u, r))
 

@@ -336,5 +336,325 @@
   "triangles": 88,
   "label": "Aanleunbeugel",
   "doubleSided": true
+ },
+ "fruitstal": {
+  "m": [
+   1.62,
+   1.13,
+   1.25
+  ],
+  "triangles": 5844,
+  "label": "Kisten met groente en fruit",
+  "doubleSided": true
+ },
+ "bloemenstal": {
+  "m": [
+   1.7,
+   1.31,
+   1.26
+  ],
+  "triangles": 7704,
+  "label": "Emmers met bloemen",
+  "doubleSided": true
+ },
+ "stoepbord": {
+  "m": [
+   0.62,
+   1.0,
+   0.59
+  ],
+  "triangles": 108,
+  "label": "Krijtbord op de stoep",
+  "doubleSided": true
+ },
+ "terras": {
+  "m": [
+   3.65,
+   0.87,
+   0.68
+  ],
+  "triangles": 792,
+  "label": "Terras met twee tafels",
+  "doubleSided": true
+ },
+ "terras_parasol": {
+  "m": [
+   3.1,
+   2.66,
+   3.1
+  ],
+  "triangles": 824,
+  "label": "Terras met parasol",
+  "doubleSided": true
+ },
+ "winkelwagens": {
+  "m": [
+   0.89,
+   1.03,
+   2.54
+  ],
+  "triangles": 5164,
+  "label": "Rij winkelwagens",
+  "doubleSided": true
+ },
+ "fietsuitstal": {
+  "m": [
+   2.5,
+   1.08,
+   1.7
+  ],
+  "triangles": 4108,
+  "label": "Fietsen voor de winkel",
+  "doubleSided": true
+ },
+ "kledingrek": {
+  "m": [
+   1.47,
+   1.52,
+   0.56
+  ],
+  "triangles": 436,
+  "label": "Kledingrek",
+  "doubleSided": true
+ },
+ "boekenbak": {
+  "m": [
+   1.13,
+   0.99,
+   0.63
+  ],
+  "triangles": 756,
+  "label": "Bak met boeken",
+  "doubleSided": true
+ },
+ "ijshoorn": {
+  "m": [
+   0.59,
+   1.55,
+   0.56
+  ],
+  "triangles": 532,
+  "label": "Grote ijshoorn",
+  "doubleSided": true
+ },
+ "infobord": {
+  "m": [
+   1.6,
+   2.19,
+   0.7
+  ],
+  "triangles": 248,
+  "label": "Informatiebord",
+  "doubleSided": true
+ },
+ "vlaggenmast": {
+  "m": [
+   2.02,
+   6.92,
+   0.24
+  ],
+  "triangles": 224,
+  "label": "Vlaggenmast",
+  "doubleSided": true
+ },
+ "schoolhek": {
+  "m": [
+   2.54,
+   1.25,
+   0.07
+  ],
+  "triangles": 240,
+  "label": "Hek om schoolplein",
+  "doubleSided": true
+ },
+ "klimrek": {
+  "m": [
+   2.68,
+   2.15,
+   1.88
+  ],
+  "triangles": 552,
+  "label": "Klimrek",
+  "doubleSided": true
+ },
+ "glijbaan": {
+  "m": [
+   0.67,
+   2.41,
+   3.77
+  ],
+  "triangles": 416,
+  "label": "Glijbaan",
+  "doubleSided": true
+ },
+ "schommel": {
+  "m": [
+   3.61,
+   2.43,
+   2.0
+  ],
+  "triangles": 248,
+  "label": "Schommel",
+  "doubleSided": true
+ },
+ "wipkip": {
+  "m": [
+   0.52,
+   1.25,
+   1.14
+  ],
+  "triangles": 1052,
+  "label": "Wipkip",
+  "doubleSided": true
+ },
+ "zandbak": {
+  "m": [
+   2.6,
+   0.34,
+   2.56
+  ],
+  "triangles": 254,
+  "label": "Zandbak",
+  "doubleSided": true
+ },
+ "brandweerauto": {
+  "m": [
+   2.47,
+   3.16,
+   7.37
+  ],
+  "triangles": 1672,
+  "label": "Brandweerauto",
+  "doubleSided": true
+ },
+ "ambulance": {
+  "m": [
+   2.16,
+   2.64,
+   6.07
+  ],
+  "triangles": 680,
+  "label": "Ambulance",
+  "doubleSided": true
+ },
+ "tankluifel": {
+  "m": [
+   11.5,
+   5.12,
+   6.5
+  ],
+  "triangles": 1572,
+  "label": "Tankstation met luifel",
+  "doubleSided": true
+ },
+ "laadpaal": {
+  "m": [
+   0.99,
+   1.36,
+   0.71
+  ],
+  "triangles": 252,
+  "label": "Laadpaal",
+  "doubleSided": true
+ },
+ "glascontainer": {
+  "m": [
+   4.14,
+   1.82,
+   1.23
+  ],
+  "triangles": 1548,
+  "label": "Glasbakken",
+  "doubleSided": true
+ },
+ "molen": {
+  "m": [
+   21.44,
+   27.28,
+   12.99
+  ],
+  "triangles": 3524,
+  "label": "Stellingmolen",
+  "doubleSided": true
+ },
+ "windturbine": {
+  "m": [
+   69.32,
+   107.4,
+   10.56
+  ],
+  "triangles": 964,
+  "label": "Windturbine",
+  "doubleSided": true
+ },
+ "watertoren": {
+  "m": [
+   10.4,
+   37.0,
+   10.4
+  ],
+  "triangles": 1308,
+  "label": "Watertoren",
+  "doubleSided": true
+ },
+ "hoogspanningsmast": {
+  "m": [
+   5.97,
+   39.53,
+   17.46
+  ],
+  "triangles": 4192,
+  "label": "Hoogspanningsmast",
+  "doubleSided": true
+ },
+ "koe": {
+  "m": [
+   0.84,
+   1.5,
+   2.6
+  ],
+  "triangles": 1616,
+  "label": "Zwartbonte koe",
+  "doubleSided": true
+ },
+ "koe_bruin": {
+  "m": [
+   0.85,
+   1.5,
+   2.48
+  ],
+  "triangles": 1616,
+  "label": "Bruine koe",
+  "doubleSided": true
+ },
+ "schaap": {
+  "m": [
+   0.64,
+   0.8,
+   1.45
+  ],
+  "triangles": 2784,
+  "label": "Schaap",
+  "doubleSided": true
+ },
+ "paard": {
+  "m": [
+   0.67,
+   2.07,
+   2.94
+  ],
+  "triangles": 1992,
+  "label": "Paard",
+  "doubleSided": true
+ },
+ "balen": {
+  "m": [
+   3.18,
+   1.36,
+   3.66
+  ],
+  "triangles": 3264,
+  "label": "Strobalen",
+  "doubleSided": true
  }
 }

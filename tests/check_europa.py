@@ -130,11 +130,12 @@ def test_inference(tmp):
 
 
 def test_rides():
+    from app3d import woodland
     from app3d.server import app, gf
 
     c = TestClient(app)
     listing = c.get('/api3d/worlds').json()
-    assert sum(1 for r in listing if r['builtin']) == 4
+    assert sum(1 for r in listing if r['builtin']) == 5
     pack = Path('web3d/packs/europa')
     models = json.loads((pack / 'models/index.json').read_text())
     houses = json.loads((pack / 'huizen/index.json').read_text('utf-8'))
@@ -169,7 +170,8 @@ def test_rides():
             inst = c.get(path + '.json').json()
             for k, rows in inst.items():
                 if k.startswith('eu_'):
-                    assert k[3:] in models
+                    # bomen staan in packs/woodland (en in het nieuwe beeld in bomen.js)
+                    assert k[3:] in models or k in woodland.KINDS, k
                     assert np.isfinite(rows).all() and all(len(r) in (5, 7) for r in rows)
         print(slug, 'OK', w['stats']['buildings'], w['europa']['variants'])
     assert c.post('/gf/api/trainer/connect?sim=true').is_success

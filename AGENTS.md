@@ -44,6 +44,8 @@ ruff check .                               # Python-lint
 | Demo springt verkeerd | `PageDown` in `web3d/app3d.js` | `posAt` in `world3d.js` |
 | Verkeerde weerstand | `for_ride` in `app3d/profiel.py`; `ride` in `app/server.py` | `app/physics.py`, `app/trainer.py` |
 | Gras of objecten zweven | `heightAt` in `web3d/world3d.js` | `h_at` in `app3d/world.py` (moeten gelijk zijn) |
+| Gebouw krijgt verkeerde of geen winkel | `app3d/functies.py` | `web3d/puien.js` (`test_functies`) |
+| Licht, schaduw, nevel, bomen, gras in het nieuwe beeld | `web3d/beeld.js`, `setSun` in `web3d/world3d.js` | `web3d/bomen.js`, `web3d/gras.js`, `web3d/gpu.js` |
 | Zijwegen, kruisingen, gras op de weg | `app3d/zijwegen.py`, `web3d/wegmasker.js` | `_verge_rows` in `app3d/world.py` (`test_zijwegen`) |
 | Minimap | `web3d/minimap.js` | `app3d/kaart.py` |
 | Controleronde | `web3d/controle.js` | `app3d/controle.py` (`test_controle`) |
@@ -55,7 +57,8 @@ Het **debugpaneel** in de demo (zwarte balk, H verbergt) toont versie, wereld, b
 ## Valkuilen
 
 - **Twee hoogtefuncties** (`h_at` in Python, `heightAt` in JS) gebruiken dezelfde driehoeken. Anders zweeft het gras.
-- **Twee shadingpaden:** WebGPU (`gpu.js`) en WebGL 2 (`luci.js`, `world3d.js`). Pas beide aan of leg uit waarom niet.
+- **Twee shadingpaden:** WebGPU (`gpu.js`) en WebGL 2 (`luci.js`, `world3d.js`). Pas beide aan of leg uit waarom niet. Binnen WebGPU is er het nieuwe beeld (`Q.modern`: `beeld.js`, `bomen.js`, `gras.js`) en het klassieke (`ambient.js`, `packs/woodland`).
+- **Nieuw beeld bekijken zonder videokaart:** `localStorage gf3d.look = 'test'` dwingt het af, `World.still(true)` stopt de tekenlus, daarna tekent alleen `snapshot()` (ongeveer 20 s per beeld).
 - **Twee fietsmodellen:** de rit rekent op de server (`app/physics.py`), de demo in de browser (`steadyV`, `cornerCap`).
 - **Domaso is handwerk** (`profiel.repair_lario`, `lario.js`, `packs/lario`). Geen algemene regels van maken. Test verbeteringen ook op een eigen GPX.
 - **Bestaande werelden** zien wijzigingen in de bouwer pas na *opnieuw bouwen*. Zeg dat erbij. Oude `world.json` moet blijven laden.

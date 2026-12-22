@@ -303,8 +303,8 @@ export function surface(m, k, shade, A, eu) {
     const track = abs(abs(a.x).sub(1.12)).mul(2.7).pow(2).negate().exp();
     const grain = sample(A.asphalt.map, P.xz.mul(0.114).add(0.72)).r;
     const edge = smoothstep(1.8, 3.8, abs(a.x));
-    c = vec3(0.039, 0.042, 0.049)
-      .add(vec3(0.46, 0.48, 0.5).mul(albedo))
+    c = (modern ? vec3(0.046, 0.045, 0.043) : vec3(0.039, 0.042, 0.049))
+      .add((modern ? vec3(0.5, 0.485, 0.46) : vec3(0.46, 0.48, 0.5)).mul(albedo))
       .mul(grain.mul(0.43).add(0.83).add(track.mul(0.065)))
       .mul(edge.mul(-0.125).add(1));
     if (A.asphalt.bump) {

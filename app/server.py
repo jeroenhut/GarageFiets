@@ -57,7 +57,7 @@ def slugify(name: str) -> str:
 
 
 # Bundled ride is read from the application folder. The NAS library stays separate.
-EUROPA_SLUGS = {f"eu-{n}-v1": n for n in ("veldzoom", "bergweide", "sierra")}
+EUROPA_SLUGS = {f"eu-{n}-v1": n for n in ("marktdorp", "veldzoom", "bergweide", "sierra")}
 LARIO_SLUG = "domaso-livo-lario-3d-1"
 
 

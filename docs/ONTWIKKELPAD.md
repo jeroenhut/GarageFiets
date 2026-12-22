@@ -96,3 +96,6 @@ Wordt een voorstel aangenomen, zet het dan in het besluitenlog hieronder en pas 
 | 12.10 | Hoogte per driehoek, in Python en JS gelijk | Zwevend gras kwam door verschillende interpolatie |
 | 12.12 | Videocode en foto-experimenten verwijderd | Niet meer gebruikt. Maakt de code kleiner en begrijpelijker. |
 | 12.12 | GPL-3.0-or-later als licentie | Het meegeleverde rennermodel (REZVIVO) valt onder GPL-3.0 |
+| 13.0 | three.js blijft, het renderpad is nieuw | Een andere engine betekent trainer, bouwer en besturing opnieuw maken (zo strandde Unreal). De winst zat in licht, schaduw, bomen en gras. |
+| 13.0 | Nieuw beeld alleen op losse kaart, klassiek blijft bestaan | De laptop moet vloeiend blijven. `bomen.js` en `gras.js` zijn alleen voor WebGPU; WebGL houdt `packs/woodland`. |
+| 13.0 | Puien in de speler, plek en soort in de bouwer | Vormgeving kan veranderen zonder werelden opnieuw te bouwen. Geen logo's van bestaande winkels. |

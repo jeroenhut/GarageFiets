@@ -104,7 +104,10 @@ export function modernPass(renderer, scene, camera, shadows) {
   const occ = mix(float(1), shade, smoothstep(70, 220, dist).oneMinus().mul(0.9));
   let c = color.rgb.mul(mix(vec3(0.34, 0.36, 0.42), vec3(1), occ));
   // nevel met zon erin: verderop lichter en, tegen de zon in, warmer
-  const air = float(1).sub(dist.sub(25).max(0).mul(u.haze).negate().exp()).mul(0.8);
+  // verre bergen hebben hun eigen nevel en tekening (far.py): daar nog maar een sluier overheen
+  const air = float(1)
+    .sub(dist.sub(25).max(0).mul(u.haze).negate().exp())
+    .mul(mix(float(0.8), float(0.2), smoothstep(450, 1900, dist)));
   const airCol = mix(vec3(0.62, 0.74, 0.86), u.glow.mul(1.5), toward.pow(2.5).mul(0.85));
   // de lucht loopt aan de horizon over in diezelfde nevel, anders steekt het land er hard tegen af
   const rise = vp.normalize().dot(u.up).max(0);

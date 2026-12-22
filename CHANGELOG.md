@@ -15,6 +15,39 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [13.0] · Nieuw beeld, herkenbare gebouwen, nieuwe modellen · 22 december 2026
+Gemaakt door: Claude. De eigenaar wilde een compleet nieuwe versie: zwaarder beeld in de stijl van een JOIN-plaatje (laag zonlicht, lange schaduwen, volle bermen), en gebouwen die laten zien wat ze zijn.
+
+### Werkt meteen, ook in bestaande werelden (pc met losse videokaart, WebGPU)
+- **Nieuw renderpad** (`web3d/beeld.js`): vier schaduwvakken tot 420 m, omgevingsschaduw (GTAO), gloed, zonnige nevel, rustiger kleurpalet en randverzachting (SMAA). Vervangt `ambient.js` in deze stand.
+- **Nieuwe bomen** (`web3d/bomen.js`): twaalf soorten, in de speler gegroeid uit takken en bladtrossen, met getekend blad per seizoen en drie detailniveaus. Zonnevlekken onder de kroon. Heggen gebruiken dezelfde struiken.
+- **Dicht gras** (`web3d/gras.js`): 27.000 plukken langs de weg, voet in de kleur van de grond, smalle begroeide wegrand.
+- **Late middag** is het nieuwe standaardlicht. Wie nog op "Zonnige middag" stond, gaat eenmalig mee.
+- Instelling **Beeldkwaliteit**: nieuw op losse videokaart (standaard), nieuw ook op een laptop, of klassiek. Een laptop met ingebouwde chip houdt vanzelf het lichte, klassieke beeld.
+
+### Werkt meteen, overal
+- De linker kantstreep was onzichtbaar (lint lag ondersteboven). Nu aan beide kanten.
+- Auto's waren bijna zwart; ze hebben hun kleur terug.
+- Stoep, berm en streep van een ander stuk van dezelfde route liggen niet meer op het wegdek (start van Domaso).
+- Nieuwe voorbeeldrit **Marktdorp** met alle nieuwe gebouwen.
+
+### Na opnieuw bouwen
+- **Wat is het voor gebouw?** (`app3d/functies.py`): winkels, horeca, zorg, onderwijs, overheid en meer uit OpenStreetMap, 51 soorten. Punten en terreinen worden aan het juiste gebouw gekoppeld.
+- **Puien** (`web3d/puien.js`): etalage, deur, luifel, naam uit OSM en uithangbord met pictogram. Zonder naam een woord in de taal van de streek. Geen logo's of huisstijlen.
+- **32 nieuwe modellen** (`web3d/packs/europa/winkels.py`): fruitstal, bloemenstal, terras, speeltoestellen, brandweerauto, ambulance, tankstation, molen, windturbine, watertoren, hoogspanningsmast, koeien, schapen, paard en meer.
+- **Fietsstroken** uit OSM, in Nederland rood. **Fietsknooppunten** met nummer. Verharding tussen winkel en stoep.
+- Het asfalt loopt door achter het startpunt en na de finish (daar lag een paar meter gras).
+- Is Overpass onbereikbaar, dan bouwt hij met de eerder opgehaalde kaart (zonder winkels).
+
+### Opnieuw bouwen nodig?
+Voor licht, bomen en gras niet. Voor winkels, scholen, modellen en fietsstroken wel; de kaart wordt dan opnieuw opgehaald.
+
+### Getest
+`run_all` geslaagd, nieuwe `test_functies` (koppelen, verdelen over gevels, afspraken tussen bouwer en speler, niets op de weg, asfalt achter de start). Beelden bekeken in WebGPU (software) en WebGL: Marktdorp, Veldzoom, Bergweide, Domaso; vier seizoenen, avond en nevel. Het nieuwe beeld biedt 7 tot 8 keer zoveel driehoeken aan als het klassieke.
+**Niet getest:** een echte videokaart (dus ook geen beeldsnelheid), Windows, de laptop met "nieuw", echte OSM-gegevens met de nieuwe vraag, de werelden van de eigenaar.
+
+---
+
 ## [12.14] · Zijwegen en keerpunten · 22 december 2026
 Gemaakt door: Claude. Naar aanleiding van de controlerondes van Bad Iburg en Domaso.
 

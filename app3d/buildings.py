@@ -169,8 +169,9 @@ def style_for(reg: str, tags: dict, fac: np.ndarray, rng) -> dict:
     }
 
 
-def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street: bool, door: bool):
-    """Eén gevel van a naar b (x,z). outward = 2D-normaal naar buiten."""
+def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street: bool, door: bool, puien=()):
+    """Eén gevel van a naar b (x,z). outward = 2D-normaal naar buiten. puien = [(s0, s1), ...]: stukken begane grond
+    (meters vanaf a) waar de speler een pui tekent (functies.py, puien.js); daar komen geen ramen, deur of luifel."""
     a3, b3 = np.array([a[0], 0, a[1]]), np.array([b[0], 0, b[1]])
     L = float(np.linalg.norm(b3 - a3))
     if L < 0.2:
@@ -194,7 +195,7 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
     # plint
     if (wall_mat in ("plaster", "brick") or "zone" in st and detailed) and H > 2.5:
         o.box("stone", (a3 + b3) / 2 + up * (base + 0.35) + n * 0.02, t, n, L, 0.5, 0.04, np.array([0.8, 0.78, 0.74]))
-    if detailed and "zone" in st and L > 2.9:
+    if detailed and "zone" in st and L > 2.9 and not puien:
         architecture(o, a3, t, n, base, top, L, st, street, door, fh, floors)
         if door:
             frontage(o, a3, t, n, base, top, L, st, fh, floors)
@@ -210,7 +211,13 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
         trim = st["trim"]
         if door:
             door_k = [0, m // 2, m - 1][st["door_side"]]
-        if door and L > 3 and H > 2.7 and st["accent"] in ("portiek", "veranda", "chalet", "luifel", "daklijst"):
+        if (
+            door
+            and not puien
+            and L > 3
+            and H > 2.7
+            and st["accent"] in ("portiek", "veranda", "chalet", "luifel", "daklijst")
+        ):
             x = a3 + t * (first + door_k * spacing)
             depth = 1.16 if st["accent"] in ("veranda", "chalet") else 0.68
             span = min(3.6 if depth > 1 else 1.75, spacing * 1.1)
@@ -233,6 +240,8 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
         for k in range(m):
             cx = first + k * spacing
             c = a3 + t * cx
+            if f == 0 and any(s0 - 0.75 < cx < s1 + 0.75 for s0, s1 in puien):
+                continue
             if f == 0 and k == door_k:
                 w, h, y = 1.05, 2.15, y0
                 o.quad(
@@ -251,7 +260,7 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
                     for side in (-1, 1):
                         o.box("trim", c + up * (y + 1.08) + t * side * 0.57 + n * 0.04, t, n, 0.1, 2.17, 0.09, trim)
                 continue
-            if f == 0 and street and st.get("shop") and floors >= 2:  # winkelpui op de begane grond
+            if f == 0 and street and st.get("shop") and floors >= 2 and not puien:  # winkelpui op de begane grond
                 w, h, y = min(spacing - 0.4, 2.6), min(2.4, fh - 0.5), y0
                 o.quad(
                     "glass",
