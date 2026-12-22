@@ -2,6 +2,7 @@
 // bomen, gras en objecten als instances, fietser en camera, licht en weer, automatische kwaliteit.
 // Hoogte op het terrein: heightAt (zelfde driehoeken als h_at in app3d/world.py). Minimap: minimap.js.
 import { roadside } from './undergrowth.js';
+import { addRoadMesh, clearMask, isRoadMesh, onSideRoad } from './wegmasker.js';
 let verge;
 import { reflectLake, captures } from './reflection.js';
 import { ambientPass } from './ambient.js';
@@ -33,6 +34,8 @@ let renderer,
   hemi,
   W = null,
   slug = null;
+// zijwegen (app3d/zijwegen.py): eigen mesh per oppervlak, naast 'roads' (asfalt)
+const SIDE = ['tracks', 'setts', 'pavement', 'shoulders', 'marks'];
 let roadGroup = null,
   rider = null,
   riderShadow = null,
@@ -401,7 +404,7 @@ function updateCover(d) {
     const x = p.x + Math.cos(p.h) * lat + (rnd() - 0.5) * 2,
       z = p.z + Math.sin(p.h) * lat + (rnd() - 0.5) * 2;
     const h = heightAt(x, z);
-    if (!h || onRoad(x, z, W.lario || W.europa ? 2.2 : 0.4)) continue;
+    if (!h || onRoad(x, z, W.lario || W.europa ? 2.2 : 0.4) || onSideRoad(x, z, 0.8)) continue;
     let r = rnd() * tot,
       k = 0;
     while (r > COVER[k].w && k < COVER.length - 1) {
@@ -1355,6 +1358,7 @@ export async function loadWorld(s, canvas) {
   for (const t of tiles.values()) disposeTile(t);
   tiles.clear();
   HG.clear();
+  clearMask();
   HSFIX = null;
   grassAt = -1e9;
   coverAt = -1e9;
@@ -1806,8 +1810,13 @@ function buildRoad(W) {
     ),
     roadMat
   );
+  // De route wint van zijwegen die er schuin onder door lopen (die schoven er anders als donkere wig overheen)
+  roadMat.polygonOffset = true;
+  roadMat.polygonOffsetFactor = roadMat.polygonOffsetUnits = -2;
   road.receiveShadow = true;
   g.add(road);
+  const caps = roadCaps(W, roadMat, A.asphalt ? roadTint : roadCol);
+  if (caps) g.add(caps);
   // bebouwde kom: stoep (tegels) met stoeprand aan beide kanten
   const urban = d => (W.road.urban || [])[Math.min((W.road.urban || [0]).length - 1, Math.floor(d / 20))] === 1;
   const JN = W.road.junctions || [];
@@ -1917,6 +1926,8 @@ function buildRoad(W) {
   const white = () => [0.92, 0.92, 0.9];
   const markAt = d => W.road.marking[Math.min(W.road.marking.length - 1, Math.floor(d / 20))];
   const lineMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  lineMat.polygonOffset = true;
+  lineMat.polygonOffsetFactor = lineMat.polygonOffsetUnits = -4;
   if (W.lario || euLight) finish(lineMat, 'strisce', euLight, A);
   // kantstrepen en middenstreep alleen waar geen foto-wegdek ligt (daar staat de echte belijning al op)
   const edge = side =>
@@ -1948,6 +1959,44 @@ function buildRoad(W) {
   });
   roadDetails(W, g, urban);
   return g;
+}
+// Ronde stukken asfalt waar het lint tekortschiet: op een keerpunt (heen en terug over dezelfde weg) valt de dwarsrichting
+// weg en ontstaat er een gat; bij een scherpe knik blijft de buitenhoek open.
+function roadCaps(W, mat, colorFn) {
+  const R = W.route,
+    n = R.x.length,
+    pos = [],
+    col = [],
+    uv = [];
+  for (let i = 1; i < n - 1; i++) {
+    if (W.lario && W.lario.omit[i]) continue;
+    const ax = R.x[i] - R.x[i - 1],
+      az = R.z[i] - R.z[i - 1],
+      bx = R.x[i + 1] - R.x[i],
+      bz = R.z[i + 1] - R.z[i];
+    const cos = (ax * bx + az * bz) / (Math.hypot(ax, az) * Math.hypot(bx, bz) || 1);
+    if (cos > 0.8) continue; // flauwer dan ± 37° per 2 m: het lint zelf is goed genoeg
+    const d = i * R.step,
+      w = widthAt(W, d) / 2,
+      c = colorFn(d);
+    for (let k = 0; k < 20; k++)
+      for (const a of [null, (k + 1) / 20, k / 20]) {
+        const x = a === null ? 0 : Math.cos(a * 2 * Math.PI) * w,
+          z = a === null ? 0 : Math.sin(a * 2 * Math.PI) * w;
+        pos.push(R.x[i] + x, R.y[i] + 0.039, R.z[i] + z);
+        col.push(...c);
+        uv.push(x, d + z);
+      }
+  }
+  if (!pos.length) return null;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.computeVertexNormals();
+  const m = new THREE.Mesh(geo, mat);
+  m.receiveShadow = true;
+  return m;
 }
 // ---- wegdetails (naar het voorbeeld van REZVIVO): putdeksels, zebrapaden, drempels, geparkeerde auto's
 let CARS = null;
@@ -2019,10 +2068,19 @@ function roadDetails(W, g, urban) {
       alphaTest: 0.3,
       depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5,
     })
   );
-  add(groups.zebra, new THREE.MeshLambertMaterial({ color: 0xe8e8e4, polygonOffset: true, polygonOffsetFactor: -2 }));
+  add(
+    groups.zebra,
+    new THREE.MeshLambertMaterial({
+      color: 0xe8e8e4,
+      polygonOffset: true,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5,
+    })
+  );
   add(groups.bump, new THREE.MeshLambertMaterial({ color: 0x222222 }));
   add(groups.bumpY, new THREE.MeshLambertMaterial({ color: 0xd8b21a, polygonOffset: true, polygonOffsetFactor: -2 }));
   placeSigns(W, g);
@@ -2264,7 +2322,6 @@ async function loadTile(t) {
             name === 'roads' &&
             A.asphalt &&
             !W.lario &&
-            !W.europa &&
             o.geometry.attributes.color &&
             !o.geometry.userData.tintFixed
           ) {
@@ -2287,7 +2344,10 @@ async function loadTile(t) {
           terrainUV(o.geometry, t.ortho && Q.photoGround ? t : null);
           heightGrid(o.geometry, true);
         }
-        if (name === 'roads') terrainUV(o.geometry, t.ortho_hr && Q.photoGround ? t : null); // meters of luchtfoto-tegel
+        if (name === 'roads')
+          terrainUV(o.geometry, t.ortho_hr && Q.photoGround ? t : null); // meters of luchtfoto-tegel
+        else if (SIDE.includes(name)) terrainUV(o.geometry, null);
+        if (isRoadMesh(name)) addRoadMesh(o.geometry);
         o.receiveShadow = true;
         o.castShadow =
           ['walls', 'roofs'].includes(name) ||
@@ -2348,7 +2408,14 @@ function materialFor(name) {
           polygonOffset: true,
           polygonOffsetFactor: -1,
         });
-    if (A.asphalt) MATS.roads.color.setScalar(1.6);
+    if (A.asphalt && (W.lario || W.europa))
+      for (const m of [MATS.roads.map, MATS.roads.normalMap, MATS.roads.roughnessMap])
+        if (m) {
+          // zelfde schaal en draaiing van het asfalt als op de route (buildRoad)
+          m.repeat.set(0.343, 0.343);
+          m.rotation = 0.496;
+        }
+    if (A.asphalt) MATS.roads.color.setScalar(W.europa ? 1.45 : 1.6);
     else if (TEX.road !== TEX.asphalt) MATS.roads.color.setScalar(1.45);
     else {
       const r = TEX.road.clone();
@@ -2356,6 +2423,21 @@ function materialFor(name) {
       r.needsUpdate = true;
       MATS.roads.map = r;
     }
+  }
+  if (SIDE.includes(name) && !MATS[name]) {
+    const [cat, bright] = {
+      tracks: ['gravel', 1.5],
+      setts: [A.eu_kassei ? 'eu_kassei' : A.cobble ? 'cobble' : 'paving', 1.7],
+      pavement: [A.eu_kassei ? 'eu_kassei' : 'paving', 1.23],
+      shoulders: ['gravel', 1],
+      marks: [null, 1],
+    }[name];
+    const m = A[cat] ? pbr(cat, {}) : new THREE.MeshLambertMaterial({ vertexColors: true });
+    if (A[cat]) m.color.setScalar(bright);
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = m.polygonOffsetUnits = { marks: -3, shoulders: 0 }[name] ?? -1;
+    if (W.lario || euLight) finish(m, name === 'marks' ? 'strisce' : 'pietra', euLight, A);
+    MATS[name] = m;
   }
   if (name && name.startsWith('b_') && !MATS[name]) {
     const m = name.slice(2);
@@ -2950,7 +3032,7 @@ function updateGrass3D(d) {
     const x = p.x + Math.cos(p.h) * lat + (rnd() - 0.5) * 2,
       z = p.z + Math.sin(p.h) * lat + (rnd() - 0.5) * 2;
     const h = heightAt(x, z);
-    if (!h || !h.green || onRoad(x, z, W.lario || W.europa ? 2.2 : 0.4)) continue;
+    if (!h || !h.green || onRoad(x, z, W.lario || W.europa ? 2.2 : 0.4) || onSideRoad(x, z, 0.5)) continue;
     dummy.position.set(x, h.y - 0.03, z);
     dummy.rotation.set(0, rnd() * 6.28, 0);
     dummy.scale.setScalar(W.lario || W.europa ? 0.32 + rnd() * 0.49 : 0.7 + rnd() * 0.8);
@@ -2970,7 +3052,7 @@ function updateGrass(d) {
   if (Math.floor(d / 12) === Math.floor(grassAt / 12)) return;
   grassAt = d;
   verge ||= roadside(scene, windify, plantLit);
-  verge.update(d, W, season, Q, posAt, widthAt, heightAt, onRoad, tiles);
+  verge.update(d, W, season, Q, posAt, widthAt, heightAt, onRoad, tiles, onSideRoad);
   updateGrass3D(d);
   if (!grass) {
     grass = new THREE.InstancedMesh(MODELS.grass.geo, MODELS.grass.mat, GRASS_N);
@@ -2996,7 +3078,7 @@ function updateGrass(d) {
       z = p.z + Math.sin(p.h) * lat + (rnd() - 0.5) * 3;
     const h = heightAt(x, z);
     if (!h || !h.green) continue;
-    if (onRoad(x, z, W.lario || W.europa ? (urb ? 2.45 : 1.04) : urb ? 2.0 : 0.3)) continue;
+    if (onRoad(x, z, W.lario || W.europa ? (urb ? 2.45 : 1.04) : urb ? 2.0 : 0.3) || onSideRoad(x, z, 0.5)) continue;
     dummy.position.set(x, h.y, z);
     dummy.rotation.set(0, rnd() * 3.14, 0);
     const patch = 0.5 + 0.5 * Math.sin(0.31 * x + 0.17 * z) * Math.cos(0.13 * z - 0.27 * x);

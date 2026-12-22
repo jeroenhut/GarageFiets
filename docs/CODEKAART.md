@@ -37,6 +37,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 |---|---:|---|
 | `server.py` | 245 | **Het programma.** Mount `app.server` onder `/gf`, serveert `web3d/` als `/static3d`, werelden (`/worlds/...`), modellen en materialen, `/api3d/worlds` (lijst en bouwopdracht), `map2d.json` (zo nodig achteraf gemaakt). Start de bouwer. |
 | `controle.py` | 110 | Bewaart een controleronde (screenshots, `logboek.json`, `LEESMIJ.md`) in `<bibliotheek>/controle/` en maakt er een zip van |
+| `zijwegen.py` | 400 | Zijwegen: linten, aansluitingen, berm, stoep, belijning, terrein eronder vlak leggen |
 | `builder.py` | 65 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim + hartslag in `status.json`. |
 | `pipeline.py` | 155 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
 | `world.py` | 1640 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
@@ -68,6 +69,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `app3d.js` | 970 | Rijscherm: routelijst, startscherm, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
 | `world3d.js` | 3650 | De scène: wereld laden, tegels streamen, terrein en weg, instances, fietser, camera, licht, weer, kwaliteit, screenshots. `heightAt`, `posAt`. |
 | `controle.js` | 330 | Controleronde: in de demo automatisch langs relevante plekken, screenshots, metingen, logboek (zie HANDLEIDING §4) |
+| `wegmasker.js` | 100 | Masker van zijwegen: houdt live geplaatst gras en struiken van de weg |
 | `minimap.js` | 300 | Ronde minimap (toets K) op een 2D-canvas uit `map2d.json` |
 | `gpu.js` | 250 | WebGPU-materialen in TSL: lucht, water, stam, blad, wind, bergen, oppervlak |
 | `luci.js` | 185 | WebGL-licht: contactschaduw, oppervlaktedetail, nevel in de verte |

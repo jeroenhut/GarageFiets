@@ -236,6 +236,23 @@ ROAD_WIDTH = {
 }
 
 
+PAVED = ("asphalt", "concrete", "concrete:plates", "concrete:lanes", "paved", "chipseal")
+SETTS = ("paving_stones", "bricks", "sett", "cobblestone", "unhewn_cobblestone", "grass_paver")
+UNPAVED = (
+    "gravel",
+    "fine_gravel",
+    "compacted",
+    "unpaved",
+    "dirt",
+    "earth",
+    "ground",
+    "sand",
+    "grass",
+    "pebblestone",
+    "mud",
+)
+
+
 def road_style(tags: dict):
     """(breedte m, kleur) voor een OSM-weg."""
     hw = tags.get("highway", "road")
@@ -248,9 +265,11 @@ def road_style(tags: dict):
     surf = tags.get("surface", "")
     if hw == "cycleway" and surf in ("", "asphalt"):
         col = (0.55, 0.22, 0.20)  # rood fietspad
-    elif surf in ("paving_stones", "bricks", "sett", "cobblestone"):
+    elif surf in PAVED or tags.get("tracktype") == "grade1":
+        col = (0.26, 0.27, 0.29)
+    elif surf in SETTS:
         col = (0.50, 0.40, 0.36)
-    elif surf in ("gravel", "fine_gravel", "compacted", "unpaved", "dirt", "ground", "sand") or hw in (
+    elif surf in UNPAVED or hw in (
         "track",
         "path",
         "bridleway",

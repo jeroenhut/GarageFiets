@@ -151,7 +151,7 @@ export function roadside(scene, windify, plantLit) {
     mesh.count++;
   }
   const tint = new T.Color();
-  function update(d, w, season, quality, posAt, widthAt, heightAt, onRoad, tiles) {
+  function update(d, w, season, quality, posAt, widthAt, heightAt, onRoad, tiles, onSideRoad) {
     for (const mesh of Object.values(parts)) mesh.count = 0;
     const winter = season === 'winter',
       autumn = season === 'herfst',
@@ -175,7 +175,7 @@ export function roadside(scene, windify, plantLit) {
         const x = p.x + side * (width + gap) * Math.cos(p.h),
           z = p.z + side * (width + gap) * Math.sin(p.h);
         const h = heightAt(x, z);
-        if (!h?.green || onRoad(x, z, 0.51)) continue;
+        if (!h?.green || onRoad(x, z, 0.51) || onSideRoad(x, z, 0.3)) continue;
         const patch = 0.54 + 0.25 * Math.sin(x * 1.6 + z * 0.51) + 0.21 * Math.sin(z * 1.8 - x * 0.79);
         if (h.wood && r < 0.61 && gap > 1.17) {
           tint.setRGB(autumn ? 1.26 : 0.88, winter ? 0.73 : 0.97, 0.86);
@@ -217,6 +217,7 @@ export function roadside(scene, windify, plantLit) {
             dz = (Math.floor(i / 4) - 1) * 1.44 + rnd() * 0.38;
           const u = dx * Math.cos(a) + dz * Math.sin(a),
             v = dz * Math.cos(a) - dx * Math.sin(a);
+          if (onSideRoad(x + u, z + v, 0.4)) continue;
           const base = y - (nx * u + nz * v) / Math.sqrt(Math.max(0.1, 1 - nx * nx - nz * nz));
           tint.setRGB(spring ? 0.47 : 1, 0.88 + rnd() * 0.26, spring ? 0.44 : 1);
           put(

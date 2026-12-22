@@ -21,7 +21,7 @@ def optimize_meshes(meshes):
             for k in names:
                 m[k] = np.asarray(m[k])[keep]
             m['idx'] = ind.ravel()
-        if m['name'] in ('terrain', 'roads'):
+        if m['name'] in ('terrain', 'roads', 'tracks', 'setts', 'pavement', 'shoulders', 'marks'):
             tri = m['idx'].reshape(-1, 3)
             a, b, c = np.asarray(m['pos'])[tri].transpose(1, 0, 2)
             flip = np.cross(b - a, c - a)[:, 1] < 0

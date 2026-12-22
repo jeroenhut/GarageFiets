@@ -15,6 +15,26 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [12.14] · Zijwegen en keerpunten · 22 december 2026
+Gemaakt door: Claude. Naar aanleiding van de controlerondes van Bad Iburg en Domaso.
+
+### Werkt meteen
+- Geen gras, bloemen of struiken meer op zijwegen: masker uit de getekende wegen (`web3d/wegmasker.js`).
+- Zijwegen hebben de kleur en textuurschaal van de hoofdweg. De correctie uit 12.11 sloeg werelden met Europese bouwregels over en werkte dus niet in eigen werelden.
+- De route ligt altijd boven zijwegen (geen donkere wiggen meer). Rond asfalt op keerpunten.
+- Controleronde: de peiling meldt nu "geen wegdek"; dat stond er ten onrechte als "vrij".
+
+### Na opnieuw bouwen
+- **Keerpunt** (Bad Iburg 7,144 km): de berm wisselde daar van kant en trok een lap gras over het asfalt. Hij draait nu om het punt heen (`_verge_rows` in `world.py`). De doorlopende weg voorbij het keerpunt sluit aan.
+- **Zijwegen** in een eigen module (`app3d/zijwegen.py`): ronde knikken en aansluitingen, vlak terrein eronder, grindberm of stoep, belijning, aparte materialen voor asfalt, onverhard en klinkers. Tunnels worden niet meer op het maaiveld getekend.
+- De route neemt bij een zijweg niet meer de breedte en belijning van die zijweg over.
+- Planten, hekken en vangrails op zijwegen vervallen.
+
+### Getest
+`run_all` geslaagd, nieuwe `test_zijwegen`. Beeldvergelijking oud/nieuw in WebGL; WebGPU laadt zonder fouten (software). Niet getest: echte videokaart, de werelden van de eigenaar.
+
+---
+
 ## [12.13.2] · Schaduwcorrectie bergen gaat vanzelf · 21 december 2026
 Gemaakt door: Claude
 

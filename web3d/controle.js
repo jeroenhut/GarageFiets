@@ -320,6 +320,7 @@ function blocked(pe) {
   for (const off of ['-1', '0', '1']) {
     const top = pe.raak[off]?.find(([n]) => !/rider|fiets|renner|bike/i.test(n));
     if (top && !/weg-route|roads/.test(top[0]) && top[1] > -0.05) bad.push(`${off} m: ${top[0]} (${top[1]} m)`);
+    else if (!pe.raak[off]?.some(([n]) => /weg-route|roads/.test(n))) bad.push(`${off} m: geen wegdek`);
   }
   return bad.join('; ');
 }

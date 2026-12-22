@@ -214,7 +214,7 @@ def build_map2d(
             for name, prims in g.items():
                 for P, C, I in prims:
                     idx = _tris(P, I)
-                    if name == "roads":
+                    if name in ("roads", "tracks", "setts"):
                         fill(roads, P, idx)
                     elif name.startswith("b_"):
                         fill(blds, P, idx)
