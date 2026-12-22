@@ -7,6 +7,10 @@ import { puien } from './puien.js';
 import { zetLeven, beweegLeven, ruimLeven, levenStats } from './leven.js';
 import { addRoadMesh, clearMask, isRoadMesh, onSideRoad } from './wegmasker.js';
 let verge;
+import { deelTexturen } from './delen.js';
+import { Hoogteraster } from './raster.js';
+import { NabijeBomen } from './nabijebomen.js';
+import { MIDDEN, NABIJ, kijker, opLaag } from './lagen.js';
 import { reflectLake, captures } from './reflection.js';
 import { ambientPass } from './ambient.js';
 import { prepareWoodland, grow } from './woodland.js';
@@ -65,7 +69,7 @@ let highClouds = null,
   far = null,
   grass = null,
   grassAt = -1e9;
-const HG = new Map(); // hoogteraster van geladen terreintegels: 'i,j' -> [y, groen?]
+const HG = new Hoogteraster(); // hoogte en grondkleur van de geladen terreintegels
 let crank = 0,
   wheelRot = 0,
   camPos = null,
@@ -368,7 +372,7 @@ async function loadCover() {
         const parts = [];
         g.scene.traverse(o => {
           if (!o.isMesh) return;
-          const m = o.material.clone();
+          const m = deelTexturen('megakit', o.material.clone());
           m.vertexColors = false;
           if (m.alphaTest || m.transparent) {
             m.alphaTest = Math.max(m.alphaTest, 0.35);
@@ -446,7 +450,8 @@ function updateCover(d) {
   });
 }
 const HI_TREES = 54;
-const nearPool = new Map(); // variant -> [InstancedMesh per onderdeel]
+let vakken4 = null; // de vier schaduwvakken van het nieuwe beeld (beeld.js)
+let bomen = null; // nabijebomen.js: kiest per beeld en per schaduwvak welke bomen getekend worden
 let nearAt = { x: 1e9, z: 1e9, n: -1 };
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 function updateNearTrees(x, z) {
@@ -461,8 +466,10 @@ function updateNearTrees(x, z) {
           ? Math.round(560 * Math.min(1, Q.density))
           : Math.round(70 + 90 * Math.min(1, Q.density));
   const cand = [];
+  const ver = R + W.tile * 0.75;
   for (const rec of tiles.values())
     for (const e of rec.group?.userData.veg || []) {
+      if ((rec.x - x) ** 2 + (rec.z - z) ** 2 > ver * ver) break;
       e.arr.forEach((p, i) => {
         // struiken en heggen tellen minder zwaar mee dan bomen: daar volstaat op 70 m de verre versie
         const d2 = ((p[0] - x) ** 2 + (p[2] - z) ** 2) * (e.small ? 9 : 1);
@@ -494,42 +501,19 @@ function updateNearTrees(x, z) {
           im.instanceMatrix.needsUpdate = true;
         });
     }
-  // echte bomen per variant
-  const byVar = new Map();
-  cand.forEach(([d2, e, i], nr) => {
-    // nieuw beeld: de dichtstbijzijnde bomen in volle uitvoering, daarachter dezelfde bomen lichter
-    const vs = e.mids && (nr >= HI_TREES * Q.density || d2 > 65 * 65) ? e.mids : e.variants;
-    const v = vs[((Math.round(e.arr[i][0] * 7 + e.arr[i][2] * 13) % vs.length) + vs.length) % vs.length];
-    (byVar.get(v) || byVar.set(v, []).get(v)).push(e.mats[i]);
-  });
-  for (const [v, ims] of nearPool)
-    if (!byVar.has(v))
-      ims.forEach(im => {
-        im.count = 0;
-      });
-  for (const [v, ms] of byVar) {
-    let ims = nearPool.get(v);
-    if (!ims || ims[0].instanceMatrix.count < ms.length) {
-      ims?.forEach(im => {
-        scene.remove(im);
-        im.dispose();
-      });
-      ims = v.parts.map(p => {
-        const im = new THREE.InstancedMesh(p.geo, p.mat, Math.max(ms.length, 64));
-        im.castShadow = true;
-        im.receiveShadow = true;
-        im.frustumCulled = false;
-        scene.add(im);
-        return im;
-      });
-      nearPool.set(v, ims);
-    }
-    ims.forEach(im => {
-      ms.forEach((m, k) => im.setMatrixAt(k, m));
-      im.count = ms.length;
-      im.instanceMatrix.needsUpdate = true;
-    });
-  }
+  // echte bomen: welke variant in beeld, welke in de schaduw
+  const kies = (vs, p) => vs[((Math.round(p[0] * 7 + p[2] * 13) % vs.length) + vs.length) % vs.length];
+  bomen ||= new NabijeBomen(scene, vakken4?.vakken || 0);
+  bomen.zet(
+    cand.map(([d2, e, i], nr) => {
+      // nieuw beeld: de dichtstbijzijnde bomen in volle uitvoering, daarachter dezelfde bomen lichter
+      const p = e.arr[i],
+        licht = kies(e.mids || e.variants, p),
+        ver = nr >= HI_TREES * Q.density || d2 > 65 * 65;
+      e.ver ||= { parts: [{ geo: e.ims[0].geometry, mat: e.ims[0].material }] };
+      return { v: e.mids && ver ? licht : kies(e.variants, p), s: licht, ver: e.ver, m: e.mats[i], schaal: p[3] };
+    })
+  );
 }
 // PBR-materiaal uit de bibliotheek; uv in meters -> herhaling volgens de tegelgrootte van het materiaal
 function pbr(cat, opts = {}, fallback = null) {
@@ -1353,7 +1337,8 @@ export async function loadWorld(s, canvas) {
   sun.shadow.bias = w.lario || w.europa ? -0.00012 : -0.0004;
   sun.shadow.normalBias = w.lario || w.europa ? 0.022 : 0.04;
   if (Q.software && Q.auto && Q.shadows) setShadow(0);
-  for (const ims of nearPool.values()) for (const im of ims) im.count = 0;
+  bomen?.ruim();
+  bomen = null;
   nearAt.n = -1;
   scene.fog = W.lario
     ? new THREE.FogExp2(0xa8c6df, 0.000115)
@@ -1419,6 +1404,7 @@ export async function loadWorld(s, canvas) {
           o.updateMatrix();
         });
         scene.add(far);
+        vast(far);
       })
       .catch(() => {});
   if (roadGroup) {
@@ -1427,6 +1413,7 @@ export async function loadWorld(s, canvas) {
     roadGroup.traverse(o => {
       if (o.isInstancedMesh) o.dispose();
       else if (o.isMesh && o.parent === roadGroup && !o.userData.shared) o.geometry.dispose();
+      afmelden(o);
     });
   }
   roadGroup = buildRoad(W);
@@ -1437,6 +1424,7 @@ export async function loadWorld(s, canvas) {
     const near = W.tiles.filter(t => tileDist(t, p.x, p.z) < 70);
     await Promise.all(near.filter(t => !tiles.has(t.id)).map(loadTile));
   }
+  roadGroup.children.forEach(vast);
   // mensen, fietsers en verkeer (leven.js); mislukt dat, dan gewoon een lege weg
   zetLeven(scene, W, levenEnv).catch(err => console.warn('Verkeer niet beschikbaar', err));
   [startLine, finishLine].forEach(m => m && scene.remove(m));
@@ -1521,6 +1509,7 @@ async function init(canvas) {
   renderer.shadowMap.type = THREE.PCFShadowMap;
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(62, 16 / 9, 0.3, 30000);
+  kijker(camera);
   // heldere hemel zoals in Zwift: diepblauw boven, licht aan de horizon, gloed rond de zon
   sky = new THREE.Mesh(
     new THREE.SphereGeometry(25000, 32, 16),
@@ -1597,7 +1586,8 @@ async function init(canvas) {
     if (Q.modern)
       try {
         const { longShadows, modernPass } = await import('./beeld.js');
-        composer = modernPass(renderer, scene, camera, longShadows(sun));
+        vakken4 = longShadows(sun, camera, renderer);
+        composer = modernPass(renderer, scene, camera, vakken4);
         Q.pixelRatio = Math.min(1.5, devicePixelRatio);
         Q.drawDist = 1200;
         renderer.setPixelRatio(Q.pixelRatio);
@@ -2324,7 +2314,9 @@ async function placeCars(W, g, urban, rnd) {
     if (onOtherPass(p.x + Math.cos(p.h) * lat, p.z + Math.sin(p.h) * lat, d, 2.0)) continue;
     car.position.set(p.x + Math.cos(p.h) * lat, p.y + 0.1, p.z + Math.sin(p.h) * lat);
     car.rotation.y = Math.PI - p.h + (rnd() - 0.5) * 0.04; // neus met de rijrichting mee (model kijkt langs +z)
+    opLaag(car, MIDDEN);
     g.add(car);
+    vast(car);
   }
 }
 
@@ -2337,6 +2329,9 @@ const levenEnv = {
   posAt,
   heightAt,
   urban: isUrban,
+  get camera() {
+    return camera;
+  },
   widthAt: (w, d) => widthAt(w, Math.max(0, d)),
   opAnder: (x, z, d) => onOtherPass(x, z, d, 0.2),
   wereld: () => W,
@@ -2403,20 +2398,46 @@ function tileDist(t, x, z) {
     cz = t.z + W.tile / 2;
   return Math.hypot(cx - x, cz - z) - W.tile * 0.7;
 }
-let loading = 0;
+let loading = 0,
+  tegelsKlaar = 0; // telt op bij elke tegel die klaar is met laden
+// Lang rekenwerk in hapjes: tijdens het rijden na 5 ms even het beeld laten tekenen, zodat een nieuwe tegel geen hapering
+// geeft. Bij het laden vooraf mag het in grotere stukken.
+let hap = 0;
+async function adem() {
+  const max = state.running ? 5 : 60;
+  if (performance.now() - hap < max) return;
+  await new Promise(r => (document.hidden ? setTimeout(r) : requestAnimationFrame(r)));
+  hap = performance.now();
+}
 function streamTiles(x, z) {
-  const ahead = posAt(Math.min(W.length, lastDistance + Math.min(260, Q.drawDist * 0.44)));
-  const priority = t => Math.min(tileDist(t, x, z), 90 + tileDist(t, ahead.x, ahead.z));
-  for (const t of [...W.tiles].sort((a, b) => priority(a) - priority(b))) {
+  // Vooruit langs de route kijken, ook om de bocht: wat er aankomt laadt eerst. Wat je achter je laat gaat eerder weg.
+  const voor = [0.3, 0.55, 0.8].map(f => posAt(Math.min(W.length, lastDistance + f * Q.drawDist)));
+  const rij = posAt(lastDistance ?? 0),
+    fx = Math.sin(rij.h),
+    fz = -Math.cos(rij.h);
+  camera.getWorldDirection(kijkt);
+  const lijst = W.tiles.map(t => {
+    const direct = tileDist(t, x, z),
+      dx = t.x + W.tile / 2 - x,
+      dz = t.z + W.tile / 2 - z,
+      L = Math.hypot(dx, dz) || 1,
+      // achter je: zowel tegen de rijrichting in als buiten het beeld (bij opzij kijken blijft de kaart dus staan)
+      achter = (dx * fx + dz * fz) / L < -0.25 && (dx * kijkt.x + dz * kijkt.z) / L < 0.1;
+    const straks = Math.min(...voor.map((p, i) => 60 + i * 90 + tileDist(t, p.x, p.z)));
+    return { t, d: Math.min(achter ? direct * 2.2 + 60 : direct, straks) };
+  });
+  lijst.sort((a, b) => a.d - b.d);
+  for (const { t, d } of lijst) {
     const have = tiles.get(t.id);
-    if (priority(t) < Q.drawDist && !have && loading < 3) {
+    if (d < Q.drawDist && !have && loading < 3) {
       loadTile(t);
-    } else if (have && priority(t) > Q.drawDist + (Q.integrated ? 110 : 350)) {
+    } else if (have && d > Q.drawDist + (Q.integrated ? 110 : 250)) {
       disposeTile(have);
       tiles.delete(t.id);
     }
   }
 }
+const kijkt = new THREE.Vector3();
 async function loadTile(t) {
   const rec = { group: new THREE.Group(), state: 'loading' };
   rec.group.name = 'tegel ' + t.id;
@@ -2437,9 +2458,14 @@ async function loadTile(t) {
       fetch(base + '.json' + rev).then(r => r.json()),
     ]);
     if (tiles.get(t.id) !== rec) return;
-    if (gltf)
-      gltf.scene.traverse(o => {
-        if (!o.isMesh) return;
+    rec.x = t.x + W.tile / 2;
+    rec.z = t.z + W.tile / 2;
+    if (gltf) {
+      const delen = [];
+      gltf.scene.traverse(o => o.isMesh && delen.push(o));
+      for (const o of delen) {
+        await adem();
+        if (tiles.get(t.id) !== rec) return halfAf(rec, t);
         const name = o.name || o.parent?.name;
         if (name === 'roofs' && t.ortho_hr && Q.photoGround) {
           // daken: de echte luchtfoto er van bovenaf op
@@ -2503,8 +2529,9 @@ async function loadTile(t) {
           (W.lario && /^b_(plaster|brick|concrete|stone|wood|roof_tile|roof_slate)$/.test(name));
         o.matrixAutoUpdate = false;
         o.updateMatrix();
-      });
-    if (gltf) rec.group.add(gltf.scene);
+        rec.group.add(o); // de tegel heeft geen tussenlagen nodig
+      }
+    }
     if (inst.lario) {
       retaining(rec.group, inst, MODELS.wall.parts[0].mat);
       inst.lario.Barriera = (inst.guardrail || []).map(([x, y, z, len, t, a]) => [x, y, z, t, len / 4.15, a]);
@@ -2525,10 +2552,14 @@ async function loadTile(t) {
     if (plants !== inst) ((inst.bush = plants.bush), delete inst.hedge);
     grow(rec.group, inst, W, Q.density);
     if (inst.pui || inst.knoop || inst.kabel) rec.own = (rec.own || []).concat(puien(rec.group, inst));
+    await adem();
     if (W.europa) scatter(rec.group, inst, season);
+    await adem();
     addInstances(rec.group, inst);
-    if (tiles.get(t.id) !== rec) return;
+    if (tiles.get(t.id) !== rec) return halfAf(rec, t);
+    vast(rec.group);
     scene.add(rec.group);
+    tegelsKlaar++;
     nearAt.n = -1;
     rec.state = 'ready';
     grassAt = -1e9;
@@ -2539,6 +2570,17 @@ async function loadTile(t) {
   } finally {
     loading--;
   }
+}
+// de tegel is tijdens het laden alweer uit beeld geraakt: weg met wat er al was
+function halfAf(rec, t) {
+  disposeTile(rec, tiles.has(t.id));
+}
+// Wat stilstaat hoeft niet elk beeld door de plaatsberekening van three.js (dat gebeurde per tekengang opnieuw, voor
+// duizenden voorwerpen).
+function vast(groep) {
+  groep.updateMatrixWorld(true);
+  groep.traverse(o => (o.matrixAutoUpdate = false));
+  groep.updateMatrixWorld = () => {};
 }
 const MATS = {};
 function materialFor(name) {
@@ -2893,9 +2935,10 @@ function heightGrid(geo, add) {
     const fx = (p.getX(i) - G.x0) / G.cell,
       fz = (p.getZ(i) - G.z0) / G.cell;
     if (Math.abs(fx - Math.round(fx)) > 0.02 || Math.abs(fz - Math.round(fz)) > 0.02) continue; // bermpunten liggen niet op het raster
-    const k = Math.round(fx) + ',' + Math.round(fz);
+    const gi = Math.round(fx),
+      gj = Math.round(fz);
     if (!add) {
-      HG.delete(k);
+      HG.weg(gi, gj);
       continue;
     }
     const r = c ? c.getX(i) : 0,
@@ -2903,13 +2946,14 @@ function heightGrid(geo, add) {
       b = c ? c.getZ(i) : 0;
     if (!HSFIX && W.hs) {
       HSFIX = new Map();
-      W.hs.c.forEach((cc, n) => HSFIX.set(cc + ',' + W.hs.r[n], W.hs.h[n]));
+      W.hs.c.forEach((cc, n) => HSFIX.set(cc * 1e6 + W.hs.r[n], W.hs.h[n]));
     }
-    const hf = HSFIX && HSFIX.get(k); // onder de berm: de hoogte van de berm, niet van het verlaagde raster
+    const hf = HSFIX && HSFIX.get(gi * 1e6 + gj); // onder de berm: de hoogte van de berm, niet van het verlaagde raster
     const green = g >= r && g > b * 1.1;
-    HG.set(k, [hf ?? p.getY(i), green, green && r < 0.325 && g < 0.49, r, g, b]);
+    HG.zet(gi, gj, hf ?? p.getY(i), green, green && r < 0.325 && g < 0.49, r, g, b);
   }
 }
+const hoek4 = [0, 0, 0, 0].map(() => new Float64Array(6));
 export function heightAt(x, z) {
   const G = W.grid;
   if (!G) return null;
@@ -2919,11 +2963,8 @@ export function heightAt(x, z) {
     j = Math.floor(fz),
     u = fx - i,
     v = fz - j;
-  const a = HG.get(i + ',' + j),
-    b = HG.get(i + 1 + ',' + j),
-    c = HG.get(i + ',' + (j + 1)),
-    d = HG.get(i + 1 + ',' + (j + 1));
-  if (!a || !b || !c || !d) return null;
+  const [a, b, c, d] = hoek4;
+  if (!HG.punt(i, j, a) || !HG.punt(i + 1, j, b) || !HG.punt(i, j + 1, c) || !HG.punt(i + 1, j + 1, d)) return null;
   // zelfde driehoeken als het terreinnet (diagonaal van (i+1,j) naar (i,j+1)); bilineair zweeft gras op hellingen
   const low = u + v <= 1;
   const y = low
@@ -2931,8 +2972,8 @@ export function heightAt(x, z) {
     : d[0] + (c[0] - d[0]) * (1 - u) + (b[0] - d[0]) * (1 - v);
   return {
     y,
-    green: a[1] && b[1] && c[1] && d[1],
-    wood: a[2] || b[2] || c[2] || d[2],
+    green: !!(a[1] && b[1] && c[1] && d[1]),
+    wood: !!(a[2] || b[2] || c[2] || d[2]),
     r: a[3] + (b[3] - a[3]) * u + (c[3] - a[3]) * v, // grondkleur (voor de voet van het gras)
     g: a[4] + (b[4] - a[4]) * u + (c[4] - a[4]) * v,
     b: a[5] + (b[5] - a[5]) * u + (c[5] - a[5]) * v,
@@ -3050,16 +3091,17 @@ function addInstances(group, inst) {
         im.computeBoundingSphere();
         im.castShadow = !!M.shadow;
         im.receiveShadow = true;
+        if (!isVeg) im.layers.set(MIDDEN);
         group.add(im);
       }
     }
   }
 }
-function disposeTile(t) {
+function disposeTile(t, houdRaster = false) {
   scene.remove(t.group);
   (t.own || []).forEach(o => o.dispose());
   t.group.traverse(o => {
-    if (o.isMesh && (o.name || o.parent?.name) === 'terrain') heightGrid(o.geometry, false);
+    if (!houdRaster && o.isMesh && (o.name || o.parent?.name) === 'terrain') heightGrid(o.geometry, false);
   });
   t.group.traverse(o => {
     if (o.isInstancedMesh) o.dispose();
@@ -3071,7 +3113,13 @@ function disposeTile(t) {
       !Object.values(MODELS).some(m => m.geo === o.geometry)
     )
       o.geometry.dispose();
+    afmelden(o);
   });
+}
+// WebGPU: three.js houdt per voorwerp een tekenboekhouding bij en ruimt die pas op als het voorwerp zelf 'dispose' meldt.
+// Alleen InstancedMesh doet dat uit zichzelf. Zonder deze melding bleef elke tegel die je achter je liet in het geheugen.
+function afmelden(o) {
+  if (o.isMesh && !o.isInstancedMesh) o.dispatchEvent({ type: 'dispose' });
 }
 
 // ------------------------------------------------------------------ gras en bloemen rond de fietser
@@ -3223,7 +3271,7 @@ function updateGrass(d) {
         onRoad,
         onSideRoad,
         season,
-        tiles: tiles.size,
+        tiles: tegelsKlaar,
         amount: Q.grass,
       });
     }
@@ -3243,7 +3291,6 @@ function updateGrass(d) {
     grass = new THREE.InstancedMesh(MODELS.grass.geo, MODELS.grass.mat, GRASS_N);
     grass.frustumCulled = false;
     scene.add(grass);
-    grass.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   }
   const dummy = new THREE.Object3D(),
     col = new THREE.Color();
@@ -3307,7 +3354,9 @@ function ensureRider() {
   rider = buildRider(state.colors);
   rider.userData.colors = state.colors;
   scene.add(rider);
-  rider.userData.ready.catch(err => console.error('Fietser laden mislukt', err));
+  const nieuw = rider;
+  opLaag(nieuw, NABIJ);
+  rider.userData.ready.then(() => opLaag(nieuw, NABIJ)).catch(err => console.error('Fietser laden mislukt', err));
   if (riderShadow) return;
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -3486,6 +3535,13 @@ function loop() {
   if (!Q.still) drawScene(false);
 }
 function drawScene(force) {
+  // alleen tekenen wat je ziet, en alleen de schaduwvakken die aan de beurt zijn
+  camera.updateMatrixWorld();
+  const vakken = Q.shadows ? vakken4?.plan(force) || [] : [];
+  if (bomen) {
+    bomen.kijk(camera, Q.shadows > 0);
+    for (const { i, licht } of vakken) bomen.schaduw(i, licht);
+  }
   if (W?.lario) {
     reflectLake(renderer, scene, camera, Q, performance.now(), force);
     if (gpu3.active) gpu3.syncReflection();
@@ -3661,6 +3717,8 @@ export function stats() {
     backend: Q.backend,
     beeld: Q.modern ? 'nieuw' : 'klassiek',
     leven: levenStats(),
+    bomen: bomen?.stand(),
+    grasplukken: lawn?.stand(),
     gpu: Q.gpu,
     pending: loading,
     ready: Array.from(tiles.values()).filter(r => r.state === 'ready').length,
@@ -3673,6 +3731,112 @@ export function stats() {
     calls: renderer?.info.render.drawCalls ?? renderer?.info.render.calls,
     tris: renderer?.info.render.triangles,
   };
+}
+// Meting: teken één beeld en tel per stap (hoofdbeeld, elk schaduwvak, spiegeling) de tekenopdrachten en driehoeken,
+// met de grootste verbruikers erbij. Ook te gebruiken in de console: (await import('/static3d/world3d.js')).meting()
+export async function meting(top = 6, aantal = 16) {
+  if (!gpu3.active) return beelden(aantal); // WebGL telt niet per voorwerp
+  const stap = {},
+    info = renderer.info,
+    oud = info.update;
+  const soort = o => {
+    const n = [];
+    for (let q = o; q && q !== scene; q = q.parent) if (q.name) n.push(q.name.replace(/^tegel .*/, 'tegel'));
+    return (
+      n.slice(0, 2).reverse().join('/') || (o.isInstancedMesh ? 'los:instances' : 'los:' + (o.material?.type || o.type))
+    );
+  };
+  info.update = function (o, count, n) {
+    const doel = renderer.getRenderTarget?.(),
+      cam = scene.name.startsWith('Shadow') ? scene.name : null;
+    const naam = cam
+      ? 'schaduw ' + cam.replace(/\D+/g, '')
+      : o.isQuadMesh || !o.parent
+        ? 'nabewerking'
+        : doel
+          ? 'beeld'
+          : 'beeld';
+    const r = (stap[naam] ||= { calls: 0, tris: 0, wat: {} });
+    const t = ((o.isLine || o.isPoints ? 0 : count) / 3) * (o.isInstancedMesh ? o.count : n || 1);
+    r.calls++;
+    r.tris += t;
+    const w = (r.wat[soort(o)] ||= [0, 0]);
+    w[0]++;
+    w[1] += t;
+    return oud.apply(this, arguments);
+  };
+  try {
+    drawScene(true);
+  } finally {
+    info.update = oud;
+  }
+  // rekentijd van de processor per beeld: tekenopdrachten klaarzetten (gewone beelden, dus met gespreide schaduwen)
+  let cpu = 0;
+  for (let i = 0; i < aantal; i++) {
+    await new Promise(requestAnimationFrame); // een pass tekent hooguit één keer per beeld
+    const t0 = performance.now();
+    drawScene(false);
+    cpu += (performance.now() - t0) / aantal;
+  }
+  for (const r of Object.values(stap)) {
+    r.tris = Math.round(r.tris / 1000);
+    r.wat = Object.entries(r.wat)
+      .sort((x, y) => y[1][1] - x[1][1])
+      .slice(0, top)
+      .map(([k, v]) => `${k} ${v[0]}x ${Math.round(v[1] / 1000)}k`);
+  }
+  const gezien = new Map();
+  scene.traverse(o => {
+    for (const m of [].concat(o.material || []))
+      for (const t of texturenVan(m))
+        if (!gezien.has(t.source)) {
+          const i = t.image || {},
+            mb = ((i.width || 0) * (i.height || 0) * 4 * (t.generateMipmaps ? 1.33 : 1)) / 1e6;
+          gezien.set(t.source, [
+            mb,
+            `${i.width}x${i.height} ${t.name || i.src?.split('/').slice(-2).join('/') || i.constructor?.name} (${soort(o)})`,
+          ]);
+        }
+  });
+  const tex = [...gezien.values()].sort((x, y) => y[0] - x[0]);
+  return {
+    stap,
+    cpu: +cpu.toFixed(1),
+    geheugen: { ...info.memory },
+    texturen: {
+      mb: Math.round(tex.reduce((q, t) => q + t[0], 0)),
+      top: tex.slice(0, top * 8).map(t => t[0].toFixed(1) + ' MB ' + t[1]),
+    },
+  };
+}
+// test: teken n gewone beelden achter elkaar en geef het gemiddelde aantal tekenopdrachten en driehoeken per beeld
+export async function beelden(n) {
+  const info = renderer.info,
+    oud = info.update;
+  let calls = 0,
+    tris = 0;
+  if (gpu3.active)
+    info.update = function (o, count, k) {
+      calls++;
+      tris += (count / 3) * (o.isInstancedMesh ? o.count : k || 1);
+      return oud.apply(this, arguments);
+    };
+  for (let i = 0; i < n; i++) {
+    await new Promise(requestAnimationFrame);
+    drawScene(false);
+    if (!gpu3.active) ((calls += info.render.calls), (tris += info.render.triangles));
+  }
+  info.update = oud;
+  return { calls: Math.round(calls / n), tris: Math.round(tris / n) };
+}
+// alle texturen van een materiaal, ook die in shaderknopen (WebGPU) zitten
+function texturenVan(m) {
+  const uit = new Set();
+  for (const v of Object.values(m)) {
+    if (v?.isTexture) uit.add(v);
+    else if (v?.isNode) v.traverse(n => n.isTextureNode && n.value?.isTexture && uit.add(n.value));
+  }
+  return uit;
 }
 // test: de lus laat de wereld doorlopen maar tekent niet; alleen snapshot() tekent (rekenen zonder videokaart is traag)
 export function still(on) {

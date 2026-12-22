@@ -1,7 +1,7 @@
 // Nieuw beeld (13.0), alleen WebGPU op een losse videokaart: schaduw over grote afstand, omgevingsschaduw, gloed,
 // zonnige nevel en een rustig kleurpalet. Alles wat hier staat is nabewerking of schaduw; de modellen, het gras
 // (gras.js) en het blad (gpu.js) hebben hun eigen aandeel. Mislukt er iets, dan valt world3d.js terug op ambient.js.
-import { RenderPipeline, Vector3, Color } from 'three/webgpu';
+import { RenderPipeline, Vector3, Quaternion, Color } from 'three/webgpu';
 import {
   pass,
   screenUV,
@@ -21,13 +21,20 @@ import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
+import { schaduwvak } from './lagen.js';
 
 // ------------------------------------------------------------------ schaduw
 // Vier schaduwvakken achter elkaar: scherp bij de fietser, grover tot 420 m. Eén vak van 90 m (het oude beeld) liet
 // bomen verderop zonder schaduw staan, en juist die lange schaduwen over weg en veld maken het licht geloofwaardig.
 const FAR = 420,
   SPLITS = [16, 52, 150, FAR];
-export function longShadows(sun) {
+// Niet elk vak hoeft elk beeld opnieuw: verderop zie je een paar beelden vertraging niet. Zo wordt er per beeld naast het
+// voorste vak hooguit één ander vak getekend. Draai of spring je, dan gaat een vak meteen mee (RUIM, DRAAI).
+const ELKE = [1, 2, 4, 8],
+  FASE = [0, 1, 2, 4],
+  RUIM = [0, 2.5, 8, 22], // meter verplaatsing van de camera
+  DRAAI = [0, 0.07, 0.07, 0.07]; // radialen
+export function longShadows(sun, camera, renderer) {
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 900;
@@ -40,18 +47,44 @@ export function longShadows(sun) {
   });
   csm.fade = true;
   sun.shadow.shadowNode = csm;
-  let tuned = false;
+  // three legt de vakken pas aan tijdens het eerste beeld; dan zou dat beeld nog geen boomschaduw hebben
+  csm._init({ camera, renderer });
+  let beeld = 0;
+  const laatst = SPLITS.map(() => ({ p: new Vector3(1e9, 0, 0), q: new Quaternion() }));
+  csm.lights.forEach((l, i) => {
+    // grovere vakken hebben grotere schaduwpixels: daar moet het vergelijkingspunt verder van het oppervlak af
+    l.shadow.normalBias = [0.025, 0.06, 0.16, 0.42][i];
+    l.shadow.bias = -0.00012 * (i + 1);
+    l.shadow.radius = [2.2, 1.8, 1.4, 1.1][i];
+    l.shadow.autoUpdate = false; // zie plan()
+    l.shadow.needsUpdate = true;
+    schaduwvak(l.shadow.camera, i, SPLITS.length);
+  });
   return {
     node: csm,
-    // grovere vakken hebben grotere schaduwpixels: daar moet het vergelijkingspunt verder van het oppervlak af
-    tune() {
-      if (tuned || !csm.lights.length) return;
-      csm.lights.forEach((l, i) => {
-        l.shadow.normalBias = [0.025, 0.06, 0.16, 0.42][i];
-        l.shadow.bias = -0.00012 * (i + 1);
-        l.shadow.radius = [2.2, 1.8, 1.4, 1.1][i];
+    vakken: SPLITS.length,
+    /** Welke vakken worden dit beeld getekend? -> [{ i, licht }]. alles = een los beeld (foto): dan allemaal. */
+    plan(alles) {
+      if (!sun.parent) return [];
+      beeld++;
+      camera.updateMatrixWorld();
+      csm.updateBefore(); // legt de vakken goed voor dit beeld; three doet dit straks nog eens, met dezelfde uitkomst
+      const nu = [];
+      csm.lights.forEach((licht, i) => {
+        const o = laatst[i];
+        if (
+          !alles &&
+          beeld % ELKE[i] !== FASE[i] &&
+          o.p.distanceTo(camera.position) < RUIM[i] &&
+          o.q.angleTo(camera.quaternion) < DRAAI[i]
+        )
+          return;
+        o.p.copy(camera.position);
+        o.q.copy(camera.quaternion);
+        licht.shadow.needsUpdate = true;
+        nu.push({ i, licht });
       });
-      tuned = true;
+      return nu;
     },
     resize() {
       if (csm.mainFrustum) csm.updateFrustums();
@@ -147,7 +180,6 @@ export function modernPass(renderer, scene, camera, shadows) {
     modern: true,
     uniforms: u,
     render() {
-      shadows?.tune();
       projInv.value = camera.projectionMatrixInverse;
       camWorld.value = camera.matrixWorld;
       u.up.value.set(0, 1, 0).transformDirection(camera.matrixWorldInverse);

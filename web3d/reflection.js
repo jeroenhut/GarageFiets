@@ -41,6 +41,7 @@ export function reflectLake(renderer, scene, camera, quality, time, force = fals
     turn = forward.dot(direction);
   if (!force && delta < 3 && turn > 0.986 && time - last < (quality.integrated ? 180 : 82)) return;
   if (!force && delta < 0.02 && turn > 0.999995 && time - last < 650) return;
+  view.layers.set(0); // in het water zie je gebouwen, bomen en bergen; gras, verkeer en klein spul vallen weg (lagen.js)
   view.position.copy(camera.position);
   view.position.y = 2 * level - camera.position.y;
   direction.copy(forward);

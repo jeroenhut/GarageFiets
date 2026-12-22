@@ -1,5 +1,6 @@
 // Europese bouwkit in de speler: losse planten, veldmodules en strooiobjecten uit web3d/packs/europa.
 import { isTree } from './woodland.js';
+import { MIDDEN } from './lagen.js';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const pack = new URL('./packs/europa/', import.meta.url),
@@ -118,6 +119,7 @@ export function scatter(group, inst, season) {
         mesh.setColorAt(i, color);
       });
       mesh.castShadow = !low;
+      if (!tree) mesh.layers.set(MIDDEN);
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
       group.add(mesh);

@@ -15,6 +15,39 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [13.3] · Zuiniger tekenen, geheugenlek gedicht · 22 december 2026
+Gemaakt door: Claude. De eigenaar vroeg of het tekenen efficiënter kan, bijvoorbeeld door de kaart achter je uit het geheugen te halen, zoals gewone games doen. Eerst gemeten, daarna aangepakt wat het meeste kostte. Het beeld is gelijk gebleven.
+
+### Opgelost
+- **Geheugenlek**: tegels die je achter je liet, verdwenen uit beeld maar bleven in het geheugen (±46 MB per 17 tegels, in Domaso na acht keer heen en weer van 235 naar 560 MB). three.js ruimt in WebGPU pas op als een voorwerp zelf 'dispose' meldt; dat gebeurt nu (`afmelden`). Het geheugen blijft nu vlak.
+- **Buffers die elk beeld opnieuw verstuurd werden** (`DynamicDrawUsage`): van 3,1 naar 0,2 MB per beeld.
+
+### Sneller
+- **Schaduw** (was 60% van het tekenwerk): het vak vlak voor je elk beeld, de verdere vakken om de 2, 4 en 8 beelden, en meteen als je draait. Fietser, verkeer en klein spul gaan niet meer mee in vakken waar je ze niet ziet (`lagen.js`).
+- **Bomen dichtbij** (`nabijebomen.js`): alleen wat in beeld staat, en per schaduwvak alleen wat daar schaduw werpt, met een lichtere boom.
+- **Gras** per strook: achter de camera en in de dorpskern kost het niets meer, verderop minder sprieten per pluk.
+- **Kaart laden**: eerst wat er langs de route aankomt, ook om de bocht. Wat achter je ligt gaat eerder weg. Een nieuwe tegel wordt in hapjes van 5 ms verwerkt.
+- **Verkeer** buiten beeld wordt niet getekend. **Stilstaande voorwerpen** gaan niet meer elk beeld door de plaatsberekening. Het **hoogteraster** (`raster.js`) is compact geheugen in plaats van losse objecten. **Dubbele texturen** zijn samengevoegd (45 MB).
+
+| Gemeten per beeld | Opdrachten | Driehoeken |
+|---|---|---|
+| Marktdorp, winkelstraat | 2.093 → 1.105 | 4,1 → 2,4 miljoen |
+| Marktdorp, bos | 1.609 → 785 | 7,8 → 3,2 miljoen |
+| Domaso, boulevard | 4.285 → 1.573 | 13,3 → 5,8 miljoen |
+| Domaso, km 9 | 1.157 → 637 | 4,2 → 2,4 miljoen |
+
+Haperingen bij het laden (taken langer dan 50 ms over 2,6 km Domaso): 1.115 → 202 ms.
+
+### Nieuw voor ontwikkelaars
+- `meting()` en `beelden(n)` in `world3d.js` tellen per tekenstap wat er getekend wordt en door wie.
+
+### Opnieuw bouwen nodig?
+Nee, werkt meteen in alle werelden.
+
+### Getest
+- Alle tests, nieuw `tests/raster.mjs`. Beelden van oud en nieuw naast elkaar (dorp, bos, veld, Domaso) in WebGPU, en WebGL 2 los bekeken.
+- **Niet getest:** beelden per seconde op een echte videokaart of de laptop. De tellingen hierboven zijn exact, de snelheidswinst moet blijken.
+
 ## [13.2] · Echte gebouwen in heel Europa · 22 december 2026
 Gemaakt door: Claude. De eigenaar vroeg of de app officiële 3D-gebouwen zelf kan ophalen bij het bouwen, en dan voor heel Europa, met realistische gevels en daken.
 

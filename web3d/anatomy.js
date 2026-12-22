@@ -162,7 +162,7 @@ function loft(group, name, n, mat, segments = 32, sub = 3) {
   const width = segments + 1,
     rows = (n - 1) * sub + 1,
     stride = 3 * width;
-  const pos = new T.BufferAttribute(new Float32Array(rows * stride), 3).setUsage(T.DynamicDrawUsage);
+  const pos = new T.BufferAttribute(new Float32Array(rows * stride), 3);
   const uv = new T.BufferAttribute(new Float32Array(rows * width * 2), 2);
   const indices = [],
     control = new Float32Array(n * stride),

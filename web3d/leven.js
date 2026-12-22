@@ -6,6 +6,7 @@
 // Alles rijdt rechts. Voor de rit zelf (weerstand, snelheid) maakt het niets uit.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { MIDDEN } from './lagen.js';
 
 const base = new URL('./packs/', import.meta.url),
   ACHTER = 45, // m achter de fietser
@@ -39,7 +40,9 @@ const m0 = new T.Matrix4(),
   plaats = new T.Vector3(),
   schaal = new T.Vector3(),
   draai = new T.Quaternion(),
-  euler = new T.Euler(0, 0, 0, 'YXZ');
+  euler = new T.Euler(0, 0, 0, 'YXZ'),
+  kegel = new T.Frustum(),
+  bol = new T.Sphere();
 
 // ------------------------------------------------------------------ modellen laden
 let modellen = null;
@@ -82,11 +85,12 @@ class Soort {
     this.n = 0;
     this.naam = naam;
     this.mesh = [];
+    this.toon = false;
     const maak = (geo, mat, deel, per, lak) => {
       const im = new T.InstancedMesh(geo, mat, n * per);
-      im.frustumCulled = false; // de deelnemers bewegen; het omhullende vlak klopt dan nooit
+      im.frustumCulled = false; // de deelnemers bewegen; het omhullende vlak klopt dan nooit (zie 'toon')
+      im.layers.set(MIDDEN);
       im.castShadow = im.receiveShadow = true;
-      im.instanceMatrix.setUsage(T.DynamicDrawUsage);
       for (let i = 0; i < n * per; i++) im.setMatrixAt(i, NUL);
       groep.add(im);
       this.mesh.push({ im, deel, per, lak });
@@ -189,8 +193,13 @@ class Soort {
         o.setMatrixAt(at, m1);
       }
   }
+  // een soort waarvan niemand in beeld of vlakbij is, wordt helemaal niet getekend (scheelt per soort 3 tot 7 opdrachten)
   klaar() {
-    for (const { im } of this.mesh) im.instanceMatrix.needsUpdate = true;
+    for (const { im } of this.mesh) {
+      im.visible = this.toon;
+      if (this.toon) im.instanceMatrix.needsUpdate = true;
+    }
+    this.toon = false;
   }
 }
 
@@ -278,6 +287,15 @@ export function beweegLeven(dt, d, v, env) {
   const { wie, soorten } = wereld,
     sprong = wereld.sinds === null || Math.abs(d - wereld.sinds) > 60;
   wereld.sinds = d;
+  const cam = env.camera,
+    hier = env.posAt(d);
+  kegel.setFromProjectionMatrix(
+    m2.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
+    cam.coordinateSystem
+  );
+  // ruim genomen: de camera schuift dit beeld nog iets op, en wie vlak achter je zit kan zijn schaduw naar voren werpen
+  const teZien = (x, y, z, r) =>
+    (x - hier.x) ** 2 + (z - hier.z) ** 2 < 26 * 26 || kegel.intersectsSphere(bol.set(plaats.set(x, y + 1, z), r + 4));
   for (const w of wie) {
     if (sprong) opnieuw(w, d, true, env);
     else if (w.d < d - ACHTER || w.d > d + bereik(w) + 4) opnieuw(w, d, false, env);
@@ -345,6 +363,10 @@ export function beweegLeven(dt, d, v, env) {
     const s = w.s.model.schaal || 1;
     const A = (w.A ||= new T.Matrix4()).compose(plaats.set(x, y, z), draai, schaal.set(s, s, s));
     w.s.zet(w.i, A, w.f, w.rol2);
+    if (teZien(x, y, z, (w.s.model.L || 2) / 2)) {
+      w.s.toon = true;
+      if (w.h) w.h.s.toon = true;
+    }
     if (w.h) {
       const q = w.h.s.model.schaal,
         ox = 0.55 * w.richting * (w.kant || 1);
@@ -421,6 +443,7 @@ function beweegTreinen(dt, d, env) {
     draai.setFromEuler(euler);
     m1.compose(plaats.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.43, (a[2] + b[2]) / 2), draai, schaal.set(1, 1, 1));
     s.zet(nr, m1.clone(), 0);
+    s.toon = true;
   });
   if (actief && !k && actief.at > LEN * 4) {
     actief.at = null;

@@ -1,5 +1,7 @@
 // Detail is partitioned once per tile. The same index buffer is reused in both backends.
-import { BufferAttribute, DynamicDrawUsage } from 'three';
+// Let op: nergens DynamicDrawUsage. In WebGPU stuurt three.js zo'n buffer bij elke tekengang opnieuw op, ook als er niets
+// is veranderd (vijf keer per beeld, met de schaduwvakken mee). needsUpdate is genoeg.
+import { BufferAttribute } from 'three';
 const limits = { b_trim: 145, b_shutter: 235, b_metal: 170 };
 export function registerDetails(tile, name, mesh) {
   const g = mesh.geometry;
@@ -30,7 +32,7 @@ export function registerDetails(tile, name, mesh) {
     p.full = new Type(p.full);
     p.flat = new Type(p.flat);
   }
-  const index = new BufferAttribute(new Type(count), 1).setUsage(DynamicDrawUsage);
+  const index = new BufferAttribute(new Type(count), 1);
   g.setIndex(index);
   (tile.details ??= []).push({ parts, limit, g, index, mesh });
 }

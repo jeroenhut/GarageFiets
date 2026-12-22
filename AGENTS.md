@@ -49,6 +49,7 @@ ruff check .                               # Python-lint
 | Water, brug, spoor of los voorwerp verkeerd | `app3d/omgeving.py` | `web3d/packs/europa/omgeving.py` (`test_omgeving`) |
 | Wandelaars, fietsers, verkeer, treinen | `web3d/leven.js` | `web3d/packs/leven/maak.py` |
 | Licht, schaduw, nevel, bomen, gras in het nieuwe beeld | `web3d/beeld.js`, `setSun` in `web3d/world3d.js` | `web3d/bomen.js`, `web3d/gras.js`, `web3d/gpu.js` |
+| Traag, haperingen, geheugen loopt op | `(await import("/static3d/world3d.js")).meting()` in de browserconsole; `drawScene`, `streamTiles`, `disposeTile` in `web3d/world3d.js` | `web3d/nabijebomen.js`, `lagen.js`, `plan()` in `beeld.js` |
 | Zijwegen, kruisingen, gras op de weg | `app3d/zijwegen.py`, `web3d/wegmasker.js` | `_verge_rows` in `app3d/world.py` (`test_zijwegen`) |
 | Minimap | `web3d/minimap.js` | `app3d/kaart.py` |
 | Controleronde | `web3d/controle.js` | `app3d/controle.py` (`test_controle`) |
@@ -62,6 +63,8 @@ Het **debugpaneel** in de demo (zwarte balk, H verbergt) toont versie, wereld, b
 - **Twee hoogtefuncties** (`h_at` in Python, `heightAt` in JS) gebruiken dezelfde driehoeken. Anders zweeft het gras.
 - **Twee shadingpaden:** WebGPU (`gpu.js`) en WebGL 2 (`luci.js`, `world3d.js`). Pas beide aan of leg uit waarom niet. Binnen WebGPU is er het nieuwe beeld (`Q.modern`: `beeld.js`, `bomen.js`, `gras.js`) en het klassieke (`ambient.js`, `packs/woodland`).
 - **Nieuw beeld bekijken zonder videokaart:** `localStorage gf3d.look = 'test'` dwingt het af, `World.still(true)` stopt de tekenlus, daarna tekent alleen `snapshot()` (ongeveer 20 s per beeld).
+- **Opruimen in WebGPU:** `geometry.dispose()` is niet genoeg, een gewone Mesh moet zelf `dispose` melden (`afmelden` in `world3d.js`), anders lekt er geheugen. Gebruik nooit `DynamicDrawUsage`: three.js verstuurt zo'n buffer bij elke tekengang opnieuw.
+- **Nieuw voorwerp met schaduw?** Zet het op de juiste laag (`lagen.js`), anders wordt het in alle vier de schaduwvakken getekend.
 - **Twee fietsmodellen:** de rit rekent op de server (`app/physics.py`), de demo in de browser (`steadyV`, `cornerCap`).
 - **Domaso is handwerk** (`profiel.repair_lario`, `lario.js`, `packs/lario`). Geen algemene regels van maken. Test verbeteringen ook op een eigen GPX.
 - **Bestaande werelden** zien wijzigingen in de bouwer pas na *opnieuw bouwen*. Zeg dat erbij. Oude `world.json` moet blijven laden.

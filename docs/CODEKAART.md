@@ -81,6 +81,10 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `bomen.js` | 690 | Bomen en struiken voor het nieuwe beeld: groei, blad per seizoen, drie detailniveaus |
 | `gras.js` | 200 | Dicht gras langs de weg voor het nieuwe beeld |
 | `puien.js` | 1400 | Winkelpuien en ingangen: etalages, opschriften, uithangborden, pictogrammen, knooppuntborden, hoogspanningslijnen |
+| `nabijebomen.js` | 125 | Kiest per beeld en per schaduwvak welke bomen dichtbij getekend worden |
+| `lagen.js` | 23 | Welk voorwerp hoort in welk schaduwvak (three.js-lagen) |
+| `raster.js` | 53 | Hoogte en grondkleur van het geladen terrein, compact opgeslagen |
+| `delen.js` | 17 | Dubbele texturen uit hetzelfde modelpakket samenvoegen |
 | `leven.js` | 456 | Wandelaars, honden, fietsers, auto's en treinen rond de fietser. Alleen beeld, geen invloed op de rit. |
 | `ambient.js` | 45 | Contactschaduw in schermruimte (WebGPU, klassiek beeld) |
 | `reflection.js` | 90 | Waterreflectie met een tweede camera op lage resolutie |

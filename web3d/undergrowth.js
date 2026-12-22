@@ -133,7 +133,6 @@ export function roadside(scene, windify, plantLit) {
     mesh.count = 0;
     mesh.receiveShadow = true;
     mesh.frustumCulled = false;
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     scene.add(mesh);
     parts[key] = mesh;
   }

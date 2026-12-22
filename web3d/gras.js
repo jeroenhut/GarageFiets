@@ -2,13 +2,17 @@
 // van de grond hebben, zodat berm en wei in elkaar overlopen in plaats van losse pollen op een vlakke mat.
 // De route is verdeeld in stroken van 4 m met een vast aantal plekken. Rijdt de fietser door, dan wordt alleen de
 // nieuwe strook berekend; de plukken staan vast (zaad per strook) en verspringen nooit.
+// Elke strook is een eigen InstancedMesh: wat achter de camera ligt valt weg, een strook zonder gras (dorp) kost niets, en
+// verderop heeft een pluk minder, bredere sprieten.
 import * as T from 'three';
 import { grassBlades } from './gpu.js';
+import { MIDDEN } from './lagen.js';
 
 const STRIP = 4,
   BACK = 3, // stroken achter de fietser
   AHEAD = 27,
-  PER = 900; // plukken per strook
+  VER = 12, // vanaf zoveel stroken voor de fietser volstaat de lichte pluk
+  PER = 900; // plukken per strook (onder de 1000: dan past een strook in één klein geheugenblok op de videokaart)
 function random(seed) {
   let a = seed | 0;
   return () => {
@@ -18,12 +22,12 @@ function random(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-function clump() {
+function clump(blades = 17, thick = 1) {
   const pos = [],
     info = [], // x: hoogte langs de spriet (0-1), y: tintverschil per spriet
     idx = [],
     r = random(4711);
-  for (let b = 0; b < 17; b++) {
+  for (let b = 0; b < blades; b++) {
     const a = r() * 6.283,
       rad = Math.sqrt(r()) * 0.33,
       x = Math.cos(a) * rad,
@@ -31,7 +35,7 @@ function clump() {
       f = r() * 6.283,
       lean = 0.1 + r() * 0.3,
       h = 0.62 + r() * 0.5,
-      w = 0.011 + r() * 0.008,
+      w = (0.011 + r() * 0.008) * thick,
       ux = Math.cos(f) * w,
       uz = Math.sin(f) * w,
       dx = -Math.sin(f) * lean,
@@ -60,17 +64,27 @@ function clump() {
   return g;
 }
 export function meadow(scene) {
-  const total = (BACK + AHEAD) * PER;
-  const mesh = new T.InstancedMesh(clump(), grassBlades(new T.MeshLambertMaterial({ side: T.DoubleSide })), total);
-  mesh.name = 'Dicht gras';
-  mesh.frustumCulled = false;
-  mesh.receiveShadow = true;
-  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  const groep = new T.Group(),
+    dichtbij = clump(),
+    verder = clump(7, 2.1),
+    mat = grassBlades(new T.MeshLambertMaterial({ side: T.DoubleSide })),
+    n = BACK + AHEAD;
+  groep.name = 'Dicht gras';
   const c = new T.Color(1, 1, 1);
-  for (let i = 0; i < total; i++) mesh.setColorAt(i, c);
-  scene.add(mesh);
-  const slots = new Int32Array(BACK + AHEAD).fill(-1e9),
-    zero = new T.Matrix4().makeScale(0, 0, 0),
+  const stroken = Array.from({ length: n }, () => {
+    const mesh = new T.InstancedMesh(dichtbij, mat, PER);
+    mesh.receiveShadow = true;
+    for (let i = 0; i < PER; i++) mesh.setColorAt(i, c);
+    mesh.count = 0;
+    mesh.visible = false;
+    mesh.boundingSphere = new T.Sphere();
+    mesh.layers.set(MIDDEN);
+    groep.add(mesh);
+    return mesh;
+  });
+  scene.add(groep);
+  const slots = new Int32Array(n).fill(-1e9),
+    gaten = new Uint8Array(n), // strook met plekken waar nog geen terrein geladen was
     o = new T.Object3D(),
     up = new T.Vector3(0, 1, 0),
     nrm = new T.Vector3(),
@@ -81,18 +95,23 @@ export function meadow(scene) {
   // berekent plukken `from` tot `to` van strook s; elke pluk heeft een eigen zaad, dus in delen rekenen mag
   function fill(slot, s, env, from, to) {
     const { W, posAt, widthAt, heightAt, onRoad, onSideRoad, season, amount } = env,
-      base = slot * PER,
+      mesh = stroken[slot],
       winter = season === 'winter';
+    if (from === 0) {
+      const p = posAt(Math.max(0, Math.min(W.length, (s + 0.5) * STRIP)));
+      mesh.count = 0;
+      gaten[slot] = 0;
+      mesh.boundingSphere.center.set(p.x, p.y, p.z);
+      mesh.boundingSphere.radius = 34;
+    }
     for (let i = from; i < to; i++) {
       const rnd = random(Math.imul(s, 73856093) ^ Math.imul(i + 1, 19349663));
-      const at = base + i,
-        dd = s * STRIP + rnd() * STRIP,
+      const dd = s * STRIP + rnd() * STRIP,
         side = rnd() < 0.5 ? -1 : 1,
         q = rnd(),
         r1 = rnd(),
         r2 = rnd(),
         r3 = rnd();
-      mesh.setMatrixAt(at, zero);
       if (dd > W.length + 14 || i / PER > amount) continue;
       // ook voor de start en na de finish: de camera kijkt over de fietser heen
       const p = posAt(dd),
@@ -105,6 +124,7 @@ export function meadow(scene) {
         x = p.x + Math.cos(p.h) * lat + Math.sin(p.h) * over,
         z = p.z + Math.sin(p.h) * lat - Math.cos(p.h) * over,
         h = heightAt(x, z);
+      if (!h) gaten[slot] = 1;
       if (!h?.green || onRoad(x, z, urban ? 1.9 : 0.1) || onSideRoad(x, z, 0.32)) continue;
       const patch = 0.5 + 0.28 * Math.sin(x * 0.42 + z * 0.23) + 0.22 * Math.sin(z * 0.61 - x * 0.37);
       const veld = h.g - h.r > 0.235; // sportveld: te herkennen aan zijn eigen groen (osm3d.LAND['pitch'])
@@ -117,6 +137,7 @@ export function meadow(scene) {
       o.quaternion.setFromUnitVectors(up, nrm).multiply(yaw.setFromAxisAngle(up, r3 * 6.283));
       o.scale.set(wide, tall, wide);
       o.updateMatrix();
+      const at = mesh.count++;
       mesh.setMatrixAt(at, o.matrix);
       // grondkleur (lineair) als voetkleur; het verschil naar de top zit in de shader
       const k = 0.86 + 0.3 * patch;
@@ -127,44 +148,53 @@ export function meadow(scene) {
   }
   let job = null; // strook die nog niet af is: { slot, s, i }
   return {
-    mesh,
+    mesh: groep,
     update(d, env) {
       const now = Math.floor(d / STRIP);
-      if (world !== env.W || tilesSeen !== env.tiles || amountSeen !== env.amount) {
-        // andere wereld, of er is een tegel bijgekomen: alles opnieuw nalopen (plekken zonder terrein kunnen nu wel)
-        slots.fill(-1e9);
+      if (world !== env.W || amountSeen !== env.amount) {
+        slots.fill(-1e9); // andere wereld of andere hoeveelheid: alles opnieuw
         job = null;
         world = env.W;
-        tilesSeen = env.tiles;
         amountSeen = env.amount;
+      } else if (tilesSeen !== env.tiles) {
+        // er is een kaarttegel bijgekomen: alleen stroken nalopen waar het terrein nog ontbrak
+        for (let i = 0; i < n; i++) if (gaten[i]) slots[i] = -1e9;
+        if (job && gaten[job.slot]) job = null;
       }
-      // (three wist de bijgewerkte stukken zelf na het versturen naar de videokaart; hier dus niet, anders raken ze kwijt
-      // als er een beeld wordt overgeslagen)
+      tilesSeen = env.tiles;
       // Per beeld een vast budget: een verre strook mag er een paar beelden over doen (geen hapering), vlak voor de
       // fietser (start, sprong in de demo) moet het meteen goed staan.
-      let budget = 300,
-        changed = false;
+      let budget = 300;
       for (let s = now - BACK; s < now + AHEAD; s++) {
-        const slot = ((s % slots.length) + slots.length) % slots.length;
+        const slot = ((s % n) + n) % n;
         if (slots[slot] === s) continue;
         const near = s < now + 9;
         if (!near && budget <= 0) break;
         if (job?.s !== s) job = { slot, s, i: 0 };
         const to = near ? PER : Math.min(PER, job.i + budget);
+        const m = stroken[slot],
+          van = job.i ? m.count : 0;
         fill(slot, s, env, job.i, to);
-        mesh.instanceMatrix.addUpdateRange((slot * PER + job.i) * 16, (to - job.i) * 16);
-        mesh.instanceColor.addUpdateRange((slot * PER + job.i) * 3, (to - job.i) * 3);
-        changed = true;
+        // alleen het nieuwe stuk versturen (three wist de stukken zelf na het versturen)
+        for (const [a, k] of [
+          [m.instanceMatrix, 16],
+          [m.instanceColor, 3],
+        ]) {
+          if (m.count > van) a.addUpdateRange(van * k, (m.count - van) * k);
+          a.needsUpdate = m.count > van;
+        }
         budget -= to - job.i;
         job.i = to;
         if (to < PER) break;
         slots[slot] = s;
         job = null;
       }
-      if (changed) {
-        mesh.instanceMatrix.needsUpdate = true;
-        mesh.instanceColor.needsUpdate = true;
+      for (let s = now - BACK; s < now + AHEAD; s++) {
+        const mesh = stroken[((s % n) + n) % n];
+        mesh.geometry = s < now + VER ? dichtbij : verder;
+        mesh.visible = mesh.count > 0;
       }
     },
+    stand: () => stroken.reduce((q, m) => q + m.count, 0),
   };
 }
