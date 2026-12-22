@@ -69,8 +69,9 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 |---|---:|---|
 | `index.html` | 510 | De pagina: navigatie, schermen, HUD, importmap voor three.js |
 | `style3d.css` | | Opmaak |
-| `beheer.js` | 590 | Tabbladen Routes, Route maken (maplibre-kaart, tekenen, rondjes, klimmen, segmenten, GPX-import), Ritten, Instellingen |
-| `app3d.js` | 970 | Rijscherm: routelijst, startscherm, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
+| `menu.js` | 600 | **Hoofdmenu**: routelijst, hoogteprofiel als landschap, omslagfoto, bouwen, GPX toevoegen, 'Over deze wereld' |
+| `beheer.js` | 590 | Tabbladen: Route maken (maplibre-kaart, tekenen, rondjes, klimmen, segmenten, GPX-import), Ritten, Instellingen |
+| `app3d.js` | 900 | Rijscherm: startscherm, omslagfoto maken, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
 | `world3d.js` | 3650 | De scène: wereld laden, tegels streamen, terrein en weg, instances, fietser, camera, licht, weer, kwaliteit, screenshots. `heightAt`, `posAt`. |
 | `controle.js` | 330 | Controleronde: in de demo automatisch langs relevante plekken, screenshots, metingen, logboek (zie HANDLEIDING §4) |
 | `wegmasker.js` | 100 | Masker van zijwegen: houdt live geplaatst gras en struiken van de weg |
@@ -78,6 +79,8 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `gpu.js` | 250 | WebGPU-materialen in TSL: lucht, water, stam, blad, wind, bergen, oppervlak |
 | `luci.js` | 185 | WebGL-licht: contactschaduw, oppervlaktedetail, nevel in de verte |
 | `beeld.js` | 190 | **Nieuw beeld** (WebGPU, losse kaart): schaduwvakken, omgevingsschaduw, gloed, nevel, kleurpalet |
+| `taa.js` | 340 | Vloeiende randen: temporele anti-aliasing met opschaling (nieuw beeld) |
+| `regelaar.js` | 80 | Automatische kwaliteit: tekenschaal op en neer, de rest hooguit één keer omlaag |
 | `bomen.js` | 690 | Bomen en struiken voor het nieuwe beeld: groei, blad per seizoen, drie detailniveaus |
 | `gras.js` | 200 | Dicht gras langs de weg voor het nieuwe beeld |
 | `puien.js` | 1400 | Winkelpuien en ingangen: etalages, opschriften, uithangborden, pictogrammen, knooppuntborden, hoogspanningslijnen |
@@ -107,7 +110,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 |---|---|
 | `domaso/` | Meegeleverde wereld Domaso – Livo: `route/`, `world/`, `rijlijn.json` (voor eigen engines) |
 | `europa/` | Vier fictieve proefritten. `demo.py` en `marktdorp.py` bouwen ze opnieuw zonder netwerk. |
-| `tools/` | Hulpscripts: `compress.mjs` (Meshopt), `export_lario.py` (Domaso als losse GLB), `far_tone.py` (schaduwcorrectie bergbeelden in een bestaande wereld), `lario_upgrade.py`, `woodland.py`, `athletes.py`, `clouds.py`, `surfaces.py`, `detail.py`, `standalone_cube.py` |
+| `tools/` | Hulpscripts: `compress.mjs` (Meshopt), `export_lario.py` (Domaso als losse GLB), `far_tone.py` (schaduwcorrectie bergbeelden in een bestaande wereld), `lario_upgrade.py`, `woodland.py`, `athletes.py`, `clouds.py`, `surfaces.py`, `detail.py`, `standalone_cube.py`, `stijl.py` (licht en kleur van schermafbeeldingen meten) |
 | `tests/` | Tests zonder internet. `run_all.py` draait ze allemaal. `test_*` = kern en bouw, `check_*` = meegeleverde werelden en pakketten, `*.mjs` = JavaScript. |
 | `docs/` | Deze documentatie. `archief/` bevat oude uitgavenotities. |
 
@@ -122,7 +125,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | een los 3D-model toevoegen | `web3d/packs/europa/winkels.py` (bij gebouwen) of `omgeving.py` (landschap, water, spoor) |
 | een wandelaar, fietser of voertuig toevoegen | `web3d/packs/leven/maak.py`, gedrag in `web3d/leven.js` |
 | een OSM-voorwerp een model geven | `app3d/omgeving.py` (VOORWERP) |
-| licht, schaduw en kleur van het nieuwe beeld | `web3d/beeld.js`, `setSun()` in `web3d/world3d.js` |
+| licht, schaduw en kleur van het nieuwe beeld | `web3d/beeld.js`, `setSun()` in `web3d/world3d.js`; doelen in [STIJL.md](STIJL.md), meten met `tools/stijl.py` |
 | een land met echte gebouwen toevoegen | `bronnen()` in `app3d/gebouwdata.py`, test nabootsen in `tests/nephuizen.py` |
 | huizen anders laten bouwen | `app3d/buildings.py`, `app3d/europa.py`, `web3d/packs/europa/catalog.json` |
 | een object of model toevoegen | `web3d/packs/<pakket>/catalog.json` + `models/` (zie [archief/VERSIE-2.md](archief/VERSIE-2.md)) |

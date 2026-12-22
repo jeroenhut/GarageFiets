@@ -1162,8 +1162,18 @@ def build_world(
             rtint = 0.86 * (0.78 * rtint + 0.22 * rtint.mean())  # verweerd: pannen zijn nooit knaloranje
         if vorm:
             zone = st['zone']
-            dakvorm.binnenmuren(out, vorm, base + 0.2, st, brng, ver=not detailed, facade=buildings.facade)
-            dakvorm.dak(
+            dakvorm.veilig(
+                dakvorm.binnenmuren,
+                out,
+                vorm,
+                base + 0.2,
+                st,
+                brng,
+                ver=not detailed,
+                facade=buildings.facade,
+            )
+            heel = dakvorm.veilig(
+                dakvorm.dak,
                 out,
                 vorm,
                 base + 0.2,
@@ -1176,8 +1186,10 @@ def build_world(
                 buur=lambda q, bi=bi: bij_buren(q, bi),
                 zonnig=0.3 if zone in ('laagland', 'noordzee', 'midden', 'alpen') else 0.1,
             )
+            if not heel:
+                dakvorm.kaal_dak(out, vorm, base + 0.2, st, rtint)
             if dr < 150:
-                dakvorm.opbouw_plat(out, vorm, base + 0.2, brng)
+                dakvorm.veilig(dakvorm.opbouw_plat, out, vorm, base + 0.2, brng)
             CHECK["echte_daken"] = CHECK.get("echte_daken", 0) + 1
         elif gable:
             box = cv2.boxPoints(rect)

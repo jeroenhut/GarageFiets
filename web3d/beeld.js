@@ -16,12 +16,16 @@ import {
   renderOutput,
   getViewPosition,
   luminance,
+  rtt,
+  max,
+  min,
 } from 'three/tsl';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { schaduwvak } from './lagen.js';
+import { vloeiend, ontdruk } from './taa.js';
 
 // ------------------------------------------------------------------ schaduw
 // Vier schaduwvakken achter elkaar: scherp bij de fietser, grover tot 420 m. Eén vak van 90 m (het oude beeld) liet
@@ -93,7 +97,9 @@ export function longShadows(sun, camera, renderer) {
 }
 
 // ------------------------------------------------------------------ nabewerking
-export function modernPass(renderer, scene, camera, shadows) {
+// randen: 'vloeiend' = temporele anti-aliasing met schaalbare resolutie (taa.js), 'eenvoudig' = SMAA zoals tot en met 13.3
+export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend') {
+  const taa = randen !== 'eenvoudig';
   const beauty = pass(scene, camera, { samples: 0 }),
     color = beauty.getTextureNode('output'),
     depth = beauty.getTextureNode('depth');
@@ -108,13 +114,15 @@ export function modernPass(renderer, scene, camera, shadows) {
     sunUV: uniform(new Vector3(0.5, 0.5, 0)),
     warm: uniform(0.5),
     up: uniform(new Vector3(0, 1, 0)),
+    scherp: uniform(0.95),
   };
   // omgevingsschaduw op halve resolutie: onder struiken, langs stoepen, in portieken
   const gtao = ao(depth, null, camera);
   gtao.resolutionScale = 0.5;
   gtao.radius.value = 1.15;
   gtao.thickness.value = 1.6;
-  gtao.samples.value = 12;
+  gtao.samples.value = taa ? 8 : 12; // de vloeiende randen middelen de ruis van meerdere beelden weg
+  gtao.useTemporalFiltering = taa;
   gtao.distanceFallOff.value = 0.9;
   const aoTex = gtao.getTextureNode();
   const px = vec2(1).div(vec2(aoTex.size()));
@@ -158,7 +166,23 @@ export function modernPass(renderer, scene, camera, shadows) {
     );
   c = c.add(u.glow.mul(open.div(14)).mul(toward.pow(5)).mul(u.shafts));
 
-  const hdr = vec4(c, 1);
+  let hdr = vec4(c, 1),
+    glad = null,
+    kaart = null;
+  if (taa) {
+    kaart = rtt(hdr, null, null, { depthBuffer: false });
+    glad = vloeiend(kaart, depth, camera);
+    // het gladde beeld is een tikje zacht: verscherpen, maar nooit voorbij de lichtste of donkerste buur (geen randjes)
+    const t = glad.uit,
+      stap = vec2(1).div(vec2(t.size())),
+      lees = (x, y) => t.sample(screenUV.add(stap.mul(vec2(x, y)))).rgb;
+    const m = lees(0, 0).toVar(),
+      buren = [lees(1, 0), lees(-1, 0), lees(0, 1), lees(0, -1)].map(q => q.toVar());
+    const lo = min(m, ...buren),
+      hi = max(m, ...buren),
+      gem = buren.reduce((a, b) => a.add(b)).mul(0.25);
+    hdr = vec4(ontdruk(m.add(m.sub(gem).mul(u.scherp)).clamp(lo, hi)), 1);
+  }
   const glare = bloom(hdr, 0.16, 0.62, 0.92);
   const mapped = renderOutput(hdr.add(glare)).rgb;
   // kleurpalet: schaduw iets blauwgroen, licht warm, groen minder fel en meer één familie
@@ -174,11 +198,27 @@ export function modernPass(renderer, scene, camera, shadows) {
 
   const pipe = new RenderPipeline(renderer);
   pipe.outputColorTransform = false;
-  pipe.outputNode = smaa(vec4(g, 1));
+  pipe.outputNode = taa ? vec4(g, 1) : smaa(vec4(g, 1));
   const v = new Vector3();
   return {
     modern: true,
     uniforms: u,
+    vloeiend: taa,
+    /** Tekenschaal (0,5 tot 1). Het venster blijft op volle scherpte; alleen het 3D-beeld wordt kleiner getekend. */
+    setScale(f) {
+      if (!taa || f === kaart.getResolutionScale()) return;
+      beauty.setResolutionScale(f);
+      kaart.setResolutionScale(f);
+      gtao.resolutionScale = 0.5 * f;
+    },
+    /** De fietser beweegt met de camera mee en heeft daarom zijn eigen verplaatsing. */
+    volg(groep) {
+      if (glad) glad.fietser = groep;
+    },
+    /** Begin met een schoon beeld, bijvoorbeeld na een sprong over de route. */
+    opnieuw() {
+      if (glad) glad.fris = true;
+    },
     render() {
       projInv.value = camera.projectionMatrixInverse;
       camWorld.value = camera.matrixWorld;

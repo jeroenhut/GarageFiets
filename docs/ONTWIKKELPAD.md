@@ -8,7 +8,7 @@ Waar Garagefiets naartoe gaat, wat de volgende stappen zijn, en hoe je een ander
 
 > Een gratis, lokale fiets-app waarmee je elke route ter wereld op je trainer kunt fietsen, in een wereld die er goed genoeg uitziet om je onderweg te laten kijken, en die vloeiend draait op een gewone laptop.
 
-Het beeld dat we nastreven: het niveau van **Biketerra** (een gestileerde maar geloofwaardige wereld uit kaartdata), met de trainingsfuncties van **ROUVY** en **Zwift** (echte helling, workouts, FIT, uploads).
+Het beeld dat we nastreven: een gestileerde maar geloofwaardige wereld uit kaartdata, in warm middaglicht ([STIJL.md](STIJL.md); eerder was **Biketerra** het voorbeeld), met de trainingsfuncties van **ROUVY** en **Zwift** (echte helling, workouts, FIT, uploads).
 
 ## 2. Uitgangspunten
 
@@ -26,7 +26,12 @@ Deze principes wegen zwaar. Wie er een wil veranderen, moet dat extra goed onder
 
 Gerangschikt op wat de gebruiker het meest merkt. De nummers zijn een volgorde, geen belofte.
 
-**Advies na 13.2:** eerst de gebouwbronnen in de praktijk controleren en de rit zelf betrouwbaar maken (A).
+**Advies na 13.4:** eerst stap 1 van de stijl (licht en kleur): klein werk, zonder opnieuw bouwen, en het verschil dat je het meest ziet. Daarna de rit op de echte trainer (A), dan verder met de stijl.
+
+### S. De stijl 'late middag'
+Uitgewerkt in [STIJL.md](STIJL.md), met meetbare doelen per stap (`tools/stijl.py`).
+- [x] Vloeiende randen en vaste kwaliteit zonder geknipper (13.4). Hoofdmenu in dezelfde stijl (13.4).
+- [ ] 1. Licht en kleur · 2. Berm en veld · 3. Bomen · 4. De weg · 5. Dorpen · 6. Leven · 7. Dashboard
 
 ### A. Eerst: controleren op echte hardware
 - [ ] Windows-installatie van 12.12 op een schone pc (install.bat, start.bat, bijwerken via de bibliotheek).
@@ -103,3 +108,6 @@ Wordt een voorstel aangenomen, zet het dan in het besluitenlog hieronder en pas 
 | 13.0 | three.js blijft, het renderpad is nieuw | Een andere engine betekent trainer, bouwer en besturing opnieuw maken (zo strandde Unreal). De winst zat in licht, schaduw, bomen en gras. |
 | 13.0 | Nieuw beeld alleen op losse kaart, klassiek blijft bestaan | De laptop moet vloeiend blijven. `bomen.js` en `gras.js` zijn alleen voor WebGPU; WebGL houdt `packs/woodland`. |
 | 13.0 | Puien in de speler, plek en soort in de bouwer | Vormgeving kan veranderen zonder werelden opnieuw te bouwen. Geen logo's van bestaande winkels. |
+| 13.4 | Stijl 'late middag' als koers voor het beeld | De eigenaar koos dit na achttien voorbeelden. Gemeten doelen maken dat we zien of het lukt. Zie STIJL.md. |
+| 13.4 | Automatische kwaliteit past alleen nog de tekenschaal op en neer aan | Schaduw en gras aan en uit zetten bleef knipperen op een computer die net op het randje zat. |
+| 13.4 | Eigen temporele anti-aliasing in plaats van die van three.js | Geen extra tekengang voor beweging, geen spook achter de fietser, en meteen opschaling. |

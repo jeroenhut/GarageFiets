@@ -110,10 +110,27 @@ def naar_lonlat(epsg, x, y, doel):
 # --- dakvlakken ------------------------------------------------------------------------------------------------------
 
 
+def samen(vlakken, naad=0.0):
+    """Vlakken samenvoegen en naden tot 2 x naad dichten. Gemeten daken hebben splinters en punten die een millimeter naast
+    elkaar liggen; daar loopt het precieze rekenen soms op vast ('unable to assign free hole'). Dan op een raster."""
+    from shapely import GEOSException, make_valid, set_precision, unary_union
+
+    for raster in (0, 0.002, 0.01, 0.05):
+        try:
+            v = [make_valid(set_precision(p, raster)) for p in vlakken] if raster else vlakken
+            if naad:
+                v = [p.buffer(naad, join_style=2) for p in v]
+            heel = unary_union(v, grid_size=raster) if raster else unary_union(v)
+            return heel.buffer(-naad, join_style=2) if naad else heel
+        except GEOSException:
+            continue
+    return max(vlakken, key=lambda p: p.area)
+
+
 def dakvlakken(polys, grond=None):
     """Losse vlakken (lijst van ringen met [x, y, z] in meters) -> samengevoegde dakvlakken [(polygoon, a, b, c)].
     Muren en vloeren vallen af op hun stand, dus dit werkt ook voor kale driehoeken zonder uitleg erbij."""
-    from shapely import Polygon, unary_union
+    from shapely import GEOSException, Polygon
 
     los = []
     laag = min((float(r[0][:, 2].min()) for r in polys), default=0.0) if grond is None else grond
@@ -138,7 +155,7 @@ def dakvlakken(polys, grond=None):
             p = Polygon(r[:, :2], [h[:, :2] for h in ringen[1:]])
             if not p.is_valid:
                 p = p.buffer(0)
-        except ValueError:
+        except (ValueError, GEOSException):
             continue
         if p.is_empty or p.area < 1e-3:
             continue
@@ -156,9 +173,11 @@ def dakvlakken(polys, grond=None):
             groepen.append(dict(a=a, b=b, c=c, n=n, p=[p]))
     uit = []
     for g in groepen:
-        heel = unary_union([p.buffer(0.012, join_style=2) for p in g['p']]).buffer(-0.012, join_style=2)
+        heel = samen(g['p'], 0.012)
         for p in getattr(heel, 'geoms', [heel]):
             p = p.simplify(0.03)
+            if not p.is_valid:
+                p = max(getattr(p.buffer(0), 'geoms', [p.buffer(0)]), key=lambda q: q.area, default=p)
             if p.geom_type == 'Polygon' and p.area > 0.5:
                 uit.append((p, g['a'], g['b'], g['c']))
     # vlakken die helemaal onder een ander vlak liggen (onderkant van een overstek, binnenvloer) zie je nooit
@@ -172,7 +191,11 @@ def dakvlakken(polys, grond=None):
                 for j, (q, d, e, f) in enumerate(uit)
                 if j != i and q.intersects(p) and d * m.x + e * m.y + f > hoogte + 0.02
             ]
-            if not erboven or p.difference(unary_union(erboven)).area > 0.12 * p.area:
+            try:
+                bloot = not erboven or p.difference(samen(erboven)).area > 0.12 * p.area
+            except GEOSException:
+                bloot = True
+            if bloot:
                 blijf.append((p, a, b, c))
         uit = blijf
     return uit
@@ -184,7 +207,11 @@ def _gebouw(ident, bron, lon, lat, z, ringen, grond=None, **extra):
     k = M * math.cos(math.radians(o[1]))
     xyz = np.column_stack([(lon - o[0]) * k, (lat - o[1]) * M, z])
     grond = float(np.min(z)) if grond is None else float(grond)
-    vl = dakvlakken([[xyz[r] for r in rs] for rs in ringen], grond)
+    try:
+        vl = dakvlakken([[xyz[r] for r in rs] for rs in ringen], grond)
+    except Exception as e:  # één kapot gebouw mag nooit een heel vakje kosten (13.4)
+        print(f'Gebouwen: {bron} {ident} overgeslagen ({e})')
+        return None
     if not vl:
         return None
     top = max(float((a * np.array(p.exterior.xy[0]) + b * np.array(p.exterior.xy[1]) + c).max()) for p, a, b, c in vl)
@@ -1077,10 +1104,10 @@ def verzamel(lat, lon, cache=None, net=None, map_=None, lijst=None, voortgang=No
         doen = [c for c in vakken if bron.raakt(c) and sleutel(c) not in gedekt]
         if not doen or stop():
             continue
-        fouten, aantal, klaar, slot = [], 0, 0, threading.Lock()
+        fouten, weg, aantal, klaar, slot = [], [], 0, 0, threading.Lock()
 
-        def een(c, bron=bron, fouten=fouten):
-            if len(fouten) >= 4 or stop():
+        def een(c, bron=bron, fouten=fouten, weg=weg):
+            if len(weg) >= 4 or len(fouten) >= 12 or stop():  # de dienst zelf doet het niet: niet blijven proberen
                 return None
             pad = cache and Path(cache) / re.sub(r'\W', '', bron.naam) / f'{VERSIE}_{sleutel(c)[0]}_{sleutel(c)[1]}.gz'
             if pad and pad.exists():
@@ -1093,6 +1120,8 @@ def verzamel(lat, lon, cache=None, net=None, map_=None, lijst=None, voortgang=No
             except Exception as e:
                 with slot:
                     fouten.append(uitleg(e))
+                    if isinstance(e, OSError) or type(e).__module__.startswith('httpx'):
+                        weg.append(1)
                 return None
             if pad:
                 pad.parent.mkdir(parents=True, exist_ok=True)

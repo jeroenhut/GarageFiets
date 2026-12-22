@@ -9,7 +9,7 @@ Per bestand staat in [CODEKAART.md](CODEKAART.md) wat het doet.
 ```
                     ┌──────────────────────── Browser (Edge/Chrome, één venster) ────────────────────────┐
                     │  web3d/index.html                                                                  │
-                    │   ├─ beheer.js    tabbladen Routes · Route maken · Ritten · Instellingen            │
+                    │   ├─ menu.js      hoofdmenu · beheer.js  Route maken · Ritten · Instellingen        │
                     │   ├─ app3d.js     startscherm, HUD, toetsen, demo, websocket naar de rit            │
                     │   └─ world3d.js   three.js-scène: tegels laden, terrein, weg, fietser, licht, kaart │
                     └───────────────▲───────────────────────────────▲───────────────────────────────────┘
@@ -94,7 +94,7 @@ Het hart van de bouw (ongeveer 1500 regels). De lagen, in volgorde:
 
 - `app3d.js` beheert de toestand: startscherm, HUD, pauzemenu, toetsen, demo en de websocket naar `/gf/ws/ride/<slug>`.
 - `world3d.js` beheert de scène. `loadWorld` leest `world.json` en laadt tegels rond de fietser. Per beeld (`tick`) plaatst het de camera en de fietser op de route (`posAt`), laadt of verwijdert tegels, past de kwaliteit aan (resolutie, zichtafstand, gras, schaduw) en tekent de minimap.
-- **Automatische kwaliteit**: meet de beeldtijd en schakelt eerst gras, dan schaduw, dan resolutie terug. Doel: 60 fps op een Iris Xe.
+- **Automatische kwaliteit** (`regelaar.js`): alleen de tekenschaal gaat op en neer; in het nieuwe beeld blijft het venster daarbij op volle scherpte (`taa.js`). Gras, zicht en bomen gaan hooguit één keer omlaag en blijven dan zo. Schaduw blijft in het nieuwe beeld altijd aan. Doel: 60 fps op een Iris Xe.
 - **Detail dichtbij** (`undergrowth.js`): gras, bloemen en bosbodem worden live rond de fietser geplaatst, met vaste zaden per strook, zodat ze niet verspringen.
 - **Fietser** (`rider.js`, `anatomy.js`): REZVIVO-skelet op de CUBE Attain. Inverse kinematica: heupen bij het zadel, voeten op de pedalen, handen op het stuur. De cadans stuurt het trappen, de afstand de wielen.
 - **Rijlijn**: de fietser rijdt een vaste afstand rechts van het midden. Die is gebaseerd op de gemiddelde wegbreedte over ±40 m en wordt langzaam bijgestuurd.

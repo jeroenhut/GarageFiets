@@ -92,7 +92,7 @@ Details en voorbeelden: [archief/VERSIE-2.md](archief/VERSIE-2.md).
 
 ## 4. Fietsen
 
-1. Kies een route bij **Routes** en klik **Fietsen**.
+1. Kies rechts in het hoofdmenu een route (of met ↑ en ↓) en klik **Fietsen**. Beweeg over het hoogteprofiel om hoogte en helling te zien. De foto op de achtergrond komt uit je eigen wereld: hij wordt bij de eerste keer vanzelf gemaakt, en elke foto met **S** vervangt hem.
 2. Verbind de trainer en de hartslagmeter (elke Bluetooth-borstband of een horloge met *hartslag uitzenden*). Sluit eerst de Wahoo-app, ROUVY en Zwift, want een sensor koppelt vaak met maar één app tegelijk.
 3. Kies fiets, renner, camera-afstand en eventueel een workout. Klik **Start**.
 
@@ -104,7 +104,7 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 | L | Nieuwe ronde |
 | + / − | Workout-intensiteit ±5% |
 | N | Workoutstap overslaan |
-| S | Screenshot |
+| S | Screenshot, wordt ook de achtergrond in het hoofdmenu |
 | G | Geluid aan/uit |
 | H | Alles verbergen (voor foto's) |
 | K | Kaart: dichtbij / hele route / uit |

@@ -92,7 +92,44 @@ def worlds():
                 "ready": wj.exists() and s.get("state") == "done",
             }
         )
+    for r in out:
+        p = omslag_pad(r["slug"])
+        r["omslag"] = int(p.stat().st_mtime) if p.is_file() else None
     return out
+
+
+def omslag_pad(slug: str):
+    """Foto van de route voor het hoofdmenu. Apart van de wereld, zodat hij blijft staan bij opnieuw bouwen."""
+    return config.library() / "omslagen" / f"{gf.safe(slug)}.jpg"
+
+
+@app.get("/api3d/worlds/{slug}/omslag.jpg")
+def omslag(slug: str):
+    p = omslag_pad(slug)
+    if not p.is_file():
+        raise HTTPException(404)
+    return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+
+@app.post("/api3d/worlds/{slug}/omslag")
+def omslag_bewaren(slug: str, body: dict):
+    import base64
+    import binascii
+
+    p = omslag_pad(slug)
+    if not (gf.route_input(slug) / "route.gpx").is_file():
+        raise HTTPException(404, "Onbekende route")
+    if body.get("alleen_nieuw") and p.is_file():
+        return {"ok": False}
+    try:
+        data = base64.b64decode(str(body.get("data", "")).split(",")[-1], validate=True)
+    except (ValueError, binascii.Error) as e:
+        raise HTTPException(400, "Geen geldige foto") from e
+    if data[:3] != b"\xff\xd8\xff" or len(data) > 6_000_000:
+        raise HTTPException(400, "Geen geldige foto")
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_bytes(data)
+    return {"ok": True}
 
 
 @app.post("/api3d/worlds/{slug}/build")

@@ -21,61 +21,74 @@
   <body>
     <div id="larioLoad" hidden role="status">Domaso laden…</div>
     <nav id="gfnav">
-      <b>🚴 Garagefiets</b> <button data-t="lib" class="on">Routes</button><button data-t="make">Route maken</button
+      <strong
+        ><svg viewBox="0 0 32 28" aria-hidden="true">
+          <path d="M3 27V12L16 2l13 10v15" />
+          <circle cx="16" cy="18.5" r="7" />
+          <circle cx="16" cy="18.5" r="1.2" /></svg
+        >Garagefiets</strong
+      >
+      <button data-t="lib" class="on">Fietsen</button><button data-t="make">Route maken</button
       ><button data-t="rides">Ritten</button><button data-t="settings">Instellingen</button>
-      <span style="flex: 1"></span><span class="mut" id="who"></span>
+      <button id="mTrainer" type="button">Trainer verbinden</button>
     </nav>
-    <!-- ======================= routes en werelden ======================= -->
+    <!-- ======================= hoofdmenu (menu.js) ======================= -->
     <section id="lib" class="on">
-      <header><b>Routes</b></header>
-      <div class="rendererBar">
-        <a style="color: #56d9cf" href="/static3d/atelier.html" target="_blank" rel="noopener">CUBE Attain in 3D ↗</a
-        ><label
-          >Seizoen
-          <select id="season">
-            <option value="lente">Lente</option>
-            <option value="zomer" selected>Zomer</option>
-            <option value="herfst">Herfst</option>
-            <option value="winter">Winter</option>
-          </select></label
-        ><label
-          >Weer
-          <select id="weather">
-            <option value="fair">Lichtbewolkt</option>
-            <option value="clear">Helder</option>
-            <option value="overcast">Bewolkt</option>
-            <option value="mist">Nevel</option>
-          </select></label
-        ><label
-          >Grafische weergave
-          <select id="apiMode">
-            <option value="auto">WebGPU · automatisch</option>
-            <option value="gl">WebGL 2 · compatibiliteit</option>
-          </select></label
-        ><label
-          >Beeldkwaliteit
-          <select id="lookMode">
-            <option value="auto">Nieuw beeld op een losse videokaart</option>
-            <option value="nieuw">Nieuw beeld, ook op een laptop</option>
-            <option value="klassiek">Klassiek · lichter</option>
-          </select></label
-        ><label
-          >Verkeer en mensen
-          <select id="levenMode">
-            <option value="rustig">Rustig</option>
-            <option value="druk">Druk</option>
-            <option value="uit">Geen</option>
-          </select></label
-        ><span id="apiState" role="status">Wordt gestart bij de eerste rit</span>
+      <canvas id="mLand" aria-hidden="true"></canvas>
+      <div id="mFoto" aria-hidden="true"></div>
+      <div id="mKeuze">
+        <h1 id="mNaam">Garagefiets</h1>
+        <p id="mCijfers"></p>
+        <p id="mTekst"></p>
+        <p id="mStand" role="status"></p>
+        <div id="mActies">
+          <button id="mFiets" class="hoofd" type="button" hidden>Fietsen</button>
+          <button id="mBouw" class="hoofd" type="button" hidden>Wereld bouwen</button>
+          <button id="mOver" class="stil" type="button" aria-expanded="false" aria-controls="mBlad" hidden>
+            Over deze wereld
+          </button>
+        </div>
+        <p id="mZin">
+          Het is
+          <select id="season" aria-label="Seizoen">
+            <option value="lente">lente</option>
+            <option value="zomer" selected>zomer</option>
+            <option value="herfst">herfst</option>
+            <option value="winter">winter</option></select
+          >,
+          <select id="weather" aria-label="Weer">
+            <option value="fair">lichtbewolkt</option>
+            <option value="clear">helder</option>
+            <option value="overcast">bewolkt</option>
+            <option value="mist">nevelig</option>
+          </select>
+          en
+          <select id="mLicht" aria-label="Licht">
+            <option value="laat">laat in de middag</option>
+            <option value="middag">midden op de dag</option>
+            <option value="ochtend">ochtend</option>
+            <option value="avond">avond</option>
+            <option value="echt">net zo laat als nu</option></select
+          >.
+        </p>
       </div>
-      <div class="euImport">
-        <button id="pickGpx" class="b" type="button">+ GPX importeren</button>
-        <input type="file" id="gpxInput" hidden accept=".gpx,application/gpx+xml" />
-        <span class="mut" id="gpxStatus" role="status"
-          >Kies een proefrit of maak een 3D-wereld van je eigen route.</span
-        >
+      <div id="mRoutes">
+        <div id="mLijst"></div>
+        <div id="mVoeg">
+          <button id="pickGpx" class="stil" type="button">GPX-bestand toevoegen</button>
+          <input type="file" id="gpxInput" hidden accept=".gpx,application/gpx+xml" />
+          <span id="gpxStatus" role="status"></span>
+        </div>
       </div>
-      <div id="list"></div>
+      <aside id="mBlad" hidden aria-label="Over deze wereld">
+        <button id="mBladDicht" class="stil" type="button">Sluiten</button>
+        <h2>Over deze wereld</h2>
+        <div id="mBladInhoud"></div>
+      </aside>
+      <div id="mGrond">
+        <canvas id="mProfiel" aria-label="Hoogteprofiel van de route"></canvas>
+        <output id="mPunt" hidden></output>
+      </div>
     </section>
 
     <!-- ======================= route maken ======================= -->
@@ -148,13 +161,13 @@
 
     <!-- ======================= ritten ======================= -->
     <section id="rides" class="mgmt pad">
-      <header><b>Ritten</b></header>
+      <h1>Ritten</h1>
       <div id="rideList"></div>
     </section>
 
     <!-- ======================= instellingen ======================= -->
     <section id="settings" class="mgmt pad">
-      <header><b>Instellingen</b></header>
+      <h1>Instellingen</h1>
       <div class="cols">
         <div>
           <h2>Atleet</h2>
@@ -233,8 +246,32 @@
           </table>
         </div>
         <div>
+          <h2>Beeld</h2>
+          <label for="lookMode">Beeldkwaliteit</label
+          ><select id="lookMode">
+            <option value="auto">Nieuw beeld op een losse videokaart, anders klassiek</option>
+            <option value="nieuw">Nieuw beeld, ook op een laptop</option>
+            <option value="klassiek">Klassiek, lichter</option>
+          </select>
+          <label for="randenMode">Randen (nieuw beeld)</label
+          ><select id="randenMode">
+            <option value="vloeiend">Vloeiend, past de scherpte aan de computer aan</option>
+            <option value="eenvoudig">Eenvoudig, zoals tot versie 13.3</option>
+          </select>
+          <label for="levenMode">Verkeer en mensen</label
+          ><select id="levenMode">
+            <option value="rustig">Rustig</option>
+            <option value="druk">Druk</option>
+            <option value="uit">Geen</option>
+          </select>
+          <label for="apiMode">Grafische techniek</label
+          ><select id="apiMode">
+            <option value="auto">WebGPU, automatisch</option>
+            <option value="gl">WebGL 2, voor oudere computers</option>
+          </select>
+          <div class="mut" id="apiState" role="status">Wordt gestart bij de eerste rit</div>
           <h2>Deze computer</h2>
-          <div class="mut">Naam: <b id="hostName"></b></div>
+          <div class="mut">Naam: <b id="hostName"></b>, bibliotheek: <span id="who"></span></div>
           <label>Bibliotheekmap (bijv. <code>Z:\garagefiets</code>). Leeg = lokaal.</label
           ><input data-l="library_dir" />
           <label class="chk"
@@ -403,9 +440,7 @@
             ><select aria-label="Fietser" id="riderType">
               <option value="man">Man</option>
               <option value="vrouw">Vrouw</option></select
-            ><a id="viewCube" href="/static3d/atelier.html" target="_blank" rel="noopener" style="color: #56d9cf"
-              >CUBE Attain ↗</a
-            >
+            ><a id="viewCube" href="/static3d/atelier.html" target="_blank" rel="noopener">CUBE Attain ↗</a>
           </div>
           <div class="sens">
             <span>Helm</span

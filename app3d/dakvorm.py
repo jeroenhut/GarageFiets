@@ -14,7 +14,10 @@ import zlib
 
 import numpy as np
 
+from shapely import GEOSException
+
 from .buildings import Out
+from .gebouwdata import samen
 
 HOUD_OSM = {'church', 'cathedral', 'chapel', 'basilica', 'greenhouse', 'roof', 'ruins', 'construction', 'carport'}
 OP = np.array([0.0, 1.0, 0.0])
@@ -28,10 +31,8 @@ class Vorm:
     """Echte dakvlakken van één gebouw. vlakken = [(polygoon in x/z, a, b, c)], hoogte = a*x + b*z + c."""
 
     def __init__(self, vlakken, jaar=None, bron=''):
-        from shapely import unary_union
-
         self.v, self.jaar, self.bron = vlakken, jaar, bron
-        omtrek = unary_union([p.buffer(0.05, join_style=2) for p, *_ in vlakken]).buffer(-0.05, join_style=2)
+        omtrek = samen([p for p, *_ in vlakken], 0.05)
         delen = [p.simplify(0.06) for p in getattr(omtrek, 'geoms', [omtrek])]
         self.delen = [p for p in delen if p.geom_type == 'Polygon' and p.area > 4]
 
@@ -97,7 +98,10 @@ class Vorm:
             q = w[0].bounds
             if i == zonder or q[0] > x1 + 0.05 or q[2] < x0 - 0.05 or q[1] > z1 + 0.05 or q[3] < z0 - 0.05:
                 continue
-            s = lijn.intersection(w[0])
+            try:
+                s = lijn.intersection(w[0])
+            except GEOSException:
+                continue
             for g in getattr(s, 'geoms', [s]):
                 if g.geom_type == 'LineString' and g.length > 0.04:
                     u = sorted(float((np.array(c) - a) @ t) for c in (g.coords[0], g.coords[-1]))
@@ -503,7 +507,7 @@ def tijdvak(st, jaar, rng):
 def voeg_samen(gebouwen, echte, F):
     """gebouwen = [(punten, tags, osm-nummer)] uit OpenStreetMap, echte = lijst uit gebouwdata.verzamel.
     -> (nieuwe lijst, {sleutel: Vorm}, telling). Tags met 'gf_vorm' verwijzen naar een Vorm."""
-    from shapely import Polygon, STRtree
+    from shapely import GEOSException, Polygon, STRtree
 
     def vlak(p):
         try:
@@ -529,9 +533,12 @@ def voeg_samen(gebouwen, echte, F):
     for g in echte:
         if 'v' not in g:
             continue
-        heel = Vorm.van(g, F)
-        for d in range(len(heel.delen)):
-            v, p = heel.deel(d), heel.delen[d]
+        try:
+            heel = Vorm.van(g, F)
+            delen = [(d, heel.deel(d), p) for d, p in enumerate(heel.delen)]
+        except (GEOSException, ValueError):  # onbruikbaar dak: dan maar het huis uit OpenStreetMap
+            continue
+        for d, v, p in delen:
             if not v.v:
                 continue
             r = raak(p)
@@ -605,3 +612,32 @@ def _hoogte_tags(t, g):
         if g.get(van):
             t.setdefault(naar, str(g[van]))
     return t
+
+
+def veilig(doe, *a, **k):
+    """Aankleden mag nooit het bouwen van een hele wereld stoppen: lukt een onderdeel niet, dan mist dat ene onderdeel."""
+    from shapely import GEOSException
+
+    try:
+        doe(*a, **k)
+        return True
+    except (GEOSException, ValueError, IndexError, ZeroDivisionError) as e:
+        print(f'Gebouw: {doe.__name__} overgeslagen ({str(e)[:80]})')
+        return False
+
+
+def kaal_dak(o: Out, vorm: Vorm, basis, st, kleur):
+    """Alleen de dakvlakken zelf, voor als dak() er niet uitkomt."""
+    import mapbox_earcut as earcut
+
+    for poly, A, B, C in vorm.v:
+        p = np.array(poly.exterior.coords)[:-1]
+        tri = earcut.triangulate_float64(p, np.array([len(p)], np.uint32))
+        if not len(tri):
+            continue
+        q = p[tri]
+        v = np.column_stack([q[:, 0], basis + A * q[:, 0] + B * q[:, 1] + C, q[:, 1]])
+        for i in range(0, len(v), 3):
+            if np.cross(v[i + 1] - v[i], v[i + 2] - v[i])[1] < 0:
+                v[[i + 1, i + 2]] = v[[i + 2, i + 1]]
+        o.tri(st['roof'], list(v), [(x[0], x[2]) for x in v], kleur)

@@ -15,6 +15,29 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [13.4] · Geen geknipper meer, vloeiende randen, nieuw hoofdmenu, stijlplan · 22 december 2026
+Gemaakt door: Claude. De eigenaar meldde dat schaduw steeds aan en uit ging en dat Duitse gebouwen mislukten, vroeg om betere anti-aliasing en een nieuw hoofdmenu, en stuurde voorbeelden van de stijl die hij mooi vindt.
+
+### Opgelost
+- **Schaduw en gras sprongen aan en uit.** De automatische kwaliteit zette ze uit bij minder dan 52 beelden per seconde en weer aan boven 58. Een pc die daar tussenin zat, bleef wisselen. Nu (`regelaar.js`) gaat alleen de tekenschaal op en neer. Gras, zicht en bomen gaan hooguit één keer omlaag en blijven dan zo; schaduw blijft in het nieuwe beeld altijd aan. Een stap omhoog die niet lukt, wordt steeds later opnieuw geprobeerd.
+- **Duitse gebouwen: "unable to assign free hole to a shell".** Gemeten daken zitten vol splinters en punten die net niet passen. Eén zo'n dak gooide een heel vakje van 450 m weg, en na vier mislukte vakjes stopte de hele bron. Nu wordt zo'n dak op een raster samengevoegd (`samen` in `gebouwdata.py`), kost een onbruikbaar gebouw alleen zichzelf, en stopt een bron alleen als de dienst zelf niet antwoordt. Ook het aankleden kan een bouw niet meer laten stoppen (`veilig` in `dakvorm.py`).
+- **Bloemen in afgezaagde blokken** langs de weg zijn nu losse pollen, dicht in het midden en ijl aan de rand.
+
+### Nieuw
+- **Vloeiende randen** (`taa.js`): temporele anti-aliasing. Elk beeld kijkt een fractie van een beeldpunt anders, en de laatste beelden worden over elkaar gelegd. Bladeren, gras, strepen en dakranden flikkeren niet meer. Het 3D-beeld mag daarbij op 55 tot 100% worden getekend terwijl het venster op volle scherpte blijft. Uit te zetten bij Instellingen, Beeld, Randen.
+- **Hoofdmenu** (`menu.js`): het hoogteprofiel van de gekozen route is het landschap, de kleur van de weg is de helling. Erachter een foto uit de wereld zelf, die vanzelf wordt gemaakt en die je met S vervangt. Is er nog geen foto, dan staat er een avondlandschap met de heuvels van die route. Tijdens het bouwen loopt het profiel van links naar rechts vol. Seizoen, weer en licht kies je in één zin. Gegevens over de wereld en de bronnen staan onder *Over deze wereld*. Technische keuzes zijn verhuisd naar Instellingen, Beeld.
+- **Stijl 'late middag'** ([docs/STIJL.md](docs/STIJL.md)): ontleding van de voorbeelden in meetbare doelen, en zeven stappen om er te komen. `tools/stijl.py` meet een schermafbeelding.
+
+### Opnieuw bouwen nodig?
+Voor de Duitse daken wel: klik bij Bad Iburg op *Over deze wereld*, *Opnieuw bouwen*. Vakjes die eerder lukten, blijven bewaard. De rest werkt meteen.
+
+### Getest
+- Volledige testreeks zonder internet: in orde. Nieuw: `tests/regelaar.mjs` (nagebootste computers en schermen van 50 tot 144 Hz, twintig minuten lang: er blijft niets knipperen), 260 rommelige daken in `test_gebouwen`, de omslagfoto in `test_pipeline`.
+- De Duitse fout is nagebootst met willekeurige daken: eerst 1,5% van de gebouwen met precies deze melding, nu nul op 2.000.
+- Randen: veertien beelden achter elkaar met rijdende camera, oud en nieuw naast elkaar, op 100% en 67% schaal. Rijdende lus: schaal loopt terug naar 55%, schaduw en gras blijven aan, venster vergroten gaat goed.
+- Menu op 2560x1440, 1920x1080, 1366x768 en 420x860, ook tijdens het bouwen en na een fout.
+- **Niet getest:** een echte videokaart (en dus of 60 beelden per seconde gehaald wordt), Windows, en de echte Duitse dienst met deze versie.
+
 ## [13.3] · Zuiniger tekenen, geheugenlek gedicht · 22 december 2026
 Gemaakt door: Claude. De eigenaar vroeg of het tekenen efficiënter kan, bijvoorbeeld door de kaart achter je uit het geheugen te halen, zoals gewone games doen. Eerst gemeten, daarna aangepakt wat het meeste kostte. Het beeld is gelijk gebleven.
 

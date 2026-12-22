@@ -59,7 +59,7 @@ export async function setupEurope(w, A, plantLit, windify) {
             old.map.anisotropy = 4;
             plantLit(windify(m, trees.test(k) ? 0.009 : 0.047));
           }
-          plants[k] = { geo: mesh.geometry, mat: m };
+          plants[k] = { geo: /^(flowers|fern|heather|reeds)$/.test(k) ? pol(mesh.geometry) : mesh.geometry, mat: m };
         }))
     ),
     ...Object.entries(manifest)
@@ -70,6 +70,59 @@ export async function setupEurope(w, A, plantLit, windify) {
         A[k] = { map, normalMap, roughnessMap, scale: v.scale };
       }),
   ]);
+}
+/** Een pol bloemen of varens. Het model bestaat uit vier gekruiste kaarten van 1,8 m: dat zag eruit als een afgezaagd blok.
+ * Hier wordt het een losse groep smalle plukjes, in het midden dicht en hoog, naar de rand toe ijl en laag. */
+function pol(bron) {
+  bron.computeBoundingBox();
+  const { min, max } = bron.boundingBox,
+    voet = min.y,
+    top = max.y,
+    p = [],
+    uv = [],
+    col = [];
+  let zaad = 11;
+  const q = () => (zaad = (zaad * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26; i++) {
+    const r = 1.15 * Math.pow(q(), 0.8),
+      a = i * 2.399 + q(),
+      x = Math.cos(a) * r,
+      z = Math.sin(a) * r * 0.8,
+      w = 0.17 + 0.12 * q(),
+      t = q() * Math.PI,
+      u = Math.cos(t) * w,
+      v = Math.sin(t) * w,
+      h = top * (0.72 + 0.4 * q()) * (1 - 0.42 * (r / 1.15) ** 2),
+      dx = (q() - 0.5) * 0.16 + x * 0.09,
+      dz = (q() - 0.5) * 0.16 + z * 0.09,
+      u0 = q() * 0.8,
+      u1 = u0 + w * 0.62,
+      licht = 0.84 + 0.16 * q();
+    const hoek = [
+      [x - u, voet, z - v, u0, 1],
+      [x + u, voet, z + v, u1, 1],
+      [x + u * 1.25 + dx, h, z + v * 1.25 + dz, u1, 0],
+      [x - u * 1.25 + dx, h, z - v * 1.25 + dz, u0, 0],
+    ];
+    for (const k of [0, 1, 2, 2, 3, 0]) {
+      p.push(...hoek[k].slice(0, 3));
+      uv.push(hoek[k][3], hoek[k][4]);
+      col.push(licht, licht, licht);
+    }
+  }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+  g.setAttribute(
+    'normal',
+    new T.Float32BufferAttribute(
+      p.map((_, i) => (i % 3 === 1 ? 1 : 0)),
+      3
+    )
+  );
+  bron.dispose();
+  return g;
 }
 const yAxis = new T.Vector3(0, 1, 0),
   rot = new T.Quaternion(),

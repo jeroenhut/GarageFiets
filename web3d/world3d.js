@@ -28,6 +28,7 @@ import { loadLario, placeLario, animateLario, detailRange, retaining } from './l
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { Regelaar } from './regelaar.js';
 import { buildRider, updateLegs, removeRider } from './rider.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cycleMap, drawMinimap, indexMap } from './minimap.js';
@@ -1587,7 +1588,7 @@ async function init(canvas) {
       try {
         const { longShadows, modernPass } = await import('./beeld.js');
         vakken4 = longShadows(sun, camera, renderer);
-        composer = modernPass(renderer, scene, camera, vakken4);
+        composer = modernPass(renderer, scene, camera, vakken4, localStorage.getItem('gf3d.randen') || 'vloeiend');
         Q.pixelRatio = Math.min(1.5, devicePixelRatio);
         Q.drawDist = 1200;
         renderer.setPixelRatio(Q.pixelRatio);
@@ -3354,6 +3355,7 @@ function ensureRider() {
   rider = buildRider(state.colors);
   rider.userData.colors = state.colors;
   scene.add(rider);
+  composer?.volg?.(rider);
   const nieuw = rider;
   opLaag(nieuw, NABIJ);
   rider.userData.ready.then(() => opLaag(nieuw, NABIJ)).catch(err => console.error('Fietser laden mislukt', err));
@@ -3561,53 +3563,89 @@ function drawScene(force) {
 }
 
 // ------------------------------------------------------------------ automatische kwaliteit: 60 fps vasthouden
+let regelaar = null;
+const SCHAAL = 'gf3d.schaal';
+// Verversing van het scherm, gemeten in het menu. Op een scherm van 50 Hz is 50 beelden per seconde het hoogst haalbare.
+let schermHz = 60;
+(function meetScherm(vorige, tijden) {
+  requestAnimationFrame(t => {
+    if (vorige && t - vorige < 100) tijden.push(t - vorige);
+    if (tijden.length < 90) return meetScherm(t, tijden);
+    schermHz = Math.max(30, 1000 / tijden.sort((a, b) => a - b)[30]);
+  });
+})(0, []);
+function maakRegelaar() {
+  const eens = (naam, doe) => ({ naam, doe }),
+    doel = Math.min(60, schermHz);
+  if (composer?.modern && composer.vloeiend) {
+    // nieuw beeld: alleen de tekenschaal beweegt mee, het venster blijft op volle scherpte (taa.js)
+    let nu = 1;
+    try {
+      nu = Math.min(1, Math.max(0.6, +localStorage.getItem(SCHAAL) || 1));
+    } catch {}
+    return new Regelaar({
+      doel,
+      schaal: { min: 0.55, max: 1, nu },
+      trappen: [
+        eens('gras', () => (Q.grass = 0.6)),
+        eens('zicht', () => (Q.drawDist = 900)),
+        eens('bomen', () => (Q.density = 0.7)),
+        eens('zicht ver', () => (Q.drawDist = 650)),
+      ],
+    });
+  }
+  return new Regelaar({
+    doel,
+    schaal: { min: 0.7, max: Math.max(0.7, Q.pixelRatio), nu: Q.pixelRatio },
+    trappen: [
+      eens('hoekschaduw', () => !Q.modern && (Q.ao = false)),
+      eens('gras', () => (Q.grass = Math.min(Q.grass, 0.35))),
+      eens('zicht', () => (Q.drawDist = Math.min(Q.drawDist, 500))),
+      eens('bomen', () => (Q.density = Math.min(Q.density, 0.35))),
+      // alleen het klassieke beeld op een trage laptop, en dan de hele rit: aan en uit springen is erger dan geen schaduw
+      eens('schaduw', () => !Q.modern && setShadow(0)),
+    ],
+  });
+}
+function zetSchaal(f) {
+  Q.schaal = f;
+  if (composer?.modern && composer.vloeiend) return composer.setScale(f);
+  Q.pixelRatio = f;
+  renderer.setPixelRatio(f);
+  composer?.setPixelRatio(f);
+  resize();
+}
 function adapt(dt) {
   if (Q.still) return;
-  Q.fpsHist.push(dt);
-  if (Q.fpsHist.length < 90) return;
-  const fps = Q.fpsHist.length / Q.fpsHist.reduce((a, b) => a + b, 0);
-  Q.fpsHist = [];
-  Q.fps = fps;
+  if (!regelaar) {
+    regelaar = maakRegelaar();
+    if (Q.auto && !Q.software) zetSchaal(regelaar.schaal.nu);
+  }
+  if (Q.auto && !Q.software) {
+    if (regelaar.tik(dt, loading > 0)) {
+      zetSchaal(regelaar.schaal.nu);
+      try {
+        if (composer?.vloeiend) localStorage.setItem(SCHAAL, regelaar.schaal.nu);
+      } catch {}
+    }
+    Q.fps = regelaar.fps;
+  } else {
+    Q.fpsHist.push(dt);
+    if (Q.fpsHist.length >= 90) {
+      Q.fps = Q.fpsHist.length / Q.fpsHist.reduce((x, y) => x + y, 0);
+      Q.fpsHist = [];
+    }
+  }
   const el = document.getElementById('fps');
   if (el)
-    el.textContent = Q.showFps
-      ? `${fps.toFixed(0)} fps · ${Math.round(Q.drawDist)} m · ${Q.pixelRatio.toFixed(2)}x · schaduw ${Q.shadows || 'uit'} · gras ${Math.round(Q.grass * 100)}% · AO ${Q.ao ? 'aan' : 'uit'} · beeld ${Q.modern ? 'nieuw' : 'klassiek'}`
-      : '';
-  if (!Q.auto || Q.software) return;
-  // stappen omlaag: gras, schaduw 1024, resolutie, schaduw uit, zichtafstand, bomen. Omhoog in omgekeerde volgorde.
-  const steps = [
-    () => Q.modern && Q.pixelRatio > 1 && ((Q.pixelRatio = Math.max(1, Q.pixelRatio - 0.15)), true),
-    () => !Q.modern && Q.ao && ((Q.ao = false), true),
-    () => Q.grass > 0.5 && ((Q.grass = 0.5), true),
-    () => Q.shadows > 1024 && (setShadow(1024), true),
-    () => Q.pixelRatio > 0.8 && ((Q.pixelRatio = Math.max(0.8, Q.pixelRatio - 0.1)), true),
-    () => Q.grass > 0 && ((Q.grass = 0), true),
-    () => Q.shadows > 0 && (setShadow(0), true),
-    () => Q.pixelRatio > 0.7 && ((Q.pixelRatio = 0.7), true),
-    () => Q.drawDist > 500 && ((Q.drawDist -= 100), true),
-    () => Q.density > 0.25 && ((Q.density /= 1.4), true),
-  ];
-  const up = [
-    () => Q.density > 1 && ((Q.density = Math.max(1, Q.density / 1.4)), true),
-    () => Q.drawDist < 1200 && ((Q.drawDist += 50), true),
-    () => Q.shadows === 0 && (setShadow(1024), true),
-    () => Q.grass < 0.5 && ((Q.grass = 0.5), true),
-    () =>
-      Q.pixelRatio < (Q.modern ? Math.min(1.5, devicePixelRatio) : Math.min(1, devicePixelRatio)) &&
-      ((Q.pixelRatio = Q.pixelRatio + 0.05), true),
-    () => Q.shadows < 2048 && (setShadow(2048), true),
-    () => Q.grass < 1 && ((Q.grass = 1), (grassAt = -1e9), true),
-    () => composer && !Q.ao && ((Q.ao = true), true),
-  ];
-  if (fps < 52) steps.some(f => f());
-  else if (fps > 58.5) up.some(f => f());
-  renderer.setPixelRatio(Q.pixelRatio);
-  composer?.setPixelRatio(Q.pixelRatio);
-  resize();
+    el.textContent =
+      Q.showFps && Q.fps
+        ? `${Q.fps.toFixed(0)} fps · schaal ${Math.round((Q.schaal ?? 1) * 100)}% · zicht ${Math.round(Q.drawDist)} m · gras ${Math.round(Q.grass * 100)}% · schaduw ${Q.shadows ? 'aan' : 'uit'} · randen ${composer?.vloeiend ? 'vloeiend' : 'eenvoudig'} · beeld ${Q.modern ? 'nieuw' : 'klassiek'}`
+        : '';
 }
 function setShadow(n) {
   // het nieuwe beeld heeft vier eigen schaduwvakken (beeld.js): alleen aan of uit
-  if (Q.modern && n && Q.shadows) return void (Q.shadows = n);
+  if (Q.modern && !!n === !!Q.shadows) return void (Q.shadows = n);
   Q.shadows = n;
   sun.castShadow = n > 0;
   renderer.shadowMap.enabled = n > 0;
@@ -3684,6 +3722,7 @@ export function setPhotoQuality(enabled) {
     Q.pixelRatio = 1;
     if (gpu3.active) Q.ao = true;
     setShadow(2048);
+    zetSchaal(1);
   } else if (!enabled && Q.photoState) {
     const was = Q.photoState;
     delete Q.photoState;
@@ -3691,15 +3730,17 @@ export function setPhotoQuality(enabled) {
     Q.ao = was.ao;
     Q.pixelRatio = was.pixelRatio;
     setShadow(was.shadows);
+    if (Q.auto && regelaar) zetSchaal(regelaar.schaal.nu);
   }
   renderer.setPixelRatio(Q.pixelRatio);
   resize();
 }
 export function setAuto(on) {
   Q.auto = on;
+  regelaar = null; // aan: opnieuw beginnen met meten
   if (!on) {
-    Q.pixelRatio = 1;
-    Q.drawDist = 1100;
+    zetSchaal(1);
+    Q.drawDist = Q.modern ? 1200 : 1100;
     Q.density = 1;
     Q.grass = 1;
     setShadow(2048);
@@ -3725,6 +3766,8 @@ export function stats() {
     fps: Q.fps,
     drawDist: Q.drawDist,
     pixelRatio: Q.pixelRatio,
+    schaal: Q.schaal ?? 1,
+    stappen: regelaar?.gedaan,
     shadows: Q.shadows,
     grass: grass?.count,
     tiles: tiles.size,
@@ -3842,8 +3885,18 @@ function texturenVan(m) {
 export function still(on) {
   Q.still = on;
 }
+// test: vaste tekenschaal, zonder automatische regeling
+export function schaalProef(f) {
+  Q.auto = false;
+  zetSchaal(f);
+}
 export function snapshot() {
-  drawScene(true);
+  // vloeiende randen hebben een paar beelden nodig; een losse foto tekent er daarom acht achter elkaar
+  const n = composer?.vloeiend && Q.ao ? (Q.still ? 8 : 4) : 1;
+  for (let i = 0; i < n; i++) {
+    if (i) renderer._nodes?.nodeFrame?.update(); // three tekent elke stap hooguit één keer per beeldnummer
+    drawScene(i === 0);
+  }
   return renderer.domElement.toDataURL('image/jpeg', W?.lario || W?.europa ? 0.955 : 0.88);
 }
 export function debugHide(key) {

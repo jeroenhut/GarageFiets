@@ -4,6 +4,7 @@
 import { seasonSetting } from './daylight.js';
 import { stops } from './larioStops.js';
 import { runTour } from './controle.js';
+import * as Menu from './menu.js';
 const seasonMenu = document.querySelector('#season');
 seasonMenu.value = seasonSetting();
 seasonMenu.onchange = () => localStorage.setItem('gf3d.season', seasonMenu.value);
@@ -33,6 +34,12 @@ lookMode.onchange = () => {
   localStorage.setItem('gf3d.look', lookMode.value);
   location.reload();
 };
+const randenMode = $('#randenMode');
+randenMode.value = localStorage.getItem('gf3d.randen') || 'vloeiend';
+randenMode.onchange = () => {
+  localStorage.setItem('gf3d.randen', randenMode.value);
+  location.reload();
+};
 const levenMode = $('#levenMode');
 levenMode.value = localStorage.getItem('gf3d.leven') || 'rustig';
 levenMode.onchange = () => {
@@ -42,8 +49,7 @@ levenMode.onchange = () => {
 window.addEventListener('gf-renderer', e => {
   $('#apiRide').textContent = $('#apiState').textContent = e.detail;
 });
-const km = m => (m / 1000).toFixed(1),
-  km2 = m => (m / 1000).toFixed(2);
+const km2 = m => (m / 1000).toFixed(2);
 const esc = s =>
   String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const fmt = s => {
@@ -68,7 +74,6 @@ function toast(t) {
 }
 
 // ------------------------------------------------------------------ bibliotheek
-let poll = null;
 let saveRider = Promise.resolve();
 for (const id of ['#riderType', '#pauseRider'])
   for (const option of ['shell', 'lens']) {
@@ -104,103 +109,6 @@ async function setRider(kind, save = true) {
 }
 for (const id of ['#riderType', '#pauseRider']) $(id).onchange = e => setRider(e.target.value);
 
-$('#pickGpx').onclick = () => $('#gpxInput').click();
-$('#gpxInput').onchange = async e => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const status = $('#gpxStatus');
-  $('#pickGpx').disabled = true;
-  const data = new FormData();
-  data.append('file', file);
-  try {
-    status.textContent = 'GPX inlezen…';
-    const route = await api('/gf/api/routes/import', { method: 'POST', headers: {}, body: data });
-    await loadList();
-    status.textContent = route.name + ' is opgeslagen. Klik op Wereld bouwen bij de route.';
-    Array.from(document.querySelectorAll('[data-build]'))
-      .find(el => el.dataset.build === route.slug)
-      ?.scrollIntoView({ block: 'center' });
-  } catch (err) {
-    status.textContent = 'Import mislukt · ' + err.message;
-  } finally {
-    e.target.value = '';
-    $('#pickGpx').disabled = false;
-  }
-};
-async function details(el) {
-  if (!el.open || el.dataset.loaded) return;
-  const root = el.querySelector('div');
-  root.textContent = 'Keuzes ophalen…';
-  try {
-    const j = await api('/worlds/' + encodeURIComponent(el.dataset.audit) + '/keuzes.json');
-    const names = {
-      wheat: 'Tarwe',
-      barley: 'Gerst',
-      maize: 'Maïs',
-      roots: 'Bladgewassen',
-      sunflower: 'Zonnebloemen',
-      rape: 'Koolzaad',
-      meadow: 'Weide',
-      vine: 'Wijngaard',
-      apple: 'Boomgaard',
-      olive: 'Olijfgaard',
-      forest: 'Bos',
-      heather: 'Heide',
-      reeds: 'Riet',
-      fallow: 'Braakland',
-    };
-    const parcels = new Map();
-    for (const f of j.fields) {
-      const key =
-        (names[f.type] || f.type) +
-        ' · ' +
-        ({
-          stijl: 'streekschatting',
-          fototint: 'fototint',
-          CTY: 'Copernicus',
-          WorldCover: 'WorldCover en streekschatting',
-        }[f.source] || f.source);
-      parcels.set(key, (parcels.get(key) || 0) + 1);
-    }
-    const rows = j.buildings
-      .slice(0, 100)
-      .map(b => {
-        const id = encodeURIComponent(b.model);
-        const model =
-          b.model === 'kerk'
-            ? 'kerk'
-            : `<a href="/static3d/packs/europa/index.html#${id}" target="_blank" rel="noopener">${esc(b.model.replace('_', ' · '))}</a>`;
-        const source =
-          [
-            b.tag ? 'OSM-kenmerk' : '',
-            b.photo ? 'zijbeeld' : '',
-            b.ortho ? 'luchtfoto' : '',
-            b.heightSource && b.heightSource !== 'model' ? 'hoogte via ' + esc(b.heightSource) : '',
-          ]
-            .filter(Boolean)
-            .join(' + ') || 'streek en vorm';
-        return `<tr><td>${b.m} m · ${b.side === 'left' ? 'links' : 'rechts'}</td><td>${model}</td><td>${esc(b.wall.replace('eu_', ''))} · ${esc(b.roof.replace('eu_', ''))}</td><td>${esc(b.detail)}</td><td>${source}</td></tr>`;
-      })
-      .join('');
-    const layers = {
-      dtm: 'hoogtepunten',
-      heights: 'gebouwhoogtes',
-      canopy: 'boomhoogtes',
-      localObjects: 'kaartobjecten',
-      localPhotos: 'straatbeelden',
-    };
-    const counts = Object.entries(j.sources || {})
-      .filter(([k, v]) => v && layers[k])
-      .map(([k, v]) => Number(v).toLocaleString('nl-NL') + ' ' + layers[k]);
-    root.innerHTML = `<p>${[...parcels].map(([k, n]) => n + ' × ' + esc(k)).join(' &nbsp; / &nbsp; ')}</p>
-      ${counts.length ? '<p>Lokale bronnen · ' + counts.join(' / ') + '</p>' : ''}
-      <p>De naam opent het basismodel. De bouwer past het aan de plattegrond aan. ${j.buildings.length > 100 ? 'Je ziet de eerste 100 gebouwen.' : ''}</p>
-      <table><thead><tr><th>Afstand</th><th>Model</th><th>Gevel en dak</th><th>Detail</th><th>Aanwijzingen</th></tr></thead><tbody>${rows}</tbody></table>`;
-    el.dataset.loaded = '1';
-  } catch (e) {
-    root.textContent = e.message;
-  }
-}
 /** Vraagt elke bron van echte gebouwen om één vakje en laat zien wat er terugkomt. */
 async function testGebouwen() {
   const uit = $('#gebouwUitslag');
@@ -217,19 +125,7 @@ async function testGebouwen() {
     uit.textContent = 'Testen mislukt: ' + e.message;
   }
 }
-/** Regel onder een wereld: waar de gebouwen vandaan komen, met de verplichte bronvermelding. */
-function gebouwRegel(stats) {
-  const g = stats?.gebouwbronnen;
-  if (!g) return '';
-  const van = (g.bronnen || []).map(
-    b => `${b.aantal} ${b.soort === 'dak' ? 'met echt dak' : 'met gemeten hoogte'} (${esc(b.credit || b.naam)})`
-  );
-  const mis = Object.entries(g.fouten || {}).map(([k, v]) => `${esc(k)}: ${esc(v)}`);
-  if (!van.length && !mis.length) return '';
-  return `<div class="euReport">Gebouwen: ${van.join(' · ') || 'alleen OpenStreetMap'}${mis.length ? `<br>⚠ ${mis.join(' · ')}` : ''}</div>`;
-}
 async function loadList() {
-  clearTimeout(poll);
   CFG = await api('/gf/api/config');
   $('#who').textContent = `${CFG.host} · ${CFG.library}`;
   const w3 = CFG.shared.world3d || {};
@@ -247,85 +143,18 @@ async function loadList() {
     });
   $('#testGebouwen').onclick = testGebouwen;
   $('#ionTok').value = w3.ion_token || (CFG.shared.unreal || {}).ion_token || '';
-  const list = await api('/api3d/worlds');
-  let busy = false;
-  const cards = list
-    .filter(r => r.europe)
-    .map(
-      r => `<article class="euDemo" style="--beeld:url('/static3d/packs/europa/preview/${r.europe}.jpg')">
-    <div><small>${esc(r.region)} · ${km2(r.length).replace('.', ',')} km · ${r.climb} hm</small>
-    <h3>${esc(r.name)}</h3><p>${esc(r.description)}</p><button class="b p" data-ride="${r.slug}">Fietsen</button></div></article>`
-    )
-    .join('');
-  const panel = `<div class="euHeader"><div><strong>Europa</strong> <span>Vier fictieve proefritten · offline</span></div>
-    <a target="_blank" rel="noopener" href="/static3d/packs/europa/index.html">Modellen en materialen ↗</a></div>
-    <div class="euList">${cards}</div>`;
-  $('#list').innerHTML = list.length
-    ? list
-        .filter(r => !r.europe)
-        .map(r => {
-          if (r.builtin)
-            return `<article class="larioRide">
-      <div class="larioText"><div class="larioRegion">LOMBARDIA &nbsp; / &nbsp; LAGO DI COMO</div>
-      <h2>Domaso – Livo</h2>
-      <div class="larioMeta">${km2(r.length).replace('.', ',')} km &nbsp; · &nbsp; ${r.climb} m stijgen</div>
-      <button class="b p big" data-ride="${r.slug}">Fietsen</button>
-      <a class="larioHint" href="/static3d/packs/lario/index.html" target="_blank" rel="noopener">3D-modellen en materialen ↗</a></div>
-      <small>© OpenStreetMap contributors · ESA WorldCover 2021 · Mapzen</small>
-    </article>${panel}`;
-          const w = r.world || {};
-          const eu = w.stats?.europa;
-          const run = w.state === 'queued' || (w.state === 'building' && Date.now() / 1000 - (w.updated || 0) < 120);
-          busy ||= run;
-          const st =
-            w.state === 'queued'
-              ? '⏳ wacht op de pc'
-              : run
-                ? `⚙️ ${esc(w.stage)} ${w.pct}% <span class="mut">(${esc(w.host)})</span>`
-                : w.state === 'error'
-                  ? `<span style="color:var(--warn)">Fout: ${esc(w.error)}</span>`
-                  : r.ready
-                    ? `✓ wereld klaar · ${w.stats?.buildings ?? 0} gebouwen · ${w.stats?.trees ?? 0} bomen · ${w.stats?.objects ?? 0} objecten${w.stats?.ortho_tiles ? ' · luchtfoto' : ''}${w.stats?.check ? ` · controle: ${w.stats.check.buildings_moved} huizen van de weg geschoven, ${w.stats.check.buildings_removed} weggehaald, ${w.stats.check.objects_moved + w.stats.check.objects_removed} objecten verplaatst/weg` : ''}`
-                    : 'nog geen wereld';
-          return `<div class="card"><div class="item"><h3>${esc(r.name)}</h3><span class="mut">${km(r.length || 0)} km${r.climb != null ? ` · ${r.climb} hm` : ''}</span>
-      ${r.ready ? `<button class="b p" data-ride="${r.slug}">Fietsen</button>` : ''}
-      ${run ? '' : `<button class="b" data-build="${r.slug}">${r.ready ? 'Opnieuw bouwen' : 'Wereld bouwen'}</button>`}
-      <span class="mut">${st}</span></div>
-      ${r.ready ? gebouwRegel(w.stats) : ''}
-      ${
-        eu && r.ready
-          ? `<div class="euReport">${esc(eu.styles.join(' · '))} · ${eu.variants} gebouwvarianten · ${eu.photoMatches} lokale fotomatches · ${Object.values(eu.crops).reduce((a, b) => a + b, 0)} akkers · ${eu.copernicus} via gewaskaart &nbsp;<a href="/worlds/${r.slug}/keuzes.json" target="_blank" rel="noopener">Alle keuzes als JSON ↗</a>
-      <details data-audit="${r.slug}"><summary>Bekijk de keuzes per gebouw en perceel</summary><div></div></details></div>`
-          : ''
-      }${run && w.state !== 'queued' ? `<div class="bar"><div style="width:${w.pct}%"></div></div>` : ''}</div>`;
-        })
-        .join('')
-    : '<div class="card">Nog geen routes. Maak er een bij <b>Route maken</b> of importeer een GPX.</div>';
-  $('#list')
-    .querySelectorAll('[data-audit]')
-    .forEach(el => (el.ontoggle = () => details(el)));
-  $('#list')
-    .querySelectorAll('[data-build]')
-    .forEach(
-      b =>
-        (b.onclick = async () => {
-          await api(`/api3d/worlds/${b.dataset.build}/build`, { method: 'POST' });
-          loadList();
-        })
-    );
-  $('#list')
-    .querySelectorAll('[data-ride]')
-    .forEach(
-      b =>
-        (b.onclick = () =>
-          openRide(b.dataset.ride).catch(e => {
-            leave();
-            toast('Laden mislukt · ' + e.message);
-            console.error(e);
-          }))
-    );
-  if (busy) poll = setTimeout(loadList, 3000);
+  await Menu.laad();
 }
+Menu.begin({
+  api,
+  toast,
+  openRide: slug =>
+    openRide(slug).catch(e => {
+      leave();
+      toast('Laden mislukt: ' + e.message);
+      console.error(e);
+    }),
+});
 
 // ------------------------------------------------------------------ rit openen
 async function openRide(slug) {
@@ -336,7 +165,7 @@ async function openRide(slug) {
   $('#fotoQ').checked = false;
   $('#autoQ').disabled = false;
   const progress = $('#larioLoad');
-  progress.textContent = slug === 'domaso-livo-lario-3d-1' ? 'Domaso – Livo laden…' : 'Wereld laden…';
+  progress.textContent = `${$('#mNaam').textContent} laden…`;
   progress.hidden = false;
   let W;
   try {
@@ -396,6 +225,7 @@ async function openRide(slug) {
   connect(slug);
   drawProfile(0);
   setLight(savedLight, true);
+  if (!Menu.heeftFoto(slug)) eersteOmslag(slug);
 }
 function connect(slug) {
   ws = new WebSocket(`ws://${location.host}/gf/ws/ride/${slug}`);
@@ -686,7 +516,36 @@ function drawProfile(d) {
   x.fillStyle = '#fff';
   x.fillRect(X(d) - devicePixelRatio, 0, 2 * devicePixelRatio, H);
 }
+/** Foto uit de wereld als achtergrond van het hoofdmenu. Vanzelf bij de eerste keer; met S kies je er zelf een. */
+async function omslag(alleenNieuw) {
+  const slug = R.slug;
+  if (!slug) return;
+  const bron = await createImageBitmap(await (await fetch(World.snapshot())).blob()),
+    b = Math.min(1920, bron.width),
+    c = new OffscreenCanvas(b, Math.round((b * bron.height) / bron.width));
+  c.getContext('2d').drawImage(bron, 0, 0, c.width, c.height);
+  const blob = await c.convertToBlob({ type: 'image/jpeg', quality: 0.86 });
+  const data = await new Promise(ok => {
+    const f = new FileReader();
+    f.onload = () => ok(f.result);
+    f.readAsDataURL(blob);
+  });
+  await api(`/api3d/worlds/${slug}/omslag`, {
+    method: 'POST',
+    body: JSON.stringify({ data, alleen_nieuw: alleenNieuw }),
+  });
+}
+/** Wacht tot de wereld om je heen klaar is en maak dan de eerste omslag. */
+async function eersteOmslag(slug) {
+  for (let i = 0; i < 40; i++) {
+    await new Promise(ok => setTimeout(ok, 1500));
+    if (R.slug !== slug) return;
+    const s = World.stats();
+    if (i > 1 && s.ready && s.ready === s.tiles && !s.pending) return omslag(true).catch(() => {});
+  }
+}
 async function shot(label) {
+  if (label === 'handmatig') omslag(false).catch(() => {});
   if (D.on) {
     // demo: foto direct downloaden
     const a = document.createElement('a');
@@ -748,7 +607,7 @@ document.addEventListener('mousemove', () => {
 // ------------------------------------------------------------------ licht
 function setLight(m, quiet) {
   m = World.setLight(m);
-  $('#light').value = m;
+  $('#light').value = $('#mLicht').value = m;
   try {
     localStorage.setItem('gf3d.light', m);
   } catch {}
@@ -764,6 +623,11 @@ try {
   }
   savedLight = localStorage.getItem('gf3d.light') || 'laat';
 } catch {}
+$('#mLicht').value = savedLight;
+$('#mLicht').onchange = () => {
+  savedLight = $('#mLicht').value;
+  setLight(savedLight, true);
+};
 
 // ------------------------------------------------------------------ demo: de route rijdt vanzelf (voor foto's en testen)
 const D = { on: false, w: 250, d: 0, t: 0, kj: 0, last: 0, zones: [0, 0, 0, 0, 0, 0, 0], ridden: 0, up: 0 };
@@ -1053,8 +917,6 @@ document.addEventListener('keydown', e => {
     toast((D.d > prev ? '+' : '') + Math.round(D.d - prev) + ' m');
   }
 });
-window.G3D = { World, R, D };
+window.G3D = { World, R, D, open: openRide };
 window.GF3D_reload = () => loadList().catch(e => toast(e.message));
-loadList().catch(e => {
-  $('#list').innerHTML = `<div class="card">Kan Garagefiets-gegevens niet laden: ${esc(e.message)}</div>`;
-});
+loadList().catch(e => ($('#mStand').textContent = 'De routes laden niet: ' + e.message));

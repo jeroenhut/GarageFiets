@@ -306,6 +306,39 @@ def test_vorm():
             assert np.array(naast.d[dakmat][0])[:, 0].max() - ring[:, 0].max() < 0.02
 
 
+def test_rommel():
+    """Gemeten daken vol splinters en punten die net niet passen (Bad Iburg, 13.2: 'unable to assign free hole' gooide
+    een heel vakje weg). Alles moet er zonder fout doorheen, en een kapot gebouw kost alleen zichzelf."""
+    from unittest.mock import patch
+
+    from app3d import buildings, europa
+
+    st = europa.style('laagland', 0, {'building:material': 'brick', 'roof:material': 'tiles'}, np.random.default_rng(1))
+    rng = np.random.default_rng(1)
+    for n in range(260):
+        b, d, ruis = rng.uniform(4, 30), rng.uniform(4, 30), 10 ** rng.uniform(-4, -1.3)
+        x, y = np.linspace(-b / 2, b / 2, rng.integers(2, 6)), np.linspace(-d / 2, d / 2, 2 * rng.integers(1, 4) + 1)
+        x[1:-1] += rng.uniform(-0.4, 0.4, len(x) - 2)
+        punt = lambda i, j: np.array([x[i], y[j], 6 + (d / 2 - abs(y[j])) * 0.8]) + rng.normal(0, ruis, 3)
+        driehoeken = []
+        for i in range(len(x) - 1):
+            for j in range(len(y) - 1):
+                a, bb, c, e = (i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)
+                driehoeken += [[np.array([punt(*q) for q in f])] for f in ((a, bb, c), (a, c, e))]
+        v = gd.dakvlakken(driehoeken, 0.0)
+        assert v and all(p.is_valid for p, *_ in v)
+        assert abs(sum(p.area for p, *_ in v) - b * d) < 0.15 * b * d + 1, n
+        vorm = dakvorm.Vorm(v, 1980, 'x')
+        for i in range(len(vorm.delen)):
+            o, w = buildings.Out(), vorm.deel(i)
+            if w.v and n % 5 == 0:
+                dakvorm.binnenmuren(o, w, 0.0, st, rng, ver=False, facade=buildings.facade)
+                dakvorm.kaal_dak(o, w, 0.0, st, np.ones(3))
+    with patch.object(gd, 'dakvlakken', side_effect=RuntimeError('kapot')):
+        ll = np.array([8.0, 8.0001, 8.0001]), np.array([52.0, 52.0, 52.0001])
+        assert gd._gebouw('x', 'proef', *ll, np.array([5.0, 5, 5]), [[np.arange(3)]]) is None
+
+
 def test_wereld():
     """Een dorp met alleen gemeten hoogtes (zoals in Italië of Spanje), en huizen die in OSM ontbreken."""
     from unittest.mock import patch

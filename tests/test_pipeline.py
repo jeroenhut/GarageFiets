@@ -119,3 +119,20 @@ assert c.get(f"/worlds/{slug}/world.json").status_code == 200
 m = c.get(f"/worlds/{slug}/map2d.json").json()
 assert m["roads"] and m["buildings"] and "labels" in m, {k: len(v) for k, v in m.items() if isinstance(v, list)}
 print("OK 3D-server en kaart")
+
+# omslagfoto voor het hoofdmenu
+import base64
+
+
+jpg = "data:image/jpeg;base64," + base64.b64encode(cv2.imencode(".jpg", np.zeros((9, 16, 3), np.uint8))[1]).decode()
+rij = {r["slug"]: r for r in c.get("/api3d/worlds").json()}
+assert rij[slug]["ready"] and rij[slug]["omslag"] is None
+assert c.get(f"/api3d/worlds/{slug}/omslag.jpg").status_code == 404
+assert c.post(f"/api3d/worlds/{slug}/omslag", json={"data": jpg, "alleen_nieuw": True}).json()["ok"]
+assert not c.post(f"/api3d/worlds/{slug}/omslag", json={"data": jpg, "alleen_nieuw": True}).json()["ok"]
+assert c.get(f"/api3d/worlds/{slug}/omslag.jpg").content[:2] == b"\xff\xd8"
+assert {r["slug"]: r for r in c.get("/api3d/worlds").json()}[slug]["omslag"]
+for fout in ("data:image/jpeg;base64,PGgxPg==", "geen foto!"):
+    assert c.post(f"/api3d/worlds/{slug}/omslag", json={"data": fout}).status_code == 400
+assert c.post("/api3d/worlds/bestaat-niet/omslag", json={"data": jpg}).status_code == 404
+print("OK omslagfoto")
