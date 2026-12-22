@@ -1,0 +1,3 @@
+# Alleen nodig om echte gebouwen in te lezen (app3d/gebouwdata.py). Zonder deze pakketten bouwt Garagefiets gewoon door.
+pyarrow>=16
+DracoPy>=1.4

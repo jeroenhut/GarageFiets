@@ -150,12 +150,14 @@ def build_world(
     far_dem=None,
     ortho=None,
     use_library=True,
+    gebouwen: list | None = None,
 ) -> dict:
     """Bouw de 3D-wereld van een route in out_dir (world.json, tiles/, far.glb).
 
     dem: hoogtemodel (DEM), elements: OpenStreetMap-elementen rond de route (osm3d.fetch_corridor),
     side_samples: extra waarnemingen links/rechts van de weg [{'d': afstand, 'left': {...}, 'right': {...}}]
-    (komen ook uit eigen straatbeelden in bibliotheek/straatbeelden), far_dem/ortho: verre omgeving en luchtfoto's."""
+    (komen ook uit eigen straatbeelden in bibliotheek/straatbeelden), far_dem/ortho: verre omgeving en luchtfoto's,
+    gebouwen: echte gebouwen uit gebouwdata.verzamel (vorm of hoogte; zie dakvorm.py)."""
     rng = np.random.default_rng(seed)
     prog = progress or (lambda stage, f: None)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -517,6 +519,11 @@ def build_world(
         )
         return y.reshape(shp) if shp else y[0]
 
+    from . import dakvorm
+
+    vormen, echt = {}, {}
+    if gebouwen:
+        ways["buildings"], vormen, echt = dakvorm.voeg_samen(ways["buildings"], gebouwen, F)
     # wegen en gebouwen als masker (geen bomen op de weg of in een huis)
     block = np.zeros(GX.shape, np.uint8)
     for pts, t in ways["roads"]:
@@ -845,6 +852,18 @@ def build_world(
             lim = min(lim, 1 if area < 55 else 2)
         return lim
 
+    # staat er op deze punten een ander gebouw? (overstek en ramen niet in het huis van de buren)
+    from shapely import STRtree, points as _punten, polygons as _vlakken
+
+    _bv = [_vlakken(np.asarray(w[0], float)) if vormen and len(w[0]) >= 4 else None for w in blds]
+    _bboom = STRtree(_bv) if vormen else None
+
+    def bij_buren(q, zelf):
+        uit = np.zeros(len(q), bool)
+        k, i = _bboom.query(_punten(np.asarray(q, float)), predicate='intersects')
+        uit[k[i != zelf]] = True
+        return uit
+
     CHECK["floors_capped"] = 0
     # wat voor gebouw is het? (functies.py)
     werk = functies.Functies(elements, F.xz)
@@ -882,8 +901,11 @@ def build_world(
         if P2 is None:
             CHECK["buildings_removed"] += 1
             continue
+        vorm = vormen.get(t.get('gf_vorm'))
         if not np.allclose(P2, P):
             CHECK["buildings_moved"] += 1
+            if vorm:
+                vorm.schuif(*(P2 - P).mean(0))
             P = P2
             cen = P.mean(0)
             dr, ir = tree_r.query(cen)
@@ -950,15 +972,23 @@ def build_world(
             gable = t['roof:shape'] != 'flat' and area / rect_area > 0.65 and area < 1500
         elif st['type'] in (9, 11):
             gable = False
-        if gable and (t.get("roof:height") or t.get("height")):
+        if gable and not vorm and (t.get("roof:height") or t.get("height")):
             try:
                 rise = float(str(t.get('roof:height', wall_h * 0.25)).split()[0])
+                if t.get('gf_streekdak') and not t.get('roof:height'):  # alleen de totale hoogte is gemeten
+                    half = min(rw_, rh_) / 2
+                    rise = min(math.tan(math.radians(st['pitch'])) * half, 0.42 * float(t['height']), 7.0)
                 if t.get('height'):
                     top = base + 0.2 + max(2.45, float(str(t['height']).split()[0]) - rise)
                 st['pitch'] = math.degrees(math.atan2(max(0.3, rise), max(0.4, min(rw_, rh_) * 0.5)))
             except (TypeError, ValueError):
                 pass
-        if not gable:
+        try:
+            jaar = int(str(t.get('start_date') or '')[:4])
+        except ValueError:
+            jaar = None
+        dakvorm.tijdvak(st, jaar, np.random.default_rng(europa.key('jaar', oid)))
+        if not gable and not vorm:
             kit.audit[-1]["roof"] = st["roof"] if t.get("roof:material") else "eu_zink"
         detailed = dr < 90  # alleen wat je vanaf de weg goed ziet krijgt ramen in 3D
         out = buildings.Out()
@@ -990,6 +1020,7 @@ def build_world(
             nb += 1
             continue
         ring = np.vstack([P, P[:1]])
+        draai = np.dot(P[:, 0], np.roll(P[:, 1], -1)) - np.dot(P[:, 1], np.roll(P[:, 0], -1))
         # straatgevel (deur): de langste gevel die naar de route kijkt
         edges = []
         for a, b in zip(ring[:-1], ring[1:]):
@@ -999,7 +1030,7 @@ def build_world(
             t2 = (b - a) / L
             nrm2 = np.array([-t2[1], t2[0]])
             mid = (a + b) / 2
-            if np.dot(nrm2, mid - cen) < 0:  # zorg dat a->b zo loopt dat de normaal naar buiten wijst
+            if draai > 0:  # zorg dat a->b zo loopt dat de normaal naar buiten wijst
                 a, b = b, a
                 t2 = -t2
                 nrm2 = -nrm2
@@ -1018,6 +1049,14 @@ def build_world(
                     asset = kit.catalog.pick('garden', gr, t, kit.observe(ir * STEP, side))
                     if asset:
                         inst('eu_' + asset, *q, 1.0, math.atan2(normal[0], normal[1]))
+        stukken = {}
+        if vorm:  # per gevel de echte daklijn; 'top' is de gewone goothoogte
+            stukken = {k: vorm.gevels(e[0], e[1], e[3]) for k, e in enumerate(edges)}
+            goten = [(s[2], s[1] - s[0]) for v in stukken.values() for s in v if s[1] - s[0] > 1]
+            if goten:
+                goten.sort()
+                som = np.cumsum([g[1] for g in goten])
+                top = base + 0.2 + max(1.8, goten[int(np.searchsorted(som, som[-1] / 2))][0])
         # --- puien: welke gevel, welk stuk (zie functies.gevel). Grote gebouwen zie je ook van verder dan 70 m.
         puien = {}
         if fs and edges and top - base > 2.3:
@@ -1075,6 +1114,31 @@ def build_world(
                             inst('eu_' + model, *q, 1.0, hoek + draai)
         for k, (a, b, L, nrm2, facing, dw) in enumerate(edges):
             wall_samples.append(np.linspace(a, b, max(2, int(L) + 1)))
+            if vorm:
+                along = (b - a) / L
+                blind = bij_buren(a + along * L * np.array([[0.2], [0.5], [0.8]]) + nrm2 * 0.45, bi).all()
+                for u0, u1, laag, lijn in stukken[k]:
+                    if u1 - u0 < 0.05:
+                        continue
+                    laag = max(laag, 0.4)
+                    deur = k == door_i and u0 <= L / 2 <= u1
+                    mooi = detailed and not blind and (facing or L > 4)
+                    buildings.facade(
+                        out,
+                        a + along * u0,
+                        a + along * u1,
+                        base,
+                        base + 0.2 + laag,
+                        nrm2,
+                        st,
+                        brng,
+                        detailed=mooi,
+                        street=facing,
+                        door=deur,
+                        puien=[(s0 - u0, s1 - u0) for s0, s1 in puien.get(k, ()) if s1 > u0 and s0 < u1],
+                    )
+                    dakvorm.geveltop(out, a, along, nrm2, base + 0.2, laag, lijn, st, ramen=mooi)
+                continue
             buildings.facade(
                 out,
                 a,
@@ -1090,12 +1154,32 @@ def build_world(
                 puien=puien.get(k, ()),
             )
         rtint = np.clip(roofc * 1.15, 0.08, 0.95)  # de daktextuur is grijs (structuur), de kleur komt hiervandaan
-        if not gable:
+        if not gable and not vorm:
             rtint = np.clip(rtint * 0.62, 0.25, 0.62)  # platte daken: grijs grind/bitumen, nooit spierwit
         else:
             # vertexkleuren worden in de browser als lineair gelezen: zonder omrekenen worden pannen zalmroze/wit
             rtint = np.clip(np.power(rtint, 2.2) * 1.28, 0.03, 0.9)
-        if gable:
+            rtint = 0.86 * (0.78 * rtint + 0.22 * rtint.mean())  # verweerd: pannen zijn nooit knaloranje
+        if vorm:
+            zone = st['zone']
+            dakvorm.binnenmuren(out, vorm, base + 0.2, st, brng, ver=not detailed, facade=buildings.facade)
+            dakvorm.dak(
+                out,
+                vorm,
+                base + 0.2,
+                st,
+                rtint,
+                np.array([0.48, 0.5, 0.5]),
+                brng,
+                breed=0.0 if st['plain'] and area < 30 else 0.75 if zone == 'alpen' else 0.4,
+                dicht=detailed,
+                buur=lambda q, bi=bi: bij_buren(q, bi),
+                zonnig=0.3 if zone in ('laagland', 'noordzee', 'midden', 'alpen') else 0.1,
+            )
+            if dr < 150:
+                dakvorm.opbouw_plat(out, vorm, base + 0.2, brng)
+            CHECK["echte_daken"] = CHECK.get("echte_daken", 0) + 1
+        elif gable:
             box = cv2.boxPoints(rect)
             e0, e1 = np.linalg.norm(box[1] - box[0]), np.linalg.norm(box[2] - box[1])
             if e0 > e1:  # box[0]->box[1] = korte zijde
@@ -1678,6 +1762,7 @@ def build_world(
             **log_extra,
             "check": CHECK,
             "functies": soorten,
+            "echte_gebouwen": echt,
             "trees": int(sum(t["n"].get(k, 0) for t in index for k in woodland.KINDS)),
             "street_photos": has_photos,
             "ortho_tiles": len(ortho_ok),

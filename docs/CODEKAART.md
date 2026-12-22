@@ -39,6 +39,8 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `controle.py` | 110 | Bewaart een controleronde (screenshots, `logboek.json`, `LEESMIJ.md`) in `<bibliotheek>/controle/` en maakt er een zip van |
 | `functies.py` | 560 | Wat voor gebouw is het? OSM-punten en -terreinen aan gebouwen koppelen, puien over gevels verdelen, spullen op straat, speeltuinen, vee, masten, knooppunten, fietsstroken |
 | `omgeving.py` | 630 | Water op peil, bruggen, spoor en losse voorwerpen (monumenten, sport, camping, tuin, dieren) uit OpenStreetMap |
+| `gebouwdata.py` | 1132 | Echte gebouwen ophalen: 3DBAG, 3D Tiles (Duitsland, Zwitserland), BD TOPO, EUBUCCO en eigen CityGML/CityJSON. Alles naar één vorm, met cache per vakje |
+| `dakvorm.py` | 607 | Echte gebouwen koppelen aan OSM en aankleden: gevels tot de echte daklijn, overstek, goot, dakkapel, schoorsteen, zonnepanelen, bouwjaar |
 | `zijwegen.py` | 400 | Zijwegen: linten, aansluitingen, berm, stoep, belijning, terrein eronder vlak leggen |
 | `builder.py` | 65 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim + hartslag in `status.json`. |
 | `pipeline.py` | 155 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
@@ -117,6 +119,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | een wandelaar, fietser of voertuig toevoegen | `web3d/packs/leven/maak.py`, gedrag in `web3d/leven.js` |
 | een OSM-voorwerp een model geven | `app3d/omgeving.py` (VOORWERP) |
 | licht, schaduw en kleur van het nieuwe beeld | `web3d/beeld.js`, `setSun()` in `web3d/world3d.js` |
+| een land met echte gebouwen toevoegen | `bronnen()` in `app3d/gebouwdata.py`, test nabootsen in `tests/nephuizen.py` |
 | huizen anders laten bouwen | `app3d/buildings.py`, `app3d/europa.py`, `web3d/packs/europa/catalog.json` |
 | een object of model toevoegen | `web3d/packs/<pakket>/catalog.json` + `models/` (zie [archief/VERSIE-2.md](archief/VERSIE-2.md)) |
 | iets aan terrein of berm doen | `app3d/world.py` (bouw) en `heightAt` in `web3d/world3d.js` (speler) |

@@ -12,6 +12,8 @@ if /i not "%1"=="server" (
 )
 :loop
 "%PY%" -m pip install -q -r requirements.txt
+rem Extra voor echte gebouwen. Lukt dit niet, dan werkt de rest gewoon.
+"%PY%" -m pip install -q -r requirements-gebouwen.txt
 "%PY%" -m uvicorn app3d.server:app --host 127.0.0.1 --port 8001
 rem exitcode 3 = bijgewerkt: opnieuw starten
 if %errorlevel%==3 goto loop

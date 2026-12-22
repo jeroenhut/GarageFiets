@@ -49,6 +49,12 @@ Materialen die tijdens het bouwen worden gedownload (ambientCG, Poly Haven, beid
 | IGN Géoplateforme | Hoogte en luchtfoto's Frankrijk | Licence Ouverte 2.0 |
 | ESA WorldCover | Landbedekking | CC BY 4.0 |
 | PDOK, swisstopo, basemap.at, PNOA | Luchtfoto's NL, CH, AT, ES | Open licenties (CC BY of vergelijkbaar), bronvermelding |
+| 3DBAG (TU Delft, 3DGI) | Gebouwen Nederland | CC BY 4.0, vermelding "© 3DBAG by tudelft3d and 3DGI" |
+| basemap.de 3D Gebäude (BKG en deelstaten) | Gebouwen Duitsland | Gratis dienst op basis van LoD2-DE, bronvermelding |
+| swissBUILDINGS3D (swisstopo) | Gebouwen Zwitserland en Liechtenstein | Vrij gebruik met bronvermelding |
+| IGN BD TOPO | Gebouwhoogtes Frankrijk | Licence Ouverte 2.0 |
+| EUBUCCO v0.2 | Gebouwhoogtes overig Europa | Grotendeels ODbL 1.0, bronvermelding; per streek verschillende bronhouders |
+| GISCO (Eurostat) | Grenzen van streken, om het juiste EUBUCCO-bestand te kiezen | © EuroGeographics voor de grenzen, niet-commercieel |
 | Sentinel-2 cloudless (EOX) | Satellietbeeld elders | **CC BY-NC-SA 4.0: niet-commercieel** |
 | Cesium ion (optioneel, eigen token) | Bing-luchtfoto's | Voorwaarden van Cesium en Microsoft |
 | Open-Meteo | Actuele wind | CC BY 4.0, gratis voor niet-commercieel gebruik |

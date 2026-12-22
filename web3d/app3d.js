@@ -201,6 +201,33 @@ async function details(el) {
     root.textContent = e.message;
   }
 }
+/** Vraagt elke bron van echte gebouwen om één vakje en laat zien wat er terugkomt. */
+async function testGebouwen() {
+  const uit = $('#gebouwUitslag');
+  uit.textContent = 'Bronnen testen, dit duurt hooguit een minuut…';
+  try {
+    const rij = await api('/api3d/gebouwen/test', { method: 'POST' });
+    uit.innerHTML = rij
+      .map(
+        b =>
+          `${b.ok ? '✓' : '✗'} <b>${esc(b.land)}</b> (${esc(b.naam)}): ${b.ok ? `${b.aantal} gebouwen in ${b.seconden} s` : esc(b.melding)}`
+      )
+      .join('<br>');
+  } catch (e) {
+    uit.textContent = 'Testen mislukt: ' + e.message;
+  }
+}
+/** Regel onder een wereld: waar de gebouwen vandaan komen, met de verplichte bronvermelding. */
+function gebouwRegel(stats) {
+  const g = stats?.gebouwbronnen;
+  if (!g) return '';
+  const van = (g.bronnen || []).map(
+    b => `${b.aantal} ${b.soort === 'dak' ? 'met echt dak' : 'met gemeten hoogte'} (${esc(b.credit || b.naam)})`
+  );
+  const mis = Object.entries(g.fouten || {}).map(([k, v]) => `${esc(k)}: ${esc(v)}`);
+  if (!van.length && !mis.length) return '';
+  return `<div class="euReport">Gebouwen: ${van.join(' · ') || 'alleen OpenStreetMap'}${mis.length ? `<br>⚠ ${mis.join(' · ')}` : ''}</div>`;
+}
 async function loadList() {
   clearTimeout(poll);
   CFG = await api('/gf/api/config');
@@ -212,6 +239,13 @@ async function loadList() {
       method: 'POST',
       body: JSON.stringify({ shared: { world3d: { ortho: $('#optOrtho').checked } } }),
     });
+  $('#optGebouwen').checked = w3.gebouwen3d !== false;
+  $('#optGebouwen').onchange = () =>
+    api('/gf/api/config', {
+      method: 'POST',
+      body: JSON.stringify({ shared: { world3d: { gebouwen3d: $('#optGebouwen').checked } } }),
+    });
+  $('#testGebouwen').onclick = testGebouwen;
   $('#ionTok').value = w3.ion_token || (CFG.shared.unreal || {}).ion_token || '';
   const list = await api('/api3d/worlds');
   let busy = false;
@@ -257,6 +291,7 @@ async function loadList() {
       ${r.ready ? `<button class="b p" data-ride="${r.slug}">Fietsen</button>` : ''}
       ${run ? '' : `<button class="b" data-build="${r.slug}">${r.ready ? 'Opnieuw bouwen' : 'Wereld bouwen'}</button>`}
       <span class="mut">${st}</span></div>
+      ${r.ready ? gebouwRegel(w.stats) : ''}
       ${
         eu && r.ready
           ? `<div class="euReport">${esc(eu.styles.join(' · '))} · ${eu.variants} gebouwvarianten · ${eu.photoMatches} lokale fotomatches · ${Object.values(eu.crops).reduce((a, b) => a + b, 0)} akkers · ${eu.copernicus} via gewaskaart &nbsp;<a href="/worlds/${r.slug}/keuzes.json" target="_blank" rel="noopener">Alle keuzes als JSON ↗</a>

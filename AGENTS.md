@@ -45,6 +45,7 @@ ruff check .                               # Python-lint
 | Verkeerde weerstand | `for_ride` in `app3d/profiel.py`; `ride` in `app/server.py` | `app/physics.py`, `app/trainer.py` |
 | Gras of objecten zweven | `heightAt` in `web3d/world3d.js` | `h_at` in `app3d/world.py` (moeten gelijk zijn) |
 | Gebouw krijgt verkeerde of geen winkel | `app3d/functies.py` | `web3d/puien.js` (`test_functies`) |
+| Echt gebouw ontbreekt, zweeft of heeft een raar dak | `app3d/gebouwdata.py` (inlezen), `app3d/dakvorm.py` (tekenen); `gebouwbronnen` in de status | `tests/nephuizen.py` (`test_gebouwen`) |
 | Water, brug, spoor of los voorwerp verkeerd | `app3d/omgeving.py` | `web3d/packs/europa/omgeving.py` (`test_omgeving`) |
 | Wandelaars, fietsers, verkeer, treinen | `web3d/leven.js` | `web3d/packs/leven/maak.py` |
 | Licht, schaduw, nevel, bomen, gras in het nieuwe beeld | `web3d/beeld.js`, `setSun` in `web3d/world3d.js` | `web3d/bomen.js`, `web3d/gras.js`, `web3d/gpu.js` |

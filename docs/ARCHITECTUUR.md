@@ -57,7 +57,7 @@ Die scheiding is de belangrijkste ontwerpkeuze. Alles wat duur is, gebeurt bij h
 | **Open data, geen sleutels nodig** | OSM (Overpass), Terrarium-hoogtetegels, ESA WorldCover, Open-Meteo en BRouter werken zonder account. Wie meer wil, kan optioneel sleutels of eigen data toevoegen. | Dekking en kwaliteit verschillen per land. |
 | **WebGPU met WebGL 2-terugval** | WebGPU geeft betere schaduw en materialen op moderne kaarten. WebGL 2 werkt overal. | Er zijn twee shadingpaden (`gpu.js` in TSL en `luci.js`/`world3d.js` voor WebGL). Kleuren kunnen iets verschillen. |
 | **Geen bouwstap voor de browsercode** | Gewone ES-modules met een importmap. Wie de code downloadt, kan meteen lezen en aanpassen. | Geen TypeScript-controle, geen bundling. Bibliotheken staan als kopie in `web3d/vendor/`. |
-| **Procedurele huizen en natuur in plaats van fotogrammetrie** | Werkt overal, licht genoeg voor een laptop, en geeft een consistente stijl. Experimenten met Mapillary-foto's, puntenwolken, Gaussian splats en Unreal (v9–v12) waren te traag, te onbetrouwbaar of te zwaar. Ze zijn in 12.10–12.12 verwijderd. | Huizen lijken op de streek, maar zijn niet het echte gebouw. |
+| **Procedurele huizen en natuur in plaats van fotogrammetrie** | Werkt overal, licht genoeg voor een laptop, en geeft een consistente stijl. Experimenten met Mapillary-foto's, puntenwolken, Gaussian splats en Unreal (v9–v12) waren te traag, te onbetrouwbaar of te zwaar. Ze zijn in 12.10–12.12 verwijderd. | Huizen lijken op de streek. Sinds 13.2 kloppen vorm en hoogte waar open gegevens bestaan; de gevel blijft bedacht. |
 
 ## 3. Bouwen: van route naar wereld
 
@@ -65,6 +65,7 @@ Die scheiding is de belangrijkste ontwerpkeuze. Alles wat duur is, gebeurt bij h
 
 1. **Route inlezen** (`app/route.py`). De GPX wordt herbemonsterd op vaste afstanden. `remove_backtracks` haalt GPS-heen-en-weertjes eruit: komt de route binnen 40 m (gemeten langs de route) terug binnen 2,5 m van een eerder punt, dan valt de lus weg. Dat is een dubbele weg die anders twee keer getekend wordt.
 2. **OpenStreetMap ophalen** (`osm3d.fetch_corridor`). Overpass levert alles in een corridor van ±300 m rond de route: wegen, gebouwen, landgebruik, water, bomen, heggen, objecten. Het wordt in stukken gevraagd, met wisselende servers bij fouten, en gecachet in de wereldmap. Plaatsnamen in ±4 km komen er apart bij (`fetch_places`).
+   Daarna **echte gebouwen** (`gebouwdata.verzamel`): per vakje van ±450 m, de beste bron eerst (echte dakvorm, dan alleen hoogte). In `build_world` koppelt `dakvorm.voeg_samen` ze aan OSM: de vorm komt uit de meting, de functie en de naam uit OSM. Fouten in een bron houden de bouw niet tegen.
 3. **Hoogte** (`dem.py`, `elevation.py`). Volgorde: eigen GeoTIFF's in `dem/` > IGN (Frankrijk, 1 m) > Terrarium/SRTM (±30 m). Bruggen en tunnels uit OSM worden rechtgetrokken, uitschieters verwijderd en het profiel glad gemaakt. Het verbeterde profiel wordt in de route teruggeschreven (`route.orig.gpx` blijft bewaard).
 4. **Landgebruik aanvullen** (`landcover.py`). Waar OSM niets weet, vult ESA WorldCover (10 m, wereldwijd) bos, weide, akker, rots, sneeuw en water aan.
 5. **Materialen en modellen** (`assets.py`, `models.py`). Eenmalig CC0-texturen (ambientCG) en een luchtkoepel (Poly Haven) naar `library/assets`.

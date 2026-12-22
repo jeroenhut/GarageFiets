@@ -15,6 +15,34 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [13.2] · Echte gebouwen in heel Europa · 22 december 2026
+Gemaakt door: Claude. De eigenaar vroeg of de app officiële 3D-gebouwen zelf kan ophalen bij het bouwen, en dan voor heel Europa, met realistische gevels en daken.
+
+### Na opnieuw bouwen van een wereld
+- **Echte dakvormen, vanzelf opgehaald** (`app3d/gebouwdata.py`): Nederland (3DBAG), Duitsland (basemap.de, alle deelstaten in één dienst), Zwitserland en Liechtenstein (swisstopo).
+- **Frankrijk**: hoogte van goot en nok, verdiepingen, bouwjaar en materiaal per gebouw (BD TOPO).
+- **Rest van de EU, Noorwegen en het VK**: hoogte, verdiepingen en bouwjaar (EUBUCCO). Huizen die in OpenStreetMap ontbreken, komen erbij.
+- **Eigen bestanden**: CityGML, CityJSON of een zip daarvan in `<bibliotheek>/gebouwen`, bijvoorbeeld van Polen, Estland, Luxemburg, Wenen of Praag.
+- **Aankleding** (`app3d/dakvorm.py`). De gegevens zijn kale dozen met een dak. Ze krijgen gevels met ramen en deuren, topgevelramen, overstek, goot en windveer, dakkapellen met raam, schoorsteen, dakramen, zonnepanelen op het zuiden, installaties op grote platte daken en een stijl per bouwjaar. Winkels, scholen en namen blijven uit OpenStreetMap komen.
+- Rijtjeshuizen hebben geen ramen of overstek meer in de muur van de buren (bij echte gebouwen).
+- Alles komt per vakje van ongeveer 450 m in de cache. Hapert een bron, dan neemt de volgende het over; het bouwen stopt nooit.
+
+### Werkt meteen
+- Instelling **Echte gebouwen** en knop **Bronnen testen** (Instellingen, Werelden bouwen). Onder elke wereld staat welke bron is gebruikt, met bronvermelding.
+- Proefrit **Marktdorp** heeft huizen met echte dakvormen.
+
+### Opgelost
+- In de knik van een L-vormig huis kon een gevel naar binnen wijzen.
+- Dakpannen waren soms knaloranje.
+
+### Opnieuw bouwen nodig?
+Ja, voor echte gebouwen in je eigen werelden. Oude werelden blijven werken.
+
+### Getest
+- Alle tests zonder internet, met nieuw `test_gebouwen` (inlezen van alle bestandsvormen uit nagebootste diensten, samenvoegen, dakvormen, dorp met alleen hoogtes) en `test_pipeline` met een nagebootst 3DBAG.
+- Beelden van Marktdorp in WebGPU met software-rendering.
+- **Niet getest:** de echte diensten. Ze zijn vanuit de ontwikkelomgeving niet bereikbaar; de bestandsvormen volgen de documentatie. Gebruik *Bronnen testen*. Ook niet getest: Windows, een echte videokaart en hoe lang het ophalen duurt.
+
 ## [13.1] · Water, spoor, mensen en verkeer · 22 december 2026
 Gemaakt door: Claude. De eigenaar vroeg om de 3D-modellen die het meest ontbraken. Vooral het leven op straat en alles rond water en spoor was leeg.
 

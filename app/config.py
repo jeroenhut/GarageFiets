@@ -95,7 +95,7 @@ SHARED_DEFAULT = {
     "sound": {"enabled": True, "volume": 0.6},
     "workout_laps": True,  # elke workoutstap wordt een ronde
     # bouwopties: luchtfoto's (ortho; met Cesium ion-token scherper), meshopt-compressie van de tegels
-    "world3d": {"ortho": True, "meshopt": True, "ion_token": ""},
+    "world3d": {"ortho": True, "gebouwen3d": True, "meshopt": True, "ion_token": ""},
     "unreal": {"ion_token": ""},  # oude plek van het Cesium ion-token (≤ 12.11); wordt nog gelezen
 }
 

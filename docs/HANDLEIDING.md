@@ -52,6 +52,25 @@ Tabblad **Route maken**:
 
 Klik daarna op **3D-wereld bouwen**. Een route van 40 km duurt enkele minuten. Werelden die met een oudere versie zijn gebouwd, krijgen nieuwe bouwregels pas na **Opnieuw bouwen**.
 
+### Echte gebouwen
+
+Bij het bouwen haalt Garagefiets zelf de gebouwen langs je route op. Hoe goed ze kloppen, verschilt per land:
+
+| Gebied | Wat je krijgt | Bron |
+|---|---|---|
+| Nederland | echte dakvorm, hoogte, bouwjaar | 3DBAG |
+| Duitsland | echte dakvorm en hoogte | basemap.de |
+| Zwitserland, Liechtenstein | echte dakvorm en hoogte | swisstopo |
+| Frankrijk | hoogte van goot en nok, materiaal, bouwjaar; dakvorm van Garagefiets | IGN BD TOPO |
+| Overige EU, Noorwegen, VK | hoogte, verdiepingen en soms bouwjaar; dakvorm van Garagefiets | EUBUCCO |
+| Buiten die landen (o.a. Servië, Turkije, IJsland) | wat er in OpenStreetMap staat | OpenStreetMap |
+
+Bedenk dat deze gegevens geen ramen, kleuren of kozijnen bevatten. Die maakt Garagefiets erbij, passend bij de streek, het bouwjaar en de luchtfoto. Een gevel lijkt dus op de buurt, maar is geen kopie van het echte huis. Een heel nieuw huis kan ontbreken.
+
+**Bronnen testen** (Instellingen, Werelden bouwen) laat zien welke bronnen vanaf jouw computer antwoorden. Lukt er een niet, dan gebruikt de bouwer de volgende. De eerste keer duurt het ophalen langer; daarna staat alles in de cache.
+
+**Zelf bestanden toevoegen.** Sommige landen en steden geven hun gebouwen alleen als los bestand. Zet een CityGML- of CityJSON-bestand (of de zip) in de map `gebouwen` van je bibliotheek en bouw de wereld opnieuw. Je vindt ze onder meer hier: Polen (geoportal.gov.pl, *Modele 3D budynków*), Estland (geoportaal.maaamet.ee), Luxemburg (data.public.lu), Wenen, Linz, Praag, Brussel, Helsinki en Riga. Een overzicht staat op github.com/OloOcki/awesome-citygml.
+
 ### Herkenbare gebouwen
 
 Winkels, scholen, apotheken, brandweer en dergelijke komen uit OpenStreetMap. Klopt er een niet of ontbreekt hij, dan is hij daar niet of anders ingetekend. Verbeteren op openstreetmap.org helpt iedereen; bouw de wereld daarna opnieuw. Hetzelfde geldt voor water, bruggen, spoorlijnen, overwegen, sportvelden, campings en monumenten.
@@ -63,7 +82,7 @@ Zet je deze mappen in de bibliotheek, dan gebruikt de bouw ze. Garagefiets downl
 | Map | Inhoud |
 |---|---|
 | `dem` | GeoTIFF-hoogtebestanden (elke projectie). Gaan voor alle andere hoogtebronnen. |
-| `gebouwen` | GeoJSON met gebouwcontouren en `height` |
+| `gebouwen` | CityGML, CityJSON of zip met echte dakvormen, of GeoJSON met gebouwcontouren en `height` |
 | `boomhoogte` | GeoTIFF met boomhoogte boven maaiveld |
 | `gewassen` | Copernicus CTY-gewaskaart |
 | `kaartobjecten` | Vectortegels met objecten (lantaarnpalen, borden, bankjes) |

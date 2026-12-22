@@ -221,6 +221,36 @@ class Vlak:
         return 9 + 1.1 * np.sin(y / 190) + 0.5 * np.sin(x / 75 + y / 130)
 
 
+def nagemeten(els):
+    """Dezelfde huizen met echte dakvormen en bouwjaren, zoals een landelijke dienst ze levert (gebouwdata.py). Zo laat
+    de proefrit zien wat echte gebouwgegevens doen, zonder internet."""
+    from app3d import gebouwdata as gd
+    from tests import nephuizen as nep
+
+    rng, uit = np.random.default_rng(4), []
+    vormen = ['zadel', 'schild', 'dakkapel', 'L', 'zadel', 'opbouw', 'lessenaar', 'dakkapel']
+    for n, e in enumerate(e for e in els if 'building' in e.get('tags', {}) and 'geometry' in e):
+        g = np.array([[q['lon'], q['lat']] for q in e['geometry']])[:-1]
+        if len(g) != 4 or e['tags']['building'] in ('church', 'greenhouse', 'barn'):
+            continue
+        lon, lat = g.mean(0)
+        p = (g - [lon, lat]) * [gd.M * math.cos(math.radians(lat)), gd.M]
+        a, b = p[1] - p[0], p[2] - p[1]
+        la, lb = np.linalg.norm(a), np.linalg.norm(b)
+        if la < lb:
+            a, la, lb = b, lb, la
+        vorm = 'opbouw' if la * lb > 260 else vormen[n % 8] if la * lb > 45 else 'plat'
+        goot = float(rng.uniform(2.9, 3.3)) * (1 if n % 3 else 2)
+        nok = goot + lb / 2 * math.tan(math.radians(rng.uniform(38, 50)))
+        nok = goot + {'opbouw': 3.1, 'lessenaar': 2.5}.get(vorm, nok - goot)
+        if vorm == 'schild' and la - lb < 1:
+            vorm = 'zadel'
+        dak, _ = nep.huis(vorm, la, lb, goot, nok, hoek=math.atan2(a[1], a[0]))
+        jaar = int(rng.choice([1890, 1932, 1965, 1988, 2012]))
+        uit.append(nep.gebouw(dak, lon, lat, f'huis{n}', 'proefrit', jaar=jaar))
+    return [g for g in uit if g]
+
+
 def bouw(uit: Path):
     els, xy, ll = elementen()
     dem = Vlak()
@@ -245,7 +275,16 @@ def bouw(uit: Path):
     )
     (route / 'meta.json').write_text(json.dumps(meta, ensure_ascii=False), 'utf-8')
     with patch.object(landcover, 'sample', return_value=None), patch.object(far, 'RADIUS', 4600.0):
-        st = build_world(rt, uit / 'world', dem=dem, elements=els, side_samples=[], far_dem=dem, use_library=False)
+        st = build_world(
+            rt,
+            uit / 'world',
+            dem=dem,
+            elements=els,
+            side_samples=[],
+            far_dem=dem,
+            use_library=False,
+            gebouwen=nagemeten(els),
+        )
     wp = uit / 'world/world.json'
     w = json.loads(wp.read_text('utf-8'))
     w['europa']['demo'] = True

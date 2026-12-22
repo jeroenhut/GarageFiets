@@ -305,6 +305,19 @@ def building_params(tags: dict, area: float):
     try:
         if tags.get("height"):
             h = float(str(tags["height"]).split()[0].replace(",", "."))
+            groot = area > 400 or b in (
+                "apartments",
+                "commercial",
+                "industrial",
+                "retail",
+                "office",
+                "public",
+                "warehouse",
+                "school",
+                "hospital",
+            )
+            if tags.get("gf_source") and groot and not tags.get("roof:shape") and not tags.get("roof:height"):
+                return max(2.5, h), "flat"  # gemeten hoogte van een groot gebouw: geen zadeldak verzinnen
             return max(2.5, h * 0.8 if tags.get("roof:shape", "gabled") != "flat" else h), tags.get(
                 "roof:shape", "gable"
             )

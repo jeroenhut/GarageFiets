@@ -25,6 +25,7 @@ if (-not (Test-Path $vpy)) { New-Item -ItemType Directory -Force (Split-Path $ve
 Write-Host "Python-pakketten in $venv"
 & $vpy -m pip install --upgrade pip
 & $vpy -m pip install -r requirements.txt
+& $vpy -m pip install -r requirements-gebouwen.txt  # extra voor echte gebouwen; mag mislukken
 
 # 3. Snelkoppeling op het bureaublad
 $desk = [Environment]::GetFolderPath("Desktop")

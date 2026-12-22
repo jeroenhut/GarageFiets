@@ -79,6 +79,12 @@ def improve_elevation(slug: str, route, routes_dir: Path, dem, elements):
     return new
 
 
+def route_punten(route, stap=60.0):
+    """Punten langs de route, dicht genoeg om geen gebouwen te missen."""
+    r = route.resample(stap)
+    return r.lat, r.lon
+
+
 def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: False) -> dict:
     sh = config.shared()
     out = worlds_dir() / slug
@@ -93,8 +99,23 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
             cache=routes_dir / slug / "osm3d.json",
             progress=lambda i, n: prog(f"OpenStreetMap ophalen ({i}/{n})", 0.1 * i / max(n, 1)),
         )
+        gebouwen, verslag = [], {}
+        if sh.get("world3d", {}).get("gebouwen3d", True):
+            from . import gebouwdata
+
+            try:
+                gebouwen, verslag = gebouwdata.verzamel(
+                    *route_punten(route),
+                    cache=config.image_cache() / "gebouwen",
+                    map_=config.library() / "gebouwen",
+                    voortgang=lambda tekst, f: prog(tekst, 0.1 + 0.2 * f),
+                    stop=should_stop,
+                )
+            except Exception as e:
+                traceback.print_exc()
+                verslag = {"bronnen": [], "fouten": {"algemeen": str(e)[:200]}}
         dem = DEM(config.image_cache() / "dem")
-        prog("Hoogteprofiel verbeteren", 0.1)
+        prog("Hoogteprofiel verbeteren", 0.3)
         try:
             route = improve_elevation(slug, route, routes_dir, dem, elements)
         except Exception as e:
@@ -123,8 +144,10 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
             elements=elements,
             far_dem=far_dem,
             ortho=ortho,
+            gebouwen=gebouwen,
             progress=lambda st, f: prog(st, 0.45 + 0.55 * f),
         )
+        stats["gebouwbronnen"] = verslag
         try:  # kaartlaag voor de ronde minimap
             prog("Kaart voor de minimap", 0.99)
             from . import kaart

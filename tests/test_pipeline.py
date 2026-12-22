@@ -34,12 +34,35 @@ rt0 = TW.demo_route()
 calls = {}
 
 
+def dbag(p):
+    """3DBAG: voor elk demohuis een pand met schuin dak, in het gevraagde vak."""
+    x0, y0, x1, y1 = map(float, p["bbox"].split(","))
+    uit = []
+    for e in TW.demo_osm():
+        if "building" not in e.get("tags", {}) or "geometry" not in e:
+            continue
+        g = np.array([[q["lon"], q["lat"]] for q in e["geometry"]])[:-1]
+        x, y = gebouwdata.omreken(4326, 28992, g[:, 0], g[:, 1])
+        if len(g) != 4 or not (x0 <= x.mean() < x1 and y0 <= y.mean() < y1):
+            continue
+        P = np.column_stack([x, y])
+        a, b = np.linalg.norm(P[1] - P[0]), np.linalg.norm(P[2] - P[1])
+        hoek = float(np.arctan2(*(P[1] - P[0])[::-1]))
+        dak, rest = nephuizen.huis("zadel", a, b, 3.0, 6.5, plek=tuple(P.mean(0)), hoek=hoek)
+        uit.append(nephuizen.cityjson_deel(f"NL.{e['id']}", dak, rest, 0, 0, 0.0, oorspronkelijkbouwjaar=1934))
+    start = int(p["offset"]) // 2
+    omzet = {"scale": [0.001] * 3, "translate": [0, 0, 0]}
+    return {"features": uit[start : start + 50], "metadata": {"transform": omzet}, "numberMatched": 2 * len(uit)}
+
+
 def handler(req: httpx.Request):
     u = str(req.url)
     host = req.url.host
     calls[host] = calls.get(host, 0) + 1
     if "overpass" in host:
         return httpx.Response(200, json={"elements": TW.demo_osm()})
+    if "3dbag" in host:
+        return httpx.Response(200, json=dbag(dict(req.url.params)))
     if "elevation-tiles" in u:
         z, x, y = map(int, re.findall(r"/(\d+)/(\d+)/(\d+)\.png", u)[0])
         return httpx.Response(200, content=terrarium(z, x, y))
@@ -62,7 +85,8 @@ def init(self, *a, **k):
 httpx.Client.__init__ = init
 
 import app.server as gf
-from app3d import pipeline, landcover
+from app3d import gebouwdata, landcover, pipeline
+from tests import nephuizen
 
 _sample = landcover.sample
 landcover.sample = lambda lat, lon, cache=None: None  # GDAL gebruikt geen httpx, test de terugval op OSM
@@ -73,6 +97,8 @@ st = pipeline.build(slug, gf.load_route(slug), gf.routes_dir(), "test")
 print(json.dumps(st))
 print("aanroepen:", calls)
 w = json.loads((pipeline.worlds_dir() / slug / "world.json").read_text())
+gb = st["gebouwbronnen"]
+assert [b["naam"] for b in gb["bronnen"]][0] == "3DBAG" and st["check"]["echte_daken"] > 5, (gb, st["check"])
 assert st["buildings"] > 10 and st["ortho_tiles"] > 0, st
 assert st["europa"]["orthoMatches"] == 0, "De egaal groene proefluchtfoto mag geen dak kleuren"
 assert w["far"] and w["far_ortho"], w["far"]

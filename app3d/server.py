@@ -115,6 +115,14 @@ def build(slug: str):
     return pipeline.status(slug)
 
 
+@app.post("/api3d/gebouwen/test")
+def test_gebouwen():
+    """Antwoorden de bronnen van echte gebouwen vanaf deze computer?"""
+    from . import gebouwdata
+
+    return gebouwdata.proef()
+
+
 def world_root(slug):
     if slug in gf.EUROPA_SLUGS:
         return config.ROOT / "europa" / gf.EUROPA_SLUGS[slug] / "world"
