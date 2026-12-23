@@ -28,6 +28,11 @@ def server(gedrag):
 goed = lambda: httpx.Response(200, json={"elements": FIXED})
 kapot = lambda: httpx.Response(200, text="<html>runtime error</html>")
 
+# 0. de vraag zelf: het kader staat bovenaan en er is niets oningevuld gebleven
+vraagtekst = osm3d._query("52.1,8.0,52.2,8.1")
+assert "[bbox:52.1,8.0,52.2,8.1]" in vraagtekst and "{" not in vraagtekst and '["shop"]' in vraagtekst
+assert vraagtekst.count("(") == vraagtekst.count(")")
+
 # 1. de hoofdserver doet het: één vraag per vak, verder niets
 rt = TW.demo_route()
 cache = Path(tempfile.mkdtemp()) / "osm3d.json"

@@ -18,7 +18,7 @@ VAK = 6000.0  # m: zo groot is een vraag hooguit. Weinig grote vragen gaan veel 
 
 def _query(kader: str) -> str:
     """Alles in een vak: 'zuid,west,noord,oost'."""
-    extra = (QUERY + QUERY2).replace("", "")  # winkels, scholen (functies.py), monumenten, spoor... (omgeving.py)
+    extra = (QUERY + QUERY2).replace("({a})", "")  # winkels, scholen (functies.py), monumenten, spoor... (omgeving.py)
     return f"""[out:json][timeout:180][maxsize:536870912][bbox:{kader}];
 (
  way["building"];
