@@ -177,12 +177,18 @@ input {
   font-size: 11px;
   color: #ddd;
 }
-#tl {
+/* links boven: rondes en rit, met daaronder de training. Rechts en midden blijven vrij voor kaart, klim en uitzicht. */
+#links {
   position: absolute;
   top: 2.2vh;
   left: 1.6vw;
+  display: flex;
+  flex-direction: column;
+  gap: 1.2vh;
+  width: clamp(230px, 18vw, 420px);
+}
+#tl {
   padding: 1vh 1vw;
-  min-width: 16vw;
 }
 .hd {
   display: flex;
@@ -323,11 +329,7 @@ input {
 }
 /* de training: zone als kleur, doel en rest groot, een streepje dat laat zien of je op je doel zit */
 #wo {
-  position: absolute;
-  top: 92px;
-  right: calc(24px + min(25vh, 340px) + 18px); /* naast de ronde kaart */
-  padding: 1.2vh 1.1vw 1.1vh;
-  width: clamp(270px, 21vw, 470px);
+  padding: 1.2vh 1vw 1.1vh;
   background: rgba(30, 22, 40, 0.8);
   border-top: 0.7vh solid var(--h, var(--graan));
 }

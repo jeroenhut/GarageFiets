@@ -91,7 +91,8 @@ function lijnen(env, a, b, kleur) {
   for (const kant of [-1, 1]) {
     let n = 0;
     const begin = pos.length / 3;
-    for (let d = a; ; d = Math.min(b, d + 4)) {
+    for (let d = a; ; d = Math.min(b, d + 1)) {
+      // per meter: met grotere stappen werd de lijn in een bocht hoekig
       const p = env.posAt(d),
         w = env.breed(d) / 2 - 0.1,
         c = Math.cos(p.h) * kant,

@@ -53,6 +53,8 @@ def scene():
     for k in range(14):
         x, y = 140 + 14 * (k // 2), 96 if k % 2 else 58
         way({"building": "house"}, [(x, y), (x + 9, y), (x + 9, y + 8), (x, y + 8), (x, y)])
+    # half over de rand van het terrein (300 m), ruim 6 m lager dan de start
+    way({"building": "house"}, [(-219, -219), (-203, -219), (-203, -203), (-219, -203), (-219, -219)])
     way({"barrier": "fence"}, [(400, 30), (460, 30)])  # hek dwars over het karrenspoor
     return rt, els, dem
 
@@ -125,6 +127,18 @@ def test_side_roads():
     gaps = [d for d in np.arange(half, 40, 0.5) if not _inside(ride, tip + d, 0.0)]
     assert not gaps, f"gat in het asfalt voorbij het keerpunt: {gaps[:5]} m"
     assert set(w["road"]["width"]) == {5.5}, f"route neemt breedte van zijwegen over: {set(w['road']['width'])}"
+    # 0. een huis over de rand van het terrein staat op de grond en niet op de hoogte van de start (15.4)
+    huis = np.concatenate(
+        [
+            P[(np.abs(P[:, 0] + 211) < 14) & (np.abs(P[:, 2] - 211) < 14)]
+            for f in (out / "tiles").glob("*_*.glb")
+            if "meshopt" not in f.name
+            for naam, prims in read_glb(f).items()
+            if naam.startswith("b_")
+            for P, _, _ in prims
+        ]
+    )
+    assert len(huis) and huis[:, 1].max() < 3, f"huis zweeft: nok op {huis[:, 1].max():.1f} m"
     # 1b. geen berm of terrein boven het wegdek, ook niet vlak vóór en voorbij het keerpunt
     n_out = int(np.argmax(w["route"]["x"])) + 1
     ground = _cover(out, ("terrain",))

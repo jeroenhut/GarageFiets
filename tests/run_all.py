@@ -41,6 +41,7 @@ NODE = [
     "tests/regelaar.mjs",
     "tests/klim.mjs",
     "tests/rijlijn.mjs",
+    "tests/vlucht.mjs",
 ]
 
 

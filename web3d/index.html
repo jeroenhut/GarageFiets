@@ -448,24 +448,37 @@
       <canvas id="c3d"></canvas>
       <div id="fps"></div>
 
-      <div id="tl" class="glass">
-        <div class="hd">
-          <span>RONDE <b id="lapN">1</b></span
-          ><span class="mut">L = ronde</span>
+      <div id="links">
+        <div id="tl" class="glass">
+          <div class="hd">
+            <span>RONDE <b id="lapN">1</b></span
+            ><span class="mut">L = ronde</span>
+          </div>
+          <div class="row3">
+            <div><b id="lapT">0:00</b><span>tijd</span></div>
+            <div><b id="lapW">0</b><span>gem W</span></div>
+            <div><b id="lapK">0.00</b><span>km</span></div>
+          </div>
+          <div class="hd"><span>RIT</span></div>
+          <div class="row3">
+            <div><b id="tW">0</b><span>gem W</span></div>
+            <div><b id="tKj">0</b><span>kJ</span></div>
+            <div><b id="tKmh">0.0</b><span>gem km/u</span></div>
+            <div><b id="tVam">0</b><span>VAM</span></div>
+          </div>
+          <ol id="rondes" aria-label="Laatste rondes"></ol>
         </div>
-        <div class="row3">
-          <div><b id="lapT">0:00</b><span>tijd</span></div>
-          <div><b id="lapW">0</b><span>gem W</span></div>
-          <div><b id="lapK">0.00</b><span>km</span></div>
+        <div id="wo" class="glass" hidden>
+          <div class="woKop"><b id="woName">Training</b><span class="mut" id="woInt"></span></div>
+          <div class="woGroot">
+            <div><b id="woT">0</b><span>watt</span></div>
+            <div><b id="woL">0:00</b><span id="woLbl">stap</span></div>
+          </div>
+          <div id="woMeter" title="Links rijd je onder je doel, rechts erboven"><i></i><u id="woNaald"></u></div>
+          <div class="bar"><div id="woDeel"></div></div>
+          <div class="mut" id="woNext"></div>
+          <button id="ergKnop" type="button" aria-pressed="true">ERG <b>aan</b><kbd>E</kbd></button>
         </div>
-        <div class="hd"><span>RIT</span></div>
-        <div class="row3">
-          <div><b id="tW">0</b><span>gem W</span></div>
-          <div><b id="tKj">0</b><span>kJ</span></div>
-          <div><b id="tKmh">0.0</b><span>gem km/u</span></div>
-          <div><b id="tVam">0</b><span>VAM</span></div>
-        </div>
-        <ol id="rondes" aria-label="Laatste rondes"></ol>
       </div>
       <div id="blokMeld" role="status"><b></b><span></span></div>
       <div id="aftel" aria-hidden="true"></div>
@@ -486,18 +499,6 @@
       <div id="tr">
         <span id="rec">●</span><span class="glass timer" id="clock">00:00:00</span><button id="menuBtn">MENU</button>
       </div>
-      <div id="wo" class="glass" hidden>
-        <div class="woKop"><b id="woName">Training</b><span class="mut" id="woInt"></span></div>
-        <div class="woGroot">
-          <div><b id="woT">0</b><span>watt</span></div>
-          <div><b id="woL">0:00</b><span id="woLbl">stap</span></div>
-        </div>
-        <div id="woMeter" title="Links rijd je onder je doel, rechts erboven"><i></i><u id="woNaald"></u></div>
-        <div class="bar"><div id="woDeel"></div></div>
-        <div class="mut" id="woNext"></div>
-        <button id="ergKnop" type="button" aria-pressed="true">ERG <b>aan</b><kbd>E</kbd></button>
-      </div>
-
       <div id="bl">
         <div class="pw">
           <span class="bolt" id="bolt">⚡</span><b id="pw">0</b><i>W</i>
@@ -642,8 +643,8 @@
           </div>
           <div class="mut">
             Esc/spatie = pauze, H = alles verbergen (foto's), T = licht, B = weer, L = ronde, +/− = workout-intensiteit,
-            N = stap overslaan, S = screenshot, G = geluid, F = fps tonen, C = camerastand, K = kaart, [ en ] = camera
-            dichterbij/verder.
+            N = stap overslaan, S = screenshot, G = geluid, F = fps tonen, C = camerastand, K = kaart, J = hele route, E
+            = ERG aan of uit, [ en ] = camera dichterbij/verder.
           </div>
         </div>
         <div class="card" id="menuCard" hidden>

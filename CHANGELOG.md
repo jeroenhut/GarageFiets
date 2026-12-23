@@ -15,6 +15,38 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.4] · Echte straten, je training in beeld en een vlucht over de route · 24 december 2026
+Gemaakt door: Claude, op verzoek van de eigenaar, naar vijf Controlerondes en zes schermafbeeldingen.
+
+### Nieuw
+- **Training tijdens het rijden.** Links staat een kaart met doel, resterende tijd of afstand en een meter die laat zien of je op je vermogen zit. Boven het hoogteprofiel ligt een balk met alle blokken. In de wereld rijd je onder een poort door aan het begin en eind van elk blok, met gekleurde lijnen langs de weg en afstandsborden. De laatste seconden tellen af. Elk blok wordt vanzelf een ronde, met het gemiddelde erbij. ERG zet je aan en uit met de knop of toets E.
+- **Openingsvlucht.** Voor de start vliegt de camera over de wereld en landt achter de fietser. Uit te zetten op de startkaart.
+- **Hele route op de kaart.** Via het pauzemenu, een klik op de minimap of toets J. Met klimmen, blokken en het hoogteprofiel.
+- **Klimbord als doorlopende lijn** met percentages per stuk en de geschatte resterende tijd.
+- **Een beeld en een beschrijving bij elk trainingsgebied.** Een maquette met de echte hoogtes en wegen, en de klimmen in oranje. Negen gebieden die nog nooit gemeten zijn, hebben een schets; na het meten tekent de app het echte beeld. Dat geldt ook voor eigen gebieden.
+- **Kleding naar jaargetijde.** Winter: jack, lange broek, overschoenen en col. Herfst en lente: arm- en been- of kniestukken.
+- **Gebouwen naar bouwjaar en plek.** Herenhuizen, jaren dertig, wederopbouw, jaren zeventig, nieuwbouw, portiek- en galerijflats, kantoren, hallen, boerderijen en stallen; in Duitsland ook vakwerk. Huizen uit dezelfde straat en tijd lijken op elkaar.
+
+### Opgelost
+- **Kaarsrechte wegen door het land.** Bij het samenvoegen van wegen in een gebied konden punten van twee wegen verwisseld raken. Daardoor liepen er in 15.2 en 15.3 kilometers rechte weg waar geen weg ligt. Alle gebieden die toen gemeten zijn, hebben dit.
+- **Kruisingen en stoepen.** Alle verharding op een plek is nu één vlak met ronde hoeken, in plaats van losse linten over elkaar. Bochten zijn echt rond.
+- **Huizen op een helling** staan op een afgevlakt stuk grond. Huizen aan de rand van de wereld konden op de hoogte van de start komen te hangen (bij de Posbank 80 meter in de lucht); dat is weg.
+- **Lichte streep langs paden en wegen.** Het gras lag tien centimeter lager dan de weg, waardoor je er van opzij onderdoor keek.
+- **Vangrails** lopen door als één lijn. Water heeft één peil per plas of gracht, met kademuur en deksteen waar huizen aan het water staan.
+- **Landschap in de verte** sluit aan op het land dichtbij, zonder gat, en de nevel neemt met de afstand alleen maar toe.
+- **Drukte** past bij de weg: meer mensen en auto's in de stad, meer fietsers in Nederland, geen wandelaars op drukke wegen buiten de kom.
+- **Stilstaan op een steil stuk.** Met weinig watt op 15 procent of meer (een rustblok op de VAM-berg) kwam je helemaal stil te staan en niet meer weg. Nu kruip je door.
+- **Heide** is bruingroen met paarse struiken in plaats van een roze vlakte. Struiken en sparren steken niet meer over het pad. Donkere blokken gras in weilanden zijn weg.
+
+### Opnieuw bouwen nodig?
+Ja. Meet de gebieden één keer opnieuw: Training, knop *gebieden opnieuw meten*. De wegenkaarten blijven bewaard, dus dat gaat sneller dan de eerste keer. Bouw losse routes opnieuw voor de nieuwe straten en huizen. Bewaarde trainingsritten in een opnieuw gemeten gebied kies je daarna opnieuw.
+
+### Getest
+- Gebouwd met de echte kaartgegevens van VAM-berg, Rijk van Nijmegen, Bad Iburg en Veluwezoom, en een nagebouwde gracht. Bekeken met eigen beelden en in de browser (klassiek beeld, zonder videokaart).
+- Een trainingsrit op de VAM-berg in de demo: vlucht, poorten, blokken, klimbord en routekaart, zonder fouten.
+- Volledige testreeks in orde, met nieuwe tests voor de rechte wegen, de zwevende huizen en de vlucht.
+- Niet getest: ERG en rondes op de KICKR, het nieuwe beeld op een echte videokaart en de beeldsnelheid daar, en het opnieuw meten met de landelijke diensten (in de testomgeving is geen internet).
+
 ## [15.3] · Vloeiende bochten, twee duidelijke ingangen en kant-en-klare trainingen · 23 december 2026
 Gemaakt door: Claude, op verzoek van de eigenaar.
 

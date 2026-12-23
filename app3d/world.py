@@ -18,7 +18,7 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from scipy.ndimage import gaussian_filter1d, median_filter
+from scipy.ndimage import distance_transform_edt, gaussian_filter1d, median_filter
 from scipy.spatial import cKDTree
 
 from app.route import R_EARTH, Route, to_local_xy
@@ -130,6 +130,12 @@ def _laagste(H, mask):
 
     laag = minimum_filter(np.where(mask, H, np.inf), size=9)
     return np.where(mask & np.isfinite(laag), laag, np.nan)
+
+
+def _straal(kind, rest):
+    """Hoe ver steekt het lage blad van een struik of spar uit (m)? Zo ver blijft hij van de weg af."""
+    maat = float(rest[0]) if rest else 1.0
+    return {"bush": 1.6, "eu_hazel": 1.6, "conifer": 2.0, "eu_spruce": 2.0, "eu_fir": 2.0}.get(kind, 0.0) * maat
 
 
 def _dichtheid(rx, rz, n, huizen) -> list[float]:
@@ -401,6 +407,11 @@ def build_world(
     ry_n = road_y[nidx]
     blend = _smoothstep(half + 1.5, half + 22, dist)
     H = np.where(mask, ry_n - DIEP + (H - (ry_n - DIEP)) * blend, 0).astype(np.float32)
+    # Buiten de strook: de hoogte van het dichtstbijzijnde punt erbinnen. Tot en met 15.3 stond daar 0 (de hoogte van de
+    # start), en een huis dat half over de rand stond kwam dan op die hoogte te staan: bij de Posbank 80 m in de lucht.
+    buiten = distance_transform_edt(~mask, return_distances=False, return_indices=True)
+    H = H[buiten[0], buiten[1]]
+    del buiten
 
     # landgebruik
     def to_px(pts):
@@ -612,7 +623,7 @@ def build_world(
             )
             for attempt in range(4):
                 dq, iq = tree_r.query([x, z])
-                need = rw_pt[iq] / 2 + (0.8 if small else 2.5)
+                need = rw_pt[iq] / 2 + (0.8 if small else max(2.5, 0.5 + _straal(kind, rest)))
                 if dq >= need - 1e-3:
                     break
                 if attempt == 3:
@@ -1513,7 +1524,8 @@ def build_world(
                 continue
             a = np.array([[p[0], p[2]] for p in items], float)
             big = kind in ("tree", "conifer") or kind in woodland.KINDS
-            hit = side_roads.on_road(a[:, 0], a[:, 1], 0.9 if big else 0.35)
+            marge = np.array([max(0.9 if big else 0.35, _straal(kind, p[3:])) for p in items])
+            hit = side_roads.on_road(a[:, 0], a[:, 1], marge)
             if kind in ("hedge", "fence", "wall"):  # lange stukken: ook de uiteinden
                 L = np.array([p[3] / 2 for p in items], float)
                 ang = np.array([p[4] if len(p) > 4 else 0 for p in items], float)

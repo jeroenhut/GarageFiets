@@ -56,9 +56,15 @@ def step(v: float, power: float, grade: float, dt: float, bike: Bike, head: floa
     f_grav = m * G * math.sin(theta)
     f_roll = m * G * bike.crr * math.cos(theta) * (1 if v > 0.05 else 0)
     f_aero = aero_force(v, bike, head, cross)
-    f_prop = max(power, 0) * bike.drivetrain / max(v, 1.0)
-    a = (f_prop - f_grav - f_roll - f_aero) / (m + 1.0)  # +1 kg: draaiende wielen
-    return max(0.0, v + a * dt)
+    m += 1.0  # draaiende wielen
+    P, F = max(power, 0) * bike.drivetrain, f_grav + f_roll + f_aero
+    # Vermogen / snelheid = kracht, met de snelheid aan het eind van de stap: m (v' - v) / dt = P / v' - F. Dat blijft ook bij
+    # kruipsnelheid stabiel. Tot en met 15.3 gold onder 1 m/s een vaste kracht van P newton: met een rustblok van 114 W op 17%
+    # was dat minder dan de zwaartekracht, en dan bleef je voorgoed stilstaan.
+    b = F * dt - m * v
+    nieuw = (math.sqrt(b * b + 4 * m * P * dt) - b) / (2 * m)
+    duw = max(P, 1.3 * F + 15) if P > 0 else 0.0  # zo hard duw je hooguit bij het wegrijden (N)
+    return max(0.0, min(nieuw, v + (duw - F) * dt / m))
 
 
 def steady_speed(power: float, grade: float, bike: Bike, head: float = 0.0, cross: float = 0.0) -> float:

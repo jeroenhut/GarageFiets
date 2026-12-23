@@ -213,9 +213,25 @@ class Parcels:
         across = GX[i, j] * np.sin(a) + GZ[i, j] * np.cos(a)
         bands = 1 + 0.032 * np.sin(across * 0.48) + 0.018 * np.sin(across * 0.17)
         C[i, j] = palette[self.idx[i, j]] * (factors[ix[i, j]] * bands)[:, None]
+        # heide: bruingroen met paarse vlekken. Eén kleur werd in het felle licht een roze vlakte.
+        hei = self.idx[i, j] == self.cats.index('heather')
+        if hei.any():
+            i, j = i[hei], j[hei]
+            m = self.heivlek(GX[i, j], GZ[i, j])[:, None]
+            C[i, j] = np.array(rgb('66613c')) * (1 - m) + np.array(rgb('6e4f62')) * m
         for i in np.unique(ix[field]):
             if i:
                 self.counts[self.items[i][0]] += 1
+
+    @staticmethod
+    def heivlek(x, z):
+        """0 = gras en kale grond, 1 = dichte struikheide."""
+        q = (
+            np.sin(x * 0.071 + 1.7 * np.sin(z * 0.043))
+            + np.sin(z * 0.087 - 1.3 * np.sin(x * 0.051))
+            + 0.6 * np.sin(x * 0.21 + z * 0.17)
+        )
+        return np.clip(0.55 + 0.42 * q, 0, 1)
 
     def uv(self, pos, x0, z0, cell):
         cols = np.clip(np.rint((pos[:, 0] - x0) / cell).astype(int), 0, self.ix.shape[1] - 1)
@@ -266,7 +282,21 @@ class Parcels:
                     add('bale' if j % 4 else 'silage', 1, a)
                 if 29 < d < 90 and rng.random() < 0.0009:
                     add('hayrack', 1, a)
-            elif k in ('heather', 'reeds'):
+            elif k == 'heather':
+                # lage struiken, dicht bij elkaar waar de grond paars is
+                m = float(self.heivlek(x, z))
+                for _ in range(rng.poisson((4.4 if d < 24 else 2.2 if d < 52 else 0.8) * (0.25 + 0.9 * m))):
+                    u, v = rng.uniform(-2.5, 2.5, 2)
+                    put(
+                        k,
+                        x + u,
+                        z + v,
+                        y - (u * n[0] + v * n[2]) / max(0.5, n[1]),
+                        rng.uniform(0.9, 1.7),
+                        rng.random() * 6.28,
+                        n,
+                    )
+            elif k == 'reeds':
                 if d < 44 and rng.random() < 0.52:
                     add(k, rng.uniform(0.74, 1.4))
             elif k == 'vine':

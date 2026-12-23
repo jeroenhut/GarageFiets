@@ -2765,7 +2765,7 @@ async function loadTile(t) {
     await adem();
     // de grote bloemenkaarten zijn vervangen door berm.js; de kleine horen bij de voortuinen
     if (Q.modern && inst.eu_flowers) inst.eu_flowers = inst.eu_flowers.filter(q => q[3] < 0.62);
-    if (W.europa) scatter(rec.group, inst, season);
+    if (W.europa) scatter(rec.group, inst, season, Q.modern);
     await adem();
     addInstances(rec.group, inst);
     if (tiles.get(t.id) !== rec) return halfAf(rec, t);

@@ -68,6 +68,21 @@ def test_backtracks():
     assert r.length - remove_backtracks(r).length < 45
 
 
+def test_langzaam_omhoog():
+    """Weinig watt op een heel steil stuk: kruipen, maar nooit stilvallen (tot en met 15.3 bleef je daar staan)."""
+    from app.physics import Bike, step
+
+    for watt, helling in ((114, 0.17), (114, 0.25), (60, 0.12)):
+        v = 0.0
+        for _ in range(600):
+            v = step(v, watt, helling, 0.1, Bike())
+        assert 0.4 < v < 1.2, (watt, helling, v)
+    v = 5.0
+    for _ in range(600):
+        v = step(v, 0, 0.05, 0.1, Bike())
+    assert v == 0, "zonder trappen val je omhoog wel stil"
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

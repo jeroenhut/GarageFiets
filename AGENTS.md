@@ -50,11 +50,16 @@ ruff check .                               # Python-lint
 | Gras of objecten zweven | `heightAt` in `web3d/world3d.js` | `h_at` in `app3d/world.py` (moeten gelijk zijn) |
 | Gebouw krijgt verkeerde of geen winkel | `app3d/functies.py` | `web3d/puien.js` (`test_functies`) |
 | Echt gebouw ontbreekt, zweeft of heeft een raar dak | `app3d/gebouwdata.py` (inlezen), `app3d/dakvorm.py` (tekenen); `gebouwbronnen` in de status | `tests/nephuizen.py` (`test_gebouwen`) |
+| Huis heeft een verkeerd type of een verkeerde stijl | `kies` in `app3d/bouwstijl.py` | `buildings.py` |
+| Huis zweeft of zit in de grond | `terrassen` in `app3d/grond.py`; `base` in de gebouwenlus van `app3d/world.py` | `test_zijwegen` (huis over de rand) |
 | Water, brug, spoor of los voorwerp verkeerd | `app3d/omgeving.py` | `web3d/packs/europa/omgeving.py` (`test_omgeving`) |
 | Wandelaars, fietsers, verkeer, treinen | `web3d/leven.js` | `web3d/packs/leven/maak.py` |
 | Publiek, ballonnen, vogels, kudde, rook | `web3d/sfeer.js` | `web3d/leven.js` (modellen) |
 | Bloemen of hek langs de weg | `web3d/berm.js` | `web3d/gras.js`, `web3d/undergrowth.js` |
 | Klimbord toont geen of een verkeerde klim | `vindKlimmen` in `web3d/klim.js` (`tests/klim.mjs`) | `road.names` in `app3d/world.py` |
+| Training tijdens het rijden (blokken, poorten, ERG, rondes) | `web3d/trainingbeeld.js`, `web3d/poorten.js` | `vliegIn` en de rit in `web3d/app3d.js` |
+| Beeld of beschrijving van een gebied | `lang` en `aard` in `app3d/gebieden.json`; `app3d/gebiedsbeeld.py` | `tools/gebiedsbeelden.py` |
+| Vangrail, keermuur of leuning | `app3d/reling.py` | `app3d/omgeving.py` (bruggen) |
 | Strepen op een kruispunt | `_kruispunten` in `app3d/zijwegen.py` (`road.kruis`) | `roadMesh` in `web3d/world3d.js` |
 | Hoogte klopt niet | `app3d/dem.py` (AHN), `app3d/elevation.py` | `hoogtebron` in het blad van de route |
 | Voortuin staat verkeerd | `app3d/tuinen.py` | gebouwenlus in `app3d/world.py` |
@@ -63,7 +68,7 @@ ruff check .                               # Python-lint
 | Hoofdmenu | `web3d/menu.js`, `web3d/style3d.css` | [docs/STIJL.md](docs/STIJL.md) |
 | Licht, schaduw, nevel, bomen, gras in het nieuwe beeld | `web3d/beeld.js`, `setSun` in `web3d/world3d.js` | `web3d/bomen.js`, `web3d/gras.js`, `web3d/gpu.js` |
 | Traag, haperingen, geheugen loopt op | `(await import("/static3d/world3d.js")).meting()` in de browserconsole; `drawScene`, `streamTiles`, `disposeTile` in `web3d/world3d.js` | `web3d/nabijebomen.js`, `lagen.js`, `plan()` in `beeld.js` |
-| Zijwegen, kruisingen, gras op de weg | `app3d/zijwegen.py`, `web3d/wegmasker.js` | `_verge_rows` in `app3d/world.py` (`test_zijwegen`) |
+| Zijwegen, kruisingen, stoepen, kades, kier langs de weg | `app3d/straatvlak.py` (vorm), `app3d/grond.py` (terrein), `web3d/wegmasker.js` | `_verge_rows` in `app3d/world.py` (`test_zijwegen`) |
 | Minimap | `web3d/minimap.js` | `app3d/kaart.py` |
 | Controleronde | `web3d/controle.js` | `app3d/controle.py` (`test_controle`) |
 

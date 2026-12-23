@@ -59,7 +59,10 @@ export async function setupEurope(w, A, plantLit, windify) {
             old.map.anisotropy = 4;
             plantLit(windify(m, trees.test(k) ? 0.009 : 0.047));
           }
-          plants[k] = { geo: /^(flowers|fern|heather|reeds)$/.test(k) ? pol(mesh.geometry) : mesh.geometry, mat: m };
+          plants[k] = {
+            geo: /^(flowers|fern|heather|reeds|meadow)$/.test(k) ? pol(mesh.geometry) : mesh.geometry,
+            mat: m,
+          };
         }))
     ),
     ...Object.entries(manifest)
@@ -127,7 +130,7 @@ function pol(bron) {
 const yAxis = new T.Vector3(0, 1, 0),
   rot = new T.Quaternion(),
   d = new T.Object3D();
-export function scatter(group, inst, season) {
+export function scatter(group, inst, season, modern) {
   const tracking = (group.userData.europe = []);
   for (const [key, items] of Object.entries(inst)) {
     if (!key.startsWith('eu_')) continue;
@@ -137,6 +140,7 @@ export function scatter(group, inst, season) {
     if (!p) continue;
     const tree = trees.test(k),
       low = grass.test(k);
+    if (modern && k === 'meadow') continue; // het nieuwe beeld heeft eigen gras (gras.js); deze pollen werden donkere blokken
     if (season === 'winter' && /^(flowers|sunflower|helianthus|rape)$/.test(k)) continue;
     const crop = /^(wheat|barley|maize|corn|sunflower|rape|roots)$/.test(k);
     const height =
@@ -164,6 +168,7 @@ export function scatter(group, inst, season) {
         mesh.setMatrixAt(i, d.matrix);
         const f = 0.94 + 0.085 * Math.sin(16.34 * x + 8.9 * z);
         color.setRGB(f, f, 0.98 * f);
+        if (k === 'meadow') color.multiplyScalar(1.7); // net zo licht als de wei eronder
         if (low || crop) {
           color.multiplyScalar(0.97 + 0.16 * patch);
           if (season === 'lente') color.multiply(new T.Color(crop ? 0.63 : 1, 1.14, 0.91));

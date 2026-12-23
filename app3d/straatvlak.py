@@ -20,6 +20,16 @@ BAND = 0.14  # breedte van de stoeprand
 HOOG = 0.12  # stoep boven het wegdek
 BERM = 0.55
 KADE_LIFT = 0.2  # bovenkant van de kademuur boven de grond
+LIFT = {  # hoogte boven de grond (grond.y)
+    "berm": 0.015,
+    "tracks": 0.085,
+    "setts": 0.10,
+    "roads": 0.11,
+    "kade": 0.10,
+    "deksteen": KADE_LIFT,
+    "band": 0.11 + HOOG,
+    "stoep": 0.11 + HOOG,
+}
 GRIND, GROEN = np.array([0.86, 0.83, 0.76]), np.array([0.61, 0.70, 0.40])
 
 
@@ -33,7 +43,8 @@ def veelhoeken(g) -> list:
 
 
 def route_vlak(rx, rz, rw):
-    """Het wegdek van de route: vierhoeken tussen opeenvolgende punten, met een rondje op elke scherpe knik."""
+    """Het wegdek van de route: vierhoeken tussen opeenvolgende punten, met een rondje op elke scherpe knik.
+    Niet aan het begin en eind: daar tekent de speler geen rondje, en dan bleef er een gat in de weg."""
     from shapely import buffer, points, polygons, union_all
 
     P = np.stack([rx, rz], 1)
@@ -46,7 +57,7 @@ def route_vlak(rx, rz, rw):
     s = np.diff(P, axis=0)
     r = np.arctan2(s[:, 1], s[:, 0])
     knik = np.abs((np.diff(r) + np.pi) % (2 * np.pi) - np.pi)
-    rond = np.flatnonzero(np.r_[True, knik > 0.12, True] | ~np.r_[goed, True] | ~np.r_[True, goed])
+    rond = np.flatnonzero(np.r_[False, knik > 0.12, False] | ~np.r_[goed, True] | ~np.r_[True, goed])
     delen = [*q[goed], *buffer(points(P[rond]), np.asarray(rw, float)[rond] / 2, quad_segs=5)]
     # eerst per groepje, dat scheelt veel tijd
     return union_all([union_all(delen[i : i + 400]) for i in range(0, len(delen), 400)])
@@ -257,13 +268,16 @@ class Straatvlak:
         klaar["dek"] = union_all(dek).buffer(-INZET, quad_segs=2).intersection(vak.buffer(1.0))
         return klaar
 
-    def randlift(self, P, stoep):
-        """Hoogte van het gras op de rand van de verharding, boven de grond: tegen een stoep hoger dan tegen een weg."""
-        from shapely import distance, points
+    def randlift(self, P, vlakken):
+        """Hoogte van het gras op de rand van de verharding, boven de grond: net onder het vlak dat daar ligt.
+        Lag het gras lager (tot en met 15.3 en in de eerste bouw van 15.4 een centimeter of tien), dan keek je van opzij onder
+        de weg door en zag je een lichte streep lucht langs elk pad."""
+        from shapely import contains_xy, prepare
 
-        lift = np.full(len(P), -0.02)
-        if stoep is not None and len(P):
-            lift[distance(points(P), stoep) < 0.02] = 0.11 + HOOG - 0.07
+        lift = np.full(len(P), 0.095)  # de route zelf
+        for soort, vlak in vlakken.items():
+            prepare(vlak)
+            lift[contains_xy(vlak, P[:, 0], P[:, 1])] = LIFT[soort] - 0.015
         return lift
 
 
@@ -272,15 +286,6 @@ def teken(sv: Straatvlak, wegen_y, T, kleur, tegels, stoep_y=None):
     from shapely import GEOSException, distance, points
 
     x0, z0, cel = sv.raster
-    LIFT = {
-        "roads": 0.11,
-        "setts": 0.10,
-        "tracks": 0.085,
-        "stoep": 0.11 + HOOG,
-        "band": 0.11 + HOOG,
-        "kade": 0.10,
-        "deksteen": KADE_LIFT,
-    }
     VAST = {
         "stoep": (0.56, 0.55, 0.53),
         "band": (0.84, 0.84, 0.82),
@@ -303,7 +308,7 @@ def teken(sv: Straatvlak, wegen_y, T, kleur, tegels, stoep_y=None):
         stuk: list = []
         for p in veelhoeken(v["dek"]):
             _knip(p, x0, z0, 25.0, stuk)
-        sv.dekken[tx, tz] = stuk, v.get("stoep")
+        sv.dekken[tx, tz] = stuk, {k: v[k] for k in LIFT if k in v}
         for soort in ("roads", "setts", "tracks", "stoep", "band", "kade", "deksteen", "berm"):
             if soort not in v:
                 continue

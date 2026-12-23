@@ -530,8 +530,8 @@ class SideRoads:
 
     def dek(self, tegel):
         """Alles wat op deze tegel verhard is, als losse stukken, en hoe hoog het gras op de rand daarvan ligt."""
-        stukken, stoep = self.vlak.dekken.get(tegel, ([], None))
-        return stukken, lambda P: self._y(P, 0.0) + self.vlak.randlift(P, stoep)
+        stukken, vlakken = self.vlak.dekken.get(tegel, ([], {}))
+        return stukken, lambda P: self._y(P, 0.0) + self.vlak.randlift(P, vlakken)
 
     def _strepen(self, r, k, P, d, own, dirs, hw):
         """Belijning van een zijweg: middenstreep (3 m om 3 m) en kantstrepen op doorgaande wegen."""
@@ -588,12 +588,13 @@ class SideRoads:
         return out
 
     def on_road(self, x, z, margin):
-        """Liggen deze punten op een getekende zijweg (plus marge)?"""
+        """Liggen deze punten op een getekende zijweg (plus marge, één getal of per punt)?"""
         if self.drawn is None:
             return np.zeros(len(x), bool)
         d, i = self.drawn.query(np.stack([x, z], 1), k=min(4, len(self.drawn_w)))
         d, i = d.reshape(len(x), -1), i.reshape(len(x), -1)
-        hit = (d < self.drawn_w[i] + margin).any(1)
+        margin = np.broadcast_to(np.asarray(margin, float), len(x))
+        hit = (d < self.drawn_w[i] + margin[:, None]).any(1)
         # aansluitvlakken met hun afgeronde hoeken
         p = np.stack([x, z], 1)
         if self.on_route:
