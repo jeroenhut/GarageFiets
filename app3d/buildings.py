@@ -12,6 +12,8 @@ import math
 
 import numpy as np
 
+from . import bouwstijl
+
 MATS = (
     "plaster",
     "brick",
@@ -26,6 +28,7 @@ MATS = (
     "metal",
     "concrete",
 )
+GEEN_SCHERM = ("modern", "galerijflat", "appartementen", "portiekflat", "blok", "kantoor", "boerderij", "oud")
 SHUTTERS = {
     "med": [
         (0.20, 0.36, 0.22),
@@ -194,7 +197,7 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
     if split < top:
         wall(split, top, "eu_lariks" if "zone" in st else "wood", np.array([0.85, 0.78, 0.68]))
     # plint
-    if (wall_mat in ("plaster", "brick") or "zone" in st and detailed) and H > 2.5:
+    if (wall_mat in ("plaster", "brick") or "zone" in st and detailed) and H > 2.5 and not st.get("bouw"):
         o.box("stone", (a3 + b3) / 2 + up * (base + 0.38) + n * 0.03, t, n, L, 0.56, 0.06, np.array([0.72, 0.69, 0.64]))
         if street and "zone" in st and st["accent"] not in ("kroon", "blok", "luiken", "trap", "vakwerk"):
             # hoekstenen: om en om lang en kort (de andere stijlen hebben ze al in architecture)
@@ -206,16 +209,27 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
                         w = 0.52 if k % 2 else 0.34
                         x = a3 + t * (w / 2 - 0.03 if u == 0 else L - w / 2 + 0.03)
                         o.box("stone", x + up * (base + 0.87 + k * 0.4) + n * 0.035, t, n, w, 0.37, 0.07, kleur)
-    if detailed and "zone" in st and L > 2.9 and not puien:
+    # ramen per verdieping
+    spacing = st.get("spacing", 3.1)
+    m = max(1, int((L - 0.8) // spacing))
+    first = (L - (m - 1) * spacing) / 2
+    if (
+        detailed
+        and st.get("bouw")
+        and L > 2.2
+        and not (puien and st["bouw"] not in ("galerijflat", "appartementen", "portiekflat", "blok"))
+    ):
+        waar = first + [0, m // 2, m - 1][st["door_side"]] * spacing if door else None
+        bouwstijl.versier(o, a3, t, n, base, top, L, st, street, door, fh, floors, waar)
+        if st.get("strook"):
+            bouwstijl.strook(o, a3, t, n, base, top, L, st, fh, floors, puien)
+            return
+    elif detailed and "zone" in st and L > 2.9 and not puien and not st.get("bouw"):
         architecture(o, a3, t, n, base, top, L, st, street, door, fh, floors)
         if door:
             frontage(o, a3, t, n, base, top, L, st, fh, floors)
     if not detailed or L < 2.2 or st["plain"]:
         return
-    # ramen per verdieping
-    spacing = st.get("spacing", 3.1)
-    m = max(1, int((L - 0.8) // spacing))
-    first = (L - (m - 1) * spacing) / 2
     door_k = m // 2 if door else -1
     glass, trim = np.array([0.10, 0.12, 0.14]), np.array([0.94, 0.94, 0.92])
     if "zone" in st:
@@ -286,6 +300,11 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
             w = st.get("win_w", 1.1) * (1 if f else 1.08)
             h = min(st.get("win_h", 1.5), fh - 1.1) if f else min(st.get("win_h", 1.45), fh - 1.2)
             y = y0 + (fh - h) * (0.55 if f else 0.6)
+            eigen = bouwstijl.ramen(st, f == 0)
+            if eigen:
+                w = min(eigen[0], spacing - 0.55, L - 0.7)
+                h = min(eigen[1], fh - eigen[2] - 0.3)
+                y = y0 + eigen[2]
             if h < 0.6:
                 continue
             p = lambda dx, dy, dz=0.025: c + t * dx + up * (y + dy) + n * dz
@@ -298,7 +317,7 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
             o.box("trim", c + up * (y + h / 2) + n * 0.045, t, n, 0.065, h, 0.06, trim)
             # vensterbank en een latei erboven
             o.box("stone", c + up * (y - 0.15) + n * 0.11, t, n, w + 0.38, 0.1, 0.24, np.array([0.76, 0.73, 0.68]))
-            if street and wall_mat not in ("eu_rabat", "eu_delen", "eu_lariks", "wood"):
+            if street and st.get("latei", True) and wall_mat not in ("eu_rabat", "eu_delen", "eu_lariks", "wood"):
                 o.box(
                     "stone", c + up * (y + h + 0.2) + n * 0.03, t, n, w + 0.4, 0.17, 0.07, np.array([0.72, 0.66, 0.58])
                 )
@@ -315,7 +334,9 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
                     o.box("trim", p(0, h * (0.5 if st["panes"] else 0.73), 0.055), t, n, w, 0.047, 0.045, trim)
                 scherm = st.get("scherm")
                 if scherm is None:  # één op de zeven huizen heeft zonneschermen
-                    scherm = st["scherm"] = rng.random() < 0.15 and not st["shutters"]
+                    scherm = st["scherm"] = (
+                        rng.random() < 0.15 and not st["shutters"] and st.get("bouw") not in GEEN_SCHERM
+                    )
                 if scherm and f == 0:
                     baan = max(4, int(w / 0.24))
                     for i in range(baan):
@@ -330,7 +351,9 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
                             doek,
                         )
                         o.box("trim", p((x0 + x1) / 2, h - 0.37, 0.86), t, n, x1 - x0, 0.14, 0.025, doek, True)
-                if rng.random() < (0.6 if st["accent"] in ("luiken", "balkon", "chalet") else 0.24):
+                if rng.random() < (
+                    0.05 if st.get("bouw") else 0.6 if st["accent"] in ("luiken", "balkon", "chalet") else 0.24
+                ):
                     o.box("eu_eiken", p(0, -0.045, 0.22), t, n, w * 0.8, 0.19, 0.3, trim)
                     o.box("trim", p(0, 0.075, 0.22), t, n, w * 0.83, 0.14, 0.29, np.array([0.055, 0.15, 0.035]))
                     bloem = [(0.66, 0.026, 0.045), (0.72, 0.09, 0.22), (0.80, 0.55, 0.50), (0.75, 0.32, 0.02)][

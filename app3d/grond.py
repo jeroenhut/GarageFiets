@@ -124,7 +124,9 @@ def terrassen(H, x0, z0, cel, huizen, dist, half, vast):
         n += 1
     k = np.flatnonzero((gewicht.ravel() > 0) & ~vast.ravel())
     t = np.clip((dist.ravel()[k] - half.ravel()[k] - 1.0) / 7.0, 0, 1)
-    delta = np.clip(som.ravel()[k] / gewicht.ravel()[k] - H.ravel()[k], -3.0, 3.0) * top.ravel()[k] * t * t * (3 - 2 * t)
+    delta = (
+        np.clip(som.ravel()[k] / gewicht.ravel()[k] - H.ravel()[k], -3.0, 3.0) * top.ravel()[k] * t * t * (3 - 2 * t)
+    )
     H.ravel()[k] += delta
     return n
 
@@ -219,7 +221,9 @@ def tegel(grond: Grond, cellen, fijn, C, dek, randhoogte):
     stap = grond.cel / FIJN
     V = np.stack([grond.x0 + rc[:, 1] * stap, grond.z0 + rc[:, 0] * stap], 1)
     Y = grond.y(V)
-    heel, nieuw, bron, tri, rand = uitsnijden(V, F, dek) if len(dek) else (F, np.zeros((0, 2)), None, np.zeros((0, 3), int), None)
+    heel, nieuw, bron, tri, rand = (
+        uitsnijden(V, F, dek) if len(dek) else (F, np.zeros((0, 2)), None, np.zeros((0, 3), int), None)
+    )
     if len(nieuw):
         w = _bary(V[F[bron]], nieuw)
         yn = (Y[F[bron]] * w).sum(1)

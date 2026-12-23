@@ -266,7 +266,12 @@ class SideRoads:
             hw = t.get("highway", "")
             w, col = osm3d.road_style(t)
             straat = hw.replace("_link", "") in (*STREETS, "service", "track")
-            if (not alles and (not straat or w < 2.4)) or not _tekenen(t) or t.get("tunnel") not in (None, "no") or t.get("bridge") not in (None, "no"):
+            if (
+                (not alles and (not straat or w < 2.4))
+                or not _tekenen(t)
+                or t.get("tunnel") not in (None, "no")
+                or t.get("bridge") not in (None, "no")
+            ):
                 continue
             P = np.asarray(pts, float)
             for i, p in enumerate(P):
@@ -436,6 +441,7 @@ class SideRoads:
         n = len(rx)
         route = route or {}
         raster, tegel = route.get("raster", (0.0, 0.0, 5.0)), route.get("tegel", 500.0)
+
         def stuk(masker):
             """Vlak van de routepunten waar masker aan staat."""
             m = np.asarray(masker, bool)

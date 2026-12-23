@@ -23,7 +23,20 @@ from scipy.spatial import cKDTree
 
 from app.route import R_EARTH, Route, to_local_xy
 
-from . import osm3d, europa, functies, herhaling, omgeving, tuinen, velden, bronnen, reling, vloeiend, woodland
+from . import (
+    osm3d,
+    bouwstijl,
+    europa,
+    functies,
+    herhaling,
+    omgeving,
+    tuinen,
+    velden,
+    bronnen,
+    reling,
+    vloeiend,
+    woodland,
+)
 from .grond import BEREIK, DIEP, Grond, Weglijn, tegel as grond_tegel, terrassen
 from .zijwegen import STREETS, SURFACES, SideRoads, surface_of
 from .glb import optimize_meshes, flat_normals, write_glb
@@ -369,6 +382,7 @@ def build_world(
     ry_n = road_y[nidx]
     blend = _smoothstep(half + 1.5, half + 22, dist)
     H = np.where(mask, ry_n - DIEP + (H - (ry_n - DIEP)) * blend, 0).astype(np.float32)
+
     # landgebruik
     def to_px(pts):
         return np.round(np.stack([(pts[:, 0] - xmin) / CELL, (pts[:, 1] - zmin) / CELL], 1)).astype(np.int32)
@@ -492,7 +506,15 @@ def build_world(
     def T(x, z):
         key = (int(math.floor(x / TILE)), int(math.floor(z / TILE)))
         if key not in tiles:
-            tiles[key] = {"walls": [], "roofs": [], "water": [], **{k: [] for k in SURFACES}, "randen": [], "inst": {}, "b": {}}
+            tiles[key] = {
+                "walls": [],
+                "roofs": [],
+                "water": [],
+                **{k: [] for k in SURFACES},
+                "randen": [],
+                "inst": {},
+                "b": {},
+            }
         return tiles[key]
 
     water_id = names.index("water") + 1
@@ -693,6 +715,24 @@ def build_world(
         uit[k[i != zelf]] = True
         return uit
 
+    buurt = bouwstijl.Buurt(_bc, [w[1] for w in blds])
+    typen = {}
+
+    def vast_aan(P, zelf):
+        """Staat dit huis tegen een ander aan? (rijtje, twee onder één kap)"""
+        d, i = _btree.query(P.mean(0), k=min(7, len(_bc)))
+        ring = np.concatenate([P, (P + np.roll(P, -1, 0)) / 2])
+        for k in np.atleast_1d(i):
+            if k == zelf or k >= len(blds) or len(blds[k][0]) < 4:
+                continue
+            q = np.asarray(blds[k][0], np.float32).reshape(-1, 1, 2)
+            if (
+                cv2.contourArea(q) > 32
+                and sum(cv2.pointPolygonTest(q, (float(a), float(b)), True) > -0.45 for a, b in ring) >= 2
+            ):
+                return True
+        return False
+
     CHECK["floors_capped"] = 0
     # wat voor gebouw is het? (functies.py)
     werk = functies.Functies(elements, F.xz)
@@ -787,6 +827,17 @@ def build_world(
             CHECK["greenhouses"] = CHECK.get("greenhouses", 0) + 1
             continue
         st = kit.choose(kit.zone(ir), t, oid, cen, area, min(rw_, rh_), int(ir) * STEP, side, dr, med)
+        # bouwjaar en plek bepalen de stijl (bouwstijl.py)
+        n100 = buurt.dichtheid(cen)
+        jaar, bekend = buurt.jaar(cen, t, n100)
+        if t.get('height'):
+            hoogte = float(str(t['height']).split()[0].rstrip('m'))
+        else:
+            hoogte = wall_h + (0 if shape == 'flat' else 2.5)
+        st['dak_foto'] = med
+        wat = bouwstijl.kies(st, t, kit.zone(ir), cen, area, hoogte, n100, jaar, vast_aan(P, bi))
+        kit.audit[-1].update(jaar=jaar, bekend=bekend, wat=wat, stijl=st.get('bouw', ''))
+        typen[wat] = typen.get(wat, 0) + 1
         roofc = st['roofcol']
         if heel in functies.STIJL:
             st.update(functies.STIJL[heel], accent='', shop=False, plain=False)
@@ -818,11 +869,8 @@ def build_world(
                 st['pitch'] = math.degrees(math.atan2(max(0.3, rise), max(0.4, min(rw_, rh_) * 0.5)))
             except (TypeError, ValueError):
                 pass
-        try:
-            jaar = int(str(t.get('start_date') or '')[:4])
-        except ValueError:
-            jaar = None
-        dakvorm.tijdvak(st, jaar, np.random.default_rng(europa.key('jaar', oid)))
+        if not st.get('bouw'):
+            dakvorm.tijdvak(st, jaar, np.random.default_rng(europa.key('jaar', oid)))
         if not gable and not vorm:
             kit.audit[-1]["roof"] = st["roof"] if t.get("roof:material") else "eu_zink"
         detailed = dr < 90  # alleen wat je vanaf de weg goed ziet krijgt ramen in 3D
@@ -1669,6 +1717,7 @@ def build_world(
             **log_extra,
             "check": CHECK,
             "functies": soorten,
+            "gebouwtypen": typen,
             "echte_gebouwen": echt,
             "trees": int(sum(t["n"].get(k, 0) for t in index for k in woodland.KINDS)),
             "street_photos": has_photos,

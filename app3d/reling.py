@@ -116,17 +116,45 @@ class Tekenaar:
         u = np.clip(np.minimum(s, s[-1] - s) / 5.0, 0, 1)
         h = np.asarray(hoog) * (0.25 + 0.75 * u)
         nul, dik = np.zeros(len(h)), np.full(len(h), 0.42)
-        pr = np.stack([np.stack([nul, nul - 0.5], 1), np.stack([nul, h], 1), np.stack([dik, h], 1), np.stack([dik, nul - 0.5], 1)], 1)
+        pr = np.stack(
+            [
+                np.stack([nul, nul - 0.5], 1),
+                np.stack([nul, h], 1),
+                np.stack([dik, h], 1),
+                np.stack([dik, nul - 0.5], 1),
+            ],
+            1,
+        )
         self.trek("stone", L, buiten, pr, kleur)
         # deksteen
-        pr = np.stack([np.stack(q, 1) for q in ((nul - 0.05, h), (nul - 0.05, h + 0.09), (dik + 0.05, h + 0.09), (dik + 0.05, h))], 1)
+        pr = np.stack(
+            [
+                np.stack(q, 1)
+                for q in ((nul - 0.05, h), (nul - 0.05, h + 0.09), (dik + 0.05, h + 0.09), (dik + 0.05, h))
+            ],
+            1,
+        )
         self.trek("stone", L, buiten, pr, kleur * 1.08, dicht=True)
 
     def leuning(self, L, buiten, kleur):
         """Brugleuning: regels en palen, met een betonnen rand langs het dek."""
-        self.trek("concrete", L, buiten, [(-0.02, 0.12), (0.26, 0.12), (0.26, -0.5), (-0.02, -0.5)], np.full(3, 0.70), dicht=True)
+        self.trek(
+            "concrete",
+            L,
+            buiten,
+            [(-0.02, 0.12), (0.26, 0.12), (0.26, -0.5), (-0.02, -0.5)],
+            np.full(3, 0.70),
+            dicht=True,
+        )
         for y, b, d in ((1.05, 0.05, 0.045), (0.74, 0.022, 0.022), (0.46, 0.022, 0.022), (0.2, 0.022, 0.022)):
-            self.trek("metal", L, buiten, [(0.12 - b, y - d), (0.12 - b, y + d), (0.12 + b, y + d), (0.12 + b, y - d)], kleur, dicht=True)
+            self.trek(
+                "metal",
+                L,
+                buiten,
+                [(0.12 - b, y - d), (0.12 - b, y + d), (0.12 + b, y + d), (0.12 + b, y - d)],
+                kleur,
+                dicht=True,
+            )
         self.palen("metal", L, buiten, 2.0, 0.035, 0.1, 1.03, kleur, naar=0.12)
 
 
