@@ -1,0 +1,314 @@
+"""Straatvlak (15.4): alle verharding naast de route als één aaneengesloten vlak.
+
+Tot en met 15.3 was elke zijweg een los lint dat over of onder de andere linten lag. Op een kruising gaf dat driehoeken
+gras, bruine lappen over het asfalt en stoepen dwars over de weg. Hier worden de wegen eerst als vlakken op elkaar gelegd:
+de route wint van asfalt, asfalt van klinkers, klinkers van onverhard. Daarna krijgen de hoeken van een kruising een ronding,
+en stoep, stoeprand en berm volgen de rand van het geheel. Er ligt dus nooit iets dubbel.
+
+Werkt per tegel van 500 m, met een marge zodat stoepen en rondingen over de tegelgrens doorlopen."""
+
+from __future__ import annotations
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+from .grond import INZET
+
+MARGE = 12.0
+STOEP = 1.8  # m
+BAND = 0.14  # breedte van de stoeprand
+HOOG = 0.12  # stoep boven het wegdek
+BERM = 0.55
+GRIND, GROEN = np.array([0.86, 0.83, 0.76]), np.array([0.61, 0.70, 0.40])
+
+
+def veelhoeken(g) -> list:
+    """Alle echte vlakken uit een shapely-vorm."""
+    if g is None or g.is_empty:
+        return []
+    if g.geom_type == "Polygon":
+        return [g]
+    return [q for d in getattr(g, "geoms", ()) for q in veelhoeken(d)]
+
+
+def route_vlak(rx, rz, rw):
+    """Het wegdek van de route: vierhoeken tussen opeenvolgende punten, met een rondje op elke scherpe knik."""
+    from shapely import buffer, points, polygons, union_all
+
+    P = np.stack([rx, rz], 1)
+    d = np.gradient(P, axis=0)
+    d /= np.maximum(1e-6, np.linalg.norm(d, axis=1, keepdims=True))
+    n = np.stack([-d[:, 1], d[:, 0]], 1) * np.asarray(rw, float)[:, None] / 2
+    L, R = P + n, P - n
+    q = polygons(np.stack([L[:-1], R[:-1], R[1:], L[1:]], 1))
+    goed = np.array([v.is_valid and v.area > 0.01 for v in q])
+    s = np.diff(P, axis=0)
+    r = np.arctan2(s[:, 1], s[:, 0])
+    knik = np.abs((np.diff(r) + np.pi) % (2 * np.pi) - np.pi)
+    rond = np.flatnonzero(np.r_[True, knik > 0.12, True] | ~np.r_[goed, True] | ~np.r_[True, goed])
+    delen = [*q[goed], *buffer(points(P[rond]), np.asarray(rw, float)[rond] / 2, quad_segs=5)]
+    # eerst per groepje, dat scheelt veel tijd
+    return union_all([union_all(delen[i : i + 400]) for i in range(0, len(delen), 400)])
+
+
+def _hap(p, a, b, c, d):
+    """Rechthoek uit een vlak. De snelle knipper struikelt soms over een punt precies op de rand; dan de precieze."""
+    from shapely import GEOSException, box, clip_by_rect, make_valid
+
+    try:
+        q = clip_by_rect(p, a, b, c, d)
+        if q.is_valid:
+            return q
+    except GEOSException:
+        pass
+    return make_valid(p).intersection(box(a, b, c, d))
+
+
+def _knip(poly, x0, z0, cel, uit):
+    """Vlak in stukjes van één rastercel knippen: dan volgt het de helling, en sluiten buren precies aan."""
+    stapel = [poly]
+    while stapel:
+        p = stapel.pop()
+        a, b, c, d = p.bounds
+        i0, i1 = int(np.floor((a - x0) / cel + 1e-7)), int(np.ceil((c - x0) / cel - 1e-7))
+        j0, j1 = int(np.floor((b - z0) / cel + 1e-7)), int(np.ceil((d - z0) / cel - 1e-7))
+        if i1 - i0 <= 1 and j1 - j0 <= 1:
+            uit.append(p)
+            continue
+        if i1 - i0 >= j1 - j0:
+            m = x0 + cel * ((i0 + i1) // 2)
+            helft = _hap(p, a - 1, b - 1, m, d + 1), _hap(p, m, b - 1, c + 1, d + 1)
+        else:
+            m = z0 + cel * ((j0 + j1) // 2)
+            helft = _hap(p, a - 1, b - 1, c + 1, m), _hap(p, a - 1, m, c + 1, d + 1)
+        for h in helft:
+            stapel += [q for q in veelhoeken(h) if q.area > 1e-4]
+
+
+def driehoeken(vlak, x0, z0, cel) -> np.ndarray:
+    """(N x 3 x 2) driehoeken van een vlak, geknipt op het raster."""
+    import mapbox_earcut as earcut
+
+    stuk: list = []
+    for p in veelhoeken(vlak):
+        _knip(p, x0, z0, cel, stuk)
+    uit = []
+    for p in stuk:
+        ringen = [np.asarray(p.exterior.coords)[:-1, :2]] + [np.asarray(r.coords)[:-1, :2] for r in p.interiors]
+        pts = np.concatenate(ringen)
+        if len(pts) == 3:
+            uit.append(pts[None])
+            continue
+        idx = earcut.triangulate_float64(pts, np.cumsum([len(r) for r in ringen]).astype(np.uint32))
+        if len(idx):
+            uit.append(pts[idx].reshape(-1, 3, 2))
+    return np.concatenate(uit) if uit else np.zeros((0, 3, 2))
+
+
+def hoeken(vlak, p, straal, bereik):
+    """De ronding in de hoeken van een kruispunt bij p: alles waar een cirkel met deze straal niet tussen past."""
+    from shapely import Point
+
+    schijf = Point(p).buffer(bereik + 2 * straal, quad_segs=8)
+    s = vlak.intersection(schijf)
+    if s.is_empty:
+        return None
+    dicht = s.buffer(straal, quad_segs=6).buffer(-straal, quad_segs=6)
+    vul = dicht.difference(s).intersection(Point(p).buffer(bereik, quad_segs=8))
+    return vul.buffer(0.03) if not vul.is_empty else None
+
+
+class Straatvlak:
+    """wegen: [dict(lijn=(N x 2), w, soort, kleur, straat=bool, kom=[bool per punt], auto=bool)]; route = shapely-vlak."""
+
+    def __init__(self, wegen, route, stoeproute, bermroute, knopen, tegel, raster, nogeens=None):
+        self.wegen, self.route, self.nogeens = wegen, route, nogeens
+        self.stoeproute, self.bermroute = stoeproute, bermroute  # stukken route met een stoep / met een berm
+        self.knopen = knopen  # [(punt, straal, bereik)]
+        self.tegel, self.raster = tegel, raster
+        self.dekken = {}  # per tegel: (stukken verharding waar geen gras ligt, stoep)
+        from shapely import LineString, STRtree
+
+        self.vlak = []
+        for w in wegen:
+            v = LineString(w["lijn"]).buffer(w["w"] / 2, quad_segs=5, cap_style="round" if w["w"] > 2 else "flat")
+            self.vlak.append(v)
+        self.boom = STRtree(self.vlak) if self.vlak else None
+
+    def _kom(self, w, kom):
+        """Vlak van de stukken van een weg binnen (of buiten) de bebouwde kom."""
+        from shapely import LineString, union_all
+
+        k = np.asarray(w["kom"], bool) == kom
+        delen, i = [], 0
+        while i < len(k):
+            if k[i]:
+                j = i
+                while j + 1 < len(k) and k[j + 1]:
+                    j += 1
+                if j > i:
+                    delen.append(LineString(w["lijn"][i : j + 1]).buffer(w["w"] / 2, quad_segs=5, cap_style="flat"))
+                i = j
+            i += 1
+        return union_all(delen) if delen else None
+
+    def tegel_vlakken(self, tx, tz, eenvoudig=False):
+        """{soort: vlak} voor één tegel, plus de stoeprand als lijn. eenvoudig: alleen wegdek, zonder ronding of stoep."""
+        from shapely import box, union_all
+        from shapely.prepared import prep
+
+        T = self.tegel
+        vak = box(tx * T, tz * T, (tx + 1) * T, (tz + 1) * T)
+        ruim = vak.buffer(MARGE, join_style="mitre")
+        ids = list(self.boom.query(ruim, predicate="intersects")) if self.boom is not None else []
+        R = self.route.intersection(ruim)
+        per = {"roads": [], "setts": [], "tracks": []}
+        straat, buiten = [], []
+        for i in ids:
+            w = self.wegen[i]
+            v = self.vlak[i].intersection(ruim)
+            per[w["soort"]].append(v)
+            if w["straat"] and w["soort"] != "tracks":
+                s = self._kom(w, True)
+                if s is not None:
+                    straat.append(s.intersection(ruim))
+            if w["auto"] and w["soort"] == "roads":
+                b = self._kom(w, False)
+                if b is not None:
+                    buiten.append(b.intersection(ruim))
+        if self.nogeens is not None:
+            per["roads"].append(self.nogeens.intersection(ruim))
+        A = union_all(per["roads"]) if per["roads"] else box(0, 0, 0, 0)
+        # hoeken rond maken
+        samen = A.union(R)
+        extra = []
+        for p, straal, bereik in () if eenvoudig else self.knopen:
+            if ruim.bounds[0] < p[0] < ruim.bounds[2] and ruim.bounds[1] < p[1] < ruim.bounds[3]:
+                h = hoeken(samen, p, straal, bereik)
+                if h is not None:
+                    extra.append(h)
+        if extra:
+            A = union_all([A, *extra])
+        hard = A.union(R)
+        K = union_all(per["setts"]).difference(hard) if per["setts"] else None
+        onder = union_all([hard, *([K] if K is not None else [])])
+        S = union_all(per["tracks"]).difference(onder) if per["tracks"] else None
+        alles = union_all([onder, *([S] if S is not None else [])])
+        uit = {"roads": A.difference(R.buffer(-0.12)), "setts": K, "tracks": S}
+        if eenvoudig:
+            straat, buiten = [], []
+        elif self.stoeproute is not None:
+            straat.append(self.stoeproute.intersection(ruim))
+        stoep = None
+        if straat:
+            stoep = union_all(straat).buffer(STOEP, quad_segs=5).difference(alles)
+            stoep = stoep.buffer(-0.3).buffer(0.3, quad_segs=3).difference(alles)  # geen snippers tussen twee wegen
+            if not stoep.is_empty:
+                band = stoep.intersection(onder.buffer(BAND, quad_segs=3))
+                uit["band"], uit["stoep"] = band, stoep.difference(band)
+                uit["rand"] = stoep.boundary.intersection(vak)
+        if self.bermroute is not None and not eenvoudig:
+            buiten.append(self.bermroute.intersection(ruim))
+        if buiten:
+            berm = union_all(buiten).buffer(BERM, quad_segs=3).difference(alles)
+            if stoep is not None:
+                berm = berm.difference(stoep)
+            uit["berm"] = berm
+        p = prep(vak)
+        klaar = {}
+        for k, v in uit.items():
+            if v is None or v.is_empty:
+                continue
+            v = v if p.contains(v) else v.intersection(vak)
+            if not v.is_empty:
+                klaar[k] = v
+        klaar["hard"] = onder
+        # hieronder ligt geen gras; het gras loopt nog een stukje onder de rand door, dan is er nooit een kier
+        dek = [alles, R, *(uit[k] for k in ("band", "stoep", "berm") if uit.get(k) is not None)]
+        klaar["dek"] = union_all(dek).buffer(-INZET, quad_segs=2).intersection(vak.buffer(1.0))
+        return klaar
+
+    def randlift(self, P, stoep):
+        """Hoogte van het gras op de rand van de verharding, boven de grond: tegen een stoep hoger dan tegen een weg."""
+        from shapely import distance, points
+
+        lift = np.full(len(P), -0.02)
+        if stoep is not None and len(P):
+            lift[distance(points(P), stoep) < 0.02] = 0.11 + HOOG - 0.07
+        return lift
+
+
+def teken(sv: Straatvlak, wegen_y, T, kleur, tegels, stoep_y=None):
+    """Vlakken naar driehoeken met hoogte en kleur. wegen_y(p, lift) -> hoogte; kleur(p, soort) -> kleur per punt."""
+    from shapely import GEOSException, distance, points
+
+    x0, z0, cel = sv.raster
+    LIFT = {"roads": 0.11, "setts": 0.10, "tracks": 0.085, "stoep": 0.11 + HOOG, "band": 0.11 + HOOG}
+    aantal = 0
+    for tx, tz in tegels:
+        try:
+            v = sv.tegel_vlakken(tx, tz)
+        except GEOSException as e:  # nooit de hele bouw laten stoppen op één kapot stukje kaart
+            print(f"Straatvlak: tegel {tx},{tz} eenvoudig getekend ({e})")
+            v = sv.tegel_vlakken(tx, tz, eenvoudig=True)
+        plek = T((tx + 0.5) * sv.tegel, (tz + 0.5) * sv.tegel)
+        stuk: list = []
+        for p in veelhoeken(v["dek"]):
+            _knip(p, x0, z0, 25.0, stuk)
+        sv.dekken[tx, tz] = stuk, v.get("stoep")
+        for soort in ("roads", "setts", "tracks", "stoep", "band", "berm"):
+            if soort not in v:
+                continue
+            d = driehoeken(v[soort], x0, z0, cel)
+            if not len(d):
+                continue
+            P = d.reshape(-1, 2)
+            if soort == "berm":
+                af = np.clip(distance(points(P), v["hard"]) / BERM, 0, 1)
+                y = wegen_y(P, 0.095) * (1 - af) + wegen_y(P, 0.015) * af
+                k = np.where(af < 0.5, 0, 1)[:, None]
+                c = GRIND * (1 - k) + GROEN * k
+            else:
+                y = wegen_y(P, LIFT[soort])
+                c = (
+                    np.tile((0.56, 0.55, 0.53), (len(P), 1))
+                    if soort == "stoep"
+                    else np.tile((0.84, 0.84, 0.82), (len(P), 1))
+                    if soort == "band"
+                    else kleur(P, soort)
+                )
+            naam = {"stoep": "pavement", "band": "pavement", "berm": "shoulders"}.get(soort, soort)
+            plek[naam].append((np.stack([P[:, 0], y, P[:, 1]], 1), c))
+            aantal += len(d)
+        if "rand" in v:  # stoeprand: rechtopstaand vlakje langs de hele rand
+            seg = []
+            for lijn in _lijnen(v["rand"]):
+                q = np.asarray(lijn.coords)[:, :2]
+                for a, b in zip(q[:-1], q[1:]):
+                    n = max(1, int(np.ceil(np.hypot(*(b - a)) / cel)))
+                    t = np.linspace(0, 1, n + 1)[:, None]
+                    r = a + (b - a) * t
+                    seg.append(np.stack([r[:-1], r[1:]], 1))
+            if seg:
+                s = np.concatenate(seg)
+                y = wegen_y(s.reshape(-1, 2), LIFT["stoep"]).reshape(-1, 2)
+                a, b = s[:, 0], s[:, 1]
+                A = np.stack([a[:, 0], y[:, 0], a[:, 1]], 1)
+                B = np.stack([b[:, 0], y[:, 1], b[:, 1]], 1)
+                diep = np.array([0, HOOG + 0.12, 0])
+                C, D = B - diep, A - diep
+                Q = np.stack([A, B, C, A, C, D, A, C, B, A, D, C], 1).reshape(-1, 3)  # van twee kanten te zien
+                plek["randen"].append((Q, np.tile((0.72, 0.72, 0.70), (len(Q), 1))))
+    return aantal
+
+
+def _lijnen(g):
+    if g.is_empty:
+        return []
+    if g.geom_type in ("LineString", "LinearRing"):
+        return [g]
+    return [q for d in getattr(g, "geoms", ()) for q in _lijnen(d)]
+
+
+def dichtbij(boom: cKDTree, waarden: np.ndarray, P: np.ndarray) -> np.ndarray:
+    return waarden[boom.query(P)[1]]

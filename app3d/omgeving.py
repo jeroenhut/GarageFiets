@@ -150,7 +150,7 @@ class Omgeving:
                 self.punten.append((m, P.mean(0), oid))
 
     # ---------------------------------------------------------------- water
-    def water(self, H, HS, C, xs, zs, route, half, brug, zijwegen=()):
+    def water(self, H, C, xs, zs, route, half, brug, zijwegen=()):
         """Eén peil per plas, vijver of kanaal; het terrein eronder zakt, zodat de oever vanzelf in het water loopt.
         route: (N x 2), half: halve wegbreedte per punt, brug: per punt of de route daar op een brug ligt.
         Alleen water dat (bijna) vlak ligt: een bergrivier houdt de oude weergave. Geeft de cellen terug."""
@@ -194,12 +194,11 @@ class Omgeving:
             nat_ = contains_xy(v.buffer(1.2), gx, gz)
             if not nat_.any():
                 continue
-            hoogte = HS[sl][nat_]
+            hoogte = H[sl][nat_]
             if np.ptp(hoogte) > max(1.6, 0.012 * v.length):
                 continue
             peil = float(np.percentile(hoogte, 15)) - 0.55
-            for G in (H, HS):
-                G[sl][nat_] = np.minimum(G[sl][nat_], peil - 0.6)
+            H[sl][nat_] = np.minimum(H[sl][nat_], peil - 0.6)
             C[sl][nat_] = (0.33, 0.29, 0.21)  # modder; niet groen, dan groeit er ook geen gras uit het water
             nat[sl] |= nat_
             self.oever[sl] |= contains_xy(v.buffer(11), gx, gz) & ~nat_
@@ -240,7 +239,7 @@ class Omgeving:
                             )
 
     # ---------------------------------------------------------------- voorwerpen
-    def plaats(self, inst, vrij, h_at, T, tree_r, footprints, gebouwen, weg, bruggen, strook):
+    def plaats(self, inst, vrij, h_at, T, tree_r, footprints, gebouwen, weg, strook):
         """Zet alles neer. weg: (rx, rz, ry, breedte, koers in graden); strook: SideRoads._strip voor lijnen op het veld.
         Geeft (aantal, spoorlijnen) terug."""
         from shapely.geometry import Point, Polygon
@@ -298,7 +297,6 @@ class Omgeving:
                 p = np.array([rx[i], rz[i]]) + rechts * kant * (breed[i] / 2 + r + 0.6)
             zet(m, p, r * 0.8, hoek + (math.pi / 2 if m == 'weidehek' else 0))
 
-        self._bruggen(bruggen, direct, weg)
         lijnen = self._spoor(direct, h_at, tree_r, weg)
         self._water(direct, zet, tree_r, naar_weg, Point)
 
@@ -429,30 +427,6 @@ class Omgeving:
                         zet('ree', q + rng.uniform(-4, 4, 2), 0.8, rng.uniform(0, 6.28))
                     break
         return teller[0], lijnen
-
-    @staticmethod
-    def _bruggen(bruggen, direct, weg):
-        rx, rz, ry, breed, _ = weg
-        s = np.r_[0, np.cumsum(np.hypot(np.diff(rx), np.diff(rz)))]
-        for d0, d1 in bruggen:
-            n = max(1, round((d1 - d0) / 2.5))
-            for k in range(n):
-                a, b = d0 + (d1 - d0) * k / n, d0 + (d1 - d0) * (k + 1) / n
-                p, q = (np.array([np.interp(v, s, rx), np.interp(v, s, ry), np.interp(v, s, rz)]) for v in (a, b))
-                m, r = (p + q) / 2, q - p
-                L = max(1e-6, math.hypot(r[0], r[2]))
-                u, h = np.array([r[0], r[2]]) / L, r[1] / L
-                w = float(np.interp((a + b) / 2, s, breed)) / 2 + 0.3
-                for kant in (-1, 1):
-                    n_ = np.array([-u[1], u[0]]) * kant  # naar buiten
-                    direct(
-                        'brugleuning',
-                        m[0] + n_[0] * w,
-                        m[1],
-                        m[2] + n_[1] * w,
-                        math.atan2(n_[0], n_[1]),
-                        (-h * u[0], -h * u[1]),
-                    )
 
     def _spoor(self, direct, h_at, tree_r, weg):
         """Ballast en rails in stukken van 5 m, overwegen op de route, en de doorgaande lijnen voor de treinen."""

@@ -1796,7 +1796,8 @@ function volgRit(W) {
   W.route = { step: r.step, x: r.x, y: r.y, z: r.z };
   W.length = r.length;
   W.road = { ...oud, crossings: [], bumps: [], junctions: [], places: [] };
-  for (const k of ['width', 'color', 'marking', 'urban', 'lane']) W.road[k] = langs(oud[k]);
+  for (const k of ['width', 'color', 'marking', 'urban', 'lane', 'soort']) W.road[k] = langs(oud[k]);
+  if (oud.w2) W.road.w2 = r.b.map(b => oud.w2[Math.min(oud.w2.length - 1, Math.round(b / 2))]);
 }
 /** Plek op het wegennet (m langs de bouwroute) die hoort bij een afstand in de rit. */
 const netAfstand = d =>
@@ -1883,7 +1884,14 @@ function buildRoad(W) {
     geo.computeVertexNormals();
     return geo;
   };
-  const roadCol = d => W.road.color[Math.min(W.road.color.length - 1, Math.floor(d / 20))];
+  const roadCol = d => {
+    // vloeiend van het ene stuk van 20 m naar het volgende, anders zie je de naden
+    const c = W.road.color,
+      f = Math.max(0, d / 20 - 0.5),
+      i = Math.min(c.length - 1, Math.floor(f)),
+      j = Math.min(c.length - 1, i + 1);
+    return c[i].map((v, k) => v + (c[j][k] - v) * (f - Math.floor(f)));
+  };
   // asfalt uit de bibliotheek (met reliëf en ruwheid); de kleur van het wegdek uit de foto's blijft als tint
   const roadTint = d => {
     const c = roadCol(d),
@@ -1946,7 +1954,8 @@ function buildRoad(W) {
     }
     return seen.get(key);
   };
-  if ((W.road.urban || []).some(u => u)) {
+  // vanaf 15.4 zitten stoep, stoeprand en berm in de tegels, als één geheel met de zijwegen (straatvlak.py)
+  if (!W.road.vlak && (W.road.urban || []).some(u => u)) {
     const walkMat = A.paving ? pbr('paving', {}) : new THREE.MeshLambertMaterial({ vertexColors: true });
     if (A.paving) walkMat.color.setScalar(W.lario ? 1.66 : 0.8);
     if (W.europa && A.eu_kassei) {
@@ -2020,7 +2029,7 @@ function buildRoad(W) {
   }
   // buiten de bebouwde kom: grindberm langs de bredere wegen
   const shoulder = d => !urban(d) && widthAt(W, d) >= 4;
-  if (W.road.width.some(w => w >= 4)) {
+  if (!W.road.vlak && W.road.width.some(w => w >= 4)) {
     const shMat = A.gravel ? pbr('gravel', {}) : new THREE.MeshLambertMaterial({ vertexColors: true });
     const sc = () => (A.gravel ? [0.9, 0.87, 0.8] : [0.42, 0.4, 0.36]);
     for (const side of [-1, 1]) {
@@ -2409,7 +2418,11 @@ async function placeCars(W, g, urban, rnd) {
 }
 
 function widthAt(W, d) {
-  return W.road.width[Math.min(W.road.width.length - 1, Math.floor(d / 20))];
+  const w = W.road.w2;
+  if (!w) return W.road.width[Math.min(W.road.width.length - 1, Math.floor(d / 20))];
+  const f = Math.max(0, Math.min(w.length - 1, d / 2)), // per 2 m, met vloeiende overgangen (15.4)
+    i = Math.floor(f);
+  return w[i] + (w[Math.min(w.length - 1, i + 1)] - w[i]) * (f - i);
 }
 
 const isUrban = d => (W.road.urban || [])[Math.min((W.road.urban || [0]).length - 1, Math.floor(d / 20))] === 1;

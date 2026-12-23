@@ -18,27 +18,17 @@ from pathlib import Path
 
 import cv2
 import numpy as np
+from scipy.ndimage import gaussian_filter1d, median_filter
 from scipy.spatial import cKDTree
 
 from app.route import R_EARTH, Route, to_local_xy
 
-from . import osm3d, europa, functies, herhaling, omgeving, tuinen, velden, bronnen, woodland
-from .zijwegen import SURFACES, SideRoads
+from . import osm3d, europa, functies, herhaling, omgeving, tuinen, velden, bronnen, reling, vloeiend, woodland
+from .grond import BEREIK, DIEP, Grond, Weglijn, tegel as grond_tegel, terrassen
+from .zijwegen import STREETS, SURFACES, SideRoads, surface_of
 from .glb import optimize_meshes, flat_normals, write_glb
 
 CELL = 5.0  # rasterresolutie terrein (m)
-CLAMP = CELL * 1.6 + 0.5  # zo ver naast de weg ligt het raster omlaag; daarboven ligt de fijne berm
-VERGE_OFFS = (
-    -0.25,
-    0.5,
-    1.3,
-    2.6,
-    4.3,
-    6.5,
-    9.0,
-    12.0,
-    CLAMP + CELL * 1.5 + 0.6,
-)  # rijen van de berm (m vanaf de wegrand)
 CORRIDOR = 300.0  # breedte van de wereld aan weerszijden van de route (m)
 TILE = 500.0  # tegelgrootte (m)
 STEP = 2.0  # routepunten (m)
@@ -111,31 +101,13 @@ class Frame:
         return lat, lon
 
 
-def _verge_rows(rx, rz, ids):
-    """Rijen van de berm: routepunt + richting per rij. In een scherpe knik of een keerpunt komen er rijen bij die om
-    dat punt draaien. Anders wisselt de berm daar in één stap van kant en ligt er een lap gras dwars over de weg."""
-    gx, gz = np.gradient(rx), np.gradient(rz)
-    sx, sz = np.diff(rx), np.diff(rz)
-    out_i, out_h = [], []
-    for i in ids:
-        h = math.atan2(gz[i], gx[i])
-        if 0 < i < len(rx) - 1 and sx[i - 1] * sx[i] + sz[i - 1] * sz[i] < 0:
-            h = math.atan2(sz[i - 1], sx[i - 1])  # keerpunt: de gemiddelde richting zegt hier niets
-        if out_i:
-            p, turn = out_i[-1], (h - out_h[-1] + math.pi) % (2 * math.pi) - math.pi
-            if abs(abs(turn) - math.pi) < 0.15:
-                turn = -math.pi  # precies om: via de voorkant (de andere zijde valt op de weg en vervalt)
-            n = int(abs(turn) // math.radians(24))
-            if n >= 2:
-                between = range(max(1, p), min(len(rx) - 1, i + 1))
-                tip = min(between, key=lambda k: sx[k - 1] * sx[k] + sz[k - 1] * sz[k], default=p)
-                h0 = out_h[-1]
-                for k in range(1 if tip == p else 0, n + 1):
-                    out_i.append(tip)
-                    out_h.append(h0 + turn * k / n)
-        out_i.append(i)
-        out_h.append(h)
-    return np.array(out_i), np.array(out_h)
+def _bebouwde_kom(rx, rz, n, huizen) -> list[int]:
+    """Per 20 m: staan er hier huizen dicht langs de weg? Eén los huis aan een bergweg is geen bebouwde kom."""
+    if not len(huizen):
+        return [0] * n
+    b = cKDTree(huizen)
+    u = [int(len(b.query_ball_point([rx[i], rz[i]], 30)) >= 5) for i in np.minimum(len(rx) - 1, np.arange(n) * 10)]
+    return [1 if u[k] or (0 < k < n - 1 and u[k - 1] and u[k + 1]) else 0 for k in range(n)]
 
 
 def build_world(
@@ -175,6 +147,10 @@ def build_world(
 
     F = Frame(float(rt.lat[0]), float(rt.lon[0]))
     rx, rz = F.xz(rt.lat, rt.lon)
+    # bochten rond in plaats van hoekig; bij een trainingsgebied blijven de kruispunten op hun plek (elke rit slaat er anders af)
+    rx, rz = vloeiend.route(rx, rz, STEP, straal=3.0 if getattr(route, "vast", False) else 9.0)
+    k0, k1 = np.maximum(np.arange(len(rx)) - 2, 0), np.minimum(np.arange(len(rx)) + 2, len(rx) - 1)
+    rt.heading = np.degrees(np.arctan2(rx[k1] - rx[k0], -(rz[k1] - rz[k0]))) % 360
     from app import config as _cfg
     from .elevation import LocalDTM, structures
 
@@ -294,6 +270,7 @@ def build_world(
     road_mark = np.zeros(seg_n, int)
     road_naam = [''] * seg_n  # straatnaam, voor de naam van een klim in het dashboard
     road_lane = np.zeros(seg_n, int)  # fietsstrook: 1 rechts, 2 links, 3 beide
+    road_hw = ["unclassified"] * seg_n  # wegsoort: bepaalt stoep, verkeer en drukte
     if ways["roads"]:
         allp, info, adir = [], [], []
         for k, (pts, t) in enumerate(ways["roads"]):
@@ -324,14 +301,17 @@ def build_world(
                 hw = t.get("highway", "")
                 mee = float(adir[i] @ [math.sin(hd_[s]), -math.cos(hd_[s])]) > 0
                 road_lane[s] = functies.fietsstrook(t, mee) if w >= 4.6 else 0
+                road_hw[s] = hw.replace("_link", "")
                 road_mark[s] = (
-                    2
+                    0
+                    if surface_of(t) != "roads"  # klinkers en grind: geen strepen
+                    else 2
                     if hw in ("primary", "secondary", "trunk")
                     else (1 if hw in ("tertiary", "unclassified") and w >= 5.5 else 0)
                 )
         for s in range(len(sx), seg_n):  # laatste stukje korter dan 20 m
             road_w[s], road_c[s], road_mark[s] = road_w[s - 1], road_c[s - 1], road_mark[s - 1]
-            road_lane[s] = road_lane[s - 1]
+            road_lane[s], road_hw[s] = road_lane[s - 1], road_hw[s - 1]
     side_left = side_right = None
     if side_samples:
         sd = kit.sd
@@ -353,6 +333,8 @@ def build_world(
     rw_pt = np.repeat(road_w, 10)[:n_r]
     if len(rw_pt) < n_r:
         rw_pt = np.concatenate([rw_pt, np.full(n_r - len(rw_pt), road_w[-1])])
+    # één afwijkend stukje van 20 m is een fout in de kaart; echte versmallingen gaan geleidelijk
+    rw_pt = gaussian_filter1d(median_filter(rw_pt, 21, mode="nearest"), 4.0, mode="nearest")
 
     # --- terreinraster
     prog("terrein", 0.2)
@@ -386,24 +368,7 @@ def build_world(
     half = rw_pt[nidx] / 2
     ry_n = road_y[nidx]
     blend = _smoothstep(half + 1.5, half + 22, dist)
-    H = np.where(mask, ry_n - 0.15 + (H - (ry_n - 0.15)) * blend, 0).astype(np.float32)
-    HS = H.copy()  # het zichtbare oppervlak (zonder de verlaging onder de berm): voor berm, objecten en gras
-    # haarspeldbochten en kruisingen met de route zelf: elke cel onder of vlak naast een stuk weg mag nooit hoger
-    # liggen dan dat stuk weg (anders steekt het gras door het asfalt). Kijk naar ALLE routepunten in de buurt,
-    # niet alleen het dichtstbijzijnde.
-    near = np.argwhere(mask & (dist < float(rw_pt.max()) / 2 + CLAMP + 1.0))
-    if len(near):
-        pts = np.stack([GX[near[:, 0], near[:, 1]], GZ[near[:, 0], near[:, 1]]], 1)
-        for k, lst in enumerate(tree_r.query_ball_point(pts, float(rw_pt.max()) / 2 + CLAMP + 1.0)):
-            if not lst:
-                continue
-            lst = np.asarray(lst)
-            dd = np.hypot(rx[lst] - pts[k, 0], rz[lst] - pts[k, 1])
-            ok = dd < rw_pt[lst] / 2 + CLAMP
-            if ok.any():
-                i, j = near[k]
-                H[i, j] = min(H[i, j], float(road_y[lst[ok]].min()) - 0.25)
-
+    H = np.where(mask, ry_n - DIEP + (H - (ry_n - DIEP)) * blend, 0).astype(np.float32)
     # landgebruik
     def to_px(pts):
         return np.round(np.stack([(pts[:, 0] - xmin) / CELL, (pts[:, 1] - zmin) / CELL], 1)).astype(np.int32)
@@ -488,48 +453,31 @@ def build_world(
     else:
         H[water & (dist > half + 4)] -= 0.6
     nat = om.water(
-        H, HS, C, xs, zs, np.stack([rx, rz], 1), rw_pt / 2, brug, [p for p, t in ways["roads"] if not t.get("tunnel")]
+        H, C, xs, zs, np.stack([rx, rz], 1), rw_pt / 2, brug, [p for p, t in ways["roads"] if not t.get("tunnel")]
     )
     # rasterpunten die (door de 5 m-cellen) net buiten het echte watervlak vallen: oever, geen blauwe verf
     rand = water & ~nat & om.oever if om.peilen else np.zeros_like(water)
     land[rand] = names.index("meadow") + 1
     C[rand] = np.array(osm3d.LAND["meadow"][0]) * (1 + 0.09 * noise[rand])[:, None]
     C = np.clip(C, 0, 1)
-    side_roads = SideRoads(ways["roads"], rx, rz, road_y, rw_pt, tree_r, CORRIDOR)
-    CHECK_LEVEL = side_roads.level_terrain(H, HS, xs, zs, CELL, np.where(mask, dist, np.inf), half, water)
-    # normalen
-    gz_, gx_ = np.gradient(H, CELL)
-    N = np.dstack([-gx_, np.ones_like(H), -gz_])
-    N /= np.linalg.norm(N, axis=2, keepdims=True)
-
-    H32 = np.ascontiguousarray(
-        HS, np.float32
-    )  # objecten staan op het zichtbare oppervlak (berm), niet op het verlaagde raster
-
-    def h_at(x, z):
-        """Terreinhoogte op losse punten, met dezelfde driehoeken als het terreinnet
-        (diagonaal (r+1,c)-(r,c+1)); bilineair zweven objecten en gras op hellingen boven de grond."""
-        shp = np.shape(x)
-        fx = np.atleast_1d(np.asarray(x, float) - xmin) / CELL
-        fz = np.atleast_1d(np.asarray(z, float) - zmin) / CELL
-        c = np.clip(np.floor(fx).astype(int), 0, H32.shape[1] - 2)
-        r = np.clip(np.floor(fz).astype(int), 0, H32.shape[0] - 2)
-        u = np.clip(fx - c, 0, 1)
-        v = np.clip(fz - r, 0, 1)
-        a = H32[r, c]
-        b = H32[r, c + 1]
-        cc = H32[r + 1, c]
-        d = H32[r + 1, c + 1]
-        y = np.where(u + v <= 1, a + (b - a) * u + (cc - a) * v, d + (cc - d) * (1 - u) + (b - d) * (1 - v)).astype(
-            np.float32
-        )
-        return y.reshape(shp) if shp else y[0]
-
     from . import dakvorm
 
     vormen, echt = {}, {}
     if gebouwen:
         ways["buildings"], vormen, echt = dakvorm.voeg_samen(ways["buildings"], gebouwen, F)
+    terras = terrassen(
+        H, xmin, zmin, CELL, [p for p, _, _ in ways["buildings"]], np.where(mask, dist, np.inf), half, water
+    )
+    bodem = Grond(xmin, zmin, CELL, H, Weglijn(rx, rz, road_y, rw_pt, tree_r, brug))
+    side_roads = SideRoads(ways["roads"], bodem, CORRIDOR)
+    CHECK_LEVEL = side_roads.level_terrain(H, xs, zs, CELL, np.where(mask, dist, np.inf), half, water)
+
+    def h_at(x, z):
+        """Hoogte van de grond op losse punten (app3d/grond.py)."""
+        shp = np.shape(x)
+        y = bodem.y(np.stack([np.ravel(x), np.ravel(z)], 1)).astype(np.float32)
+        return y.reshape(shp) if shp else y[0]
+
     # wegen en gebouwen als masker (geen bomen op de weg of in een huis)
     block = np.zeros(GX.shape, np.uint8)
     for pts, t in ways["roads"]:
@@ -544,7 +492,7 @@ def build_world(
     def T(x, z):
         key = (int(math.floor(x / TILE)), int(math.floor(z / TILE)))
         if key not in tiles:
-            tiles[key] = {"walls": [], "roofs": [], "water": [], **{k: [] for k in SURFACES}, "inst": {}, "b": {}}
+            tiles[key] = {"walls": [], "roofs": [], "water": [], **{k: [] for k in SURFACES}, "randen": [], "inst": {}, "b": {}}
         return tiles[key]
 
     water_id = names.index("water") + 1
@@ -583,7 +531,7 @@ def build_world(
     def inst(kind, x, z, *rest):
         # nooit op de weg: te dicht bij de route -> opzij schuiven tot naast de berm. Na het schuiven opnieuw
         # controleren (in haarspeldbochten ligt er aan de andere kant weer weg); lukt het niet, dan weglaten.
-        if kind in ("hedge", "fence", "wall", "guardrail"):
+        if kind in ("hedge", "fence", "wall"):
             # lange stukken: midden én beide uiteinden moeten naast de weg liggen (in bochten steekt het anders over het asfalt)
             Lh = float(rest[0]) / 2 if rest else 1.0
             ang_ = float(rest[1]) if len(rest) > 1 else 0.0
@@ -593,7 +541,7 @@ def build_world(
                 if dq < rw_pt[iq] / 2 + 0.25:
                     CHECK["objects_removed"] += 1
                     return
-        elif kind != "guardrail":
+        else:
             small = (
                 kind
                 in (
@@ -627,7 +575,7 @@ def build_world(
                 x, z = rx[iq] + vx / dq * (need + 0.05), rz[iq] + vz / dq * (need + 0.05)
                 CHECK["objects_moved"] += 1
         ci, cj = int((z - zmin) / CELL), int((x - xmin) / CELL)
-        if 0 <= ci < land.shape[0] and 0 <= cj < land.shape[1] and land[ci, cj] == water_id and kind != "guardrail":
+        if 0 <= ci < land.shape[0] and 0 <= cj < land.shape[1] and land[ci, cj] == water_id:
             CHECK["objects_removed"] += 1  # geen bomen of palen in het meer
             return
         y = float(h_at([x], [z])[0])
@@ -639,175 +587,49 @@ def build_world(
     from app import config as _cfg
 
     _w3 = _cfg.shared().get("world3d") or {}
-    # --- terrein per tegel
-    prog("terreintegels", 0.35)
-    cell_ok = mask[:-1, :-1] & mask[1:, :-1] & mask[:-1, 1:] & mask[1:, 1:]
-    ci, cj = np.nonzero(cell_ok)
-    tkeys = np.stack([np.floor((xs[cj] + CELL / 2) / TILE), np.floor((zs[ci] + CELL / 2) / TILE)], 1).astype(int)
-    terrain_parts: dict[tuple[int, int], tuple] = {}
-    verge_parts: dict = {}
-    if len(ci):
-        uniq, inv = np.unique(tkeys, axis=0, return_inverse=True)
-        inv = inv.ravel()
-        for k, key in enumerate(uniq):
-            sel = inv == k
-            a, b = ci[sel], cj[sel]
-            quads = np.stack(
-                [
-                    a * GX.shape[1] + b,
-                    (a + 1) * GX.shape[1] + b,
-                    a * GX.shape[1] + b + 1,
-                    (a + 1) * GX.shape[1] + b + 1,
-                ],
-                1,
-            )
-            vids, remap = np.unique(quads.ravel(), return_inverse=True)
-            q = remap.reshape(-1, 4)
-            idx = np.concatenate([q[:, [0, 1, 2]], q[:, [2, 1, 3]]]).ravel()
-            pos = np.stack([GX.ravel()[vids], H.ravel()[vids], GZ.ravel()[vids]], 1)
-            terrain_parts[tuple(key)] = (pos, N.reshape(-1, 3)[vids], C.reshape(-1, 3)[vids], idx)
-            T(pos[0, 0] + CELL / 2, pos[0, 2] + CELL / 2)
-
-    # --- berm (zoals REZVIVO de weg uit het terrein snijdt): langs de weg een fijn net van wegrand tot ver in het land,
-    #     met de echte hoogtes; het grove raster ligt daaronder omlaag en kan dus nooit meer door de weg steken.
-    #     Bij haarspeldbochten houdt de berm op halverwege het andere stuk weg (beide kanten sluiten daar op elkaar aan).
-    verge_cov = np.zeros(GX.shape, np.uint8)  # rasterpunten waar de berm echt ligt (voor HSFIX)
-    try:
-        prog("berm", 0.42)
-        ev = max(1, int(round(3.0 / STEP)))
-        ids = np.arange(0, n_r, ev)
-        if ids[-1] != n_r - 1:
-            ids = np.append(ids, n_r - 1)
-        ids, hd = _verge_rows(rx, rz, ids)
-        nx_, nz_ = -np.sin(hd), np.cos(hd)
-        half_i = rw_pt[ids] / 2
-        R = len(VERGE_OFFS)
-        m = len(ids)
-        for side in (-1, 1):
-            X = np.zeros((m, R))
-            Z = np.zeros((m, R))
-            Y = np.zeros((m, R))
-            OK = np.ones((m, R), bool)
-            for k, of in enumerate(VERGE_OFFS):
-                o = side * (half_i + of)
-                X[:, k] = rx[ids] + nx_ * o
-                Z[:, k] = rz[ids] + nz_ * o
-                if k == 0:
-                    Y[:, k] = road_y[ids] - 0.005
-                elif k == 1:
-                    Y[:, k] = road_y[ids] + 0.02
-                else:
-                    Y[:, k] = h_at(X[:, k], Z[:, k]) + (0.06 if k < R - 1 else 0.02)
-                # Voronoi met de rest van de route: is een ander stuk weg dichterbij dan dit stuk, dan stopt de berm
-                dd, jj = tree_r.query(np.stack([X[:, k], Z[:, k]], 1))
-                other_edge = dd - rw_pt[jj] / 2
-                OK[:, k] = other_edge > max(
-                    -0.5, of - 0.3 - 0.2 * max(0.0, of)
-                )  # dichter bij (een ander stuk) weg dan bedoeld: stoppen
-                if k >= 1:  # nooit hoger dan een ANDER stuk weg vlak ernaast (haarspeld, taluds max ~63 graden);
-                    #              langs de eigen weg het echte talud, anders zakt de berm onder gras en struiken (zweven)
-                    other = np.abs(jj - ids) * STEP > 3 * (half_i + of + 5)
-                    cap = road_y[jj] + np.maximum(0.0, other_edge) * 2.0 - 0.03
-                    Y[:, k] = np.where(other, np.minimum(Y[:, k], cap), Y[:, k])
-            # na een ongeldige rij is alles verder naar buiten ook ongeldig
-            OK = np.logical_and.accumulate(OK, axis=1)
-            # Rijen die bij een ander stuk weg ophouden, lopen door tot precies de grens (halverwege) in plaats van een
-            # hele rij eerder te stoppen: anders blijven er bij haarspeldbochten gaten waardoor je het verlaagde raster
-            # ziet (en gras dat erboven zweeft). Wat verder naar buiten ligt, valt samen met dat grenspunt.
-            nv = OK.sum(1)
-            cut = np.nonzero((nv >= 2) & (nv < R))[0]
-            if len(cut):
-                lo_ = np.array([VERGE_OFFS[k - 1] for k in nv[cut]], float)
-                hi_ = np.array([VERGE_OFFS[k] for k in nv[cut]], float)
-
-                def _okat(of_):
-                    o_ = side * (half_i[cut] + of_)
-                    xx = rx[ids[cut]] + nx_[cut] * o_
-                    zz = rz[ids[cut]] + nz_[cut] * o_
-                    dd_, jj_ = tree_r.query(np.stack([xx, zz], 1))
-                    oe = dd_ - rw_pt[jj_] / 2
-                    return oe > np.maximum(-0.5, of_ - 0.3 - 0.2 * np.maximum(0.0, of_)), xx, zz, jj_, oe
-
-                for _ in range(7):
-                    mid_ = (lo_ + hi_) / 2
-                    good = _okat(mid_)[0]
-                    lo_ = np.where(good, mid_, lo_)
-                    hi_ = np.where(good, hi_, mid_)
-                _, xb, zb, jb, oeb = _okat(lo_)
-                yb = h_at(xb, zb) + 0.06
-                oth = np.abs(jb - ids[cut]) * STEP > 3 * (half_i[cut] + lo_ + 5)
-                yb = np.where(oth, np.minimum(yb, road_y[jb] + np.maximum(0.0, oeb) * 2.0 - 0.03), yb)
-                for q, t_ in enumerate(cut):
-                    X[t_, nv[t_] :] = xb[q]
-                    Z[t_, nv[t_] :] = zb[q]
-                    Y[t_, nv[t_] :] = yb[q]
-                    OK[t_, :] = True
-            # normalen uit het net zelf (dwars x langs)
-            P = np.stack([X, Y, Z], -1)
-            dA = np.gradient(P, axis=0)
-            dC = np.gradient(P, axis=1)
-            Nn = np.cross(dC, dA) * (-side)
-            Nn /= np.maximum(1e-6, np.linalg.norm(Nn, axis=-1, keepdims=True))
-            Nn[Nn[..., 1] < 0] *= -1
-            if len(cut):  # samengevallen punten: normaal van het grenspunt
-                for t_ in cut:
-                    Nn[t_, nv[t_] :] = Nn[t_, nv[t_]]
-            ci_ = np.clip(((Z - zmin) / CELL).astype(int), 0, H.shape[0] - 1)
-            cj_ = np.clip(((X - xmin) / CELL).astype(int), 0, H.shape[1] - 1)
-            col = C[ci_, cj_].copy()
-            col[:, :2] = (
-                col[:, :2] * 0.8 + np.array([0.46, 0.44, 0.40]) * 0.2
-            )  # berm direct naast de weg: wat stoffiger
-            for t in range(m - 1):
-                kmax = int(min(OK[t].sum(), OK[t + 1].sum()))
-                if kmax < 2 or (omit[ids[t]] and omit[ids[t + 1]]):
-                    continue
-                key = (int(math.floor(X[t, 1] / TILE)), int(math.floor(Z[t, 1] / TILE)))
-                ext = verge_parts.setdefault(key, [[], [], [], [], 0])
-                pp = np.concatenate([P[t, :kmax], P[t + 1, :kmax]])
-                ring = np.concatenate([P[t, :kmax, ::2], P[t + 1, :kmax, ::2][::-1]])
-                cv2.fillPoly(verge_cov, [np.round((ring - [xmin, zmin]) / CELL * 16).astype(np.int32)], 1, shift=4)
-                ext[0].append(pp)
-                ext[1].append(np.concatenate([Nn[t, :kmax], Nn[t + 1, :kmax]]))
-                ext[2].append(np.concatenate([col[t, :kmax], col[t + 1, :kmax]]))
-                a0 = np.arange(kmax - 1)
-                b0 = a0 + kmax
-                tri = np.concatenate([np.stack([a0, b0, a0 + 1], 1), np.stack([a0 + 1, b0, b0 + 1], 1)])
-                if side < 0:
-                    tri = tri[:, [0, 2, 1]]
-                ext[3].append(tri.ravel() + ext[4])
-                ext[4] += 2 * kmax
-        for key, (pp, nn, cc, ii, _) in verge_parts.items():
-            pp = np.concatenate(pp).astype(np.float32)
-            nn = np.concatenate(nn).astype(np.float32)
-            cc = np.clip(np.concatenate(cc), 0, 1).astype(np.float32)
-            ii = np.concatenate(ii)
-            if key in terrain_parts:
-                p0, n0, c0, i0 = terrain_parts[key]
-                terrain_parts[key] = (
-                    np.concatenate([p0, pp]),
-                    np.concatenate([n0, nn]),
-                    np.concatenate([c0, cc]),
-                    np.concatenate([i0, ii + len(p0)]),
-                )
-            else:
-                terrain_parts[key] = (pp, nn, cc, ii)
-                T(float(pp[0, 0]), float(pp[0, 2]))
-        CHECK["verge_segments"] = int(sum(len(v[3]) for v in verge_parts.values()))
-    except Exception as e:  # berm is een verfraaiing: nooit de hele bouw laten mislukken
-        import traceback
-
-        traceback.print_exc()
-        print("berm overgeslagen:", e)
-
     # --- zijwegen: linten met rand, stoep en belijning, aangesloten op de route (app3d/zijwegen.py)
     prog("wegen", 0.45)
     om.teken_water(T, TILE)
     side_roads.haaientanden = functies.taal(F.lat0, F.lon0) == 'nl'
-    side_roads.draw(h_at, T, np.array([p.mean(axis=0) for p, _, _ in ways["buildings"] if len(p) >= 3]).reshape(-1, 2))
+    huizen = np.array([p.mean(axis=0) for p, _, _ in ways["buildings"] if len(p) >= 3]).reshape(-1, 2)
+    road_urban = _bebouwde_kom(rx, rz, seg_n, huizen)
+    per_pt = lambda a: np.repeat(np.asarray(a), 10, axis=0)[np.minimum(np.arange(n_r), seg_n * 10 - 1)]
+    straat = np.array([h in STREETS for h in road_hw])
+    kom_pt = gaussian_filter1d(per_pt(road_urban).astype(float), 5.0, mode="nearest") > 0.5
+    side_roads.draw(
+        T,
+        huizen,
+        dict(
+            kleur=per_pt(road_c),
+            stoep=kom_pt & per_pt(straat),
+            berm=~kom_pt & (rw_pt >= 3.6),
+            dubbel=omit,
+            raster=(xmin, zmin, CELL),
+            tegel=TILE,
+        ),
+    )
+    for tl in tiles.values():  # stoepranden: rechtopstaand beton
+        for pos, col in tl.pop("randen", ()):
+            uv = np.stack([pos[:, 0] + pos[:, 2], pos[:, 1]], 1)
+            for lijst, v in zip(tl["b"].setdefault("concrete", ([], [], [])), (pos, uv, col)):
+                lijst.append(v)
     road_junc = side_roads.road_junctions(rt.dist)
+    # --- terrein: één net per tegel, met de verharding eruit gesneden (app3d/grond.py)
+    prog("terreintegels", 0.48)
+    terrain_parts: dict[tuple[int, int], tuple] = {}
+    ci, cj = np.nonzero(mask[:-1, :-1] & mask[1:, :-1] & mask[:-1, 1:] & mask[1:, 1:])
+    rand_ = dist - half
+    fijn = np.min([rand_[ci + a, cj + b] for a in (0, 1) for b in (0, 1)], axis=0) < BEREIK + 2.0
+    tkeys = np.stack([np.floor((xs[cj] + CELL / 2) / TILE), np.floor((zs[ci] + CELL / 2) / TILE)], 1).astype(int)
+    for key in np.unique(tkeys, axis=0):
+        k_ = tuple(key.tolist())
+        sel = (tkeys == key).all(1)
+        dek, randhoogte = side_roads.dek(k_)
+        terrain_parts[k_] = grond_tegel(bodem, np.stack([ci[sel], cj[sel]], 1), fijn[sel], C, dek, randhoogte)
+        T((k_[0] + 0.5) * TILE, (k_[1] + 0.5) * TILE)
     CHECK["junctions"] = len(road_junc)
     CHECK["terrain_levelled"] = CHECK_LEVEL
+    CHECK["terrassen"] = terras
 
     # --- luchtfoto's voor het terrein
     ortho_ok: dict = {}
@@ -929,13 +751,13 @@ def build_world(
                 else 'school',
             }
         wall_h, shape = osm3d.building_params(t, area)
-        # Hoogte van de vloer: de grond bij de gevel aan de straat, en nooit meer dan 1,2 m onder het hoogste punt. Eerst was
-        # het altijd het laagste punt; op een helling zat een huis dan tot de goot in de grond. Onder de vloer komt een sokkel.
+        # Hoogte van de vloer: de grond bij de gevel aan de straat, nooit meer dan 1,2 m onder het hoogste punt van de grond
+        # en, als dat kan, ook niet hoog op poten. Onder de vloer komt een sokkel tot in de grond.
         rand = np.concatenate([np.linspace(a, b, 5) for a, b in zip(P, np.roll(P, -1, 0))])
         hg = np.asarray(h_at(rand[:, 0], rand[:, 1]), float)
         voorkant = float(np.median(hg[np.argsort(tree_r.query(rand)[0])[:3]]))
         laagste = float(hg.min())
-        base = max(voorkant if dr < 60 else laagste, float(hg.max()) - 1.2, laagste) - 0.2
+        base = max(min(voorkant if dr < 60 else laagste, laagste + 1.3), float(hg.max()) - 1.2, laagste) - 0.2
         top = base + 0.2 + wall_h
         brng = np.random.default_rng(abs(int(oid)) % (2**32))
         fac = np.array(FACADES[brng.integers(len(FACADES))], float)
@@ -1282,14 +1104,23 @@ def build_world(
                         0.25,
                         st["tint"],
                     )
-        if base > laagste - 0.05:  # sokkel tot in de grond
+        if base > laagste - 0.05:  # sokkel tot in de grond, per gevel zo diep als nodig
             for a, b, L, nrm2, _, _ in edges:
                 n3, t3 = np.array([nrm2[0], 0, nrm2[1]]), np.array([(b - a)[0], 0, (b - a)[1]]) / L
                 m3 = np.array([(a + b)[0] / 2, 0, (a + b)[1] / 2])
-                hoog = base - laagste + 0.5
-                out.box(
-                    "stone", m3 + [0, base + 0.02 - hoog, 0] - n3 * 0.1, t3, n3, L + 0.04, hoog, 0.28, np.full(3, 0.62)
-                )
+                q = np.linspace(a, b, max(3, int(L / 2) + 1)) + nrm2 * 0.3
+                bloot = base - float(np.min(h_at(q[:, 0], q[:, 1])))
+                if bloot < -0.4:
+                    continue
+                hoog = max(0.3, bloot + 0.5)
+                # een lage sokkel is van steen; is hij hoger, dan is het een souterrain in dezelfde muur
+                mat, kl = ("stone", np.full(3, 0.62)) if bloot < 1.1 else (st["wall"], np.asarray(st["tint"]) * 0.88)
+                out.box(mat, m3 + [0, base + 0.02 - hoog, 0] - n3 * 0.1, t3, n3, L + 0.04, hoog, 0.28, kl)
+                if bloot > 1.7 and L > 3 and detailed and not st["plain"]:
+                    for u in np.arange(1.5, L - 1.0, 2.9):
+                        w3 = np.array([a[0], base - 0.85, a[1]]) + t3 * u + n3 * 0.05
+                        out.box("trim", w3, t3, n3, 0.96, 0.66, 0.05, st.get("trim", np.full(3, 0.9)))
+                        out.box("glass", w3 + n3 * 0.02, t3, n3, 0.82, 0.52, 0.05, np.array([0.10, 0.12, 0.14]))
             CHECK["sokkels"] = CHECK.get("sokkels", 0) + 1
         for q in out.rook:
             T(q[0], q[2])["inst"].setdefault("rook", []).append(q)
@@ -1306,6 +1137,9 @@ def build_world(
     route_half = lambda i: rw_pt[i] / 2
     forest_id, scrub_id, park_id, res_id = (names.index(n) + 1 for n in ("forest", "scrub", "park", "residential"))
     ok_cells = mask & (block == 0) & (dist > half + 3)
+    gz_, gx_ = np.gradient(H, CELL)
+    N = np.dstack([-gx_, np.ones_like(H), -gz_])
+    N /= np.linalg.norm(N, axis=2, keepdims=True)
     parcels.populate(ok_cells, dist, half, xs, zs, N, h_at, T)
     edge_rng = np.random.default_rng(seed + 937)
     for ir in range(n_r):
@@ -1391,16 +1225,13 @@ def build_world(
         [(p, "hedge") for p in ways["hedges"]]
         + [(p, "fence") for p in ways["fences"]]
         + [(p, "wall") for p in ways["walls"]]
-        + [(p, "guardrail") for p in ways["rails"]]
     ):
         for a, b in zip(pts[:-1], pts[1:]):
             L = float(np.linalg.norm(b - a))
             if L < 0.5 or tree_r.query((a + b) / 2)[0] > CORRIDOR:
                 continue
             # in stukken van hoogstens 8 m, elk op zijn eigen terreinhoogte (lange heggen gaan anders zweven)
-            k = max(
-                1, int(math.ceil(L / {"hedge": 3.0, "guardrail": 4.0}.get(kind, 2.0)))
-            )  # hekken/muren in vakken van 2 m
+            k = max(1, int(math.ceil(L / (3.0 if kind == "hedge" else 2.0))))  # hekken en muren in vakken van 2 m
             for q in range(k):
                 m = a + (b - a) * (q + 0.5) / k
                 inst(kind, m[0], m[1], L / k + 0.15, math.atan2(-(b - a)[1], (b - a)[0]))
@@ -1515,65 +1346,76 @@ def build_world(
         footprints,
         blds,
         (rx, rz, road_y, rw_pt, rt.heading),
-        bruggen,
         side_roads._strip,
     )
     n_obj += n_om
 
-    # bebouwde kom: stoep en stoeprand langs de weg waar huizen dicht langs staan
-    road_urban = [0] * len(road_w)
-    if bcent:
-        bt = cKDTree(np.array(bcent))
-        for k in range(len(road_w)):
-            i = min(len(rx) - 1, k * 10)
-            road_urban[k] = int(
-                len(bt.query_ball_point([rx[i], rz[i]], 30)) >= 5
-            )  # echte bebouwde kom, geen los huis aan een bergweg
-        # gaatjes van één stuk dichten
-        road_urban = [
-            1 if (road_urban[k] or (0 < k < len(road_urban) - 1 and road_urban[k - 1] and road_urban[k + 1])) else 0
-            for k in range(len(road_urban))
-        ]
-    # --- wegmeubilair buiten de bebouwde kom: reflectorpaaltjes, vangrails bij afgronden, rotsblokken op steile hellingen
+    # --- wegmeubilair buiten de bebouwde kom: reflectorpaaltjes, vangrails bij afgronden, rotsblokken op steile hellingen.
+    #     Vangrails, keermuren en brugleuningen zijn doorlopende lijnen (reling.py).
     prog("vangrails en bermpaaltjes", 0.81)
-    have_rail = (
-        cKDTree(np.array([[p[0], p[2]] for tl in tiles.values() for p in tl["inst"].get("guardrail", [])]))
-        if any(tl["inst"].get("guardrail") for tl in tiles.values())
-        else None
-    )
-    n_rail = n_post = n_rock = n_wall = 0
+    lijnen = reling.Tekenaar(T)
+    weg_ = bodem.weg
+    n_post = n_rock = n_wall = 0
+    bergen = buildings.region(F.lat0, F.lon0, float(np.median(rt.ele))) in ("alps", "med")
+    nederland = streektaal == "nl"
+    kom_ = per_pt(road_urban).astype(bool)
+    soort_ = per_pt(np.array(road_hw))
+    vrij_ = ~kom_ & ~omit & ~brug
+    hw_ = rw_pt / 2
+    # vangrail: in de bergen langs elke afgrond, in het laagland alleen langs doorgaande wegen op een hoog talud
+    grote_weg = np.isin(soort_, ("trunk", "primary", "secondary", "tertiary")) & (rw_pt >= 5.0)
+    osm_rail = [reling.los(p) for p in ways["rails"] if len(p) >= 2]
+    kd_rail = cKDTree(np.concatenate([p for p, _ in osm_rail])) if osm_rail else None
+    langs = {}
+    for sgn in (-1, 1):
+        n2 = np.stack([-weg_.tng[:, 1], weg_.tng[:, 0]], 1) * sgn
+        op = lambda af: weg_.P + n2 * (hw_[:, None] + af)
+        h1, h2 = (bodem.raster(op(af)) for af in (6.0, 11.0))
+        if bergen:
+            afgrond = (hw_ >= 2.0) & ((road_y - h1 > 0.9) | (road_y - h2 > 2.0))
+        else:
+            afgrond = grote_weg & ((road_y - h1 > 1.6) | (road_y - h2 > 3.0))
+        p = op(0.75)
+        zijweg = side_roads.on_road(p[:, 0], p[:, 1], 0.5)
+        rail = vrij_ & afgrond & ~zijweg & (weg_.rand(p)[0] > 0.5)
+        if kd_rail is not None:
+            rail &= kd_rail.query(p)[0] > 6
+        for a, b in reling.stukken(rail, 12, 8):
+            if zijweg[a:b].any():
+                continue
+            lijnen.vangrail(*reling.langs_route(weg_, a, b, sgn, 0.75, lambda q, i: road_y[i] - 0.04))
+        # helling omhoog naast de weg: natuurstenen keermuur (in Nederland heeft een helling geen muur maar een grastalud)
+        rise = bodem.raster(op(5.0)) - road_y
+        muur = vrij_ & (hw_ >= 1.8) & (rise > (1.4 if bergen else 2.2)) & ~zijweg & (weg_.rand(op(1.3))[0] > 0.6)
+        for a, b in reling.stukken(muur & (not nederland), 8, 4):
+            hoog = np.clip(0.55 + gaussian_filter1d(rise[a:b], 4.0, mode="nearest") * 0.32, 0.8, 2.6)
+            lijnen.muur(*reling.langs_route(weg_, a, b, sgn, 0.9, lambda q, i: road_y[i]), hoog)
+            n_wall += b - a
+        langs[sgn] = rail | (muur & (not nederland))
+    for P, n2 in osm_rail:
+        e = weg_.rand(P)[0]
+        goed = (e > 0.35) & (e < 160) & ~side_roads.on_road(P[:, 0], P[:, 1], 0.2)
+        for a, b in reling.stukken(goed, 5, 0):
+            kant = np.sign(((P[a:b] - weg_.P[weg_.rand(P[a:b])[1]]) * n2[a:b]).sum(1).mean()) or 1.0
+            lijnen.vangrail(np.stack([P[a:b, 0], h_at(P[a:b, 0], P[a:b, 1]), P[a:b, 1]], 1), n2[a:b] * kant)
+    # brugleuning: over de hele brug, iets doorgetrokken
+    groen = np.array([0.24, 0.35, 0.29]) if nederland else np.array([0.45, 0.47, 0.49])
+    for d0, d1 in bruggen:
+        a, b = max(0, int(d0 / STEP) - 1), min(n_r, int(d1 / STEP) + 2)
+        if b - a >= 3 and not omit[a:b].all():
+            for sgn in (-1, 1):
+                lijnen.leuning(*reling.langs_route(weg_, a, b, sgn, 0.12, lambda q, i: road_y[i]), groen)
+    n_rail = int(lijnen.meters)
     for i in range(0, n_r, 2):  # elke 4 m
-        s_ = min(len(road_urban) - 1, int(i * STEP // 20))
-        if road_urban[s_] or omit[i]:
+        if kom_[i] or omit[i]:
             continue
         hd = math.radians(float(rt.heading[i]))
         rv = np.array([math.cos(hd), math.sin(hd)])
-        hw = float(rw_pt[i]) / 2
+        hw = float(hw_[i])
         for sgn in (-1, 1):
-            base = np.array([rx[i], rz[i]])
-            # afgrond naast de weg -> vangrail (alleen op wegen voor auto's, breder dan 4 m)
-            if hw >= 2.0:
-                q1, q2 = base + sgn * rv * (hw + 6), base + sgn * rv * (hw + 11)
-                h1, h2 = h_at([q1[0], q2[0]], [q1[1], q2[1]])
-                if road_y[i] - h1 > 0.9 or road_y[i] - h2 > 2.0:
-                    p = base + sgn * rv * (hw + 0.55)
-                    if have_rail is None or have_rail.query(p)[0] > 6:
-                        inst("guardrail", p[0], p[1], 4.15, math.pi / 2 - hd + (0 if sgn > 0 else math.pi))
-                        n_rail += 1
-                        continue
-            # helling omhoog naast de weg -> natuurstenen keermuurtje (zoals overal in de bergen)
-            if hw >= 1.8 and i % 2 == 0:
-                q1 = base + sgn * rv * (hw + 5)
-                rise = float(h_at([q1[0]], [q1[1]])[0]) - road_y[i]
-                if rise > 1.4:
-                    p = base + sgn * rv * (hw + 0.9)
-                    wh = float(np.clip(0.55 + rise * 0.32, 1.0, 2.8))  # hogere muur waar de helling steiler is
-                    inst("wall", p[0], p[1], 4.2, math.pi / 2 - hd, round(wh, 2))
-                    n_wall += 1
-                    continue
             # reflectorpaaltjes om de 50 m (zoals in Duitsland, Oostenrijk, Frankrijk, Italië)
-            if hw >= 2.2 and int(rt.dist[i]) % 50 < 4:
-                p = base + sgn * rv * (hw + 0.7)
+            if hw >= 2.2 and int(rt.dist[i]) % 50 < 4 and not langs[sgn][i]:
+                p = np.array([rx[i], rz[i]]) + sgn * rv * (hw + 0.7)
                 inst("delineator", p[0], p[1], -hd + (math.pi / 2 if sgn > 0 else -math.pi / 2))
                 n_post += 1
         # rotsblokken: waar het terrein naast de weg steil is
@@ -1596,7 +1438,7 @@ def build_world(
             a = np.array([[p[0], p[2]] for p in items], float)
             big = kind in ("tree", "conifer") or kind in woodland.KINDS
             hit = side_roads.on_road(a[:, 0], a[:, 1], 0.9 if big else 0.35)
-            if kind in ("hedge", "fence", "wall", "guardrail"):  # lange stukken: ook de uiteinden
+            if kind in ("hedge", "fence", "wall"):  # lange stukken: ook de uiteinden
                 L = np.array([p[3] / 2 for p in items], float)
                 ang = np.array([p[4] if len(p) > 4 else 0 for p in items], float)
                 for sg in (-0.9, 0.9):
@@ -1729,12 +1571,6 @@ def build_world(
                     out.append([round(d, 1), best[1], kind])
         return out
 
-    def _hs_fix():
-        """Rasterpunten onder de berm: hun zichtbare hoogte (voor gras en bloemen in de browser)."""
-        # alleen waar de berm er echt overheen ligt; waar hij ophoudt (binnenkant haarspeld) is het verlaagde raster zichtbaar
-        r, c = np.nonzero(mask & (HS - H > 0.05) & (verge_cov > 0))
-        return {"c": c.astype(int).tolist(), "r": r.astype(int).tolist(), "h": np.round(HS[r, c], 2).tolist()}
-
     def _on_route(pts):
         """Punten (lat, lon) die op de route liggen -> afstanden langs de route (m), gesorteerd."""
         out = []
@@ -1802,11 +1638,13 @@ def build_world(
             "y": np.round(road_y, 4).tolist(),
         },
         **({"omit": omit.astype(int).tolist()} if omit.any() else {}),
-        "hs": _hs_fix(),
         "region": reg,
         "road": {
             "step": 20,
             "width": np.round(road_w, 1).tolist(),
+            "w2": np.round(rw_pt, 2).tolist(),  # breedte per routepunt, met geleidelijke overgangen
+            "soort": road_hw,
+            "vlak": 1,  # stoep, stoeprand en berm zitten in de tegels (straatvlak.py)
             "color": np.round(road_c, 3).tolist(),
             "marking": road_mark.tolist(),
             "lane": road_lane.tolist(),
