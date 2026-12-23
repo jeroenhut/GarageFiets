@@ -336,7 +336,7 @@ function teken() {
           : '';
       const kop = !advies && g.soort !== vorige ? `<h3>Blokken ${SOORT[g.soort][1]}</h3>` : '';
       vorige = g.soort;
-      return `${kop}<button data-id="${esc(g.id)}" style="--k:${SOORT[g.soort][0]}" aria-current="${g.id === keuze}"${a && a.score < 60 ? ' class="flets"' : ''}>
+      return `${kop}<button data-id="${esc(g.id)}" style="--k:${SOORT[g.soort][0]}${g.beeld ? `;--b:url('${esc(g.beeld)}')` : ''}" aria-current="${g.id === keuze}"${a && a.score < 60 ? ' class="flets"' : ''}>
         <span class="n">${esc(g.naam)}<small>${esc(g.streek)}</small></span><span class="o">${a ? a.oordeel : ''}</span>
         <span class="s">${sub}</span>${STAND(g) ? `<span class="w">${esc(STAND(g))}</span>` : ''}</button>`;
     })
@@ -413,7 +413,8 @@ function paneel() {
   el.style.setProperty('--k', SOORT[g.soort][0]);
   el.innerHTML = `
     <button id="tTerug" class="stil" type="button">Terug naar de kaart</button>
-    <header><h2>${esc(g.naam)}</h2><p>${esc([g.tekst || g.streek, a?.oordeel ? `Dit gebied ${a.oordeel} bij je training.` : '', a?.reden].filter(Boolean).join(' '))}</p></header>
+    ${g.beeld ? `<img id="tBeeld" src="${esc(g.beeld)}" alt="Maquette van ${esc(g.naam)} met de wegen en, in oranje, de klimmen" width="1440" height="540">` : ''}
+    <header><h2>${esc(g.naam)}</h2><p>${esc([g.lang || g.tekst || g.streek, a?.oordeel ? `Dit gebied ${a.oordeel} bij je training.` : '', a?.reden].filter(Boolean).join(' '))}</p></header>
     ${rit ? grof(g) + ritDeel(g, rit) : `<p id="tMelding" role="status">${esc(melding(g, r, kan))}</p>${stappen(g, kan)}${klimTabel(g)}`}`;
   $('#tTerug').onclick = () => kies(null);
   const klik = (id, f) => $(id) && ($(id).onclick = f);

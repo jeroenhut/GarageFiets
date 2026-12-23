@@ -1689,14 +1689,28 @@ table.laps tr.best td {
   font-size: 18px;
   cursor: pointer;
 }
+/* een strookje van het gebiedsbeeld, rechts achter de tekst weg */
+#tLijst button {
+  background-image: linear-gradient(90deg, var(--diep, #21172c) 52%, #21172c99 78%, #21172c55), var(--b, none);
+  background-position: right center;
+  background-size:
+    100% 100%,
+    auto 190%;
+  background-repeat: no-repeat;
+}
 #tLijst button:hover {
-  background: #fbf0da14;
+  background-color: #fbf0da14;
 }
 #tLijst button:focus-visible {
   outline-offset: -3px;
 }
 #tLijst [aria-current='true'] {
-  background: #fbf0da1f;
+  background-color: #fbf0da1f;
+  background-image: linear-gradient(90deg, #fbf0da1f, #fbf0da1f), var(--b, none);
+  background-size:
+    100% 100%,
+    auto 190%;
+  box-shadow: inset 190px 0 90px -40px #3a2c48;
 }
 #tLijst .flets {
   border-color: #6b5a78;
@@ -1834,6 +1848,21 @@ table.laps tr.best td {
   inset: 0;
   overflow: auto;
   padding: 84px clamp(20px, 4vw, 72px) 30px clamp(20px, 3vw, 54px);
+}
+#tBeeld {
+  display: block;
+  width: calc(100% + clamp(20px, 3vw, 54px) + clamp(20px, 4vw, 72px));
+  height: clamp(190px, 34vh, 400px);
+  margin: -84px 0 0 calc(-1 * clamp(20px, 3vw, 54px));
+  max-width: none;
+  object-fit: cover;
+  object-position: 50% 70%;
+  -webkit-mask-image: linear-gradient(#000 72%, transparent);
+  mask-image: linear-gradient(#000 72%, transparent);
+}
+#tBeeld + header h2 {
+  margin-top: -0.35em;
+  position: relative;
 }
 #tGebied header h2 {
   margin: 12px 0 0;

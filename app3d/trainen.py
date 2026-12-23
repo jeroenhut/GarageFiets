@@ -13,8 +13,10 @@ import threading
 import time
 import traceback
 import uuid
+from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 
 from app import config, training
 from app import server as gf
@@ -102,6 +104,35 @@ def klimmen_van(g: dict) -> tuple[list[tuple], bool]:
     return [tuple(k[:3]) for k in g["klimmen"]], False
 
 
+BEELDEN = Path(__file__).resolve().parent.parent / "web3d" / "gebieden"
+_teken = threading.Lock()
+
+
+def beeld_van(g: dict) -> str | None:
+    """Adres van het beeld van dit gebied. Meegeleverd, of (eigen gebied, of nog een schets) na het meten zelf getekend."""
+    mee = (BEELDEN / f"{g['id']}.jpg").exists()
+    net = gebied._map(gebied.slug_van(g["id"])) / "net.json"
+    if (g.get("schets") or not mee) and net.exists():
+        return f"/api3d/trainen/gebieden/{g['id']}/beeld.jpg?v={int(net.stat().st_mtime)}"
+    return f"/static3d/gebieden/{g['id']}.jpg" if mee else None
+
+
+@router.get("/gebieden/{gid}/beeld.jpg")
+def beeld(gid: str):
+    from . import gebiedsbeeld
+
+    g = vind(gid)
+    d = gebied._map(gebied.slug_van(gid))
+    net, uit = d / "net.json", d / "beeld.jpg"
+    if not net.exists():
+        raise HTTPException(404, "Dit gebied is nog niet gemeten")
+    with _teken:
+        if not uit.exists() or uit.stat().st_mtime < net.stat().st_mtime:
+            aard = g.get("aard") or ("stuwwal" if in_nederland(g["lat"], g["lon"]) else "berg")
+            gebiedsbeeld.maak(json.loads(net.read_text("utf8")), g, uit, aard)
+    return FileResponse(uit, media_type="image/jpeg", headers={"Cache-Control": "max-age=604800"})
+
+
 def beschrijf(g: dict, ftp: float, bike) -> dict:
     s = soort(g)
     watt = WATT[s] * ftp
@@ -129,6 +160,8 @@ def beschrijf(g: dict, ftp: float, bike) -> dict:
         lat=g["lat"],
         lon=g["lon"],
         tekst=g["tekst"],
+        lang=g.get("lang", ""),
+        beeld=beeld_van(g),
         duur=g["duur"],
         soort=s,
         watt=round(watt),
