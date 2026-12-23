@@ -119,18 +119,22 @@ export function meadow(scene) {
         half = widthAt(W, dd) / 2,
         urban = W.road.urban?.[Math.min(W.road.urban.length - 1, Math.floor(dd / 20))] === 1;
       // dichtst bij de weg, naar buiten toe ijler en groter
-      const out = -0.1 + Math.pow(q, 1.85) * 40 + (urban ? 1.8 : 0),
+      const out = 0.03 + Math.pow(q, 1.85) * 40 + (urban ? 1.8 : 0),
         lat = side * (half + out),
         x = p.x + Math.cos(p.h) * lat + Math.sin(p.h) * over,
         z = p.z + Math.sin(p.h) * lat - Math.cos(p.h) * over,
         h = heightAt(x, z);
       if (!h) gaten[slot] = 1;
-      if (!h?.green || onRoad(x, z, urban ? 1.9 : -0.13) || onSideRoad(x, z, 0.32)) continue;
+      // Een pluk is tot 0,7 x zijn breedte uitgewaaierd. Vlak langs het asfalt is hij daarom smal: een paar sprieten mogen
+      // over de rand hangen, geen halve meter gras op de weg.
+      const wide = Math.min((0.85 + out * 0.055) * (0.85 + r2 * 0.4), Math.max(0.2, (out + 0.09) / 0.7)),
+        reik = wide * 0.7 - 0.09;
+      if (!h?.green || onRoad(x, z, urban ? 1.9 : Math.min(reik, out - 0.01)) || onSideRoad(x, z, Math.max(0.3, reik)))
+        continue;
       const patch = 0.5 + 0.28 * Math.sin(x * 0.42 + z * 0.23) + 0.22 * Math.sin(z * 0.61 - x * 0.37);
       const veld = h.g - h.r > 0.235; // sportveld: te herkennen aan zijn eigen groen (osm3d.LAND['pitch'])
       const mown = urban || veld ? 0.2 : 0.3 + 0.7 * Math.min(1, Math.max(0, (out - 0.35) / 1.3)); // stadsgras en de rand langs de weg blijven kort
       const tall = (0.26 + 0.5 * patch * patch + 0.14 * r1) * (h.wood ? 0.62 : 1) * mown * (winter ? 0.6 : 1);
-      const wide = (0.85 + out * 0.055) * (0.85 + r2 * 0.4);
       // vlak langs het asfalt ligt de grindrand iets hoger dan het terrein
       o.position.set(x, out < 0.8 ? Math.max(h.y, p.y + 0.01) : h.y, z);
       nrm.set(h.nx, 1, h.nz).normalize();

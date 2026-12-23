@@ -42,6 +42,13 @@ def vind(gid: str) -> dict:
     return g
 
 
+def in_nederland(lat: float, lon: float) -> bool:
+    """Grof: genoeg om te weten of het AHN hier hoogtes hoort te hebben."""
+    return (
+        50.72 < lat < 53.6 and 3.3 < lon < 7.25 and not (lat < 51.2 and lon < 5.5) and not (lat < 51.9 and lon > 6.75)
+    )
+
+
 def soort(g: dict) -> str:
     """Waar is dit gebied voor? Zelfde vier groepen als in de Klimkaart."""
     m = (g["duur"][0] * g["duur"][1]) ** 0.5
@@ -130,6 +137,7 @@ def beschrijf(g: dict, ftp: float, bike) -> dict:
         klimmen=rij,
         km=round((n.data["lengte"] if n else 1000 * g["km"]) / 1000),
         bron=n.data["bron"] if n else None,
+        grof=bool(n and "AHN" not in n.data["bron"] and in_nederland(g["lat"], g["lon"])),
         **stand(g),
     )
 
@@ -237,8 +245,13 @@ def in_rij(g: dict):
 
 @router.post("/kaart")
 def in_kaart(body: dict):
-    """{ids: [...]} of {alle: true}: wegen, hoogtes en klimmen ophalen."""
+    """{ids: [...]} of {alle: true}: wegen, hoogtes en klimmen ophalen. opnieuw: wat er al was, eerst weg."""
     for g in alle() if body.get("alle") else [vind(i) for i in body.get("ids", [])]:
+        if body.get("opnieuw") and stand(g)["stand"] not in ("bezig", "bouwt"):
+            slug = gebied.slug_van(g["id"])
+            (gebied._map(slug) / "net.json").unlink(missing_ok=True)
+            shutil.rmtree(pipeline.worlds_dir() / slug, ignore_errors=True)
+            pipeline._LAST_STATUS.pop(slug, None)
         in_rij(g)
     return {"ok": True}
 

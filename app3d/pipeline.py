@@ -149,6 +149,9 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
             progress=lambda st, f: prog(st, 0.45 + 0.55 * f),
         )
         stats["gebouwbronnen"] = verslag
+        stats["hoogtebron"] = dem.bron + (
+            f" (AHN niet bereikt: {dem.ahn.fout})" if dem.ahn.fout and not dem.fijn else ""
+        )
         try:  # kaartlaag voor de ronde minimap
             prog("Kaart voor de minimap", 0.99)
             from . import kaart

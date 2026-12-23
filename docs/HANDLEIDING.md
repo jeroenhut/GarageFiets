@@ -117,6 +117,8 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 **Wat er wordt gesimuleerd**
 
 - **Helling**: de echte helling gaat onverzacht naar de trainer. De hoogte komt uit de gebouwde wereld, zodat weg, trainer en hoogteprofiel overeenkomen.
+- **Vermogen**: de KICKR meet achter de ketting, dus er gaat geen kettingverlies meer af.
+- **Lucht**: koude lucht remt meer, dunne lucht in de bergen minder. Met wind aan telt de echte temperatuur.
 - **Wind**: actuele wind en windstoten van Open-Meteo, per 20 m afgezwakt door hoogte, bebouwing, bos en heggen aan de windkant.
 - **Wegdek**: uit OpenStreetMap. Kasseien en grind geven meer rolweerstand en een ander bandengeluid. Gravelbanden rollen beter op grind en slechter op asfalt.
 - **Bochten**: per 10 m wordt de bochtstraal berekend. Je remt af tot een realistische bochtsnelheid (zijwaarts 3,5 m/s², remmen 3 m/s²).

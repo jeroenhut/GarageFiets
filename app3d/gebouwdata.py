@@ -32,7 +32,8 @@ from pathlib import Path
 
 import numpy as np
 
-VERSIE = 1
+VERSIE = 2  # 2: basemap.de met muren erbij, 3DBAG leest vanaf de eerste bladzijde
+VERSIE_PER_BRON = {'EUBUCCO': 1}  # niets veranderd: wat al opgehaald is blijft geldig
 CEL = (0.004, 0.006)  # graden noord en oost: ±450 bij 420 m
 BREED = 230.0  # m aan weerszijden van de route
 UA = {'User-Agent': 'Garagefiets (prive gebruik; github.com/jeroenhut/GarageFiets)'}
@@ -393,6 +394,28 @@ def lees_glb(data):
             a = np.maximum(a / np.iinfo(dt).max, -1.0)
         return a
 
+    def zelfde_gebouw(pr, nr):
+        """Dak en muren van één huis hebben soms elk een eigen nummer (basemap.de: 'surface' = roof of wall). Dan staat in de
+        tabel twee keer hetzelfde gml_id. Zonder deze stap zijn het losse daken, en die liggen op de grond (vóór 15.1)."""
+        try:
+            fid = pr['extensions']['EXT_mesh_features']['featureIds'][0]
+            tabel = js['extensions']['EXT_structural_metadata']['propertyTables'][fid['propertyTable']]
+            kolom = next(v for k, v in tabel['properties'].items() if re.search(r'gml_?id|building_?id|^id$', k, re.I))
+            if kolom.get('stringOffsetType', 'UINT32') != 'UINT32':
+                return nr
+
+            def ruw(i):
+                bv = js['bufferViews'][i]
+                return buf[bv.get('byteOffset', 0) : bv.get('byteOffset', 0) + bv['byteLength']]
+
+            grens = np.frombuffer(ruw(kolom['stringOffsets']), '<u4', count=tabel['count'] + 1)
+            tekst = ruw(kolom['values'])
+        except (KeyError, IndexError, TypeError, StopIteration, ValueError):
+            return nr
+        eerste: dict = {}
+        naar = np.array([eerste.setdefault(tekst[a:b], i) for i, (a, b) in enumerate(zip(grens[:-1], grens[1:]))])
+        return np.where((nr >= 0) & (nr < len(naar)), naar[np.clip(nr, 0, len(naar) - 1)], nr)
+
     uit = []
 
     def loop(i, m):
@@ -425,6 +448,8 @@ def lees_glb(data):
                     f = lees(pr['indices']).ravel().astype(int) if 'indices' in pr else np.arange(len(p))
                     f = f[: len(f) // 3 * 3].reshape(-1, 3)
                     nr = np.round(lees(at[sleutel])[:, 0]).astype(int) if sleutel else None
+                if nr is not None:
+                    nr = zelfde_gebouw(pr, nr)
                 uit.append((np.column_stack([p, np.ones(len(p))]) @ m[:3].T, f, nr))
         for k in nd.get('children', []):
             loop(k, m)
@@ -537,7 +562,7 @@ class DrieDBag(Bron):
     def haal(self, net, cel):
         x, y = omreken(4326, 28992, [cel[0], cel[2], cel[0], cel[2]], [cel[1], cel[1], cel[3], cel[3]])
         kader = f'{x.min():.0f},{y.min():.0f},{x.max():.0f},{y.max():.0f}'
-        uit, start, stap = [], 0, 100
+        uit, start, stap = [], 1, 100  # de dienst telt vanaf 1; offset=0 geeft een lege lijst zonder foutmelding
         for _ in range(80):
             d = net.json(self.url, {'bbox': kader, 'limit': stap, 'offset': start})
             omzet = (d.get('metadata') or {}).get('transform') or d.get('transform')
@@ -548,7 +573,9 @@ class DrieDBag(Bron):
                     eigen['CityObjects'], eigen['vertices'], f.get('transform') or omzet, 28992, cel, self.naam
                 )
             start += stap
-            if not rij or start >= int(d.get('numberMatched') or 0):
+            if not rij and start == 1 + stap and int(d.get('numberMatched') or 0):
+                raise ValueError('de dienst telt gebouwen, maar geeft een lege lijst')
+            if not rij or start > int(d.get('numberMatched') or 0):
                 break
         return uit
 
@@ -1109,7 +1136,12 @@ def verzamel(lat, lon, cache=None, net=None, map_=None, lijst=None, voortgang=No
         def een(c, bron=bron, fouten=fouten, weg=weg):
             if len(weg) >= 4 or len(fouten) >= 12 or stop():  # de dienst zelf doet het niet: niet blijven proberen
                 return None
-            pad = cache and Path(cache) / re.sub(r'\W', '', bron.naam) / f'{VERSIE}_{sleutel(c)[0]}_{sleutel(c)[1]}.gz'
+            pad = (
+                cache
+                and Path(cache)
+                / re.sub(r'\W', '', bron.naam)
+                / f'{VERSIE_PER_BRON.get(bron.naam, VERSIE)}_{sleutel(c)[0]}_{sleutel(c)[1]}.gz'
+            )
             if pad and pad.exists():
                 try:
                     return json.loads(gzip.decompress(pad.read_bytes()))

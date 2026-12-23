@@ -56,7 +56,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `elevation.py` | 260 | Hoogteprofiel verbeteren: eigen GeoTIFF's, IGN Frankrijk, bruggen en tunnels, uitschieters, gladmaken |
 | `landcover.py` | 105 | ESA WorldCover (10 m) per stukje lezen via HTTP-range-requests |
 | `ortho.py` | 210 | Luchtfoto's per land (PDOK, IGN, swisstopo, basemap.at, PNOA, Bing via Cesium ion, anders Sentinel-2 cloudless) |
-| `far.py` | 140 | Verre omgeving tot ±9 km: één lichte mesh met satellietkleur en bosreliëf |
+| `far.py` | 140 | Verre omgeving tot ±14 km: één lichte mesh met satellietkleur en bosreliëf |
 | `kaart.py` | 305 | Minimapkaart `map2d.json` uit de gebouwde GLB's plus OSM-namen en hoofdwegen |
 | `buildings.py` | 665 | Huisgeometrie: gevels, ramen met kozijn, deuren, balkons, luiken, daken (zadel, schild, plat), kerken met toren |
 | `europa.py` | 580 | Europese bouwkit: streek bepalen, stijl en kleur per streek, plattegrondtypes |

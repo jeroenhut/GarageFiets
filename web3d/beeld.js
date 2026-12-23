@@ -59,7 +59,7 @@ export function longShadows(sun, camera, renderer) {
     // grovere vakken hebben grotere schaduwpixels: daar moet het vergelijkingspunt verder van het oppervlak af
     l.shadow.normalBias = [0.025, 0.06, 0.16, 0.42][i];
     l.shadow.bias = -0.00012 * (i + 1);
-    l.shadow.radius = [2.2, 1.8, 1.4, 1.1][i];
+    l.shadow.radius = [2.6, 1.7, 1.3, 1.1][i];
     l.shadow.autoUpdate = false; // zie plan()
     l.shadow.needsUpdate = true;
     schaduwvak(l.shadow.camera, i, SPLITS.length);

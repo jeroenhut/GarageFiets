@@ -1350,8 +1350,8 @@ export async function loadWorld(s, canvas) {
     ? new THREE.FogExp2(0xa8c6df, 0.000115)
     : new THREE.Fog(
         0xc4d4e4,
-        w.europa ? 105 : 400,
-        w.europa ? (w.europa.styles.includes('Alpen en hoogland') ? 6250 : 3600) : 26000
+        w.europa ? 420 : 400,
+        w.europa ? 16000 : 26000 // zie setSun
       );
   setSun();
   if (!MODELS || MODELS._assets !== Object.keys(A).length) {
@@ -1700,7 +1700,7 @@ function setSun() {
       const cu = composer.uniforms;
       cu.sunDir.value.copy(v);
       cu.glow.value.copy(sun.color).lerp(new THREE.Color(0xffe3cc), 0.7 * goud);
-      cu.haze.value = 0.00085 * haze;
+      cu.haze.value = 0.0006 * haze;
       cu.warm.value = 1 - air.grey;
       cu.goud.value = goud;
     }
@@ -1711,7 +1711,9 @@ function setSun() {
     highClouds.material.color.copy(mix(0xf6faff, 0xe3b19c, low)).lerp(new THREE.Color(0x67738b), night);
   }
   if (W?.lario) scene.fog.density = 0.000099 * haze;
-  else if (W?.europa) scene.fog.far = (W.europa.styles.includes('Alpen en hoogland') ? 7000 : 4400) / haze;
+  else if (W?.europa)
+    // heuvels en bergen op 5 tot 12 km blijven te zien, steeds blauwer (tot en met 15.0 was alles na 4,4 km weg)
+    scene.fog.far = (W.europa.styles.includes('Alpen en hoogland') ? 27000 : 17000) / (0.35 + 0.65 * haze ** 2.3);
   if (clouds) clouds.material.color.copy(mix(0xffffff, 0xefaf87, low)).lerp(new THREE.Color(0x72809b), night);
   if (larioSky) larioSky.material.color.copy(mix(0xc4e4ff, 0xffc897, low));
   if (goud) {
@@ -1930,6 +1932,8 @@ function buildRoad(W) {
   const urban = d => (W.road.urban || [])[Math.min((W.road.urban || [0]).length - 1, Math.floor(d / 20))] === 1;
   const JN = W.road.junctions || [];
   const atJunction = (side, d) => JN.some(j => j[1] === side && Math.abs(j[0] - d) < j[2] / 2 + 3.5); // kantstreep onderbreken bij een zijweg
+  // op een kruispunt waar de route afslaat of een grotere weg oversteekt, liggen de strepen van die weg (zijwegen.py)
+  const kruis = d => (W.road.kruis || []).some(k => d > k[0] && d < k[1]);
   // Ligt de stoep, berm of streep hier op een ander stuk van dezelfde route (rondje dat eindigt waar het begint, met een
   // andere wegbreedte)? Dan hoort hij er niet te liggen.
   const seen = new Map();
@@ -2073,7 +2077,7 @@ function buildRoad(W) {
         k,
         1,
         dash,
-        d => laneAt(side, d) && !(dash && atJunction(side, d))
+        d => laneAt(side, d) && !kruis(d) && !(dash && atJunction(side, d))
       );
     for (const side of [1, -1]) {
       if (W.road.lane_red) {
@@ -2118,6 +2122,7 @@ function buildRoad(W) {
       d =>
         (!(W.lario || W.europa) || markAt(d) >= 1) &&
         !atJunction(side, d) &&
+        !kruis(d) &&
         !laneAt(side, d) &&
         !covered(side, d, -0.2)
     );
@@ -2131,7 +2136,7 @@ function buildRoad(W) {
       d => (markAt(d) >= 2 ? white() : roadCol(d)),
       1,
       [3, 3],
-      d => (!(W.lario || W.europa) || markAt(d) >= 2) && !(laneAt(1, d) && laneAt(-1, d))
+      d => (!(W.lario || W.europa) || markAt(d) >= 2) && !kruis(d) && !(laneAt(1, d) && laneAt(-1, d))
     ),
   ].forEach(geo => {
     const m = new THREE.Mesh(geo, lineMat);
@@ -2181,6 +2186,31 @@ function roadCaps(W, mat, colorFn) {
 }
 // ---- wegdetails (naar het voorbeeld van REZVIVO): putdeksels, zebrapaden, drempels, geparkeerde auto's
 let CARS = null;
+// Gietijzeren putdeksel met ruitpatroon, getekend: rond, dus zonder zichtbare tegel eromheen
+function putdeksel() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const x = c.getContext('2d'),
+    rond = (r, kleur) => {
+      x.fillStyle = kleur;
+      x.beginPath();
+      x.arc(128, 128, r, 0, 7);
+      x.fill();
+    };
+  rond(126, '#45433f');
+  rond(114, '#2b2a28');
+  rond(110, '#5d5a55');
+  x.save();
+  x.clip();
+  x.translate(128, 128);
+  x.rotate(Math.PI / 4);
+  x.fillStyle = '#48453f';
+  for (let u = -160; u < 160; u += 22)
+    for (let v = -160; v < 160; v += 22) x.fillRect(u + ((v / 22) & 1 ? 0 : 11), v, 13, 8);
+  x.restore();
+  rond(9, '#33312e');
+  return new THREE.CanvasTexture(c);
+}
 function roadDetails(W, g, urban) {
   let seed = 1234567;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -2199,19 +2229,11 @@ function roadDetails(W, g, urban) {
     return q;
   };
   // putdeksels: in de bebouwde kom om de 20-45 m, af en toe buiten de kom
-  const cells = [
-    [0, 0],
-    [2, 0],
-    [3, 0],
-    [2, 1],
-    [3, 1],
-  ]; // rondjes/roosters uit de atlas (onderste rijen, v omhoog)
   for (let d = 15; d < L - 10; d += 20 + rnd() * 25) {
     if ((!urban(d) && rnd() > 0.12) || W.omit?.[Math.round(d / 2)]) continue;
     const w = widthAt(W, d),
-      c = cells[Math.floor(rnd() * cells.length)],
       lat = (rnd() < 0.5 ? -1 : 1) * w * (0.12 + rnd() * 0.18);
-    groups.mh.push(quad(d, lat, 0.75, 0.75, 0.052, [c[0] / 4 + 0.004, c[1] / 4 + 0.004, 0.242, 0.242]));
+    groups.mh.push(quad(d, lat, 0.7, 0.7, 0.052));
   }
   // zebrapaden op OSM-oversteekplaatsen
   for (const d of W.road.crossings || []) {
@@ -2238,14 +2260,13 @@ function roadDetails(W, g, urban) {
     m.receiveShadow = true;
     g.add(m);
   };
-  const mhTex = new THREE.TextureLoader().load(new URL('./packs/rezvivo/manholes.png', import.meta.url).href);
+  const mhTex = putdeksel();
   mhTex.colorSpace = THREE.SRGBColorSpace;
   mhTex.anisotropy = 4;
   add(
     groups.mh,
     new THREE.MeshLambertMaterial({
       map: mhTex,
-      color: new THREE.Color(2.3, 2.15, 2.05), // het plaatje is donker; in laag licht werd het een zwart gat
       transparent: true,
       alphaTest: 0.3,
       depthWrite: false,

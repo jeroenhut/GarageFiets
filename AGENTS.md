@@ -56,6 +56,8 @@ ruff check .                               # Python-lint
 | Publiek, ballonnen, vogels, kudde, rook | `web3d/sfeer.js` | `web3d/leven.js` (modellen) |
 | Bloemen of hek langs de weg | `web3d/berm.js` | `web3d/gras.js`, `web3d/undergrowth.js` |
 | Klimbord toont geen of een verkeerde klim | `vindKlimmen` in `web3d/klim.js` (`tests/klim.mjs`) | `road.names` in `app3d/world.py` |
+| Strepen op een kruispunt | `_kruispunten` in `app3d/zijwegen.py` (`road.kruis`) | `roadMesh` in `web3d/world3d.js` |
+| Hoogte klopt niet | `app3d/dem.py` (AHN), `app3d/elevation.py` | `hoogtebron` in het blad van de route |
 | Voortuin staat verkeerd | `app3d/tuinen.py` | gebouwenlus in `app3d/world.py` |
 | Beeld knippert, schaduw of gras springt aan en uit | `web3d/regelaar.js` (`tests/regelaar.mjs`), `maakRegelaar` in `web3d/world3d.js` | `web3d/taa.js` |
 | Randen onrustig, spook achter de fietser, beeld wazig | `web3d/taa.js`; `scherp` in `web3d/beeld.js` | Instellingen, Beeld, Randen op *Eenvoudig* om te vergelijken |

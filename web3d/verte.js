@@ -4,9 +4,10 @@ import * as T from 'three';
 
 const LAGEN = [
   // straal (m), hoogte (m), hoe ver al opgelost in de nevel, maat van de kruinen
-  [8600, 215, 0.7, 0.62],
-  [7800, 160, 0.48, 0.8],
-  [7000, 104, 0.25, 1],
+  // Buiten het verre landschap (far.py, tot 14 km), anders staat het bos voor de bergen.
+  [18600, 430, 0.8, 0.62],
+  [17200, 330, 0.64, 0.8],
+  [15800, 225, 0.48, 1],
 ];
 function silhouet(maat, zaad) {
   const w = 2048,
@@ -55,7 +56,7 @@ export function bosrand(scene) {
       side: T.BackSide,
       fog: false,
     });
-    const m = new T.Mesh(new T.CylinderGeometry(straal, straal, hoog, 72, 1, true).translate(0, hoog / 2 - 30, 0), mat);
+    const m = new T.Mesh(new T.CylinderGeometry(straal, straal, hoog, 72, 1, true).translate(0, hoog / 2 - 70, 0), mat);
     m.rotation.y = i * 1.9;
     m.renderOrder = -1;
     m.frustumCulled = false;

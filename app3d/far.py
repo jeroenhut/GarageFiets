@@ -10,7 +10,7 @@ from scipy.spatial import cKDTree
 
 from .glb import write_glb
 
-RADIUS = 9000.0
+RADIUS = 14000.0  # m; tot en met 15.0 was dit 9 km
 
 
 TONE_VERSION = 1  # verhogen als tone_shadows verandert (tools/far_tone.py werkt bestaande werelden bij)

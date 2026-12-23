@@ -259,7 +259,7 @@ class Graaf:
             qx += np.interp(d, s, P[:, 0]).tolist()
             qy += np.interp(d, s, P[:, 1]).tolist()
         lon, lat = self.lonlat(np.array(qx), np.array(qy))
-        z = np.asarray(dem.sample(lat, lon), float)
+        z = np.asarray(getattr(dem, "weg", dem.sample)(lat, lon), float)
         z = np.where(np.isfinite(z), z, np.nan)
         if np.isnan(z).any():
             z = np.where(np.isnan(z), np.nanmedian(z), z)
@@ -277,7 +277,8 @@ class Graaf:
             for k, e in ((r["a"], r["h"][:3]), (r["b"], r["h"][-3:])):
                 som.setdefault(k, []).append(float(np.mean(e)))
         self.h = {k: float(np.median(v)) for k, v in som.items()}
-        w = np.exp(-0.5 * (np.arange(-5, 6) / 2.0) ** 2)
+        breed = 1.0 if getattr(dem, "fijn", False) else 2.0  # punten van 10 m; een precieze bron hoeft minder glad
+        w = np.exp(-0.5 * (np.arange(-5, 6) / breed) ** 2)
         w /= w.sum()
         for r in self.randen:
             zz = r["h"]
@@ -900,6 +901,9 @@ def rit_data(slug: str):
     ws = config.library() / "worlds" / rit["gebied"] / "world.json"
     if not ws.is_file():
         raise FileNotFoundError("Het gebied van deze training is nog niet gebouwd")
+    net, meta = net_van(rit["gebied"]) or {}, config.read_json_retry(d / "meta.json", {})
+    if net.get("gemaakt", 0) > meta.get("created", math.inf):  # andere wegen en klimmen: de rit past niet meer
+        raise FileNotFoundError("Dit gebied is opnieuw gemeten. Kies de training opnieuw bij Trainen.")
     return _rit(slug, (ws.stat().st_mtime_ns, (d / "rit.json").stat().st_mtime_ns))
 
 

@@ -117,6 +117,8 @@ def test_nederland():
 
     def fetch(url, p):
         assert p['bbox'].count(',') == 3 and abs(float(p['bbox'].split(',')[0]) - x0) < 700
+        if p['offset'] < 1:  # zo doet de echte dienst het: geen fout, wel een lege lijst
+            return json.dumps({'features': [], 'metadata': {}, 'numberMatched': 200}).encode()
         k = p['offset'] // 100
         return json.dumps(
             {'features': feats[k * 2 : k * 2 + 2], 'metadata': {'transform': omzet}, 'numberMatched': 200}
@@ -126,6 +128,55 @@ def test_nederland():
     r = gd.bronnen()[0].haal(gd.Net(fetch), cel)
     assert [g['id'] for g in r] == ['NL.0', 'NL.1', 'NL.2'] and r[1]['jaar'] == 1931
     assert abs(nok(r[0]) - 7) < 0.02 and abs(opp(r[0]) - 72) < 0.5
+
+
+def test_dak_en_muur_los():
+    """basemap.de: dak en muren hebben een eigen nummer, met hetzelfde gml_id. Het huis moet zijn muren houden."""
+    import struct
+
+    p = np.array([[0, 0, 0], [8, 0, 0], [8, 0, 3], [0, 0, 3], [0, 6, 3], [8, 6, 3], [8, 0, 3], [0, 0, 3]], '<f4')
+    nr = np.array([1, 1, 1, 1, 0, 0, 0, 0], '<f4')
+    f = np.array([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7], '<u2')
+    tekst, grens = b'HUIS1HUIS1roofwall', np.array([0, 5, 10], '<u4')
+    delen = [p.tobytes(), nr.tobytes(), f.tobytes(), tekst + b'  ', grens.tobytes()]
+    bv, buf = [], b''
+    for d in delen:
+        bv.append(dict(buffer=0, byteOffset=len(buf), byteLength=len(d)))
+        buf += d
+    js = dict(
+        asset={'version': '2.0'},
+        bufferViews=bv,
+        accessors=[
+            dict(bufferView=0, componentType=5126, count=8, type='VEC3'),
+            dict(bufferView=1, componentType=5126, count=8, type='SCALAR'),
+            dict(bufferView=2, componentType=5123, count=12, type='SCALAR'),
+        ],
+        meshes=[
+            {
+                'primitives': [
+                    {
+                        'attributes': {'POSITION': 0, '_FEATURE_ID_0': 1},
+                        'indices': 2,
+                        'extensions': {'EXT_mesh_features': {'featureIds': [{'attribute': 0, 'propertyTable': 0}]}},
+                    }
+                ]
+            }
+        ],
+        nodes=[{'mesh': 0}],
+        scenes=[{'nodes': [0]}],
+        extensions={
+            'EXT_structural_metadata': {
+                'propertyTables': [{'count': 2, 'properties': {'gml_id': {'values': 3, 'stringOffsets': 4}}}]
+            }
+        },
+    )
+    j = json.dumps(js).encode()
+    j += b' ' * (-len(j) % 4)
+    buf += b'\0' * (-len(buf) % 4)
+    glb = struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(buf))
+    glb += struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(buf), 0x004E4942) + buf
+    (_, _, n), *_ = gd.lees_glb(glb)[0]
+    assert set(n.tolist()) == {0}, n
 
 
 def test_citygml_uit_map():

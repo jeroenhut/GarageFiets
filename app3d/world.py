@@ -803,6 +803,7 @@ def build_world(
     # --- zijwegen: linten met rand, stoep en belijning, aangesloten op de route (app3d/zijwegen.py)
     prog("wegen", 0.45)
     om.teken_water(T, TILE)
+    side_roads.haaientanden = functies.taal(F.lat0, F.lon0) == 'nl'
     side_roads.draw(h_at, T, np.array([p.mean(axis=0) for p, _, _ in ways["buildings"] if len(p) >= 3]).reshape(-1, 2))
     road_junc = side_roads.road_junctions(rt.dist)
     CHECK["junctions"] = len(road_junc)
@@ -928,7 +929,13 @@ def build_world(
                 else 'school',
             }
         wall_h, shape = osm3d.building_params(t, area)
-        base = float(h_at(P[:, 0], P[:, 1]).min()) - 0.2
+        # Hoogte van de vloer: de grond bij de gevel aan de straat, en nooit meer dan 1,2 m onder het hoogste punt. Eerst was
+        # het altijd het laagste punt; op een helling zat een huis dan tot de goot in de grond. Onder de vloer komt een sokkel.
+        rand = np.concatenate([np.linspace(a, b, 5) for a, b in zip(P, np.roll(P, -1, 0))])
+        hg = np.asarray(h_at(rand[:, 0], rand[:, 1]), float)
+        voorkant = float(np.median(hg[np.argsort(tree_r.query(rand)[0])[:3]]))
+        laagste = float(hg.min())
+        base = max(voorkant if dr < 60 else laagste, float(hg.max()) - 1.2, laagste) - 0.2
         top = base + 0.2 + wall_h
         brng = np.random.default_rng(abs(int(oid)) % (2**32))
         fac = np.array(FACADES[brng.integers(len(FACADES))], float)
@@ -1275,6 +1282,15 @@ def build_world(
                         0.25,
                         st["tint"],
                     )
+        if base > laagste - 0.05:  # sokkel tot in de grond
+            for a, b, L, nrm2, _, _ in edges:
+                n3, t3 = np.array([nrm2[0], 0, nrm2[1]]), np.array([(b - a)[0], 0, (b - a)[1]]) / L
+                m3 = np.array([(a + b)[0] / 2, 0, (a + b)[1] / 2])
+                hoog = base - laagste + 0.5
+                out.box(
+                    "stone", m3 + [0, base + 0.02 - hoog, 0] - n3 * 0.1, t3, n3, L + 0.04, hoog, 0.28, np.full(3, 0.62)
+                )
+            CHECK["sokkels"] = CHECK.get("sokkels", 0) + 1
         for q in out.rook:
             T(q[0], q[2])["inst"].setdefault("rook", []).append(q)
         for m_, (pp, uu, cc) in out.d.items():
@@ -1800,6 +1816,8 @@ def build_world(
             "crossings": _on_route(nodes["crossings"]),
             "bumps": _on_route(nodes["bumps"]),
             "junctions": road_junc,
+            # stukken route zonder eigen strepen: daar kruist of volgt ze een andere weg, en die heeft zijn eigen strepen
+            "kruis": [[round(float(rt.dist[a]) - 1, 1), round(float(rt.dist[b]) + 1, 1)] for a, b in side_roads.kruis],
             "places": _place_signs(),
         },
         "spoor": spoor,

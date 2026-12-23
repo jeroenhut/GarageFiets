@@ -149,7 +149,57 @@ def test_side_roads():
     print("aansluitingen", st["check"]["junctions"], "vlak gelegde cellen", st["check"]["terrain_levelled"])
 
 
+def kruising():
+    """Over een provinciale weg, linksaf een kleinere weg op (de grote loopt door), en daarna een grotere weg oversteken."""
+    pts = [ll(x, 0.0) for x in range(-300, 0, 5)] + [ll(0.0, y) for y in range(0, 500, 5)]
+    rt = route_from_coords([[p["lon"], p["lat"], 20.0] for p in pts], "Kruising")
+    els = []
+
+    def way(tags, ps):
+        els.append({"type": "way", "id": 2000 + len(els), "tags": tags, "geometry": [ll(*p) for p in ps]})
+
+    way({"highway": "secondary", "width": "7"}, [(-400, 0), (-150, 0), (0, 0), (180, 4), (400, 10)])
+    way({"highway": "unclassified", "width": "5.6"}, [(0, 0), (0, 120), (0, 250), (0, 560)])
+    way({"highway": "tertiary", "width": "6.5"}, [(-300, 190), (0, 250), (300, 310)])  # schuin
+    way({"landuse": "meadow"}, [(-450, -250), (450, -250), (450, 650), (-450, 650), (-450, -250)])
+
+    class Vlak:
+        def sample(self, la, lo):
+            return np.full(np.shape(la), 20.0) + 0.01 * (np.asarray(lo) - LON) / KX
+
+    return rt, els, Vlak()
+
+
+def test_kruising(out=None):
+    out = out or Path(tempfile.mkdtemp()) / "world"
+    rt, els, dem = kruising()
+    with patch.object(landcover, "sample", return_value=None):
+        build_world(rt, out, dem=dem, elements=els)
+    w = json.loads((out / "world.json").read_text("utf-8"))
+    k = w["road"]["kruis"]
+    assert len(k) == 2 and k[0][0] < 299 < k[0][1] and k[1][0] < 549 < k[1][1], k
+    assert k[0][1] - k[0][0] < 30, "de route houdt te lang geen strepen"
+    streep = _cover(out, ("marks",))
+    # de buitenste kantstreep van de provinciale weg loopt over het kruispunt door (z = zuid)
+    x0 = w["route"]["x"][0] + 300  # de wereld telt vanaf het begin van de route
+    z0 = w["route"]["z"][0]
+    half = 3.5 - 0.285
+    mist = [
+        x
+        for x in np.arange(-7, 7, 0.5)
+        if not any(_inside(streep, x0 + x, z0 + half + q) for q in np.arange(-0.4, 0.41, 0.05))
+    ]
+    assert len(mist) <= 1, f"kantstreep van de hoofdweg heeft een gat bij {mist}"
+    # aan de kant van de zijweg is hij open
+    assert not _inside(streep, x0, z0 - half), "kantstreep loopt door over de monding van de zijweg"
+    # nergens gras in het kruispunt
+    ride = _cover(out, ("roads",))
+    for x in np.arange(-8, 12, 0.7):
+        assert _inside(ride, x0 + x, z0 + 3.2), f"gat in het asfalt van de hoofdweg bij {x:.1f}"
+
+
 if __name__ == "__main__":
     test_surfaces()
     test_side_roads()
+    test_kruising()
     print("OK zijwegen")

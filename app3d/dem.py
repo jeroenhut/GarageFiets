@@ -76,7 +76,7 @@ class AHN:
 
     De gewone hoogtetegels zijn te grof voor kleine Nederlandse heuvels als de VAM-berg."""
 
-    URL = "https://service.pdok.nl/rws/ahn/wcs/v1_0"
+    URL = "https://service.pdok.nl/rws/actueel-hoogtebestand-nederland/wcs/v1_0"
     KADER = (50.7, 3.2, 53.7, 7.35)  # zuid, west, noord, oost
     M, N = 1000, 400
 
@@ -85,6 +85,7 @@ class AHN:
         self.cellen: dict = {}
         self.client = None
         self.fouten = 0
+        self.fout = ""  # laatste fout, voor het bouwverslag
 
     def _vragen(self, x, y):
         M, N = self.M, self.N
@@ -111,11 +112,24 @@ class AHN:
             }
         yield twee  # op volle resolutie, en dan zelf verkleinen
 
+    @staticmethod
+    def _lees(d: bytes) -> np.ndarray:
+        """GeoTIFF uit het geheugen. PDOK comprimeert met deflate en 'floating point predictor'; tifffile kan dat alleen met
+        het losse pakket imagecodecs (daardoor kwam het AHN vóór 15.1 nooit binnen). GDAL, via rasterio, kan het altijd."""
+        try:
+            from rasterio.io import MemoryFile
+
+            with MemoryFile(d) as m, m.open() as f:
+                a = f.read(1).astype(np.float32)
+                return a if f.nodata is None else np.where(a == np.float32(f.nodata), np.nan, a)
+        except ImportError:
+            import io
+
+            import tifffile
+
+            return np.squeeze(tifffile.imread(io.BytesIO(d))).astype(np.float32)
+
     def _fetch(self, x: int, y: int) -> np.ndarray:
-        import io
-
-        import tifffile
-
         self.client = self.client or httpx.Client(timeout=60, follow_redirects=True)
         fout = None
         for i, vraag in enumerate(self._vragen(x, y)):
@@ -129,7 +143,11 @@ class AHN:
             d = r.content
             k = min((q for q in (d.find(b"II*\0"), d.find(b"MM\0*")) if q >= 0), default=-1)
             if r.status_code == 200 and k >= 0:
-                a = np.squeeze(tifffile.imread(io.BytesIO(d[k:]))).astype(np.float32)
+                try:
+                    a = self._lees(d[k:])
+                except Exception as e:  # deze vorm is niet te lezen: de volgende proberen
+                    fout = f"{type(e).__name__}: {e}"
+                    continue
                 if a.ndim == 2:
                     if not hasattr(self, "werkt"):
                         print("AHN bereikt, aanvraagvorm", i + 1)
@@ -163,6 +181,7 @@ class AHN:
                 except Exception as e:
                     if poging:
                         self.fouten += 1
+                        self.fout = str(e)[:200]
                         print("AHN-vak mislukt:", cx, cy, str(e)[:200])
             if a is not None:
                 a = np.where((a > -60) & (a < 400), a, np.nan)
@@ -185,6 +204,15 @@ class Hoogtemodel(DEM):
     @property
     def bron(self):
         return "AHN (Nederland, 0,5 m)" if self.fijn else "Terrarium/SRTM"
+
+    def weg(self, lat, lon):
+        """Hoogte van een weg. Bij 0,5 m detail telt een sloot of muurtje naast de lijn mee: mediaan van vijf punten."""
+        lat, lon = np.asarray(lat, float), np.asarray(lon, float)
+        s = 1.2 / 111320
+        k = s / np.cos(np.radians(lat))
+        punten = [(0, 0), (s, 0), (-s, 0), (0, 1), (0, -1)]
+        z = self.sample(np.concatenate([lat + a for a, _ in punten]), np.concatenate([lon + b * k for _, b in punten]))
+        return np.median(z.reshape(5, -1), 0) if self.fijn else z[: len(lat)]
 
     def _vak(self, cx, cy):
         """Vak zonder gaten: kleine gaten (water, huizen) uit de buurt, grote uit de gewone hoogtetegels."""

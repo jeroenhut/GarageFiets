@@ -319,11 +319,12 @@ function paneel() {
   el.innerHTML = `
     <button id="tTerug" class="stil" type="button">Terug naar de kaart</button>
     <header><h2>${esc(g.naam)}</h2><p>${esc([g.tekst || g.streek, a?.oordeel ? `Dit gebied ${a.oordeel} bij je training.` : '', a?.reden].filter(Boolean).join(' '))}</p></header>
-    ${rit ? ritDeel(g, rit) : `<p id="tMelding" role="status">${esc(melding(g, r, kan))}</p>${stappen(g, kan)}${klimTabel(g)}`}`;
+    ${rit ? grof(g) + ritDeel(g, rit) : `<p id="tMelding" role="status">${esc(melding(g, r, kan))}</p>${stappen(g, kan)}${klimTabel(g)}`}`;
   $('#tTerug').onclick = () => kies(null);
   const klik = (id, f) => $(id) && ($(id).onclick = f);
   klik('#tInKaart', () => inKaart({ ids: [g.id] }));
   klik('#tBouw', () => bouw(g));
+  klik('#tOpnieuw', () => ((voorstel = null), inKaart({ ids: [g.id], opnieuw: true })));
   klik('#tWeg', () => weg(g));
   klik('#tFiets', () => bewaar(g));
   klik('#tAnders', () => ontwerp(voorstel.zaad + 1));
@@ -355,8 +356,12 @@ function melding(g, r, kan) {
   if (!advies?.workout.intervallen) return 'Deze training heeft geen intervallen. Kies een gewone route bij Fietsen.';
   return '';
 }
+const grof = g =>
+  g.grof && !['bezig', 'bouwt'].includes(g.stand)
+    ? `<p class="mut"><b>De hoogtes van dit gebied zijn grof.</b> Met het Actueel Hoogtebestand Nederland kloppen de klimmen veel beter. Opnieuw meten wist de oude wereld; bewaarde ritten in dit gebied kies je daarna opnieuw.</p><div class="row"><button id="tOpnieuw" class="hoofd" type="button">Opnieuw meten</button></div>`
+    : '';
 const stappen = (g, kan) =>
-  `<div class="row">${!kan && g.stand !== 'bezig' ? '<button id="tInKaart" class="hoofd" type="button">In kaart brengen</button>' : ''}
+  `${grof(g)}<div class="row">${!kan && g.stand !== 'bezig' ? '<button id="tInKaart" class="hoofd" type="button">In kaart brengen</button>' : ''}
    ${['kaart', 'fout'].includes(g.stand) && g.gemeten ? '<button id="tBouw" class="b" type="button">Wereld alvast bouwen</button>' : ''}
    ${g.stand !== 'leeg' && !['bezig', 'bouwt'].includes(g.stand) ? `<button id="tWeg" class="stil" type="button">${g.eigen ? 'Gebied verwijderen' : 'Kaart en wereld wissen'}</button>` : ''}</div>`;
 const klimTabel = g =>

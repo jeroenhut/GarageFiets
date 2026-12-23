@@ -103,6 +103,16 @@ def ahn_vak(x0, y0):
 
 
 assert len(list(dem_mod.AHN()._vragen(230000, 540000))) == 5
+# zo stuurt PDOK het echt: float32, deflate, 'floating point predictor' (3). Zonder GDAL is dat niet te lezen.
+from rasterio.io import MemoryFile  # noqa: E402
+
+_proef = np.arange(400 * 400, dtype=np.float32).reshape(400, 400) / 1000
+with MemoryFile() as _m:
+    with _m.open(
+        driver="GTiff", width=400, height=400, count=1, dtype="float32", compress="deflate", predictor=3
+    ) as _f:
+        _f.write(_proef, 1)
+    assert np.array_equal(dem_mod.AHN._lees(_m.read()), _proef)
 H = dem_mod.Hoogtemodel(fetch=lambda x, y: np.full((256, 256), 12.0, np.float32), ahn=dem_mod.AHN(fetch=ahn_vak))
 lon, lat = omreken(28992, 4326, [230500, 230137, 236500], [540500, 540738, 540500])
 h = H.sample(lat, lon)

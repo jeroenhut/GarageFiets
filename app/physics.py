@@ -19,12 +19,22 @@ class Bike:
     bike_kg: float = 8.5
     cda: float = 0.32  # luchtweerstand (m²), racefiets op de beugels
     crr: float = 0.004  # rolweerstand, goed asfalt
-    rho: float = 1.2  # luchtdichtheid
-    drivetrain: float = 0.97
+    rho: float = 1.225  # luchtdichtheid (kg/m³) op zeeniveau bij 15 graden; de rit rekent met lucht_dichtheid()
+    # Een KICKR meet achter de ketting: wat hij meldt is al het vermogen op het achterwiel. Tot en met 15.0 ging er nog eens
+    # 3% kettingverlies af. Dat hoort er alleen bij als je met pedalen of een crank meet (dan 0.975).
+    drivetrain: float = 1.0
 
     @property
     def mass(self):
         return self.rider_kg + self.bike_kg
+
+
+def lucht_dichtheid(hoogte: float = 0.0, temp: float | None = None) -> float:
+    """Luchtdichtheid (kg/m³) uit hoogte (m) en temperatuur (graden). Koude lucht remt: 5 graden geeft 7% meer
+    luchtweerstand dan 25 graden. Hoog in de bergen is de lucht juist dun: op 2000 m ongeveer 20% minder."""
+    druk = 101325 * max(0.1, 1 - 2.25577e-5 * hoogte) ** 5.25588
+    t = 15.0 - 0.0065 * hoogte if temp is None else temp
+    return druk / (287.05 * (t + 273.15))
 
 
 def aero_force(v: float, bike: Bike, head: float = 0.0, cross: float = 0.0) -> float:

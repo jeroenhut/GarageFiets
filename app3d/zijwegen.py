@@ -24,6 +24,12 @@ NOT_BUILT = ("proposed", "construction", "razed", "abandoned", "elevator", "corr
 MARKED = ("primary", "secondary", "tertiary", "trunk", "motorway")
 STREETS = (*MARKED, "unclassified", "residential", "living_street", "road")
 WHITE = (0.93, 0.93, 0.90)
+RANG = dict(motorway=6, trunk=5, primary=5, secondary=4, tertiary=3, unclassified=2, road=2, residential=1)
+
+
+def rang(hw: str) -> int:
+    """Hoe belangrijk is een weg? De belangrijkste weg op een kruispunt loopt door, met zijn strepen."""
+    return RANG.get(hw.replace("_link", ""), 0)
 
 
 def _smooth(a, b, v):
@@ -80,6 +86,10 @@ class SideRoads:
     """rx, rz, ry, rw: route (x, z, hoogte, breedte per punt); tree: KD-boom van de route."""
 
     def __init__(self, ways, rx, rz, ry, rw, tree, corridor):
+        self.ways = ways
+        self.kruis = []  # stukken route [van, tot] (punten) waar de strepen van de kruisende weg liggen, niet die van de route
+        self.geregeld = []  # kruispunten waar _kruispunt de strepen al heeft gezet
+        self.haaientanden = True
         self.route = np.stack([rx, rz], 1)
         self.ry, self.rw, self.tree = ry, rw, tree
         d = np.gradient(self.route, axis=0)
@@ -227,6 +237,154 @@ class SideRoads:
         tri = np.concatenate([[V[-1], V[k], V[k + 1]] for k in range(len(ring))])
         self.T(*cen)[kind].append((tri, np.tile(col, (len(tri), 1))))
 
+    def _vlak(self, kind, ring, lift, col):
+        """Willekeurige veelhoek vullen (oren afknippen)."""
+        import mapbox_earcut as earcut
+
+        idx = earcut.triangulate_float64(ring.astype(np.float64), np.array([len(ring)], np.uint32))
+        if not len(idx):
+            return
+        V = np.stack([ring[:, 0], self._y(ring, lift), ring[:, 1]], 1)[idx].reshape(-1, 3, 3)
+        n = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0])[:, 1]
+        V[n < 0] = V[n < 0][:, ::-1]  # bovenkant boven
+        tri = V.reshape(-1, 3)
+        self.T(*ring.mean(0))[kind].append((tri, np.tile(col, (len(tri), 1))))
+
+    # ---------------------------------------------------------------- kruispunten
+    def _armen(self):
+        """Kruispunten van straten: {punt: [(richting, breedte, wegsoort, kleur, verhard)]}, met minstens drie armen."""
+        bij: dict = {}
+        for pts, t in self.ways:
+            hw = t.get("highway", "")
+            w, col = osm3d.road_style(t)
+            straat = hw.replace("_link", "") in (*STREETS, "service", "track")
+            if not straat or w < 2.4 or t.get("tunnel") not in (None, "no") or t.get("bridge") not in (None, "no"):
+                continue
+            P = np.asarray(pts, float)
+            for i, p in enumerate(P):
+                for stap in (-1, 1):
+                    k, af = i, 0.0
+                    while 0 <= k + stap < len(P) and af < 11:  # richting over de eerste ± 11 m, niet over één knikje
+                        af += float(np.hypot(*(P[k + stap] - P[k])))
+                        k += stap
+                    if af > 2:
+                        d = P[k] - p
+                        d /= max(1e-6, np.hypot(*d))
+                        sleutel = (round(p[0] * 5), round(p[1] * 5))
+                        bij.setdefault(sleutel, (p, []))[1].append((d, float(w), hw, col, surface_of(t) == "roads"))
+        return [(p, a) for p, a in bij.values() if len(a) >= 3]
+
+    def _op_route(self, p, d):
+        """Punt van een OSM-weg verplaatsen naar de getekende route, als die daar dezelfde kant op loopt (GPS wijkt af)."""
+        r, j = self.tree.query(p)
+        return self.route[j] if r < 6 and abs(float(self.tng[j] @ d)) > 0.9 else p
+
+    def _kruispunten(self):
+        """Op elk kruispunt waar de route niet gewoon rechtdoor over de hoofdweg gaat: de belangrijkste weg krijgt
+        doorlopende strepen, ook als de fietser afslaat. De andere armen krijgen haaientanden (of een stopstreep)."""
+        n = len(self.route)
+        leeg = np.zeros(n, bool)
+        for p, armen in self._armen():
+            if self.tree.query(p)[0] > 7:
+                continue
+            # het rechtste, belangrijkste paar armen is de doorgaande weg
+            paren = [
+                (min(rang(a[2]), rang(b[2])) * 10 - 4 * float(a[0] @ b[0]) + (a[2] == b[2]), x, y)
+                for x, a in enumerate(armen)
+                for y, b in enumerate(armen)
+                if x < y and float(a[0] @ b[0]) < -0.8
+            ]
+            if not paren:
+                continue
+            _, x, y = max(paren)
+            A, B = armen[x], armen[y]
+            zij = [a for k, a in enumerate(armen) if k not in (x, y) and abs(a[0] @ A[0]) < 0.94]
+            if not zij or not (A[4] and B[4]) or min(A[1], B[1]) < 3:
+                continue
+            w = min(A[1], B[1])
+            sinus = lambda d: max(0.35, abs(float(d[0] * A[0][1] - d[1] * A[0][0])))
+            half = max(a[1] / 2 / sinus(a[0]) for a in zij) + 4.5
+            midden = p
+            if float(np.abs(self.tng[self.tree.query(p)[1]] @ A[0])) > 0.9:
+                midden = self._op_route(p, A[0])
+            a, b = self._op_route(p + A[0] * half, A[0]), self._op_route(p + B[0] * half, B[0])
+            q = np.linspace(0, 1, max(9, int(half * 2 / 1.0)))[:, None]
+            # vloeiend van a via het kruispunt naar b
+            as_ = a * (1 - q) ** 2 + 2 * q * (1 - q) * (2 * midden - (a + b) / 2) + b * q**2
+            ds = np.gradient(as_, axis=0)
+            ds /= np.maximum(1e-6, np.linalg.norm(ds, axis=1, keepdims=True))
+            nrm = np.stack([-ds[:, 1], ds[:, 0]], 1)
+            # routepunten in dit kruisvlak
+            js = np.array(self.tree.query_ball_point(p, half + 6), int)
+            v = self.route[js][:, None] - as_[None]
+            na = np.hypot(v[..., 0], v[..., 1]).argmin(1)
+            langs = np.arange(len(as_))[na]
+            opzij = np.abs((v[np.arange(len(js)), na] * nrm[na]).sum(1))
+            binnen = (opzij < w / 2 + 0.9) & (langs > 0) & (langs < len(as_) - 1)
+            naast = (opzij > w / 2 + 1.0) & (np.hypot(*(self.route[js] - p).T) < 16)
+            if not naast.any():
+                continue  # de route volgt gewoon de hoofdweg: de strepen van de route kloppen al
+            leeg[js[binnen]] = True
+            self.geregeld.append(p)
+            # asfalt van de hoofdweg eronder door, zodat er nergens gras tussen de linten zit
+            lift = LIFT["roads"] - 0.004
+            L, R = as_ + nrm * w / 2, as_ - nrm * w / 2
+            kleur = np.array(A[3], float)
+            self._strip("roads", L, R, self._y(L, lift), self._y(R, lift), kleur, kleur)
+            soort = min((A[2], B[2]), key=rang).replace("_link", "")
+            s = np.r_[0, np.cumsum(np.hypot(*np.diff(as_, axis=0).T))]
+            op = LIFT["roads"] + 0.045  # net boven het wegdek van de route
+            i0 = int(np.hypot(*(as_ - midden).T).argmin())
+
+            def streep(off, hw_, keep, s=s, as_=as_, nrm=nrm):
+                g, h = as_ + nrm * (off + hw_), as_ + nrm * (off - hw_)
+                self._strip("marks", g, h, self._y(g, op), self._y(h, op), WHITE, WHITE, keep)
+
+            if soort in MARKED[:2] or soort == "trunk":
+                streep(0.0, 0.06, (s // 3.0).astype(int) % 2 == 0)
+            if (soort in MARKED or soort == "unclassified") and w >= 5.5:
+                for kant in (1, -1):
+                    vrij = np.ones(len(s), bool)
+                    for d, bw, *_ in zij:
+                        if float(d @ nrm[i0]) * kant > 0:
+                            vrij &= np.abs(s - s[i0]) > bw / 2 / sinus(d) + 2.2
+                    streep(kant * (w / 2 - 0.285), 0.065, vrij)
+            # wie van opzij komt, geeft voorrang
+            for d, bw, hw, _, hard in zij:
+                if not hard or bw < 4.4 or rang(soort) < 2 or rang(hw) >= rang(soort) + 1:
+                    continue
+                t = (w / 2 + 0.55) / sinus(d)
+                c = self._op_route(p + d * t, d)
+                rechts = np.array([d[1], -d[0]])  # rechterhelft voor wie naar het kruispunt toe rijdt
+                self._voorrang(c, d, rechts, bw, op)
+        i = 0
+        while i < n:
+            if leeg[i]:
+                j = i
+                while j + 1 < n and leeg[j + 1]:
+                    j += 1
+                self.kruis.append((i, j))
+                i = j
+            i += 1
+
+    def _voorrang(self, c, d, rechts, w, lift):
+        """Haaientanden (Nederland) of een onderbroken streep op de rechterhelft van een zijweg. d = van het kruispunt af."""
+        breed = w / 2 - 0.45
+        if self.haaientanden:
+            k = max(2, int(breed / 0.75))
+            for u in (np.arange(k) + 0.5) * breed / k + 0.15:
+                m = c + rechts * u
+                V = np.array([m + rechts * 0.25, m - rechts * 0.25, m + d * 0.62])  # punt naar wie voorrang geeft
+                Y = np.stack([V[:, 0], self._y(V, lift), V[:, 1]], 1)
+                if np.cross(Y[1] - Y[0], Y[2] - Y[0])[1] < 0:
+                    Y = Y[::-1]
+                self.T(*m)["marks"].append((Y, np.tile(WHITE, (3, 1))))
+            return
+        for u in np.arange(0.2, breed, 0.75):
+            q = np.array([c + rechts * u, c + rechts * min(breed, u + 0.5)])
+            g, h = q + d * 0.3, q
+            self._strip("marks", g, h, self._y(g, lift), self._y(h, lift), WHITE, WHITE)
+
     def draw(self, h_at, T, buildings):
         """Alle zijwegen in de tegels zetten. T(x, z) geeft de tegel; buildings: middelpunten (N x 2)."""
         self.h_at, self.T = h_at, T
@@ -245,6 +403,7 @@ class SideRoads:
         for k, P in runs:
             self._draw_run(self.roads[k], k, P, dirs[at : at + len(P)], own, dirs, hw, town)
             at += len(P)
+        self._kruispunten()
         for c0, u, r in self.junctions:
             self._junction(c0, u, r)
 
@@ -333,18 +492,33 @@ class SideRoads:
         cos = float(np.dot(tng, perp))
         if abs(cos) < 0.25:
             return  # (bijna) evenwijdig: geen echte kruising
-        sg = 1.0 if cos > 0 else -1.0
         rad = 3.2 if w >= 4.5 else 2.0 if w >= 2.4 else 0.8  # straal van de hoeken
+        n = len(self.tng) - 1
+        bocht = self.tng[min(n, j + 8)] - self.tng[max(0, j - 8)]  # wijst naar de binnenkant als de route hier afslaat
         ring = []
         for s in (1, -1):
-            edge = c0 + tng * sg * s * (w / 2 + rad) - u * 0.4  # op de rand van de route
-            corner = c0 + perp * s * w / 2
-            out = c0 + u * rad * 1.3 + perp * s * w / 2  # op de rand van de zijweg
+            # de rand van de zijweg doortrekken tot op de rand van de route: bij een schuine aansluiting ligt de ene hoek
+            # meters verder dan de andere (tot en met 15.0 bleef daar een driehoek gras over)
+            rand = c0 + perp * s * w / 2
+            buiten, binnen = rand + u * (w + 9), rand - u * (w + 9)
+            if self._edge(buiten)[0] <= 0 or self._edge(binnen)[0] >= 0:
+                corner = rand
+            else:
+                corner = self._clip(buiten, binnen)
+            k = self._edge(corner)[1]
+            langs = self.tng[k] * (1.0 if float(np.dot(self.tng[k], perp)) > 0 else -1.0) * s
+            onder = self.route[k] - corner
+            onder = onder / max(1e-6, np.linalg.norm(onder)) * 0.5
+            edge = corner + langs * rad + onder  # op de rand van de route, een halve meter onder het asfalt
+            out = corner + u * rad * 1.3  # op de rand van de zijweg
+            if np.linalg.norm(bocht) > 0.5 and float(bocht @ perp) * s < 0:  # buitenbocht: daar sluit geen weg aan
+                edge = corner + onder
             arc = [(1 - q) ** 2 * edge + 2 * q * (1 - q) * corner + q * q * out for q in np.linspace(0, 1, 6)]
             ring += arc if s == 1 else arc[::-1]
-        self._fan(r["kind"], np.array(ring), c0 + u * rad * 0.5, LIFT[r["kind"]] + 0.004, np.array(r["col"], float))
+        self._vlak(r["kind"], np.array(ring), LIFT[r["kind"]] + 0.004, np.array(r["col"], float))
         self.on_route.append((int(j), c0, w, u, rad))
-        if r["kind"] == "roads" and w >= 4.5 and r["hw"] in STREETS:
+        klaar = any(np.hypot(*(c0 - q)) < 16 for q in self.geregeld)
+        if r["kind"] == "roads" and w >= 4.5 and r["hw"] in STREETS and not klaar:
             # stopstreep over de helft waar het verkeer naar de route toe rijdt (rechts houden)
             a = np.array([c0 + u * 1.2 + perp * 0.1, c0 + u * 1.5 + perp * 0.1])
             b = a + perp * (w / 2 - 0.35)

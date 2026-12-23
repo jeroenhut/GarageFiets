@@ -1,6 +1,16 @@
 import { projection, weight, lakeTexture } from './reflection.js';
 // Three.js r187. Shared meshes, PBR maps and camera, native TSL shading for WebGPU.
-import { WebGPURenderer, MeshBasicNodeMaterial, BackSide, DoubleSide, Color, Vector3 } from 'three/webgpu';
+import {
+  WebGPURenderer,
+  MeshBasicNodeMaterial,
+  BackSide,
+  CanvasTexture,
+  DoubleSide,
+  Color,
+  LinearFilter,
+  RepeatWrapping,
+  Vector3,
+} from 'three/webgpu';
 import {
   reflect,
   atan,
@@ -89,15 +99,68 @@ const swayTree = (h, flutter) => {
     .add(vec3(sin(quick), cos(quick.mul(1.3)), sin(quick.mul(0.8))).mul(flutter));
 };
 // Zonnevlekken: gaten in de schaduw, gemeten op het vlak loodrecht op de zon. Daardoor valt het licht door alle
-// bladlagen heen op dezelfde plek op de weg, zoals door een echte kroon.
+// bladlagen heen op dezelfde plek op de weg, zoals door een echte kroon. Tot en met 15.0 kwam het patroon uit een paar
+// golven, met ronde gaten van 2 tot 3 m. Nu is het een getekend bladerdak: veel vlekjes van 5 tot 30 cm in groepen, met
+// bladpunten erdoorheen, en hier en daar een grotere opening.
+let bladerdak = null;
+function dakplaat() {
+  if (bladerdak) return bladerdak;
+  const n = 1024, // 9 x 9 m, dus 9 mm per pixel
+    c = document.createElement('canvas');
+  c.width = c.height = n;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  let a = 20151;
+  const r = () => (a = (a * 48271) % 2147483647) / 2147483647,
+    m = n / 9;
+  x.fillStyle = '#fff';
+  x.fillRect(0, 0, n, n);
+  // over de rand heen tekenen, zodat de plaat naadloos doorloopt
+  const vorm = (px, py, rx, ry, h, kleur, punt) => {
+    x.fillStyle = kleur;
+    for (const ox of [-n, 0, n])
+      for (const oy of [-n, 0, n]) {
+        const X = px + ox,
+          Y = py + oy;
+        if (X < -90 || Y < -90 || X > n + 90 || Y > n + 90) continue;
+        x.save();
+        x.translate(X, Y);
+        x.rotate(h);
+        x.beginPath();
+        if (punt) {
+          x.moveTo(-rx, 0);
+          x.quadraticCurveTo(0, -ry * 1.5, rx, 0);
+          x.quadraticCurveTo(0, ry * 1.5, -rx, 0);
+        } else x.ellipse(0, 0, rx, ry, 0, 0, 7);
+        x.fill();
+        x.restore();
+      }
+  };
+  for (let g = 0; g < 70; g++) {
+    const gx = r() * n,
+      gy = r() * n,
+      ruim = (0.35 + r() * 0.75) * m;
+    for (let k = 0; k < 24; k++) {
+      const h = r() * 6.283,
+        d = Math.sqrt(r()) * ruim,
+        s = (0.03 + r() ** 2.2 * 0.14) * m;
+      vorm(gx + Math.cos(h) * d, gy + Math.sin(h) * d, s * (1 + r() * 0.7), s, r() * 3.14, '#000');
+    }
+  }
+  for (let k = 0; k < 1500; k++) vorm(r() * n, r() * n, (0.05 + r() * 0.07) * m, 0.022 * m, r() * 3.14, '#fff', true);
+  bladerdak = new CanvasTexture(c);
+  bladerdak.wrapS = bladerdak.wrapT = RepeatWrapping;
+  bladerdak.generateMipmaps = false;
+  bladerdak.minFilter = bladerdak.magFilter = LinearFilter;
+  return bladerdak;
+}
 const sunFlecks = () => {
   const e1 = solar.cross(vec3(0.0, 1.0, 0.001)).normalize(),
     e2 = solar.cross(e1).normalize(),
     q = vec2(P.dot(e1), P.dot(e2));
-  const n = sin(q.x.mul(2.1).add(sin(q.y.mul(1.7)).mul(1.6)))
-    .mul(cos(q.y.mul(2.4).add(sin(q.x.mul(1.3)).mul(1.5))))
-    .add(sin(q.x.mul(5.3).add(q.y.mul(3.9))).mul(0.42));
-  return n.lessThan(0.22);
+  // tweede keer gedraaid en groter: de herhaling van 9 m valt dan niet op, en er ontstaan dichte en open stukken
+  const een = texture(dakplaat(), q.div(9)).r,
+    twee = texture(dakplaat(), vec2(q.x.mul(0.8).add(q.y.mul(0.6)), q.y.mul(0.8).sub(q.x.mul(0.6))).div(15.7)).r;
+  return een.min(twee).greaterThan(0.5);
 };
 export function crown(m, h, bare) {
   leaves(m);

@@ -59,8 +59,9 @@ def parse_indoor_bike_data(b: bytes) -> dict:
     return out
 
 
-def sim_params_command(grade: float, crr: float = 0.004, cw: float = 0.51, wind: float = 0.0) -> bytes:
-    """Opcode 0x11: Set Indoor Bike Simulation Parameters. grade als fractie (0.05 = 5%)."""
+def sim_params_command(grade: float, crr: float = 0.004, cw: float = 0.39, wind: float = 0.0) -> bytes:
+    """Opcode 0x11: Set Indoor Bike Simulation Parameters. grade als fractie (0.05 = 5%).
+    cw = luchtdichtheid x CdA (kg/m), dus rond 0,39 voor een racefietser met zijn handen op de remgrepen."""
     g = int(round(max(-0.2, min(0.2, grade)) * 10000))  # eenheid 0,01 %
     return struct.pack("<BhhBB", 0x11, int(wind * 1000), g, int(round(crr * 10000)), int(round(cw * 100)))
 
@@ -96,7 +97,7 @@ class SimTrainer:
     async def connect(self):
         return True
 
-    async def set_grade(self, grade: float, wind: float = 0.0, crr: float = 0.004):
+    async def set_grade(self, grade: float, wind: float = 0.0, crr: float = 0.004, cw: float = 0.39):
         self.grade = grade
 
     def adjust_power(self, delta: float):
@@ -177,18 +178,18 @@ class FTMSTrainer:
         self.data.power = struct.unpack_from("<h", bytes(data), 2)[0]
         self.data.updated = time.time()
 
-    async def set_grade(self, grade: float, wind: float = 0.0, crr: float = 0.004):
+    async def set_grade(self, grade: float, wind: float = 0.0, crr: float = 0.004, cw: float = 0.39):
         if not (self.connected and self.has_control):
             return
         now = time.time()
-        key = (round(grade, 3), round(wind, 1), round(crr, 4))
+        key = (round(grade, 3), round(wind, 1), round(crr, 4), round(cw, 2))
         if self._last_grade == key and now - self._last_sent < 5:
             return
         if now - self._last_sent < 1.0:
             return
         try:
             await self.client.write_gatt_char(
-                CONTROL_POINT, sim_params_command(grade, crr=crr, wind=wind), response=True
+                CONTROL_POINT, sim_params_command(grade, crr=crr, cw=cw, wind=wind), response=True
             )
             self._last_grade, self._last_sent = key, now
         except Exception as e:  # trainer kan tijdelijk weigeren

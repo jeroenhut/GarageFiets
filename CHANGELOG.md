@@ -15,6 +15,39 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.1] · Echte hoogtes, huizen boven de grond en kloppende kruisingen · 23 december 2026
+Gemaakt door: Claude, naar drie Controlerondes van de eigenaar (Bad Iburg, Rijk van Nijmegen, VAM-berg).
+
+### Opgelost: drie bronnen die stil mislukten
+- **AHN** (hoogte in Nederland): PDOK stuurt GeoTIFF met een compressie die `tifffile` alleen met een los pakket leest. Elke aanvraag mislukte daardoor, en de grove wereldwijde tegels kwamen ervoor in de plaats. Nu leest rasterio (GDAL) ze. Op de VAM-berg stijgen de fietspaden volgens het AHN tot 33 m, met 13 tot 14% over 100 m.
+- **3DBAG** (echte daken in Nederland): de dienst telt vanaf 1; `offset=0` geeft een lege lijst zonder foutmelding.
+- **basemap.de** (Duitsland): dak en muren hebben elk een eigen nummer. Alleen het dak bleef over, en dat lag op de grond: 98% van de 3.860 gebouwen bij Bad Iburg.
+
+### Verbeterd
+- Hoogte van wegen: mediaan van vijf punten en half zo sterk gladgestreken als de bron precies is.
+- Huizen op een helling staan op de hoogte van de straat, met een stenen sokkel aan de lage kant.
+- **Kruispunten** (`_kruispunten` in `zijwegen.py`): de belangrijkste weg houdt zijn strepen, ook als de route afslaat of oversteekt. De andere wegen krijgen haaientanden (Nederland) of een onderbroken stopstreep. Schuine aansluitingen laten geen driehoek gras meer over.
+- **Verte**: heuvels en bergen tot 12 km blijven zichtbaar. In laagland was alles na 4,4 km weg. Het verre landschap reikt na opnieuw bouwen tot 14 km (was 9).
+- **Boomschaduw**: lichtvlekjes van 5 tot 30 cm in plaats van ronde gaten van 2 tot 3 m.
+- Gras hangt nog hooguit een paar centimeter over de rand van de weg. Putdeksels zijn rond, zonder lichte tegel eromheen.
+- **Trainen**: gebieden met een grove hoogte tonen dat, met een knop *Opnieuw meten*. Het blad van een route noemt de hoogtebron.
+
+### Fietsmodel nagerekend (`app/physics.py`)
+- De snelheden kwamen overeen met de formules voor zwaartekracht, rol- en luchtweerstand. Drie dingen klopten niet helemaal:
+- Er ging 3% kettingverlies af, terwijl een KICKR al achter de ketting meet. Bergop ben je nu ongeveer 3% sneller.
+- De luchtdichtheid volgt nu temperatuur (met wind aan) en hoogte. Bij 5 graden is de luchtweerstand 7% hoger dan bij 25 graden.
+- De trainer kreeg een vaste luchtweerstand (0,51). Nu die van jouw fiets: luchtdichtheid x CdA, rond 0,39.
+
+### Opnieuw bouwen nodig?
+Ja, voor hoogtes, huizen en kruispunten. Schaduw, gras, verte, putdeksels en het fietsmodel werken meteen. Trainingsgebieden in Nederland: eerst *Opnieuw meten*; bewaarde ritten daarin kies je opnieuw.
+
+### Getest
+- Volledige testreeks zonder internet, met nieuwe tests voor de vorm die PDOK, 3DBAG en basemap.de echt sturen, en voor kruispunten.
+- Met echte gegevens: een stukje AHN van de VAM-berg en een huis uit 3DBAG door de nieuwe code gehaald.
+- **Niet getest**: een hele wereld bouwen uit echte kaartdata, beeldsnelheid op een echte videokaart, de KICKR.
+
+---
+
 ## [15.0] · De stijl 'late middag' · 23 december 2026
 Gemaakt door: Claude. De eigenaar vroeg om de zeven stappen van [STIJL.md](docs/STIJL.md) te bouwen, naar de sfeer van zijn achttien voorbeelden. Techniek en sfeer zijn overgenomen, geen modellen, merken of logo's.
 

@@ -22,7 +22,7 @@ import numpy as np
 
 from app.route import Route, haversine
 
-VERSION = 2  # 2: AHN in Nederland; bij opnieuw bouwen wordt het profiel van een route vernieuwd
+VERSION = 3  # 3: AHN komt nu echt binnen, en minder gladstrijken bij een precieze bron; bij opnieuw bouwen wordt het profiel van een route vernieuwd
 STEP = 10.0
 MAX_GRADE = 0.22  # steiler dan 22% over 10 m is op een verharde weg vrijwel altijd een fout in het model
 
@@ -215,8 +215,8 @@ def refine(
             log("IGN-hoogte niet bereikbaar, val terug:", e)
     if np.isnan(z).any() and dem is not None:
         m = np.isnan(z)
-        z[m] = dem.sample(lat[m], lon[m])
-        src.append("Terrarium/SRTM")
+        z[m] = getattr(dem, "weg", dem.sample)(lat[m], lon[m])
+        src.append(getattr(dem, "bron", "Terrarium/SRTM"))
     if np.isnan(z).all():  # niets: houd wat de route al had
         z = np.interp(d, route.dist, route.ele)
         src = ["route (GPX/BRouter)"]
@@ -229,10 +229,10 @@ def refine(
         if i1 > i0:
             z[i0 : i1 + 1] = np.linspace(z[i0], z[i1], i1 - i0 + 1)
 
-    # uitschieters (pieken van één punt) eruit, dan glad strijken (±40 m)
+    # uitschieters (pieken van één punt) eruit, dan glad strijken: ±40 m, bij het AHN ±20 m (anders verdwijnt een korte muur)
     med = np.array([np.median(z[max(0, i - 2) : i + 3]) for i in range(len(z))])
     z = np.where(np.abs(z - med) > 4, med, z)
-    z = _smooth(z, 2.0)
+    z = _smooth(z, 1.0 if getattr(dem, "fijn", False) else 2.0)
     # onmogelijke hellingen begrenzen (vooruit en achteruit)
     for _ in range(3):
         dz = np.clip(np.diff(z), -MAX_GRADE * STEP, MAX_GRADE * STEP)

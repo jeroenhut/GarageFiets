@@ -532,6 +532,7 @@ function vulBlad() {
       `${nl(s.buildings, 0)} gebouwen, ${nl(s.trees || 0, 0)} bomen en ${nl(s.objects || 0, 0)} andere voorwerpen`
     );
   if (eu) regel('Streek', esc(eu.styles.join(', ')));
+  regel('Hoogte', esc(s.hoogtebron || ''));
   if (g)
     regel(
       'Echte gebouwen',

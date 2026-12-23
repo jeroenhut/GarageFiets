@@ -24,7 +24,7 @@ from . import config, strava, system, training
 from . import workout as wo
 from . import generator as gen
 from .fitfile import Sample, summarize, write_activity
-from .physics import A_BRAKE, TIRES, Bike, corner_profile, step, tire_factor, wind_watts
+from .physics import A_BRAKE, TIRES, Bike, corner_profile, lucht_dichtheid, step, tire_factor, wind_watts
 from .route import Route, route_from_coords, route_from_gpx
 from .trainer import FTMSTrainer, HeartRateMonitor, SimTrainer
 from .terrain import Shelter, Surface, compute_shelter, compute_surface, fetch_osm
@@ -914,6 +914,7 @@ async def ride(ws: WebSocket, slug: str):
             crr, rough, surf_label = surface.at(st["d"])
             crr = crr * tire_factor(bk.get("tire", "race"), rough)  # gravelbanden: sneller op grind, trager op asfalt
             bike.crr = crr
+            bike.rho = lucht_dichtheid(ele, wind.temp if opt["wind"] else None)  # koud of hoog: andere luchtweerstand
             if opt["wind"]:
                 asyncio.create_task(wind.refresh())
                 wind.tick(dt)
@@ -983,6 +984,8 @@ async def ride(ws: WebSocket, slug: str):
                     grade if st["running"] else 0.0,
                     wind=w["head"] if st["running"] else 0.0,
                     crr=crr if st["running"] else 0.004,
+                    cw=bike.rho
+                    * bike.cda,  # de trainer rekent met jouw luchtweerstand, niet met een gemiddelde fietser
                 )
             v_ref = max(st["v"], 1.0)
             # VAM: stijgsnelheid nu (m/uur), licht gedempt over ±4 s zodat hij vlot meebeweegt
