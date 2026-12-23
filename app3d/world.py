@@ -38,6 +38,7 @@ from . import (
     woodland,
 )
 from .grond import BEREIK, DIEP, Grond, Weglijn, tegel as grond_tegel, terrassen
+from .straatvlak import KADE_LIFT
 from .zijwegen import STREETS, SURFACES, SideRoads, surface_of
 from .glb import optimize_meshes, flat_normals, write_glb
 
@@ -447,9 +448,27 @@ def build_world(
         land[shore] = names.index("meadow") + 1
         C[shore] = np.array(osm3d.LAND["meadow"][0]) * (1 + 0.09 * noise[shore])[:, None]
         water = land == names.index("water") + 1
-    # Echte plassen en meren liggen vlak: per watervlak één waterpeil (laag in het dal), oevers lopen ernaar af.
+    from . import dakvorm
+
+    vormen, echt = {}, {}
+    if gebouwen:
+        ways["buildings"], vormen, echt = dakvorm.voeg_samen(ways["buildings"], gebouwen, F)
+    # Water uit de kaart krijgt één peil en een oever of een kade (omgeving.py). Dat gebeurt eerst, op de gemeten hoogte.
+    nat = om.water(
+        H,
+        C,
+        xs,
+        zs,
+        np.stack([rx, rz], 1),
+        rw_pt / 2,
+        brug,
+        [p for p, t in ways["roads"] if not t.get("tunnel")],
+        [p for p, _, _ in ways["buildings"] if len(p) >= 4],
+    )
+    # Wat overblijft (WorldCover, bergrivieren): per watervlak één waterpeil (laag in het dal), oevers lopen ernaar af.
     # Smalle of hellende 'water'-vlekken (sloot op een talud, WorldCover-ruis) worden weide: geen blauwe ondergrond.
-    wl = (water & (dist > half + 4)).astype(np.uint8)
+    rest = water & ~nat & ~om.oever if om.peilen else water
+    wl = (rest & (dist > half + 4)).astype(np.uint8)
     if wl.any():
         nlab, lab = cv2.connectedComponents(wl, connectivity=8)
         for k in range(1, nlab):
@@ -464,25 +483,17 @@ def build_world(
             else:  # rivier of beek: volgt het dal
                 H[cell] -= 0.6
         water = land == names.index("water") + 1
-    else:
-        H[water & (dist > half + 4)] -= 0.6
-    nat = om.water(
-        H, C, xs, zs, np.stack([rx, rz], 1), rw_pt / 2, brug, [p for p, t in ways["roads"] if not t.get("tunnel")]
-    )
     # rasterpunten die (door de 5 m-cellen) net buiten het echte watervlak vallen: oever, geen blauwe verf
     rand = water & ~nat & om.oever if om.peilen else np.zeros_like(water)
     land[rand] = names.index("meadow") + 1
     C[rand] = np.array(osm3d.LAND["meadow"][0]) * (1 + 0.09 * noise[rand])[:, None]
     C = np.clip(C, 0, 1)
-    from . import dakvorm
-
-    vormen, echt = {}, {}
-    if gebouwen:
-        ways["buildings"], vormen, echt = dakvorm.voeg_samen(ways["buildings"], gebouwen, F)
     terras = terrassen(
         H, xmin, zmin, CELL, [p for p, _, _ in ways["buildings"]], np.where(mask, dist, np.inf), half, water
     )
     bodem = Grond(xmin, zmin, CELL, H, Weglijn(rx, rz, road_y, rw_pt, tree_r, brug))
+    if om.peilen:
+        bodem.zet_water(om.natuurlijk(), cv2.dilate((nat | om.oever).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
     side_roads = SideRoads(ways["roads"], bodem, CORRIDOR)
     CHECK_LEVEL = side_roads.level_terrain(H, xs, zs, CELL, np.where(mask, dist, np.inf), half, water)
 
@@ -626,6 +637,7 @@ def build_world(
             stoep=kom_pt & per_pt(straat),
             berm=~kom_pt & (rw_pt >= 3.6),
             dubbel=omit,
+            kade=[v for v, _ in om.kade()],
             raster=(xmin, zmin, CELL),
             tegel=TILE,
         ),
@@ -642,6 +654,9 @@ def build_world(
     ci, cj = np.nonzero(mask[:-1, :-1] & mask[1:, :-1] & mask[:-1, 1:] & mask[1:, 1:])
     rand_ = dist - half
     fijn = np.min([rand_[ci + a, cj + b] for a in (0, 1) for b in (0, 1)], axis=0) < BEREIK + 2.0
+    if om.peilen:  # ook langs het water, anders wordt de oever een zaagtand
+        bij = cv2.dilate((nat | om.oever).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        fijn |= bij[ci, cj]
     tkeys = np.stack([np.floor((xs[cj] + CELL / 2) / TILE), np.floor((zs[ci] + CELL / 2) / TILE)], 1).astype(int)
     for key in np.unique(tkeys, axis=0):
         k_ = tuple(key.tolist())
@@ -835,7 +850,7 @@ def build_world(
         else:
             hoogte = wall_h + (0 if shape == 'flat' else 2.5)
         st['dak_foto'] = med
-        wat = bouwstijl.kies(st, t, kit.zone(ir), cen, area, hoogte, n100, jaar, vast_aan(P, bi))
+        wat = bouwstijl.kies(st, t, kit.zone(ir), cen, area, hoogte, n100, jaar, vast_aan(P, bi), streektaal)
         kit.audit[-1].update(jaar=jaar, bekend=bekend, wat=wat, stijl=st.get('bouw', ''))
         typen[wat] = typen.get(wat, 0) + 1
         roofc = st['roofcol']
@@ -927,9 +942,7 @@ def build_world(
             if facing:
 
                 def pad(A, B, kleur):
-                    side_roads.T = T
-                    ya, yb = (h_at(q[:, 0], q[:, 1]) + 0.05 for q in (A, B))
-                    side_roads._strip("pavement", A, B, ya, yb, kleur, kleur)
+                    side_roads.kleed("pavement", np.concatenate([A, B[::-1]]), kleur)
 
                 rand = rw_pt[tree_r.query((a + b) / 2)[1]] / 2 + 1.9  # halve weg plus stoep
                 met_tuin = bool(
@@ -1010,11 +1023,7 @@ def build_world(
                 if 0.4 < verder < 26:
                     uit_ = np.linspace(0, verder, max(2, int(verder / 1.6) + 2))
                     A, B = (mid + along * o * breed + normal * uit_[:, None] for o in (-1, 1))
-                    ya, yb = (h_at(q[:, 0], q[:, 1]) + 0.05 for q in (A, B))
-                    ya[0], yb[0] = max(ya[0], grond), max(yb[0], grond)
-                    grijs = np.array([0.74, 0.73, 0.71])
-                    side_roads.T = T
-                    side_roads._strip("pavement", A, B, ya, yb, grijs, grijs)
+                    side_roads.kleed("pavement", np.concatenate([A, B[::-1]]), np.array([0.74, 0.73, 0.71]))
                 if dw < 75:
                     srng = np.random.default_rng(europa.key('stoep', oid, soort_))
                     for model, u, uit_, ruimte in functies.stoep(soort_, s1 - s0, srng):
@@ -1402,6 +1411,7 @@ def build_world(
     #     Vangrails, keermuren en brugleuningen zijn doorlopende lijnen (reling.py).
     prog("vangrails en bermpaaltjes", 0.81)
     lijnen = reling.Tekenaar(T)
+    CHECK["kades"] = int(om.kademuren(lijnen, h_at, KADE_LIFT)) if om.kades else 0
     weg_ = bodem.weg
     n_post = n_rock = n_wall = 0
     bergen = buildings.region(F.lat0, F.lon0, float(np.median(rt.ele))) in ("alps", "med")
@@ -1586,7 +1596,18 @@ def build_world(
         try:
             from .far import TONE_VERSION as FAR_TONE, build_far
 
-            far = build_far(F, rx, rz, Y0, far_dem, out_dir / "far.glb", ortho=ortho, inner=CORRIDOR)
+            rr, rc = np.nonzero(mask & (dist > CORRIDOR - 8) & (dist <= CORRIDOR + CELL))
+            far = build_far(
+                F,
+                rx,
+                rz,
+                Y0,
+                far_dem,
+                out_dir / "far.glb",
+                ortho=ortho,
+                inner=CORRIDOR,
+                rand=(xs[rc[::3]], zs[rr[::3]], H[rr, rc][::3]),
+            )
         except Exception as e:
             print("Verre omgeving mislukt:", e)
 

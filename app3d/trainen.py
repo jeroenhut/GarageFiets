@@ -139,6 +139,7 @@ def beschrijf(g: dict, ftp: float, bike) -> dict:
         bron=n.data["bron"] if n else None,
         grof=bool(n and "AHN" not in n.data["bron"] and in_nederland(g["lat"], g["lon"])),
         oud=bool(n and (n.data.get("info") or {}).get("regels", 1) < gebied.REGELS),
+        krom=bool(n and (n.data.get("info") or {}).get("regels", 1) == 2),  # wegen als rechte lijn (15.2 en 15.3)
         **stand(g),
     )
 

@@ -62,6 +62,8 @@ export function begin(functies) {
   for (const b of $('#tSoort').querySelectorAll('button')) b.onclick = () => toonLijst(b.dataset.lijst);
   $('#tBestand').onchange = toevoegen;
   $('#tAlles').onclick = () => inKaart({ alle: true });
+  $('#tHermeet').onclick = () =>
+    inKaart({ ids: gebieden.filter(g => g.krom && !['bezig', 'bouwt'].includes(g.stand)).map(g => g.id), opnieuw: true });
   $('#tForm').onsubmit = eigen;
   new ResizeObserver(() => {
     staaf();
@@ -176,6 +178,9 @@ async function haalGebieden() {
   $('#tFtp').textContent =
     `Berekend met een FTP van ${j.ftp} W en ${nl(j.gewicht, j.gewicht % 1 ? 1 : 0)} kg. Aanpassen kan bij Instellingen.`;
   $('#tAlles').hidden = !gebieden.some(g => g.stand === 'leeg');
+  const krom = gebieden.filter(g => g.krom && !['bezig', 'bouwt'].includes(g.stand)).length;
+  $('#tHermeet').hidden = !krom;
+  $('#tHermeet').textContent = krom === 1 ? 'Eén gebied opnieuw meten' : `${krom} gebieden opnieuw meten`;
   if (gebieden.some(g => ['bezig', 'bouwt'].includes(g.stand)))
     poll = setTimeout(async () => {
       if (!$('#train').classList.contains('on')) return;
@@ -442,9 +447,15 @@ function melding(g, r, kan) {
   if (!r) return 'Kies links een training, dan ontwerp ik er ritten bij.';
   return '';
 }
+const waarom = g =>
+  g.krom
+    ? '<b>Dit gebied moet opnieuw worden gemeten.</b> Door een fout in versie 15.2 en 15.3 liep een deel van de wegen als een kaarsrechte lijn door het land.'
+    : g.grof
+      ? '<b>De hoogtes van dit gebied zijn grof.</b> Met het Actueel Hoogtebestand Nederland kloppen de klimmen veel beter.'
+      : '<b>Er zijn hier meer klimmen te vinden.</b> Dit gebied is gemeten toen de app klimmen met de top midden op een weg nog miste.';
 const grof = g =>
   (g.grof || g.oud) && !['bezig', 'bouwt'].includes(g.stand)
-    ? `<p class="mut">${g.grof ? '<b>De hoogtes van dit gebied zijn grof.</b> Met het Actueel Hoogtebestand Nederland kloppen de klimmen veel beter.' : '<b>Er zijn hier meer klimmen te vinden.</b> Dit gebied is gemeten toen de app klimmen met de top midden op een weg nog miste.'} Opnieuw meten wist de oude wereld; bewaarde ritten in dit gebied kies je daarna opnieuw.</p><div class="row"><button id="tOpnieuw" class="hoofd" type="button">Opnieuw meten</button></div>`
+    ? `<p class="mut">${waarom(g)} Opnieuw meten wist de oude wereld; bewaarde ritten in dit gebied kies je daarna opnieuw.</p><div class="row"><button id="tOpnieuw" class="hoofd" type="button">Opnieuw meten</button></div>`
     : '';
 const stappen = (g, kan) =>
   `${grof(g)}<div class="row">${!kan && g.stand !== 'bezig' ? '<button id="tInKaart" class="hoofd" type="button">In kaart brengen</button>' : ''}

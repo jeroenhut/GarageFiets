@@ -75,6 +75,16 @@ assert _naam == "Dak van Drenthe", _naam
 assert GB.beschrijf(_G, _k[0], {})["naam"].startswith("Klim naar 5"), "zonder bekende klim: de hoogte"
 assert len({g["id"] for g in GB.GEBIEDEN}) == len(GB.GEBIEDEN) >= 37
 
+# twee keer knippen (eerst alle wegen, dan de gekozen wegen) mag geen punt verplaatsen: anders liepen wegen recht door het land
+_W = GB.Graaf.uit_osm(N.wegen(), N.GEBIED["lat"], N.GEBIED["lon"]).grootste().hoogtes(N.NepDEM())
+_oud = np.array([_W.xy[k] for r in _W.randen for k in r["pts"]])
+_A = _W.knikken(N.NepDEM(), 0.4)
+_B = _A.deel(set(range(0, len(_A.randen), 2)), set()).hoogtes(N.NepDEM()).knikken(N.NepDEM(), 0.4)
+for _g in (_A, _B):
+    for _r in _g.randen:
+        _p = np.array([_g.xy[k] for k in _r["pts"]])
+        assert abs(np.hypot(*np.diff(_p, axis=0).T).sum() - _r["L"]) < 0.5, "een weg is van plek veranderd"
+
 # ---- 3. gebied in kaart
 net, rt = GB.in_kaart(N.GEBIED, N.NepDEM(), 285, bike, els=N.wegen())
 namen = {k["naam"] for k in net["klimmen"]}

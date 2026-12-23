@@ -16,6 +16,7 @@ import numpy as np
 BEREIK = 7.0  # m naast de route waarin de grond naar het wegdek loopt
 DIEP = 0.085  # zoveel ligt het gras onder het wegdek van de route
 FIJN = 3  # een rastervak langs de weg wordt FIJN x FIJN vakjes
+OEVER = 4.5  # m langs het water waarin de grond naar de waterlijn loopt
 INZET = 0.08  # het gras loopt zo ver onder de verharding door: dan zie je nooit een kier
 
 
@@ -65,6 +66,36 @@ class Weglijn:
 class Grond:
     def __init__(self, x0, z0, cel, H, weg: Weglijn):
         self.x0, self.z0, self.cel, self.H, self.weg = x0, z0, cel, H, weg
+        self.water = None
+
+    def zet_water(self, water, bij):
+        """water: [(veelhoek, peil)] met een gewone oever; bij: rastervakken in de buurt van water."""
+        from shapely import STRtree, boundary, prepare
+
+        if water:
+            v = np.array([q[0] for q in water], dtype=object)
+            prepare(v)
+            self.water = (STRtree(v), v, boundary(v), np.array([q[1] for q in water], float), bij)
+
+    def _oever(self, P, y):
+        """Vlak bij water loopt de grond af tot de waterlijn, en daaronder verder."""
+        from shapely import distance, intersects_xy, points
+
+        boom, v, rand, peil, bij = self.water
+        c = np.clip(((P[:, 0] - self.x0) / self.cel).astype(int), 0, bij.shape[1] - 1)
+        r = np.clip(((P[:, 1] - self.z0) / self.cel).astype(int), 0, bij.shape[0] - 1)
+        k = np.flatnonzero(bij[r, c])
+        if not len(k):
+            return y
+        i, w = boom.query_nearest(points(P[k]), max_distance=OEVER, all_matches=False)
+        k = k[i]
+        s = distance(points(P[k]), rand[w])
+        s = np.where(intersects_xy(v[w], P[k, 0], P[k, 1]), -s, s)
+        u = np.clip(s / OEVER, 0, 1)
+        buiten = (peil[w] + 0.05) * (1 - u * u * (3 - 2 * u)) + y[k] * u * u * (3 - 2 * u)
+        binnen = peil[w] - np.minimum(1.2, 0.05 + 0.5 * np.abs(s))
+        y[k] = np.where(s < 0, binnen, buiten)
+        return y
 
     def raster(self, P):
         P = np.atleast_2d(np.asarray(P, float))
@@ -80,6 +111,8 @@ class Grond:
         """Hoogte van de grond plus lift. Met lift 0,11 ligt iets precies aan het wegdek van de route vast."""
         P = np.atleast_2d(np.asarray(P, float))
         y = self.raster(P).astype(float)
+        if self.water is not None:
+            y = self._oever(P, y)
         w = self.weg
         e, j, y1 = w.rand(P)
         k = np.flatnonzero((e < BEREIK) & ~w.brug[j])

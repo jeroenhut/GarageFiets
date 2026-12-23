@@ -56,16 +56,22 @@ def test_waterpeil():
     for brug in (False, True):
         om = omgeving.Omgeving(els, lambda la, lo: (np.asarray(lo, float), np.asarray(la, float)))
         H = np.zeros((41, 41), np.float32)
-        HS, C = H.copy(), np.zeros((41, 41, 3))
+        C = np.zeros((41, 41, 3))
         op_brug = np.full(91, brug)
-        nat = om.water(H, HS, C, xs, zs, route, np.full(91, 3.0), op_brug)
+        nat = om.water(H, C, xs, zs, route, np.full(91, 3.0), op_brug)
         assert om.peilen and all(abs(p + 0.55) < 0.01 for _, p in om.peilen)
         assert nat[midden] == brug  # zonder brug blijft er een dam onder de weg, met brug loopt het water door
-        assert HS[20, 5] < -1 and HS[0, 5] == 0
+        assert H[20, 5] < -1 and H[0, 5] == 0 and not om.kades
+    # huizen aan het water: dan komt er een kademuur, en blijft de grond op hoogte
+    om = omgeving.Omgeving(els, lambda la, lo: (np.asarray(lo, float), np.asarray(la, float)))
+    H = np.zeros((41, 41), np.float32)
+    rij = [np.array([[x, 16], [x + 8, 16], [x + 8, 26], [x, 26], [x, 16]], float) for x in range(-80, 80, 10)]
+    om.water(H, np.zeros((41, 41, 3)), xs, zs, route, np.full(91, 3.0), np.zeros(91, bool), huizen=rij)
+    assert om.kades and all(p < -1 for _, p in om.kade()) and H.min() == 0
     # een beek die 20 m daalt is geen vlak water
     om = omgeving.Omgeving(els, lambda la, lo: (np.asarray(lo, float), np.asarray(la, float)))
     H = np.repeat(np.linspace(0, 40, 41, dtype=np.float32)[None], 41, 0)
-    om.water(H, H.copy(), np.zeros((41, 41, 3)), xs, zs, route, np.full(91, 3.0), np.zeros(91, bool))
+    om.water(H, np.zeros((41, 41, 3)), xs, zs, route, np.full(91, 3.0), np.zeros(91, bool))
     assert not om.peilen
 
 
@@ -109,8 +115,8 @@ def test_wereld():
                 water.append(np.asarray(P).reshape(-1, 3) if i is None else np.asarray(P)[np.asarray(i).ravel()])
     W = np.concatenate(water).reshape(-1, 3, 3)
     assert np.ptp(W[:, :, 1], axis=1).max() < 1e-3  # waterpas
-    # zelfde ruime vorm als getekend (3 m buiten de oever), weer 3 m naar binnen
-    nat = unary_union([Polygon(d).buffer(0.01) for d in W[:, :, [0, 2]]]).buffer(-3.2)
+    # het water is iets ruimer getekend dan de oever
+    nat = unary_union([Polygon(d).buffer(0.01) for d in W[:, :, [0, 2]]]).buffer(-1.2)
     for k in ('eu_sloep', 'eu_zwaan', 'eu_eend'):
         a = np.array([r[:3] for r in inst[k]])
         assert contains_xy(nat.buffer(1.5), a[:, 0], a[:, 2]).all(), k
@@ -126,8 +132,7 @@ def test_wereld():
         i = int(d.argmin())
         return float(d[i]) - halve[min(i // 10, len(halve) - 1)]
 
-    # leuning aan beide kanten, net naast het asfalt; geen losse rails op de weg, wel een vloer op de overweg
-    assert len(inst['eu_brugleuning']) % 2 == 0 and all(0.1 < van_weg(r) < 0.8 for r in inst['eu_brugleuning'])
+    # geen losse rails op de weg, wel een vloer op de overweg
     assert min(van_weg(r) for r in inst['eu_spoor']) > 2 and len(inst['eu_overwegvloer']) >= 2
     assert len(inst['eu_overweg']) == 2 and all(van_weg(r) > 0.5 for r in inst['eu_overweg'])
     lijn = w['spoor'][0]

@@ -10,6 +10,7 @@ De modellen komen uit web3d/packs/europa/omgeving.py."""
 import math
 
 import numpy as np
+from scipy.spatial import cKDTree
 
 # (sleutel, waarde) -> model; punten en middens van terreinen
 VOORWERP = {
@@ -88,6 +89,7 @@ class Omgeving:
         self.punten, self.sport, self.graven, self.camping, self.markt = [], [], [], [], []
         self.spoor, self.overwegen, self.steigers, self.bos, self.nat = [], [], [], [], []
         self.peilen = []  # [(veelhoek, waterpeil)], gevuld door water()
+        self.kades = []  # nummers in peilen: water met een rechte kademuur
         gezien = set()
         for el in elements:
             t = el.get('tags') or {}
@@ -123,7 +125,7 @@ class Omgeving:
                 breed = float(str(t.get('width', '')).split()[0].replace(',', '.'))
             except (ValueError, IndexError):
                 breed = 9.0
-            self.nat.append((P, min(60.0, max(4.0, breed))))
+            self.nat.append((P, min(60.0, max(4.0, breed)), t.get('waterway')))
         elif not dicht:
             if t.get('man_made') == 'pier':
                 self.steigers.append(P)
@@ -133,7 +135,7 @@ class Omgeving:
             or t.get('waterway') == 'riverbank'
         ):
             if t.get('intermittent') != 'yes' and t.get('basin') not in ('detention', 'infiltration'):
-                self.nat.append((P, None))
+                self.nat.append((P, None, t.get('water', '')))
         elif t.get('leisure') == 'pitch':
             self.sport.append((P, t, oid))
         elif t.get('landuse') == 'cemetery' or t.get('amenity') == 'grave_yard':
@@ -150,21 +152,28 @@ class Omgeving:
                 self.punten.append((m, P.mean(0), oid))
 
     # ---------------------------------------------------------------- water
-    def water(self, H, C, xs, zs, route, half, brug, zijwegen=()):
-        """Eén peil per plas, vijver of kanaal; het terrein eronder zakt, zodat de oever vanzelf in het water loopt.
-        route: (N x 2), half: halve wegbreedte per punt, brug: per punt of de route daar op een brug ligt.
-        Alleen water dat (bijna) vlak ligt: een bergrivier houdt de oude weergave. Geeft de cellen terug."""
+    def water(self, H, C, xs, zs, route, half, brug, zijwegen=(), huizen=()):
+        """Eén peil per plas, vijver of gracht. Alleen water dat (bijna) vlak ligt: een bergrivier houdt de oude weergave.
+        Geeft de rastercellen in het water terug.
+
+        Buiten de stad loopt de grond af tot in het water (Grond.y in grond.py doet de oever precies). In de stad, waar huizen en
+        straten tot aan het water komen, blijft de grond op hoogte en komt er een kademuur (kade()).
+        route: (N x 2), half: halve wegbreedte per punt, brug: per punt of de route daar op een brug ligt."""
         from shapely import contains_xy
         from shapely.geometry import LineString, Polygon
         from shapely.ops import unary_union
 
         nat = np.zeros(H.shape, bool)
         self.oever = np.zeros(H.shape, bool)
-        delen = []
-        for P, breed in self.nat:
+        delen, stads, stil = [], [], []
+        for P, breed, naam in self.nat:
             v = LineString(P).buffer(breed / 2, cap_style='flat') if breed else Polygon(P).buffer(0)
             if not v.is_empty:
                 delen.append(v)
+                if naam not in ('river', 'stream', 'rapids', 'ditch', 'drain', 'fish_pass'):
+                    stil.append(v)
+                if naam in ('canal', 'harbour', 'basin', 'dock', 'moat', 'lock'):
+                    stads.append(v)
         if not delen:
             return nat
         lijn = LineString(route)
@@ -182,6 +191,12 @@ class Omgeving:
         droog += [v for v in dicht if v.intersects(geheel)]
         if droog:
             geheel = geheel.difference(unary_union(droog))
+        stads = unary_union(stads) if stads else None
+        stil = unary_union(stil) if stil else None
+        cel = float(xs[1] - xs[0])
+        muren = cKDTree(np.concatenate([_om_de(p, 4.0) for p in huizen])) if len(huizen) else None
+        straten = [_om_de(p, 4.0, open_=True) for p in zijwegen if len(p) > 1]
+        straten = cKDTree(np.concatenate(straten)) if straten else None
         for v in getattr(geheel, 'geoms', [geheel]):
             if v.geom_type != 'Polygon' or v.area < 45:
                 continue
@@ -195,15 +210,77 @@ class Omgeving:
             if not nat_.any():
                 continue
             hoogte = H[sl][nat_]
-            if np.ptp(hoogte) > max(1.6, 0.012 * v.length):
+            # stilstaand water is altijd waterpas, ook als de gemeten grond eromheen schuin loopt; een rivier mag zakken
+            is_stil = stil is not None and v.intersection(stil).area > 0.6 * v.area
+            spreiding = (
+                float(np.percentile(hoogte, 75) - np.percentile(hoogte, 10)) if is_stil else float(np.ptp(hoogte))
+            )
+            if spreiding > (max(4.5, 0.03 * v.length) if is_stil else max(1.6, 0.012 * v.length)):
                 continue
-            peil = float(np.percentile(hoogte, 15)) - 0.55
-            H[sl][nat_] = np.minimum(H[sl][nat_], peil - 0.6)
+            # hoe hoog ligt de oever, en is het water zelf ook gemeten?
+            oever = _om_de(np.asarray(v.buffer(5.0).exterior.coords), 5.0)
+            i_, j_ = (
+                np.round((oever[:, 1] - zs[0]) / cel).astype(int),
+                np.round((oever[:, 0] - xs[0]) / cel).astype(int),
+            )
+            goed = (i_ >= 0) & (i_ < H.shape[0]) & (j_ >= 0) & (j_ < H.shape[1])
+            kant = H[i_[goed], j_[goed]] if goed.any() else hoogte
+            grond = float(np.percentile(kant, 25))
+            # kade: langs een flink deel van de rand staan huizen of loopt een straat
+            rand = _om_de(np.asarray(v.exterior.coords), 4.0)
+            huis = muren.query(rand)[0] < 16 if muren is not None else np.zeros(len(rand), bool)
+            straat = straten.query(rand)[0] < 9 if straten is not None else np.zeros(len(rand), bool)
+            bebouwd = float(huis.mean())
+            stad = bebouwd + 0.4 * float((straat & ~huis).mean())
+            grens = 0.18 if stads is not None and v.intersects(stads) else 0.42
+            is_kade = v.length > 40 and bebouwd > 0.12 and stad > grens
+            gemeten = float(np.percentile(hoogte, 30))
+            if gemeten < grond - 0.5:
+                peil = gemeten - 0.05
+            else:
+                peil = min(grond, float(np.percentile(hoogte, 15)) + 0.4) - (1.15 if is_kade else 0.55)
+            if is_kade:
+                peil = min(peil, grond - 0.7)
+                self.kades.append(len(self.peilen))
+            else:
+                v = _zacht(v)
+                H[sl][nat_] = np.minimum(H[sl][nat_], peil - 0.6)
             C[sl][nat_] = (0.33, 0.29, 0.21)  # modder; niet groen, dan groeit er ook geen gras uit het water
             nat[sl] |= nat_
             self.oever[sl] |= contains_xy(v.buffer(11), gx, gz) & ~nat_
             self.peilen.append((v, peil))
         return nat
+
+    def natuurlijk(self):
+        """Water met een gewone oever: [(veelhoek, peil)]"""
+        return [p for i, p in enumerate(self.peilen) if i not in self.kades]
+
+    def kade(self):
+        """Water met een kademuur: [(veelhoek, peil)]"""
+        return [self.peilen[i] for i in self.kades]
+
+    def kademuren(self, tekenaar, h_at, lift):
+        """De muur van het water tot de straat. tekenaar: reling.Tekenaar."""
+        meters = 0.0
+        for v, peil in self.kade():
+            for ring in (v.exterior, *v.interiors):
+                P = _om_de(np.asarray(ring.coords), 2.0)
+                P = np.concatenate([P, P[:1]])
+                boven = h_at(P[:, 0], P[:, 1]) + lift - peil
+                d = np.gradient(P, axis=0)
+                d /= np.maximum(1e-6, np.linalg.norm(d, axis=1, keepdims=True))
+                L = np.stack([P[:, 0], np.full(len(P), peil), P[:, 1]], 1)
+                n = np.stack([-d[:, 1], d[:, 0]], 1)
+                nul = np.zeros(len(P))
+                tekenaar.trek(
+                    'eu_turf',
+                    L,
+                    n,
+                    np.stack([np.stack([nul, nul - 0.7], 1), np.stack([nul, boven], 1)], 1),
+                    np.full(3, 0.85),
+                )
+                meters += ring.length
+        return meters
 
     def in_water(self, kind, x, z):
         """Welke voorwerpen van deze soort staan in het water en horen daar niet?"""
@@ -216,12 +293,12 @@ class Omgeving:
         return uit
 
     def teken_water(self, T, tegel):
-        """Watervlakken in driehoeken, per tegel geknipt. 3 m ruimer dan de oever: het terrein snijdt de waterlijn af."""
+        """Watervlakken in driehoeken, per tegel geknipt. Iets ruimer dan de oever: het terrein snijdt de waterlijn af."""
         import mapbox_earcut as earcut
         from shapely.geometry import box
 
-        for v, peil in self.peilen:
-            ruim = v.buffer(3.0, join_style='mitre').simplify(0.2)
+        for i, (v, peil) in enumerate(self.peilen):
+            ruim = v.buffer(0.05 if i in self.kades else 1.0, join_style='mitre').simplify(0.1)
             x0, z0, x1, z1 = ruim.bounds
             for a in range(math.floor(x0 / tegel), math.floor(x1 / tegel) + 1):
                 for b in range(math.floor(z0 / tegel), math.floor(z1 / tegel) + 1):
@@ -556,6 +633,27 @@ class Omgeving:
                         zet('reiger', p - n * 2.6, 0.3, math.atan2(n[0], n[1]))
                     vogels -= 1
                     gezet.append(c)
+
+
+def _om_de(P, stap, open_=False):
+    """Punten om de zoveel meter langs een lijn of rand."""
+    P = np.asarray(P, float)[:, :2]
+    if not open_ and not np.allclose(P[0], P[-1]):
+        P = np.concatenate([P, P[:1]])
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    q = np.linspace(0, s[-1], max(2, int(np.ceil(s[-1] / stap))) + 1)
+    if not open_:
+        q = q[:-1]
+    return np.stack([np.interp(q, s, P[:, k]) for k in (0, 1)], 1)
+
+
+def _zacht(v):
+    """Een oever is geen veelhoek: hoeken rond, zonder dat het water veel groter of kleiner wordt."""
+    for m in (3.0, 1.2):
+        w = v.buffer(-m, quad_segs=4).buffer(2 * m, quad_segs=4).buffer(-m, quad_segs=4)
+        if w.geom_type == 'Polygon' and not w.is_empty and w.area > 0.88 * v.area:
+            return w.simplify(0.05)
+    return v
 
 
 def _ketens(wegen):

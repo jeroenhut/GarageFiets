@@ -335,7 +335,7 @@ def _duitsland(st, wat, jaar, stedelijk, vrijstaand, r):
         )
 
 
-def kies(st, t, zone, cen, area, hoog, n100, jaar, aangebouwd):
+def kies(st, t, zone, cen, area, hoog, n100, jaar, aangebouwd, taal="nl"):
     """Past de stijl st (uit europa.style) aan. Wat in OpenStreetMap staat (materiaal, kleur) blijft van kracht."""
     if st.get("shop"):  # winkels houden hun eigen pui; alleen de muur past bij de tijd
         wat = "woning"
@@ -369,7 +369,10 @@ def kies(st, t, zone, cen, area, hoog, n100, jaar, aangebouwd):
     foto = st.pop("dak_foto", None)
     winkel, plat = st.get("shop"), st["plain"]
     st["plain"] = False
-    (_nederland if zone in LAAG else _duitsland)(st, wat, jaar, n100 >= 45, not aangebouwd, r)
+    if taal == "de" and zone in LAAG:  # Nedersaksen en Münsterland: pleisterwerk en baksteen door elkaar
+        (_nederland if r.random() < 0.38 else _duitsland)(st, wat, jaar, n100 >= 45, not aangebouwd, r)
+    else:
+        (_nederland if zone in LAAG else _duitsland)(st, wat, jaar, n100 >= 45, not aangebouwd, r)
     if winkel and st.get("bouw") not in ("herenhuis", "oud", ""):
         st["bouw"] = "winkel"
     st["plain"] = st["plain"] or (plat and area < 24)

@@ -11,6 +11,8 @@ from scipy.spatial import cKDTree
 from .glb import write_glb
 
 RADIUS = 14000.0  # m; tot en met 15.0 was dit 9 km
+RING = 420.0  # m rond het gedetailleerde terrein met fijnere vakken
+CEL = 25.0
 
 
 TONE_VERSION = 1  # verhogen als tone_shadows verandert (tools/far_tone.py werkt bestaande werelden bij)
@@ -74,8 +76,11 @@ def build_far(
     nt: int = 3,
     tex_px: int = 2048,
     inner: float = 300.0,
+    rand=None,
 ):
-    """-> False (mislukt), True (gekleurd naar hoogte) of 'ortho' (met satellietbeeld far_ortho.jpg)."""
+    """rand: (x, z, hoogte) van punten op de buitenrand van het gedetailleerde terrein. Daar sluit het verre land precies op aan.
+
+    -> False (mislukt), True (gekleurd naar hoogte) of 'ortho' (met satellietbeeld far_ortho.jpg)."""
     xmin, xmax, zmin, zmax = rx.min() - RADIUS, rx.max() + RADIUS, rz.min() - RADIUS, rz.max() + RADIUS
     step = max(60.0, max(xmax - xmin, zmax - zmin) / max_cells)
     xs, zs = np.arange(xmin, xmax + step, step), np.arange(zmin, zmax + step, step)
@@ -84,18 +89,37 @@ def build_far(
     Habs = dem.sample(np.asarray(lat), np.asarray(lon)).reshape(GX.shape).astype(float)
     if not np.isfinite(Habs).all() or np.ptp(Habs) < 1:
         return False
-    d, _ = cKDTree(np.stack([rx, rz], 1)).query(np.stack([GX.ravel(), GZ.ravel()], 1))
+    lijn = cKDTree(np.stack([rx, rz], 1))
+    d, _ = lijn.query(np.stack([GX.ravel(), GZ.ravel()], 1))
     d = d.reshape(GX.shape)
     keep = d < RADIUS + step
-    # onder het gedetailleerde terrein langs de route wegzakken (dat ligt er dan overheen)
-    # binnen het gedetailleerde terrein (inner m rond de route) mag de grove verre mesh NOOIT boven komen: op steile hellingen
-    # snijdt een driehoek van 60-120 m anders dwars door de weg (egaal groen vlak over het asfalt)
-    H = (
-        Habs
-        - Y0
-        - np.clip((inner + 2 * step - d) / step, 0, 3) * 25.0
-        - np.clip((inner + 3 * step - d) / (3 * step), 0, 1) * 6
-    )
+
+    # Het grove hoogtemodel ligt soms meters hoger of lager dan het gemeten terrein. Dat verschil nemen we aan de rand mee en
+    # laten we in een paar honderd meter uitdoven: dan zit er geen richel of gracht om het gedetailleerde terrein.
+    def grof(x, z):
+        la, lo = F.latlon(np.asarray(x), np.asarray(z))
+        return dem.sample(np.asarray(la), np.asarray(lo)).astype(float) - Y0
+
+    if rand is not None and len(rand[0]):
+        bx, bz, bh = (np.asarray(v, float) for v in rand)
+        verschil = np.clip(bh - grof(bx, bz), -40, 40)
+        boom = cKDTree(np.stack([bx, bz], 1))
+    else:
+        boom = None
+
+    def aansluiting(x, z, af):
+        """Correctie op het grove model, het sterkst vlak buiten het gedetailleerde terrein."""
+        if boom is None:
+            return np.zeros(np.shape(x))
+        q = np.stack([np.ravel(x), np.ravel(z)], 1)
+        dd, i = boom.query(q, k=min(4, len(verschil)))
+        dd, i = dd.reshape(len(q), -1), i.reshape(len(q), -1)
+        w = 1 / (dd + 4.0) ** 2
+        c = (verschil[i] * w).sum(1) / w.sum(1)
+        return (c * np.exp(-np.maximum(0, np.ravel(af) - inner) / 260.0)).reshape(np.shape(x))
+
+    Habs = Habs + aansluiting(GX, GZ, d)
+    H = Habs - Y0
     gz, gx = np.gradient(Habs, step)
     slope = np.hypot(gx, gz)
     nrm = np.stack([-gx, np.ones_like(gx), -gz], -1)
@@ -147,11 +171,15 @@ def build_far(
             u = np.clip(((GX[ii, jj] - x0) / (x1 - x0) * tex_px).astype(int), 0, tex_px - 1)
             v = np.clip(((GZ[ii, jj] - z0) / (z1 - z0) * tex_px).astype(int), 0, tex_px - 1)
             forest_f[ii, jj] = fm[v, u]
-        lift = np.clip((forest_f - 0.35) / 0.4, 0, 1) * 14.0 * np.clip((d - inner - 400) / 600, 0, 1)
+        lift = np.clip((forest_f - 0.35) / 0.4, 0, 1) * 13.0 * np.clip((d - inner - 50) / 90, 0, 1)
         H = H + lift
         gz2, gx2 = np.gradient(H + Y0, step)
         nrm = np.stack([-gx2, np.ones_like(gx2), -gz2], -1)
         nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
+    # Vlak buiten het gedetailleerde terrein een ring met fijnere vakken; daaronder zakt het grove net weg.
+    uit = inner + RING
+    ring = _ring(xs, zs, H, col, lijn, inner, uit, grof, aansluiting, forest_f if texs else None)
+    H = H - np.clip((uit - 1.2 * step - d) / (1.5 * step), 0, 1) * 25.0
     pos = np.stack([GX.ravel(), H.ravel(), GZ.ravel()], 1)
     nrm_f, col_f = nrm.reshape(-1, 3), col.reshape(-1, 3)
     # in nt x nt delen, elk met een eigen satellietbeeld: veel scherper dan één beeld voor 30 km
@@ -164,7 +192,7 @@ def build_far(
             ok = keep[a, b] | keep[a + 1, b + 1]
             # cellen die helemaal binnen het gedetailleerde terrein liggen: weglaten
             dmax = np.maximum.reduce([d[a, b], d[a + 1, b], d[a, b + 1], d[a + 1, b + 1]])
-            ok &= dmax > inner - 20
+            ok &= dmax > uit - 3 * step
             a, b = a[ok], b[ok]
             if not len(a):
                 continue
@@ -175,15 +203,86 @@ def build_far(
             P_ = pos[vids]
             uv = np.stack([(P_[:, 0] - x0) / (x1 - x0), (P_[:, 2] - z0) / (z1 - z0)], 1)
             name = f"far_{ti}_{tj}"
+            if ring is not None:  # het stuk ring dat over dit satellietbeeld valt
+                rp, rn, rc, ri, rm = ring
+                hier = (rm[:, 0] >= x0) & (rm[:, 0] < x1) & (rm[:, 1] >= z0) & (rm[:, 1] < z1)
+                if hier.any():
+                    vr, rem = np.unique(ri[hier], return_inverse=True)
+                    ruv = np.stack([(rp[vr, 0] - x0) / (x1 - x0), (rp[vr, 2] - z0) / (z1 - z0)], 1)
+                    remap = np.concatenate([remap.ravel(), rem.ravel() + len(vids)])
+                    P_, uv = np.concatenate([P_, rp[vr]]), np.concatenate([uv, np.clip(ruv, 0, 1)])
+                    parts.append(
+                        {
+                            "name": name,
+                            "pos": P_,
+                            "nrm": np.concatenate([nrm_f[vids], rn[vr]]),
+                            "col": np.concatenate([col_f[vids], rc[vr]]),
+                            "idx": remap,
+                            "uv": uv,
+                        }
+                    )
+                    if (ti, tj) in texs:
+                        _beeld(path, name, texs[(ti, tj)][0], names)
+                    continue
             parts.append(
                 {"name": name, "pos": P_, "nrm": nrm_f[vids], "col": col_f[vids], "idx": remap.ravel(), "uv": uv}
             )
             if (ti, tj) in texs:
-                import cv2
-
-                cv2.imwrite(
-                    str(path.parent / f"{name}.jpg"), tone_shadows(texs[(ti, tj)][0]), [cv2.IMWRITE_JPEG_QUALITY, 85]
-                )
-                names.append(name)
+                _beeld(path, name, texs[(ti, tj)][0], names)
     write_glb(path, parts)
     return names if names else True
+
+
+def _beeld(path, name, tex, names):
+    import cv2
+
+    cv2.imwrite(str(path.parent / f"{name}.jpg"), tone_shadows(tex), [cv2.IMWRITE_JPEG_QUALITY, 85])
+    names.append(name)
+
+
+def _ring(xs, zs, H, col, lijn, binnen, buiten, grof, aansluiting, bos):
+    """Strook van binnen tot buiten (m van de route) in vakken van CEL m. Aan de buitenkant duikt hij onder het grove net.
+    -> (punten, normalen, kleuren, driehoeken, midden per driehoek)"""
+    from scipy.ndimage import map_coordinates
+
+    nx, nz = int((xs[-1] - xs[0]) / CEL) + 1, int((zs[-1] - zs[0]) / CEL) + 1
+    # alleen vakken in de strook: zoeken per rij, anders wordt het rooster bij een lange route te groot
+    I = []
+    for j0 in range(0, nz, 200):
+        j, i = np.mgrid[j0 : min(nz, j0 + 201), 0 : nx + 1]
+        d = lijn.query(
+            np.stack([xs[0] + i.ravel() * CEL, zs[0] + j.ravel() * CEL], 1), distance_upper_bound=buiten + 60
+        )[0]
+        d = d.reshape(j.shape)
+        mn = np.minimum.reduce([d[:-1, :-1], d[1:, :-1], d[:-1, 1:], d[1:, 1:]])
+        mx = np.maximum.reduce([d[:-1, :-1], d[1:, :-1], d[:-1, 1:], d[1:, 1:]])
+        a, b = np.nonzero((mx > binnen - 4) & (mn < buiten))
+        I.append(np.stack([a + j0, b], 1))
+    q = np.unique(np.concatenate(I), axis=0)
+    if not len(q):
+        return None
+    hoek = np.stack([q, q + [1, 0], q + [0, 1], q + [1, 1]], 1)  # (rij, kolom)
+    V, inv = np.unique(hoek.reshape(-1, 2), axis=0, return_inverse=True)
+    inv = inv.reshape(-1, 4)
+    x, z = xs[0] + V[:, 1] * CEL, zs[0] + V[:, 0] * CEL
+    d = lijn.query(np.stack([x, z], 1))[0]
+    stap = xs[1] - xs[0]
+    waar = [(z - zs[0]) / stap, (x - xs[0]) / stap]
+    y = grof(x, z) + aansluiting(x, z, d)
+    net = map_coordinates(H, waar, order=1, mode="nearest")
+    if bos is not None:
+        b = map_coordinates(bos, waar, order=1, mode="nearest")
+        y = y + np.clip((b - 0.35) / 0.4, 0, 1) * 13.0 * np.clip((d - binnen - 50) / 90, 0, 1)
+    t = np.clip((d - binnen - 0.45 * (buiten - binnen)) / (0.4 * (buiten - binnen)), 0, 1)
+    y = y * (1 - t) + net * t
+    y -= np.where(d < binnen, 1.5, 0.12) + np.clip((d - buiten + 1.4 * stap) / stap, 0, 1) * 6.0
+    F_ = np.concatenate([inv[:, [0, 1, 2]], inv[:, [2, 1, 3]]])
+    P = np.stack([x, y, z], 1)
+    n = np.cross(P[F_[:, 1]] - P[F_[:, 0]], P[F_[:, 2]] - P[F_[:, 0]])
+    N = np.zeros_like(P)
+    for k in range(3):
+        np.add.at(N, F_[:, k], n)
+    N /= np.maximum(1e-9, np.linalg.norm(N, axis=1, keepdims=True))
+    N[N[:, 1] < 0] *= -1
+    c = np.stack([map_coordinates(col[..., k], waar, order=1, mode="nearest") for k in range(3)], 1)
+    return P, N, c, F_, P[F_][:, :, [0, 2]].mean(1)

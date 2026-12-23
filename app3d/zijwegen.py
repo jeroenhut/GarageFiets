@@ -257,6 +257,17 @@ class SideRoads:
                 )
             )
 
+    def kleed(self, kind, rand, kleur, lift=0.05):
+        """Los verhard vlak (tuinpad, plein voor een winkel) dat de grond volgt. rand: omtrek (N x 2)."""
+        from shapely import Polygon, make_valid
+
+        g = self.grond
+        d = straatvlak.driehoeken(make_valid(Polygon(rand)), g.x0, g.z0, g.cel / 3)
+        if len(d):
+            P = d.reshape(-1, 2)
+            m = P.mean(0)
+            self.T(*m)[kind].append((np.stack([P[:, 0], g.y(P, lift), P[:, 1]], 1), np.tile(kleur, (len(P), 1))))
+
     # ---------------------------------------------------------------- kruispunten
     def _armen(self, alles=False):
         """Kruispunten van straten: [(punt, [(richting, breedte, wegsoort, kleur, verhard)])], met minstens drie armen.
@@ -483,6 +494,7 @@ class SideRoads:
             tegel,
             raster,
             nogeens,
+            route.get("kade", ()),
         )
         # kleur: van de dichtstbijzijnde weg van die soort, en vlak bij de route die van de route zelf
         boom = {}

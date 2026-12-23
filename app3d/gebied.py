@@ -19,14 +19,17 @@ from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import gaussian_filter1d
 
 from app import config, training
 from app.physics import Bike
 from app.route import R_EARTH, Route, haversine, to_local_xy
 
+from . import vloeiend
+
 VERSIE = 1
-REGELS = 2  # hoe er naar klimmen wordt gezocht; 2 = ook toppen midden op een weg (15.2)
+# Hoe er naar klimmen wordt gezocht. 2 = ook toppen midden op een weg (15.2), maar toen liepen sommige wegen als een
+# kilometerslange rechte lijn door het land; 3 = dat hersteld (15.4).
+REGELS = 3
 STAP = 10.0  # m tussen hoogtepunten
 WEGEN = "trunk primary secondary tertiary unclassified residential living_street road cycleway service track path pedestrian"
 LINKS = "primary_link secondary_link tertiary_link"
@@ -279,7 +282,6 @@ class Graaf:
         """Wegen ook knippen op een top, een dal en een knik in de helling. Een klim begint en eindigt op een knooppunt; ligt
         de top midden op een weg (Dak van Drenthe), dan werd hij tot en met 15.1 niet gevonden."""
         houd = {k for r in self.randen for k in (r["a"], r["b"])}
-        nr = 0
         for r in self.randen:
             h = r["h"]
             d = np.linspace(0, r["L"], len(h))
@@ -291,8 +293,9 @@ class Graaf:
                 i = int(np.abs(s[1:-1] - x).argmin()) + 1 if len(s) > 2 else 0
                 if not i or abs(s[i] - x) > 15:  # geen kaartpunt in de buurt: zelf een punt op de weg zetten
                     i = int(np.searchsorted(s, x))
-                    k = ("knik", nr)
-                    nr += 1
+                    # Het nummer moet uniek zijn over alle keren dat we knippen: in 15.2 en 15.3 begon het tellen bij de
+                    # tweede keer opnieuw, en dan verhuisden punten van de ene weg naar de andere (kilometers rechte weg).
+                    k = ("knik", len(self.xy))
                     self.xy[k] = (float(np.interp(x, s, P[:, 0])), float(np.interp(x, s, P[:, 1])))
                     r["pts"] = [*r["pts"][:i], k, *r["pts"][i:]]
                     r["info"] = [*r["info"][:i], r["info"][i - 1], *r["info"][i:]]
@@ -878,7 +881,7 @@ def rit_lijn(net: dict, wereld: dict, stukken: list) -> dict:
     if L - q[-1] > 0.05:
         q = np.r_[q, L]
     x, y, z = (np.interp(q, s[houd], A[houd, i]) for i in range(3))
-    x, z = (gaussian_filter1d(k, 1.2, mode="nearest") for k in (x, z))  # hoeken van kruisingen iets afronden
+    x, z = vloeiend.route(x, z, 2.0, straal=5.0)  # op een kruising rijd je een bocht, geen hoek
     # b niet interpoleren over een sprong tussen twee wegen
     dicht = np.clip(np.searchsorted(s, q), 1, len(s) - 1)
     dicht = np.where(np.abs(s[dicht - 1] - q) < np.abs(s[dicht] - q), dicht - 1, dicht)

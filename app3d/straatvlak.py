@@ -19,6 +19,7 @@ STOEP = 1.8  # m
 BAND = 0.14  # breedte van de stoeprand
 HOOG = 0.12  # stoep boven het wegdek
 BERM = 0.55
+KADE_LIFT = 0.2  # bovenkant van de kademuur boven de grond
 GRIND, GROEN = np.array([0.86, 0.83, 0.76]), np.array([0.61, 0.70, 0.40])
 
 
@@ -121,11 +122,14 @@ def hoeken(vlak, p, straal, bereik):
 class Straatvlak:
     """wegen: [dict(lijn=(N x 2), w, soort, kleur, straat=bool, kom=[bool per punt], auto=bool)]; route = shapely-vlak."""
 
-    def __init__(self, wegen, route, stoeproute, bermroute, knopen, tegel, raster, nogeens=None):
+    def __init__(self, wegen, route, stoeproute, bermroute, knopen, tegel, raster, nogeens=None, kade=()):
         self.wegen, self.route, self.nogeens = wegen, route, nogeens
         self.stoeproute, self.bermroute = stoeproute, bermroute  # stukken route met een stoep / met een berm
         self.knopen = knopen  # [(punt, straal, bereik)]
         self.tegel, self.raster = tegel, raster
+        from shapely import union_all
+
+        self.kade = union_all(list(kade)) if len(kade) else None  # grachten: hier komt een kademuur
         self.dekken = {}  # per tegel: (stukken verharding waar geen gras ligt, stoep)
         from shapely import LineString, STRtree
 
@@ -152,21 +156,24 @@ class Straatvlak:
             i += 1
         return union_all(delen) if delen else None
 
-    def tegel_vlakken(self, tx, tz, eenvoudig=False):
-        """{soort: vlak} voor één tegel, plus de stoeprand als lijn. eenvoudig: alleen wegdek, zonder ronding of stoep."""
-        from shapely import box, union_all
+    def tegel_vlakken(self, tx, tz, eenvoudig=False, net=0.0):
+        """{soort: vlak} voor één tegel, plus de stoeprand als lijn. eenvoudig: alleen wegdek, zonder ronding of stoep.
+        net: alle hoekpunten eerst op een roostertje van zoveel meter; dat helpt als de meetkunde anders vastloopt."""
+        from shapely import box, set_precision, union_all
         from shapely.prepared import prep
+
+        netjes = lambda g: set_precision(g, net) if net else g
 
         T = self.tegel
         vak = box(tx * T, tz * T, (tx + 1) * T, (tz + 1) * T)
         ruim = vak.buffer(MARGE, join_style="mitre")
         ids = list(self.boom.query(ruim, predicate="intersects")) if self.boom is not None else []
-        R = self.route.intersection(ruim)
+        R = netjes(self.route.intersection(ruim))
         per = {"roads": [], "setts": [], "tracks": []}
         straat, buiten = [], []
         for i in ids:
             w = self.wegen[i]
-            v = self.vlak[i].intersection(ruim)
+            v = netjes(self.vlak[i].intersection(ruim))
             per[w["soort"]].append(v)
             if w["straat"] and w["soort"] != "tracks":
                 s = self._kom(w, True)
@@ -214,6 +221,26 @@ class Straatvlak:
             if stoep is not None:
                 berm = berm.difference(stoep)
             uit["berm"] = berm
+        gracht = self.kade.intersection(ruim) if self.kade is not None else None
+        if gracht is not None and not gracht.is_empty:
+            # langs een gracht ligt tot de rand bestrating, met een deksteen op de muur
+            for k in ("tracks", "stoep", "band", "berm"):
+                if uit.get(k) is not None:
+                    uit[k] = uit[k].difference(gracht)
+            steen = gracht.buffer(0.42, join_style="mitre").difference(gracht)
+            uit["deksteen"] = steen.difference(hard)
+            strook = gracht.buffer(3.2, quad_segs=4).difference(union_all([gracht, steen, alles]))
+            for k in ("stoep", "band"):
+                if uit.get(k) is not None:
+                    uit[k] = uit[k].difference(steen)
+                    strook = strook.difference(uit[k])
+            # een reepje gras tussen de kade en de straat hoort bij de kade
+            vast = [g for g in (strook, alles, uit.get("stoep"), uit.get("band")) if g is not None]
+            vol = union_all(vast).buffer(1.3, quad_segs=3).buffer(-1.3, quad_segs=3).intersection(gracht.buffer(9.0))
+            strook = union_all([strook, vol.difference(union_all([gracht, steen, *vast[1:]]))])
+            uit["kade"] = strook
+            if uit.get("berm") is not None:
+                uit["berm"] = uit["berm"].difference(union_all([strook, steen]))
         p = prep(vak)
         klaar = {}
         for k, v in uit.items():
@@ -224,7 +251,9 @@ class Straatvlak:
                 klaar[k] = v
         klaar["hard"] = onder
         # hieronder ligt geen gras; het gras loopt nog een stukje onder de rand door, dan is er nooit een kier
-        dek = [alles, R, *(uit[k] for k in ("band", "stoep", "berm") if uit.get(k) is not None)]
+        dek = [alles, R, *(uit[k] for k in ("band", "stoep", "berm", "kade", "deksteen") if uit.get(k) is not None)]
+        if gracht is not None:
+            dek.append(gracht)
         klaar["dek"] = union_all(dek).buffer(-INZET, quad_segs=2).intersection(vak.buffer(1.0))
         return klaar
 
@@ -243,20 +272,39 @@ def teken(sv: Straatvlak, wegen_y, T, kleur, tegels, stoep_y=None):
     from shapely import GEOSException, distance, points
 
     x0, z0, cel = sv.raster
-    LIFT = {"roads": 0.11, "setts": 0.10, "tracks": 0.085, "stoep": 0.11 + HOOG, "band": 0.11 + HOOG}
+    LIFT = {
+        "roads": 0.11,
+        "setts": 0.10,
+        "tracks": 0.085,
+        "stoep": 0.11 + HOOG,
+        "band": 0.11 + HOOG,
+        "kade": 0.10,
+        "deksteen": KADE_LIFT,
+    }
+    VAST = {
+        "stoep": (0.56, 0.55, 0.53),
+        "band": (0.84, 0.84, 0.82),
+        "kade": (0.62, 0.50, 0.44),
+        "deksteen": (0.80, 0.78, 0.73),
+    }
     aantal = 0
     for tx, tz in tegels:
-        try:
-            v = sv.tegel_vlakken(tx, tz)
-        except GEOSException as e:  # nooit de hele bouw laten stoppen op één kapot stukje kaart
-            print(f"Straatvlak: tegel {tx},{tz} eenvoudig getekend ({e})")
-            v = sv.tegel_vlakken(tx, tz, eenvoudig=True)
+        for poging in (dict(), dict(net=0.005), dict(net=0.02), dict(net=0.05), dict(eenvoudig=True, net=0.01)):
+            try:
+                v = sv.tegel_vlakken(tx, tz, **poging)
+                break
+            except GEOSException as e:  # nooit de hele bouw laten stoppen op één kapot stukje kaart
+                fout = e
+        else:
+            raise fout
+        if poging.get("eenvoudig"):
+            print(f"Straatvlak: tegel {tx},{tz} eenvoudig getekend ({fout})")
         plek = T((tx + 0.5) * sv.tegel, (tz + 0.5) * sv.tegel)
         stuk: list = []
         for p in veelhoeken(v["dek"]):
             _knip(p, x0, z0, 25.0, stuk)
         sv.dekken[tx, tz] = stuk, v.get("stoep")
-        for soort in ("roads", "setts", "tracks", "stoep", "band", "berm"):
+        for soort in ("roads", "setts", "tracks", "stoep", "band", "kade", "deksteen", "berm"):
             if soort not in v:
                 continue
             d = driehoeken(v[soort], x0, z0, cel)
@@ -270,14 +318,14 @@ def teken(sv: Straatvlak, wegen_y, T, kleur, tegels, stoep_y=None):
                 c = GRIND * (1 - k) + GROEN * k
             else:
                 y = wegen_y(P, LIFT[soort])
-                c = (
-                    np.tile((0.56, 0.55, 0.53), (len(P), 1))
-                    if soort == "stoep"
-                    else np.tile((0.84, 0.84, 0.82), (len(P), 1))
-                    if soort == "band"
-                    else kleur(P, soort)
-                )
-            naam = {"stoep": "pavement", "band": "pavement", "berm": "shoulders"}.get(soort, soort)
+                c = np.tile(VAST[soort], (len(P), 1)) if soort in VAST else kleur(P, soort)
+            naam = {
+                "stoep": "pavement",
+                "band": "pavement",
+                "berm": "shoulders",
+                "kade": "setts",
+                "deksteen": "pavement",
+            }.get(soort, soort)
             plek[naam].append((np.stack([P[:, 0], y, P[:, 1]], 1), c))
             aantal += len(d)
         if "rand" in v:  # stoeprand: rechtopstaand vlakje langs de hele rand
