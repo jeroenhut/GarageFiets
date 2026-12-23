@@ -179,6 +179,25 @@ def test_dak_en_muur_los():
     assert set(n.tolist()) == {0}, n
 
 
+def test_kapotte_omtrek():
+    """Een omtrek die zichzelf kruist mag de bouw niet stoppen."""
+    from unittest.mock import patch as vervang
+
+    from shapely import GEOSException, Polygon
+
+    from app3d import dakvorm
+
+    goed, strik = Polygon([(0, 0), (4, 0), (4, 4), (0, 4)]), Polygon([(0, 0), (4, 4), (4, 0), (0, 4)])
+    assert 0 <= dakvorm.doorsnede(goed, strik) <= 16
+
+    class Kapot:
+        def intersection(self, q):
+            raise GEOSException('side location conflict')
+
+    with vervang('shapely.make_valid', side_effect=GEOSException('kapot')):
+        assert dakvorm.doorsnede(Kapot(), goed) == 0.0
+
+
 def test_citygml_uit_map():
     e, n = (round(float(v[0])) for v in gd.omreken(4326, 25832, [LON], [LAT]))
     with tempfile.TemporaryDirectory() as t:

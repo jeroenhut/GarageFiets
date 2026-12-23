@@ -15,6 +15,18 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.1.1] · Bouwen stopt niet meer op één kapot gebouw · 23 december 2026
+Gemaakt door: Claude, na de melding "Bouwen is mislukt: TopologyException" bij Rijk van Nijmegen.
+
+### Opgelost
+- Een gemeten huis met een omtrek die zichzelf raakt, liet de hele bouw stoppen. Zo'n omtrek wordt nu gerepareerd, en als dat niet lukt telt alleen dat ene paar gebouwen niet mee (`doorsnede` in `dakvorm.py`).
+
+### Getest
+- De fout nagebootst en opgelost met 7.886 echte gebouwen uit 3DBAG en echte AHN-hoogtes rond Berg en Dal. De wegen daarbij waren nagemaakt. Volledige testreeks in orde.
+- Opnieuw bouwen: alleen wat mislukt was.
+
+---
+
 ## [15.1] · Echte hoogtes, huizen boven de grond en kloppende kruisingen · 23 december 2026
 Gemaakt door: Claude, naar drie Controlerondes van de eigenaar (Bad Iburg, Rijk van Nijmegen, VAM-berg).
 

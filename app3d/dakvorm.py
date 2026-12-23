@@ -505,6 +505,20 @@ def tijdvak(st, jaar, rng):
 # --- koppelen aan OpenStreetMap --------------------------------------------------------------------------------------
 
 
+def doorsnede(p, q):
+    """Oppervlak dat twee gebouwen delen. Gemeten omtrekken raken zichzelf soms; dan eerst repareren, en lukt ook dat niet,
+    dan telt dit paar niet mee (tot en met 15.1 stopte de hele bouw op zo'n huis: 'side location conflict')."""
+    from shapely import make_valid
+
+    try:
+        return p.intersection(q).area
+    except GEOSException:
+        try:
+            return make_valid(p).intersection(make_valid(q), grid_size=0.01).area
+        except GEOSException:
+            return 0.0
+
+
 def voeg_samen(gebouwen, echte, F):
     """gebouwen = [(punten, tags, osm-nummer)] uit OpenStreetMap, echte = lijst uit gebouwdata.verzamel.
     -> (nieuwe lijst, {sleutel: Vorm}, telling). Tags met 'gf_vorm' verwijzen naar een Vorm."""
@@ -515,7 +529,7 @@ def voeg_samen(gebouwen, echte, F):
             q = Polygon(p) if len(p) >= 4 else None
             q = q if q is None or q.is_valid else q.buffer(0)
             return q if q is not None and q.area > 1 else None
-        except ValueError:
+        except (GEOSException, ValueError):
             return None
 
     osm = [(i, vlak(g[0])) for i, g in enumerate(gebouwen)]
@@ -528,7 +542,7 @@ def voeg_samen(gebouwen, echte, F):
         """OSM-gebouwen onder p -> [(overlap m2, plek in 'osm')], grootste eerst."""
         if boom is None:
             return []
-        r = [(osm[k][1].intersection(p).area, int(k)) for k in boom.query(p, predicate='intersects')]
+        r = [(doorsnede(osm[k][1], p), int(k)) for k in boom.query(p, predicate='intersects')]
         return sorted((s for s in r if s[0] > 0.5), reverse=True)
 
     for g in echte:
