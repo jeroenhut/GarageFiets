@@ -26,13 +26,14 @@ from app.physics import Bike
 from app.route import R_EARTH, Route, haversine, to_local_xy
 
 VERSIE = 1
+REGELS = 2  # hoe er naar klimmen wordt gezocht; 2 = ook toppen midden op een weg (15.2)
 STAP = 10.0  # m tussen hoogtepunten
 WEGEN = "trunk primary secondary tertiary unclassified residential living_street road cycleway service track path pedestrian"
 LINKS = "primary_link secondary_link tertiary_link"
 
 # Kant-en-klare gebieden (gebieden.json, naar de Klimkaart van de eigenaar: github.com/jeroenhut/Klimkaart).
 # `duur` = de intervallen (s) waar het gebied voor bedoeld is; `km` = lengte van het wegennet; `klimmen` = bekende klimmen
-# (naam, lengte m, stijging m) voor advies voordat het gebied in kaart is gebracht. Daarna telt alleen wat er gemeten is.
+# (naam, lengte m, stijging m, eventueel breedte en lengte van de top) voor advies voordat het gebied in kaart is gebracht. Daarna telt alleen wat er gemeten is.
 GEBIEDEN = json.loads((Path(__file__).parent / "gebieden.json").read_text("utf-8"))
 
 
@@ -56,7 +57,7 @@ def wegen_ophalen(g: dict, cache: Path | None = None, client=None, sleep=time.sl
     if cache and cache.exists():
         try:
             c = json.loads(cache.read_text("utf-8"))
-            if c.get("v") == VERSIE:
+            if c.get("v") == VERSIE and c.get("straal", g["straal"]) == g["straal"]:
                 return c["elements"]
         except (ValueError, KeyError):
             pass
@@ -86,7 +87,9 @@ def wegen_ophalen(g: dict, cache: Path | None = None, client=None, sleep=time.sl
             client.close()
     if cache:
         cache.parent.mkdir(parents=True, exist_ok=True)
-        cache.write_text(json.dumps({"v": VERSIE, "elements": els}, separators=(",", ":")), "utf-8")
+        cache.write_text(
+            json.dumps({"v": VERSIE, "straal": g["straal"], "elements": els}, separators=(",", ":")), "utf-8"
+        )
     return els
 
 
@@ -291,6 +294,30 @@ class Graaf:
                 r["h"] = g
         return self
 
+    def knikken(self, dem, marge: float = 2.5) -> "Graaf":
+        """Wegen ook knippen op een top, een dal en een knik in de helling. Een klim begint en eindigt op een knooppunt; ligt
+        de top midden op een weg (Dak van Drenthe), dan werd hij tot en met 15.1 niet gevonden."""
+        houd = {k for r in self.randen for k in (r["a"], r["b"])}
+        nr = 0
+        for r in self.randen:
+            h = r["h"]
+            d = np.linspace(0, r["L"], len(h))
+            for x in sorted((d[i] for i in _breekpunten(h, marge)), reverse=True):
+                if not 40 < x < r["L"] - 40:
+                    continue
+                P = np.array([self.xy[k] for k in r["pts"]])
+                s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+                i = int(np.abs(s[1:-1] - x).argmin()) + 1 if len(s) > 2 else 0
+                if not i or abs(s[i] - x) > 15:  # geen kaartpunt in de buurt: zelf een punt op de weg zetten
+                    i = int(np.searchsorted(s, x))
+                    k = ("knik", nr)
+                    nr += 1
+                    self.xy[k] = (float(np.interp(x, s, P[:, 0])), float(np.interp(x, s, P[:, 1])))
+                    r["pts"] = [*r["pts"][:i], k, *r["pts"][i:]]
+                    r["info"] = [*r["info"][:i], r["info"][i - 1], *r["info"][i:]]
+                houd.add(r["pts"][i])
+        return self.deel(set(range(len(self.randen))), houd).hoogtes(dem)
+
     # -------------------------------------------------------------- zoeken
 
     def buren(self):
@@ -319,6 +346,21 @@ class Graaf:
                     nr += 1
                     heapq.heappush(q, (nd, nr, m))
         return dist, terug
+
+
+def _breekpunten(h, marge):
+    """Punten waar een hoogteprofiel meer dan `marge` meter van een rechte lijn afwijkt (Douglas-Peucker)."""
+    uit, stapel = [], [(0, len(h) - 1)]
+    while stapel:
+        a, b = stapel.pop()
+        if b - a < 2:
+            continue
+        af = np.abs(h[a : b + 1] - np.linspace(h[a], h[b], b - a + 1))
+        i = a + int(af.argmax())
+        if af[i - a] > marge:
+            uit.append(i)
+            stapel += [(a, i), (i, b)]
+    return uit
 
 
 def _pad(terug, k):
@@ -382,18 +424,26 @@ def zoek_klimmen(G: Graaf, min_hoogte: float = 14.0, min_pct: float = 2.8) -> li
             m = hT - G.h[x]
             if m < min_hoogte or m / max(L, 1) < min_pct / 100 or L < 180:
                 continue
-            if any(_overlap(G, bogen, g["bogen"]) > 0.55 for g in gekozen):
+            if any(_overlap(G, bogen, g["bogen"]) > 0.7 for g in gekozen):
                 continue
             gekozen.append(dict(voet=x, top=T, bogen=bogen, L=L, m=m, waarde=waarde[x]))
         kandidaten += gekozen
     kandidaten.sort(key=lambda k: -k["waarde"])
     uit = []
     for k in kandidaten:
-        if all(_overlap(G, k["bogen"], g["bogen"]) < 0.6 for g in uit):
+        if not any(_zelfde(G, k, g) for g in uit):
             uit.append(k)
-        if len(uit) >= 60:
+        if len(uit) >= 160:
             break
     return uit
+
+
+def _zelfde(G, k, g):
+    """Is k te veel hetzelfde als de al gekozen klim g? Gaat k over g heen nog een flink stuk hoger, dan niet."""
+    if _overlap(G, k["bogen"], g["bogen"]) < 0.72:
+        return False
+    samen = sum(G.randen[b // 2]["L"] for b in set(k["bogen"]) & set(g["bogen"]))
+    return not (k["m"] > 1.3 * g["m"] and samen < 0.72 * k["L"])
 
 
 def _overlap(G, a, b):
@@ -416,7 +466,20 @@ def profiel(G, bogen):
     return np.array(d), np.array(h)
 
 
-def beschrijf(G, k, namen_op: dict | None = None) -> dict:
+def _zonder_naam(G, k, h, L, bekend):
+    """Een klim over een weg zonder naam: de bekende klim met dezelfde top (Dak van Drenthe), anders de hoogte."""
+    lon, lat = G.lonlat(*G.xy[k["top"]])
+    m = float(h[-1] - h[0])
+    best = None
+    for q in bekend:
+        if len(q) >= 5 and haversine(lat, lon, q[3], q[4]) < 150 and 0.65 < m / q[2] < 1.5:
+            af = abs(math.log(m / q[2])) + abs(math.log(L / q[1]))
+            if best is None or af < best[0]:
+                best = af, q[0]
+    return best[1] if best else f"Klim naar {h[-1]:.0f} m"
+
+
+def beschrijf(G, k, namen_op: dict | None = None, bekend=()) -> dict:
     d, h = profiel(G, k["bogen"])
     q = np.arange(0, d[-1] + 1, 10.0)
     z = np.interp(q, d, h)
@@ -430,7 +493,7 @@ def beschrijf(G, k, namen_op: dict | None = None) -> dict:
                 0.2, abs(float(r["h"][-1] - r["h"][0])) / r["L"] * 20
             )
     volg = sorted(straat, key=straat.get, reverse=True)
-    naam = volg[0] if volg else "Naamloze klim"
+    naam = volg[0] if volg else _zonder_naam(G, k, h, float(d[-1]), bekend)
     if namen_op is not None:
         basis = naam
         if basis in namen_op:
@@ -504,7 +567,7 @@ def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
         gekozen.append(k)
 
     voeg(klim[0])
-    while len(gekozen) < 14:
+    while len(gekozen) < 45:
         lengte = float(L[list(net)].sum())
         if lengte > budget:
             break
@@ -522,12 +585,12 @@ def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
             w = k["punt"] / (erbij + 0.05 * budget)
             if beste is None or w > beste[0]:
                 beste = (w, k)
-        if not beste or beste[1]["punt"] < 0.12 * klim[0]["punt"]:
+        if not beste or beste[1]["punt"] < 0.04 * klim[0]["punt"]:
             break
         voeg(beste[1])
     _vlakke_lus(G, net, basis, L, budget)
     K = G.deel(net, houd)
-    return K, dict(gevonden=len(klim), gekozen=len(gekozen), watt=round(watt))
+    return K, dict(regels=REGELS, gevonden=len(klim), gekozen=len(gekozen), watt=round(watt))
 
 
 def _vlakke_lus(G, net, basis, L, budget):
@@ -673,7 +736,8 @@ def maak_net(G: Graaf, g: dict, info: dict, bron: str) -> tuple[dict, Route]:
         )
     namen: dict = {}
     klimmen = [
-        beschrijf(G, k, namen) for k in zoek_klimmen(G, min_hoogte=min(14.0, 0.55 * max(info.get("top", 40), 20)))
+        beschrijf(G, k, namen, g.get("klimmen", ()))
+        for k in zoek_klimmen(G, min_hoogte=min(14.0, 0.55 * max(info.get("top", 40), 20)))
     ]
     data = dict(
         versie=VERSIE,
@@ -698,10 +762,10 @@ def in_kaart(
     els = els if els is not None else wegen_ophalen(g, cache)
     G = Graaf.uit_osm(els, g["lat"], g["lon"]).grootste()
     voortgang(f"Hoogte van {len(G.randen)} wegen", 0.3)
-    G.hoogtes(dem)
+    G = G.hoogtes(dem).knikken(dem)
     voortgang("Klimmen zoeken", 0.6)
     K, info = kies_net(G, g, ftp, bike)
-    K.hoogtes(dem)
+    K = K.hoogtes(dem).knikken(dem)
     voortgang("Bouwroute maken", 0.9)
     return maak_net(K, g, info, getattr(dem, "bron", "onbekend"))
 

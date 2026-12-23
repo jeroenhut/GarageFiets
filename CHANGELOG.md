@@ -15,6 +15,30 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.2] · Veel meer klimmen · 23 december 2026
+Gemaakt door: Claude, na "Voeg bij alle gebieden veel meer klimmen toe. Ik mis bijvoorbeeld Dak van Drenthe".
+
+### Opgelost
+- Een klim moest op een kruising eindigen. Liep de weg zonder kruising over de top heen, dan bestond de klim niet voor de app (Dak van Drenthe). Wegen worden nu ook geknipt op een top, een dal en een knik in de helling (`Graaf.knikken` in `gebied.py`).
+- Een langere klim die over een kortere heen verder omhoog gaat, valt niet meer weg.
+- Een klim over een weg zonder naam krijgt de naam van de bekende klim met dezelfde top, en anders "Klim naar 41 m".
+
+### Nieuw
+- Zes gebieden: Arnhem en Doorwerth, Groesbeek, Valkenburg, Slenaken en Noorbeek, Geulle en Elsloo, Landgraaf en Kerkrade. Er zijn er nu 38.
+- Catalogus van 76 naar ruim 280 bekende klimmen. De nieuwe zijn per straat gemeten: wegen uit OpenStreetMap, hoogte uit het AHN.
+- *Trainen* meldt het als een gebied nog met de oude regels is gemeten, met de knop *Opnieuw meten*.
+
+### Veranderd
+- Het wegennet per gebied mag ongeveer 1,6 keer zo lang zijn (hooguit 60 km) en tot 45 klimmen bevatten in plaats van 14. Bouwen duurt daardoor langer en een wereld wordt groter.
+
+### Getest
+- Met de echte wegen en hoogtes van de eigenaar: VAM-berg van 3 naar 8 klimmen, met Dak van Drenthe steil (470 m, 45 m) en lang (740 m, 45 m). Rijk van Nijmegen van 15 naar ruim 40; daar ontbraken aan de rand hoogtevakken.
+- Bad Iburg helemaal gebouwd met de echte route, kaart en 5.603 Duitse gebouwen: 99 s, geen fout meer. Groot Nijmegen (61 km bouwroute): 234 s, 819 MB, 3 GB geheugen.
+- Volledige testreeks in orde. Niet getest: de zes nieuwe gebieden en de buitenlandse gebieden met echte gegevens, en de beeldsnelheid in een groter gebied.
+- Opnieuw bouwen: gebieden die je opnieuw meet. Gewone routes niet.
+
+---
+
 ## [15.1.1] · Bouwen stopt niet meer op één kapot gebouw · 23 december 2026
 Gemaakt door: Claude, na de melding "Bouwen is mislukt: TopologyException" bij Rijk van Nijmegen.
 

@@ -2,10 +2,10 @@
 
 Korte overdracht. **Overschrijf** dit bestand bij elke wissel of onafgemaakte taak. Houd het onder de 15 regels.
 
-**Bijgewerkt:** 23 dec 2026 · door Claude · code 15.1.1
+**Bijgewerkt:** 23 dec 2026 · door Claude · code 15.2
 
-**Klaar:** AHN, 3DBAG en basemap.de komen nu echt binnen, kruispunten, verte, boomschaduw, gras en fietsmodel ([CHANGELOG](../CHANGELOG.md)).
-**Wacht op:** de eigenaar meet VAM-berg en Rijk van Nijmegen opnieuw (Trainen, *Opnieuw meten*) en bouwt Bad Iburg opnieuw. Daarna graag een Controleronde.
+**Klaar:** 15.2: toppen midden op een weg worden gevonden (Dak van Drenthe), zes nieuwe gebieden, veel meer klimmen ([CHANGELOG](../CHANGELOG.md)).
+**Wacht op:** de eigenaar meet VAM-berg en Rijk van Nijmegen opnieuw (Trainen, *Opnieuw meten*) en bouwt Bad Iburg opnieuw. Daarna graag een Controleronde; let op de beeldsnelheid in een groter gebied.
 **Voorstel hierna:** bijstellen op die beelden, daarna de open punten in [STIJL.md](STIJL.md) hoofdstuk 3.
 
 **Bekend, nog open:**

@@ -99,7 +99,7 @@ def klimmen_van(g: dict) -> tuple[list[tuple], bool]:
     n = net_van(gebied.slug_van(g["id"]))
     if n:
         return [(k["naam"], k["L"], k["m"]) for k in n.klimmen], True
-    return [tuple(k) for k in g["klimmen"]], False
+    return [tuple(k[:3]) for k in g["klimmen"]], False
 
 
 def beschrijf(g: dict, ftp: float, bike) -> dict:
@@ -138,6 +138,7 @@ def beschrijf(g: dict, ftp: float, bike) -> dict:
         km=round((n.data["lengte"] if n else 1000 * g["km"]) / 1000),
         bron=n.data["bron"] if n else None,
         grof=bool(n and "AHN" not in n.data["bron"] and in_nederland(g["lat"], g["lon"])),
+        oud=bool(n and (n.data.get("info") or {}).get("regels", 1) < gebied.REGELS),
         **stand(g),
     )
 

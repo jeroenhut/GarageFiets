@@ -54,6 +54,27 @@ score = lambda k, b: T.raming(k, b, 285, bike)["score"]
 assert score(kort, b1) > score(lang, b1) + 10 and score(lang, b20) > score(kort, b20) + 40
 assert "langste klim" in T.raming(kort, b20, 285, bike)["reden"]
 
+
+# ---- 2b. de top ligt midden op een weg zonder naam en zonder kruising (Dak van Drenthe)
+class _Bult:
+    fijn, bron = True, "proef"
+
+    def sample(self, lat, lon):
+        return 10 + 45 * np.exp(-0.5 * ((np.asarray(lon) - 6.5) * 67300 / 170) ** 2)
+
+
+_geo = [dict(lat=52.78, lon=6.5 + x / 67300) for x in (-1500, -700, -300, 0, 300, 700, 1500)]
+_weg = [dict(type="way", id=1, tags={"highway": "service"}, nodes=list(range(7)), geometry=_geo)]
+_G = GB.Graaf.uit_osm(_weg, 52.78, 6.5).hoogtes(_Bult())
+assert not GB.zoek_klimmen(_G), "zonder knippen is er geen top"
+_G = _G.knikken(_Bult())
+_k = GB.zoek_klimmen(_G)
+assert len(_k) == 2 and all(38 < k["m"] < 46 and k["L"] < 900 for k in _k), _k
+_naam = GB.beschrijf(_G, _k[0], {}, [["Dak van Drenthe", 500, 45, 52.78, 6.5]])["naam"]
+assert _naam == "Dak van Drenthe", _naam
+assert GB.beschrijf(_G, _k[0], {})["naam"].startswith("Klim naar 5"), "zonder bekende klim: de hoogte"
+assert len({g["id"] for g in GB.GEBIEDEN}) == len(GB.GEBIEDEN) >= 38
+
 # ---- 3. gebied in kaart
 net, rt = GB.in_kaart(N.GEBIED, N.NepDEM(), 285, bike, els=N.wegen())
 namen = {k["naam"] for k in net["klimmen"]}

@@ -357,8 +357,8 @@ function melding(g, r, kan) {
   return '';
 }
 const grof = g =>
-  g.grof && !['bezig', 'bouwt'].includes(g.stand)
-    ? `<p class="mut"><b>De hoogtes van dit gebied zijn grof.</b> Met het Actueel Hoogtebestand Nederland kloppen de klimmen veel beter. Opnieuw meten wist de oude wereld; bewaarde ritten in dit gebied kies je daarna opnieuw.</p><div class="row"><button id="tOpnieuw" class="hoofd" type="button">Opnieuw meten</button></div>`
+  (g.grof || g.oud) && !['bezig', 'bouwt'].includes(g.stand)
+    ? `<p class="mut">${g.grof ? '<b>De hoogtes van dit gebied zijn grof.</b> Met het Actueel Hoogtebestand Nederland kloppen de klimmen veel beter.' : '<b>Er zijn hier meer klimmen te vinden.</b> Dit gebied is gemeten toen de app klimmen met de top midden op een weg nog miste.'} Opnieuw meten wist de oude wereld; bewaarde ritten in dit gebied kies je daarna opnieuw.</p><div class="row"><button id="tOpnieuw" class="hoofd" type="button">Opnieuw meten</button></div>`
     : '';
 const stappen = (g, kan) =>
   `${grof(g)}<div class="row">${!kan && g.stand !== 'bezig' ? '<button id="tInKaart" class="hoofd" type="button">In kaart brengen</button>' : ''}
