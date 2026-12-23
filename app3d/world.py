@@ -124,6 +124,14 @@ def _bebouwde_kom(rx, rz, n, huizen) -> list[int]:
     return [1 if u[k] or (0 < k < n - 1 and u[k - 1] and u[k + 1]) else 0 for k in range(n)]
 
 
+def _laagste(H, mask):
+    """Laagste hoogte binnen 20 m per rasterpunt; NaN waar geen gedetailleerd terrein is."""
+    from scipy.ndimage import minimum_filter
+
+    laag = minimum_filter(np.where(mask, H, np.inf), size=9)
+    return np.where(mask & np.isfinite(laag), laag, np.nan)
+
+
 def _dichtheid(rx, rz, n, huizen) -> list[float]:
     """Per 20 m: hoe stads is het hier? Geteld aan de huizen binnen 90 m."""
     if not len(huizen):
@@ -1617,6 +1625,7 @@ def build_world(
                 ortho=ortho,
                 inner=CORRIDOR,
                 rand=(xs[rc[::3]], zs[rr[::3]], H[rr, rc][::3]),
+                vloer=(xmin, zmin, CELL, _laagste(H, mask)),
             )
         except Exception as e:
             print("Verre omgeving mislukt:", e)

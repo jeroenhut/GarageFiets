@@ -3581,9 +3581,11 @@ export function chooseRider(colors) {
   }
 }
 function ensureRider() {
-  if (!state.colors || rider?.userData.colors === state.colors) return;
+  const seizoen = W ? season : seasonSetting(); // de renner kleedt zich naar het jaargetijde (anatomy.js)
+  if (!state.colors || (rider?.userData.colors === state.colors && rider.userData.seizoen === seizoen)) return;
   removeRider(rider);
-  rider = buildRider(state.colors);
+  rider = buildRider({ ...state.colors, seizoen });
+  rider.userData.seizoen = seizoen;
   rider.userData.colors = state.colors;
   scene.add(rider);
   composer?.volg?.(rider);

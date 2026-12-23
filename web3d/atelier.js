@@ -72,11 +72,12 @@ function size() {
 }
 window.onresize = size;
 size();
-const gear = () => ({ shell: $('#shell').value, lens: $('#lens').value });
+const gear = () => ({ shell: $('#shell').value, lens: $('#lens').value, seizoen: $('#kleding').value });
 const params = new URLSearchParams(location.search);
 if (params.get('shell') === 'aero') $('#shell').value = 'aero';
 if (params.get('lens') === 'split') $('#lens').value = 'split';
-$('#shell').onchange = $('#lens').onchange = () => choose(rider?.userData.kind || 'man');
+if (params.get('kleding')) $('#kleding').value = params.get('kleding');
+$('#shell').onchange = $('#lens').onchange = $('#kleding').onchange = () => choose(rider?.userData.kind || 'man');
 function focusHead(enabled) {
   portrait = enabled;
   zoom = enabled ? 0.206 : 1;

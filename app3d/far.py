@@ -77,8 +77,12 @@ def build_far(
     tex_px: int = 2048,
     inner: float = 300.0,
     rand=None,
+    vloer=None,
 ):
-    """rand: (x, z, hoogte) van punten op de buitenrand van het gedetailleerde terrein. Daar sluit het verre land precies op aan.
+    """vloer: (x0, z0, cel, hoogtes) van het gedetailleerde terrein, met de laagste hoogte uit de omgeving per punt (NaN erbuiten).
+    Die tegels worden pas dichtbij geladen; tot dan ligt hier dit grove stuk, iets lager. Tot en met 15.3 zat daar een gat:
+    vanaf een heuvel zag je dan een witte baan door het land.
+    rand: (x, z, hoogte) van punten op de buitenrand van het gedetailleerde terrein. Daar sluit het verre land precies op aan.
 
     -> False (mislukt), True (gekleurd naar hoogte) of 'ortho' (met satellietbeeld far_ortho.jpg)."""
     xmin, xmax, zmin, zmax = rx.min() - RADIUS, rx.max() + RADIUS, rz.min() - RADIUS, rz.max() + RADIUS
@@ -178,7 +182,7 @@ def build_far(
         nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
     # Vlak buiten het gedetailleerde terrein een ring met fijnere vakken; daaronder zakt het grove net weg.
     uit = inner + RING
-    ring = _ring(xs, zs, H, col, lijn, inner, uit, grof, aansluiting, forest_f if texs else None)
+    ring = _ring(xs, zs, H, col, lijn, inner, uit, grof, aansluiting, forest_f if texs else None, vloer)
     H = H - np.clip((uit - 1.2 * step - d) / (1.5 * step), 0, 1) * 25.0
     pos = np.stack([GX.ravel(), H.ravel(), GZ.ravel()], 1)
     nrm_f, col_f = nrm.reshape(-1, 3), col.reshape(-1, 3)
@@ -240,8 +244,8 @@ def _beeld(path, name, tex, names):
     names.append(name)
 
 
-def _ring(xs, zs, H, col, lijn, binnen, buiten, grof, aansluiting, bos):
-    """Strook van binnen tot buiten (m van de route) in vakken van CEL m. Aan de buitenkant duikt hij onder het grove net.
+def _ring(xs, zs, H, col, lijn, binnen, buiten, grof, aansluiting, bos, vloer=None):
+    """Strook van binnen tot buiten (m van de route) in vakken van CEL m, en met 'vloer' ook alles daarbinnen. Aan de buitenkant duikt hij onder het grove net.
     -> (punten, normalen, kleuren, driehoeken, midden per driehoek)"""
     from scipy.ndimage import map_coordinates
 
@@ -256,7 +260,7 @@ def _ring(xs, zs, H, col, lijn, binnen, buiten, grof, aansluiting, bos):
         d = d.reshape(j.shape)
         mn = np.minimum.reduce([d[:-1, :-1], d[1:, :-1], d[:-1, 1:], d[1:, 1:]])
         mx = np.maximum.reduce([d[:-1, :-1], d[1:, :-1], d[:-1, 1:], d[1:, 1:]])
-        a, b = np.nonzero((mx > binnen - 4) & (mn < buiten))
+        a, b = np.nonzero((mx > (binnen - 4 if vloer is None else -1)) & (mn < buiten))
         I.append(np.stack([a + j0, b], 1))
     q = np.unique(np.concatenate(I), axis=0)
     if not len(q):
@@ -276,6 +280,13 @@ def _ring(xs, zs, H, col, lijn, binnen, buiten, grof, aansluiting, bos):
     t = np.clip((d - binnen - 0.45 * (buiten - binnen)) / (0.4 * (buiten - binnen)), 0, 1)
     y = y * (1 - t) + net * t
     y -= np.where(d < binnen, 1.5, 0.12) + np.clip((d - buiten + 1.4 * stap) / stap, 0, 1) * 6.0
+    if vloer is not None:
+        x0, z0, cel, laag = vloer
+        r = np.clip(np.round((z - z0) / cel).astype(int), 0, laag.shape[0] - 1)
+        c = np.clip(np.round((x - x0) / cel).astype(int), 0, laag.shape[1] - 1)
+        v = laag[r, c]
+        in_ = (d < binnen - 4) & np.isfinite(v)
+        y = np.where(in_, v - 2.5, y)
     F_ = np.concatenate([inv[:, [0, 1, 2]], inv[:, [2, 1, 3]]])
     P = np.stack([x, y, z], 1)
     n = np.cross(P[F_[:, 1]] - P[F_[:, 0]], P[F_[:, 2]] - P[F_[:, 0]])

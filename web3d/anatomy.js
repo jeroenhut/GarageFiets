@@ -11,6 +11,22 @@ const X = V(1, 0, 0),
 const scaleColor = (c, x) => '#' + C(c).multiplyScalar(x).getHexString();
 const gauss = x => Math.exp(-x * x);
 const mapCache = new Map();
+/* Kleding per jaargetijde (15.4). Het lichaam blijft hetzelfde; arm, scheen en sok krijgen een andere stof en worden een
+   paar millimeter dikker (dik, in m). '' = bloot vel of de zomersok. */
+export const KLEDING = {
+  zomer: { arm: '', been: '', sok: '', hals: '', dik: 0, schoen: '#ffffff' },
+  lente: { arm: 'mouw', been: 'kniestuk', sok: '', hals: '', dik: 0.0022, schoen: '#ffffff' },
+  herfst: { arm: 'mouw', been: 'beenstuk', sok: '', hals: '', dik: 0.0024, schoen: '#d9dde2' },
+  winter: {
+    arm: 'jasmouw',
+    been: 'beenstuk',
+    sok: 'overschoen',
+    hals: 'col',
+    dik: 0.0036,
+    romp: 0.006,
+    schoen: '#161b24',
+  },
+};
 function materialFor(part, colors, w) {
   const key = JSON.stringify([part, colors, w]);
   if (!mapCache.has(key)) {
@@ -119,6 +135,30 @@ function materialFor(part, colors, w) {
       band(0.104, 0.025, base);
       for (let i = 0; i < 90; i++) rect(i / 90, 0, 0.003, 0.9, '#00112812');
       text('G F', 0.5, 0.31, 0.095, dark);
+    } else if (part === 'mouw' || part === 'jasmouw') {
+      // losse armstukken (voor- en najaar) of de mouw van het winterjack
+      const jas = part === 'jasmouw';
+      band(0, 1, jas ? grad(0, 1, dark, dark, scaleColor(dark, 1.25)) : scaleColor(bib, 1.3));
+      for (let i = 0; i < 120; i++) rect(i / 120, 0, 0.0016, 1, '#ffffff0c');
+      band(0.07, jas ? 0 : 0.02, accent);
+      band(0.86, 0.018, jas ? '#e9eef0' : accent);
+      for (const x of [0.25, 0.75]) text(jas ? 'CUBE' : 'GF', x, 0.62, 0.07, ink);
+      if (jas) for (const x of [0.25, 0.75]) rect(x - 0.012, 0.12, 0.024, 0.34, base);
+    } else if (part === 'beenstuk' || part === 'kniestuk') {
+      const eind = part === 'kniestuk' ? 0.62 : 1;
+      band(0, 1, grad(0, 1, skin, scaleColor(skin, 0.98), scaleColor(skin, 0.86)));
+      band(0, eind, grad(0, 1, scaleColor(bib, 1.25), scaleColor(bib, 1.5), scaleColor(bib, 1.2)));
+      for (const x of [0.25, 0.75]) rect(x - 0.004, 0, 0.008, eind, '#ffffff1c');
+      if (part === 'kniestuk') band(eind - 0.03, 0.03, scaleColor(bib, 2.2));
+      else for (const x of [0.25, 0.75]) rect(x - 0.03, 0.72, 0.06, 0.012, '#e9eef0');
+    } else if (part === 'overschoen') {
+      band(0, 1, scaleColor(bib, 1.15));
+      band(0.03, 0.03, accent);
+      rect(0.47, 0.1, 0.06, 0.62, '#e9eef0');
+      rect(0.485, 0.1, 0.03, 0.62, scaleColor(bib, 1.1));
+    } else if (part === 'col') {
+      band(0, 1, grad(0, 1, scaleColor(base, 0.7), base));
+      for (let i = 0; i < 26; i++) band(i / 26, 0.012, '#0002');
     } else if (part === 'neckband') {
       band(0, 1, dark);
       band(0.036, 0.054, accent);
@@ -158,7 +198,7 @@ function ring(p, t, rx, back, front = back, shape = null) {
     lat = X.clone().addScaledVector(axis, -axis.x).normalize();
   return { p, lat, n: V().crossVectors(lat, axis), rx, back, front, shape };
 }
-function loft(group, name, n, mat, segments = 32, sub = 3) {
+function loft(group, name, n, mat, segments = 32, sub = 3, dik = 0) {
   const width = segments + 1,
     rows = (n - 1) * sub + 1,
     stride = 3 * width;
@@ -208,8 +248,8 @@ function loft(group, name, n, mat, segments = 32, sub = 3) {
     let k = 0;
     for (const { p, lat, n: normal, rx, back, front, shape } of rings) {
       for (const [x, z] of trig) {
-        const l = rx * x,
-          d = (z > 0 ? back : front) * z + (shape ? shape(x, z) : 0);
+        const l = (rx + dik) * x,
+          d = ((z > 0 ? back : front) + dik) * z + (shape ? shape(x, z) : 0);
         control[k++] = p.x + lat.x * l + normal.x * d;
         control[k++] = p.y + lat.y * l + normal.y * d;
         control[k++] = p.z + lat.z * l + normal.z * d;
@@ -239,19 +279,21 @@ export function anatomy(group, c, w) {
     !c.shorts || c.shorts === '#15171a' ? '#19202d' : c.shorts,
     c.skin || '#e2b08c',
   ];
-  const make = (name, n, type, m = 32) => loft(group, name, n, materialFor(type, colors, w), m);
+  const stof = KLEDING[c.seizoen] || KLEDING.zomer,
+    dik = stof.dik,
+    make = (name, n, type, m = 32, extra = 0) => loft(group, name, n, materialFor(type, colors, w), m, 3, extra);
   const pelvis = make('Bib • seat', 9, 'bib', 48),
-    body = make('Aero • jersey', 14, 'jersey', 64),
+    body = make('Aero • jersey', 14, 'jersey', 64, stof.romp),
     collar = make('Collar', 4, 'neckband'),
-    neck = make('Neck', 5, 'skin');
+    neck = make('Neck', 5, stof.hals || 'skin', 32, stof.hals ? 0.005 : 0);
   const limbs = [-1, 1].map(s => ({
     s,
     leg: make('Bib • leg ' + s, 9, 'leg', 40),
-    shin: make('Knee and calf ' + s, 17, 'skin', 40),
-    sock: make('Sock ' + s, 8, 'sock'),
-    cap: make('Sleeve ' + s, 9, 'sleeve'),
-    arm: make('Arm ' + s, 14, 'skin'),
-    cuff: make('Glove cuff ' + s, 4, 'bib'),
+    shin: make('Knee and calf ' + s, 17, stof.been || 'skin', 40, stof.been === 'beenstuk' ? dik : dik * 0.5),
+    sock: make('Sock ' + s, 8, stof.sok || 'sock', 32, stof.sok ? 0.005 : dik),
+    cap: make('Sleeve ' + s, 9, 'sleeve', 32, stof.romp),
+    arm: make('Arm ' + s, 14, stof.arm || 'skin', 32, dik),
+    cuff: make('Glove cuff ' + s, 4, 'bib', 32, dik),
   }));
   const lengths = w ? [0.426, 0.434, 0.275, 0.242] : [0.422, 0.438, 0.291, 0.258];
   function upper(ang) {

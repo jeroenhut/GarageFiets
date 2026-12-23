@@ -151,11 +151,11 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
     toward = vp.normalize().dot(u.sunView).max(0);
   const occ = mix(float(1), shade, smoothstep(70, 220, dist).oneMinus().mul(0.9));
   let c = color.rgb.mul(mix(mix(vec3(0.34, 0.36, 0.42), vec3(0.3, 0.25, 0.42), u.goud), vec3(1), occ));
-  // nevel met zon erin: verderop lichter en, tegen de zon in, warmer
-  // verre bergen hebben hun eigen nevel en tekening (far.py): daar nog maar een sluier overheen
+  // nevel met zon erin: neemt met de afstand alleen maar toe (tot en met 15.3 was hij rond 1 km dikker dan op 3 km, waardoor
+  // het land achter de eerste kilometer weer opklaarde). De rest van de verte komt uit scene.fog; verte.js doet dit in WebGL.
   const air = float(1)
-    .sub(dist.sub(25).max(0).mul(u.haze).negate().exp())
-    .mul(mix(float(0.8), float(0.2), smoothstep(450, 1900, dist)));
+    .sub(dist.sub(25).max(0).mul(u.haze.mul(2)).negate().exp())
+    .mul(0.36);
   const airCol = mix(mix(vec3(0.62, 0.74, 0.86), u.verte, u.goud), u.glow.mul(1.5), toward.pow(2.5).mul(0.85));
   // het palet verderop maakt lichte delen geler; lucht en verte krijgen daarom vooraf het omgekeerde mee (crème, geen citroen)
   const tegen = mix(vec3(1), vec3(0.93, 0.97, 1.75), u.goud);

@@ -1,5 +1,5 @@
 // Coordinates in metres: rear contact patch at the origin, forward along -Z.
-import { anatomy } from './anatomy.js';
+import { anatomy, KLEDING } from './anatomy.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/addons/utils/SkeletonUtils.js';
@@ -87,7 +87,8 @@ function kit(root, c, female) {
       m.roughness = 0.86;
       m.metalness = 0;
     }
-    if (name.includes('boots') || name.includes('footwear')) m.color.set(c.shoes || '#ffffff');
+    if (name.includes('boots') || name.includes('footwear'))
+      m.color.set(c.shoes || KLEDING[c.seizoen]?.schoen || '#ffffff');
     if (name.startsWith('skin')) m.color.set(c.skin || '#e2b08c');
   });
   for (const mesh of hidden) {

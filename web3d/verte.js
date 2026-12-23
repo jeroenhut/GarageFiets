@@ -2,12 +2,20 @@
 // fietser mee, zoals de lucht; echte bergen (far.glb) staan ervoor en dekken hem af.
 import * as T from 'three';
 
+// WebGL kent alleen een mist tussen 'near' en 'far'. Hier komt dezelfde lichte nevel bij als in beeld.js (WebGPU), anders is
+// het land op 1 tot 5 km één helder groen vlak.
+T.ShaderChunk.fog_fragment = T.ShaderChunk.fog_fragment.replace(
+  'smoothstep( fogNear, fogFar, vFogDepth );',
+  `1.0 - (1.0 - smoothstep( fogNear, fogFar, vFogDepth )) * (0.64 + 0.36 * exp( -max( 0.0, vFogDepth - 25.0 ) * 20.0 / fogFar ));`
+);
+
 const LAGEN = [
   // straal (m), hoogte (m), hoe ver al opgelost in de nevel, maat van de kruinen
   // Buiten het verre landschap (far.py, tot 14 km), anders staat het bos voor de bergen.
-  [18600, 430, 0.8, 0.62],
-  [17200, 330, 0.64, 0.8],
-  [15800, 225, 0.48, 1],
+  // Net zo ver opgelost als het land ervoor: tot en met 15.3 staken ze er donker bovenuit.
+  [18600, 430, 0.95, 0.62],
+  [17200, 330, 0.9, 0.8],
+  [15800, 225, 0.84, 1],
 ];
 function silhouet(maat, zaad) {
   const w = 2048,
