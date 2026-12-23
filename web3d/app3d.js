@@ -5,6 +5,7 @@ import { seasonSetting } from './daylight.js';
 import { stops } from './larioStops.js';
 import { runTour } from './controle.js';
 import * as Menu from './menu.js';
+import * as Trainen from './trainen.js';
 const seasonMenu = document.querySelector('#season');
 seasonMenu.value = seasonSetting();
 seasonMenu.onchange = () => localStorage.setItem('gf3d.season', seasonMenu.value);
@@ -156,6 +157,17 @@ Menu.begin({
     }),
 });
 
+Trainen.begin({
+  api,
+  toast,
+  fiets: async slug => {
+    window.gfTab('lib');
+    await Menu.kiesSlug(slug);
+    $('#mFiets').click();
+  },
+});
+window.GF3D_trainen = () => Trainen.laad().catch(e => toast(e.message));
+
 // ------------------------------------------------------------------ rit openen
 async function openRide(slug) {
   $('#lib').classList.remove('on');
@@ -216,6 +228,11 @@ async function openRide(slug) {
         )
         .join('');
   } catch {}
+  $('#woRij').hidden = !!W.rit;
+  $('#sturingRij').hidden = !W.rit;
+  $('#sturing').value = localStorage.getItem('gf3d.sturing') === 'helling' ? 'helling' : 'vermogen';
+  R.klim = [];
+  R.lastLap = null;
   $('#windOn').checked = !!CFG.shared.wind?.enabled;
   $('#soundOn').checked = CFG.shared.sound?.enabled !== false;
   const s = await api('/gf/api/sensors');
@@ -232,7 +249,8 @@ function connect(slug) {
   ws.onopen = () => {
     send({ cmd: 'wind', value: $('#windOn').checked });
     send({ cmd: 'bike', id: $('#bike').value });
-    if (R.wo) send({ cmd: 'workout', ref: R.wo });
+    if (R.W?.rit) send({ cmd: 'sturing', value: $('#sturing').value });
+    else if (R.wo) send({ cmd: 'workout', ref: R.wo });
   };
   ws.onmessage = e => onState(JSON.parse(e.data));
   ws.onclose = () => {
@@ -323,6 +341,10 @@ $('#woSel').onchange = () => {
   const v = $('#woSel').value;
   R.wo = v ? { source: v.split('|')[0], id: v.split('|').slice(1).join('|') } : null;
   send({ cmd: 'workout', ref: R.wo });
+};
+$('#sturing').onchange = () => {
+  localStorage.setItem('gf3d.sturing', $('#sturing').value);
+  send({ cmd: 'sturing', value: $('#sturing').value });
 };
 $('#windOn').onchange = () => send({ cmd: 'wind', value: $('#windOn').checked });
 $('#soundOn').onchange = () => Sound.setEnabled($('#soundOn').checked);
@@ -428,14 +450,23 @@ function onState(s) {
   const W = s.workout;
   $('#wo').hidden = !W || !!W.error;
   if (W && !W.error) {
-    $('#woName').textContent = W.name.toUpperCase();
+    const P = W.plan; // trainingsrit: het blok hoort bij de weg, dus tel af in meters
+    $('#woBar').hidden = !P;
+    $('#woName').textContent = (P?.soort === 'interval' ? `Klim ${P.nr} van ${P.n}` : W.name).toUpperCase();
     $('#woInt').textContent = Math.round(W.intensity * 100) + '%';
     $('#woT').textContent = W.done ? '–' : W.free ? 'vrij' : W.target;
     $('#woL').textContent = W.done ? 'klaar' : fmt(W.left);
     $('#woLbl').textContent = W.done ? 'workout' : W.label || `stap ${W.i + 1}/${W.n}`;
-    $('#woNext').textContent = W.next
-      ? `Daarna ${fmt(W.next.dur)} ${W.next.free ? 'vrij' : '@ ' + W.next.w + ' W'}`
-      : '';
+    if (P) {
+      const klim = P.soort === 'interval';
+      $('#woL').textContent = P.meter >= 1000 ? (P.meter / 1000).toFixed(1).replace('.', ',') + ' km' : P.meter + ' m';
+      $('#woLbl').textContent = klim ? 'tot de top' : P.soort === 'uitrijden' ? 'tot de finish' : 'tot de klim';
+      $('#woNext').textContent = klim ? `${P.naam}, ${fmt(P.bezig)} bezig. ${P.straks || ''}` : P.straks || 'Uitrijden';
+      $('#woBar div').style.width = 100 * P.deel + '%';
+    } else
+      $('#woNext').textContent = W.next
+        ? `Daarna ${fmt(W.next.dur)} ${W.next.free ? 'vrij' : '@ ' + W.next.w + ' W'}`
+        : '';
     $('#pw').style.color = W.target
       ? Math.abs(p3 - W.target) <= W.target * 0.05
         ? '#4cd964'
@@ -446,7 +477,12 @@ function onState(s) {
   } else $('#pw').style.color = '';
   if (s.last_lap && R.lastLap !== s.last_lap.n) {
     R.lastLap = s.last_lap.n;
-    toast(`🏁 Ronde ${s.last_lap.n}: ${fmt(s.last_lap.time)} · ${s.last_lap.avg_power} W`);
+    const L = s.last_lap;
+    if (L.naam) {
+      (R.klim ||= []).push(L);
+      toast(`${L.naam}: ${fmt(L.time)}, ${L.avg_power} W, ${L.kj} kJ`);
+    } else if (!R.W?.rit || L.kind === 'manual')
+      toast(`🏁 Ronde ${s.last_lap.n}: ${fmt(s.last_lap.time)} · ${s.last_lap.avg_power} W`);
   }
   try {
     if (!s.demo) Sound.update(s);
@@ -462,6 +498,13 @@ function onState(s) {
       R.state = 'done';
       $('#doneTxt').innerHTML =
         `${km2(s.saved.distance)} km · ${fmt(s.saved.seconds)} · gem ${Math.round(s.saved.avg_power)} W · NP ${Math.round(s.saved.np)} W${s.saved.tss ? ' · TSS ' + Math.round(s.saved.tss) : ''}<br>FIT staat bij Ritten${CFG.shared.strava.auto_upload || CFG.shared.intervals.auto_upload ? ' en wordt automatisch geüpload' : ''}.`;
+      if (R.klim?.length)
+        $('#doneTxt').innerHTML += `<table class="tTabel"><tbody>${R.klim
+          .map(
+            (k, i) =>
+              `<tr><td>${i + 1}</td><td>${esc(k.naam)}</td><td><b>${fmt(k.time)}</b></td><td>${k.avg_power} W</td><td>${k.kj} kJ</td><td>${k.vam} m/u</td></tr>`
+          )
+          .join('')}</tbody></table>`;
       show('doneCard');
     }
   }
@@ -513,6 +556,12 @@ function drawProfile(d) {
     x.fill();
   }
   x.globalAlpha = 1;
+  for (const b of R.W?.rit?.blokken || []) {
+    // trainingsrit: streep in de kleur van de training onder elke klim
+    if (b.soort !== 'interval') continue;
+    x.fillStyle = { maximaal: '#35b594', omslag: '#7d9dff' }[b.kracht] || '#c08bdc';
+    x.fillRect(X(b.van), H - 5 * devicePixelRatio, X(b.tot) - X(b.van), 5 * devicePixelRatio);
+  }
   x.fillStyle = '#fff';
   x.fillRect(X(d) - devicePixelRatio, 0, 2 * devicePixelRatio, H);
 }

@@ -69,3 +69,184 @@ class DEM:
             py = (fy[m] - key[1]) * 256 - 0.5
             out[m] = remap_points(t, px, py)
         return out
+
+
+class AHN:
+    """Actueel Hoogtebestand Nederland (maaiveld, PDOK, CC-0): vakken van 1 km, elke 2,5 m een hoogte.
+
+    De gewone hoogtetegels zijn te grof voor kleine Nederlandse heuvels als de VAM-berg."""
+
+    URL = "https://service.pdok.nl/rws/ahn/wcs/v1_0"
+    KADER = (50.7, 3.2, 53.7, 7.35)  # zuid, west, noord, oost
+    M, N = 1000, 400
+
+    def __init__(self, cache: Path | None = None, fetch=None):
+        self.cache, self.fetch = cache, fetch or self._fetch
+        self.cellen: dict = {}
+        self.client = None
+        self.fouten = 0
+
+    def _vragen(self, x, y):
+        M, N = self.M, self.N
+        basis = {"service": "WCS", "request": "GetCoverage"}
+        twee = {
+            **basis,
+            "version": "2.0.1",
+            "coverageid": "dtm_05m",
+            "subset": [f"x({x},{x + M})", f"y({y},{y + M})"],
+            "format": "image/tiff",
+        }
+        yield {**twee, "scalesize": f"x({N}),y({N})"}
+        yield {**twee, "scalefactor": f"{N * 0.5 / M:g}"}
+        for f in ("image/tiff", "GEOTIFF"):
+            yield {
+                **basis,
+                "version": "1.0.0",
+                "coverage": "dtm_05m",
+                "bbox": f"{x},{y},{x + M},{y + M}",
+                "crs": "EPSG:28992",
+                "width": N,
+                "height": N,
+                "format": f,
+            }
+        yield twee  # op volle resolutie, en dan zelf verkleinen
+
+    def _fetch(self, x: int, y: int) -> np.ndarray:
+        import io
+
+        import tifffile
+
+        self.client = self.client or httpx.Client(timeout=60, follow_redirects=True)
+        fout = None
+        for i, vraag in enumerate(self._vragen(x, y)):
+            if getattr(self, "werkt", i) != i:  # wat eerder werkte, direct weer gebruiken
+                continue
+            try:
+                r = self.client.get(self.URL, params=vraag)
+            except httpx.HTTPError as e:
+                fout = str(e)
+                continue
+            d = r.content
+            k = min((q for q in (d.find(b"II*\0"), d.find(b"MM\0*")) if q >= 0), default=-1)
+            if r.status_code == 200 and k >= 0:
+                a = np.squeeze(tifffile.imread(io.BytesIO(d[k:]))).astype(np.float32)
+                if a.ndim == 2:
+                    if not hasattr(self, "werkt"):
+                        print("AHN bereikt, aanvraagvorm", i + 1)
+                    self.werkt = i
+                    return (
+                        a
+                        if a.shape == (self.N, self.N)
+                        else cv2.resize(a, (self.N, self.N), interpolation=cv2.INTER_NEAREST)
+                    )
+            fout = f"{r.status_code} {d[:160]!r}"
+        raise RuntimeError(fout)
+
+    def cel(self, cx: int, cy: int):
+        """Hoogtes van één vak, rij 0 = noord, nan = onbekend. None als er niets is."""
+        k = (cx, cy)
+        if k in self.cellen:
+            return self.cellen[k]
+        p = self.cache / f"ahn_{cx}_{cy}.npz" if self.cache else None
+        a = None
+        if p is not None and p.exists():
+            try:
+                a = np.load(p)["h"].astype(np.float32)
+            except Exception:
+                a = None
+        if a is None and self.fouten < 3:
+            for poging in range(2):
+                try:
+                    a = self.fetch(cx * self.M, cy * self.M)
+                    self.fouten = 0
+                    break
+                except Exception as e:
+                    if poging:
+                        self.fouten += 1
+                        print("AHN-vak mislukt:", cx, cy, str(e)[:200])
+            if a is not None:
+                a = np.where((a > -60) & (a < 400), a, np.nan)
+                if p is not None:
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    np.savez_compressed(p, h=np.round(a, 2))
+        self.cellen[k] = a if a is not None and np.isfinite(a).any() else None
+        return self.cellen[k]
+
+
+class Hoogtemodel(DEM):
+    """Beste beschikbare hoogte: het AHN waar dat er is, anders de gewone hoogtetegels, met een zachte overgang."""
+
+    def __init__(self, cache: Path | None = None, fetch=None, z: int = Z, ahn: AHN | None = None):
+        super().__init__(cache, fetch, z)
+        self.ahn = ahn or AHN(cache)
+        self.heel: dict = {}
+        self.fijn = False
+
+    @property
+    def bron(self):
+        return "AHN (Nederland, 0,5 m)" if self.fijn else "Terrarium/SRTM"
+
+    def _vak(self, cx, cy):
+        """Vak zonder gaten: kleine gaten (water, huizen) uit de buurt, grote uit de gewone hoogtetegels."""
+        if (cx, cy) in self.heel:
+            return self.heel[cx, cy]
+        a = self.ahn.cel(cx, cy)
+        if a is not None:
+            from scipy.ndimage import distance_transform_edt
+
+            self.fijn = True
+            gat = ~np.isfinite(a)
+            if gat.any():
+                stap = AHN.M / AHN.N
+                af, (iy, ix) = distance_transform_edt(gat, return_indices=True)
+                vul = a[iy, ix]
+                if af.max() * stap > 60:
+                    from .gebouwdata import omreken
+
+                    y, x = np.mgrid[0 : AHN.N, 0 : AHN.N]
+                    lon, lat = omreken(
+                        28992,
+                        4326,
+                        (cx * AHN.M + (x + 0.5) * stap).ravel(),
+                        (cy * AHN.M + AHN.M - (y + 0.5) * stap).ravel(),
+                    )
+                    grof = super().sample(lat, lon).reshape(a.shape)
+                    scheef = float(np.median((a - grof)[~gat]))
+                    w = np.clip((af * stap - 60) / 80, 0, 1)
+                    vul = vul * (1 - w) + (grof + scheef * np.exp(-af * stap / 300)) * w
+                a = np.where(gat, vul, a).astype(np.float32)
+        self.heel[cx, cy] = a
+        return a
+
+    def sample(self, lat, lon):
+        lat, lon = np.asarray(lat, float), np.asarray(lon, float)
+        z, w, n, o = AHN.KADER
+        nl = (lat > z) & (lat < n) & (lon > w) & (lon < o)
+        if not nl.any():
+            return super().sample(lat, lon)
+        from .gebouwdata import omreken
+
+        x, y = np.full(lat.shape, np.inf), np.full(lat.shape, np.inf)
+        x[nl], y[nl] = omreken(4326, 28992, lon[nl], lat[nl])
+        uit = np.full(lat.shape, np.nan, np.float32)
+        M, N = AHN.M, AHN.N
+        cx, cy = np.full(lat.shape, -1), np.full(lat.shape, -1)
+        cx[nl], cy[nl] = np.floor(x[nl] / M).astype(int), np.floor(y[nl] / M).astype(int)
+        vakken = sorted(set(zip(cx[nl].tolist(), cy[nl].tolist())))
+        nieuw = [k for k in vakken if k not in self.ahn.cellen]
+        if len(nieuw) > 2:  # eerst één (welke aanvraagvorm werkt?), dan vier tegelijk
+            from concurrent.futures import ThreadPoolExecutor
+
+            self.ahn.cel(*nieuw[0])
+            with ThreadPoolExecutor(4) as pool:
+                list(pool.map(lambda k: self.ahn.cel(*k), nieuw[1:]))
+        for k in vakken:
+            a = self._vak(*k)
+            if a is None:
+                continue
+            m = nl & (cx == k[0]) & (cy == k[1])
+            uit[m] = remap_points(a, (x[m] / M - k[0]) * N - 0.5, (k[1] + 1 - y[m] / M) * N - 0.5)
+        leeg = ~np.isfinite(uit)
+        if leeg.any():
+            uit[leeg] = super().sample(lat[leeg], lon[leeg])
+        return uit

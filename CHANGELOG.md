@@ -15,6 +15,31 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [14.0] · Trainen: ritten die bij je workout passen · 23 december 2026
+Gemaakt door: Claude. De eigenaar vroeg om volgeladen standaardwerelden voor verschillende trainingen (maximaal, omslagpunt, tempo), waarbij de app van een .zwo-bestand zelf een route maakt, met afwisseling in klimmen en in gebieden. Zijn [Klimkaart](https://github.com/jeroenhut/Klimkaart) (76 klimmen in 30 gebieden) is de basis van de catalogus, de kaart en de kleuren.
+
+### Nieuw
+- **Tabblad Trainen** (`trainen.js`, `app3d/trainen.py`). Kies een workout (.zwo, .erg, .mrc of intervals.icu). Je ziet welke gebieden erbij passen en waarom, met per klim de tijd en de kJ op jouw FTP en gewicht. Daarna krijg je drie ritten met een hoogteprofiel en een tabel per interval.
+- **Ontwerpen van een rit** (`app/training.py`). Elk interval ligt op een klim en eindigt op de top. Is een klim te lang, dan begint het interval halverwege. Is hij te kort, dan begint het iets voor de voet. De wegen ertussen vullen de rust. Dezelfde klim vaker rijden kost punten, zodat er afwisseling in zit. 30/30's en 40/20's worden als één blok op één klim gelegd.
+- **32 gebieden** (`gebieden.json`), van de VAM-berg tot de Brocken en het Comomeer, plus eigen gebieden op plaatsnaam. *In kaart brengen* (`gebied.py`) haalt wegen en hoogtes op, zoekt alle klimmen en kiest een compact wegennet. De bouwer maakt daar één wereld van. Elke training krijgt daarna een eigen lijn door die wereld, zonder opnieuw te bouwen.
+- **Tijdens de rit** hoort het blok bij de weg en niet bij de klok (`training.Plan`). Je ziet meters tot de top of tot de volgende klim. Het doelvermogen blijft staan tot je boven bent. De naam van de klim staat aan de voet op de weg. De trainer houdt je vermogen vast of volgt de echte helling, dat kies je bij de start. Na afloop zie je tijd, watt, kJ en stijgsnelheid per klim.
+- **AHN-hoogtes** (`dem.py`): in Nederland komt de hoogte nu uit het Actueel Hoogtebestand (PDOK) in plaats van een wereldwijd model van tientallen meters grof. Geldt voor alle nieuw gebouwde werelden.
+
+### Opgelost
+- **Twee hoogtes op dezelfde weg** (`herhaling.py`): een route die twee keer over dezelfde weg gaat of zichzelf kruist, heeft daar nu één hoogte. Het tweede stuk wordt niet nog eens getekend. Domaso is handwerk en blijft zoals het was.
+- Het workoutvenster lag onder de ronde kaart. Het staat er nu naast.
+- De startstreep verdween onder het asfalt in het nieuwe beeld.
+- Een workoutbestand met een spatie of haakje in de naam kon niet worden geladen.
+
+### Opnieuw bouwen nodig?
+Nee, bestaande werelden werken gewoon. Bouw je een Nederlandse route opnieuw, dan krijgt hij de AHN-hoogtes. Trainingsgebieden bouw je één keer, vanuit het tabblad Trainen.
+
+### Getest
+- Volledige testreeks zonder internet: in orde. Nieuw: `test_training` doorloopt de hele keten op een nagebootst gebied (`nepgebied.py`) en rijdt een training in versnelde tijd uit. Alle vier de intervallen eindigen op de top, binnen 1 seconde van de voorspelde tijd. De hele rit duurt 2.058 seconden tegen 2.093 voorspeld.
+- Proef op ware grootte: 16 bij 16 km met 6.277 wegen in 7 seconden doorzocht, een rit ontwerpen in 0,3 tot 4 seconden.
+- Beelden van voet, top en kruispunt in het nieuwe beeld; schermen op 1920x1080, 1366x768 en 420x860.
+- **Niet getest:** de echte gebieden. OpenStreetMap en het AHN zijn vanuit de ontwikkelomgeving niet bereikbaar. De middelpunten van de gebieden zijn nagekeken met een plaatsnamenbestand; de klimmen zelf moeten op de pc blijken. Ook niet getest: een echte trainer, Windows en een echte videokaart.
+
 ## [13.4] · Geen geknipper meer, vloeiende randen, nieuw hoofdmenu, stijlplan · 22 december 2026
 Gemaakt door: Claude. De eigenaar meldde dat schaduw steeds aan en uit ging en dat Duitse gebouwen mislukten, vroeg om betere anti-aliasing en een nieuw hoofdmenu, en stuurde voorbeelden van de stijl die hij mooi vindt.
 

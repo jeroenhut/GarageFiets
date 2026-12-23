@@ -14,7 +14,7 @@ import socket
 import time
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app import config
@@ -43,6 +43,10 @@ def strava_callback(code: str = "", error: str = ""):
 from . import controle  # noqa: E402
 
 app.include_router(controle.router)  # controleronde: screenshots + logboek (web3d/controle.js)
+
+from . import gebied, trainen  # noqa: E402
+
+app.include_router(trainen.router)  # tabblad Trainen: gebieden, advies en ritten bij een workout
 app.mount("/gf", gf.app)
 
 # Draait Garagefiets 3D op de render-pc, dan bouwt hij zelf ook (de claim voorkomt dubbel werk met Garagefiets).
@@ -80,20 +84,22 @@ def worlds():
     for r in gf.list_routes():
         if r["slug"] == gf.LARIO_SLUG or r["slug"] in gf.EUROPA_SLUGS:
             continue
-        s = pipeline.status(r["slug"])
-        wj = pipeline.worlds_dir() / r["slug"] / "world.json"
+        s = pipeline.status(r.get("rit") or r["slug"])  # een trainingsrit gebruikt de wereld van zijn gebied
+        wj = pipeline.worlds_dir() / (r.get("rit") or r["slug"]) / "world.json"
         out.append(
             {
                 "slug": r["slug"],
                 "name": r.get("name"),
                 "length": r.get("length"),
                 "climb": r.get("climb"),
+                "rit": r.get("rit"),
+                "gebied": r.get("gebied"),
                 "world": s,
                 "ready": wj.exists() and s.get("state") == "done",
             }
         )
     for r in out:
-        p = omslag_pad(r["slug"])
+        p = omslag_pad(r.get("rit") or r["slug"])
         r["omslag"] = int(p.stat().st_mtime) if p.is_file() else None
     return out
 
@@ -105,7 +111,7 @@ def omslag_pad(slug: str):
 
 @app.get("/api3d/worlds/{slug}/omslag.jpg")
 def omslag(slug: str):
-    p = omslag_pad(slug)
+    p = omslag_pad(gf.read_meta(slug).get("rit") or slug)
     if not p.is_file():
         raise HTTPException(404)
     return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
@@ -116,7 +122,7 @@ def omslag_bewaren(slug: str, body: dict):
     import base64
     import binascii
 
-    p = omslag_pad(slug)
+    p = omslag_pad(gf.read_meta(slug).get("rit") or slug)
     if not (gf.route_input(slug) / "route.gpx").is_file():
         raise HTTPException(404, "Onbekende route")
     if body.get("alleen_nieuw") and p.is_file():
@@ -136,7 +142,10 @@ def omslag_bewaren(slug: str, body: dict):
 def build(slug: str):
     if slug == gf.LARIO_SLUG or slug in gf.EUROPA_SLUGS:
         raise HTTPException(409, "Ingebouwde rit, importeer de GPX voor een eigen kopie")
-    gf.load_route(slug)
+    if gebied.is_rit(slug):
+        slug = gf.read_meta(slug)["rit"]
+    elif not gebied.is_gebied(slug):
+        gf.load_route(slug)
     s = pipeline.status(slug)
     if s.get("state") in ("queued", "building") and time.time() - s.get("updated", 0) < 120:
         return s
@@ -165,6 +174,8 @@ def world_root(slug):
         return config.ROOT / "europa" / gf.EUROPA_SLUGS[slug] / "world"
     if slug == gf.LARIO_SLUG:
         return config.ROOT / "domaso/world"
+    if gebied.is_rit(gf.safe(slug)):
+        slug = gf.read_meta(slug)["rit"]
     return pipeline.worlds_dir() / gf.safe(slug)
 
 
@@ -174,6 +185,8 @@ def world_json(slug: str):
     if not p.exists():
         raise HTTPException(404, "Wereld nog niet gebouwd")
     _upgrade_far(p)
+    if gebied.is_rit(slug):
+        return Response(trainen.wereld_json(slug), media_type="application/json")
     return FileResponse(p, media_type="application/json")
 
 
@@ -257,7 +270,7 @@ def world_map2d(slug: str):
     if not p.exists() or stale:
         if not (root / "world.json").exists():
             raise HTTPException(404)
-        rd = gf.routes_dir() / slug
+        rd = gf.routes_dir() / (gf.read_meta(slug).get("rit") or slug)
         pc = rd / "places.json"
         if rd.exists() and not pc.exists():
             try:

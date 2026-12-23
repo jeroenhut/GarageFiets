@@ -124,7 +124,21 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 
 **Workouts**: kies in het startscherm een geplande workout uit intervals.icu of een eigen .zwo-, .erg- of .mrc-bestand. De trainer houdt het doelvermogen vast. Elke stap wordt een ronde in het FIT-bestand.
 
+Een workout uit het startscherm loopt op de klok: je sprint kan dus in een afdaling vallen. Wil je dat elk blok op een klim ligt, gebruik dan het tabblad **Trainen**.
+
 **Zwift-knoppen**: de gratis app BikeControl zet Zwift Click/Play/Ride-knoppen om in toetsen.
+
+### Trainen: een rit die bij je workout past
+
+1. Open **Trainen** en kies een workout, of voeg een .zwo-bestand toe. Controleer eerst je FTP en gewicht bij **Instellingen**, want daar hangt alles van af.
+2. Je ziet welke gebieden passen, de beste bovenaan. De kleur zegt waar een gebied voor bedoeld is: oranje tot 2 minuten, groen 2 tot 5, blauw 5 tot 15, paars langer.
+3. Kies een gebied en klik **In kaart brengen**. Dat haalt wegen en hoogtes op en zoekt alle klimmen. Het duurt een paar minuten en kan op elke computer. Met **Alle gebieden in kaart brengen** doe je ze in één keer.
+4. Je krijgt drie ritten. In de tabel staat per interval de klim, wat je gepland had, wat het wordt, en hoeveel kJ het kost. **Andere ritten** zoekt verder.
+5. Klik **Bewaar rit en bouw gebied**. De pc bouwt het gebied één keer. Daarna staat elke volgende rit in dat gebied meteen klaar, met **Fiets deze rit**.
+
+Tijdens de rit telt het venster af in meters: tot de top of tot de volgende klim. Het doelvermogen blijft staan tot je boven bent, ook als dat 4:40 of 5:20 is in plaats van 5:00. Bij de start kies je of de trainer je vermogen vasthoudt of de echte helling volgt.
+
+Met **Eigen gebied toevoegen** zoek je zelf een plaats of berg op. Bewaarde trainingen staan in het hoofdmenu onder *Trainingen*.
 
 ### Controleronde (ter beoordeling)
 
@@ -155,4 +169,5 @@ Klik in het startscherm op **Controleronde**. De demo rijdt dan vanzelf langs re
 - **Wind niet beschikbaar**: geen internet. De rit gaat door zonder wind.
 - **Oude bestanden in beeld na een update**: herlaad met Ctrl+F5.
 - **Grafische problemen**: kies in het startscherm **WebGL 2 · compatibiliteit** in plaats van WebGPU.
+- **Klim in een trainingsgebied klopt niet**: kijk onder de klimtabel met welke hoogtebron is gemeten. In Nederland hoort daar *AHN* te staan. Buiten Nederland is de hoogte grover.
 - **Haperend beeld**: laat automatische kwaliteit aan en de fotostand uit.

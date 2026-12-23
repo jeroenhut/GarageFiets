@@ -26,7 +26,13 @@ Deze principes wegen zwaar. Wie er een wil veranderen, moet dat extra goed onder
 
 Gerangschikt op wat de gebruiker het meest merkt. De nummers zijn een volgorde, geen belofte.
 
-**Advies na 13.4:** eerst stap 1 van de stijl (licht en kleur): klein werk, zonder opnieuw bouwen, en het verschil dat je het meest ziet. Daarna de rit op de echte trainer (A), dan verder met de stijl.
+**Advies na 14.0:** eerst twee echte trainingsgebieden bouwen (VAM-berg en Rijk van Nijmegen) en bijstellen op wat daar opvalt, met een rit op de echte trainer. Daarna stap 1 van de stijl (licht en kleur).
+
+### T. Trainen
+- [x] Workout naar rit, advies per gebied, 32 gebieden, interval gekoppeld aan de klim (14.0).
+- [ ] Klimmen vergelijken met de Klimkaart en de regels voor het wegennet bijstellen op echte gebieden.
+- [ ] Betere hoogte buiten Nederland: de open hoogtemodellen van de Duitse deelstaten en Wallonië (1 m), zoals nu het AHN.
+- [ ] Na de rit: gepland tegen gereden per klim, en de voorspelling daarop bijstellen.
 
 ### S. De stijl 'late middag'
 Uitgewerkt in [STIJL.md](STIJL.md), met meetbare doelen per stap (`tools/stijl.py`).
@@ -38,7 +44,7 @@ Uitgewerkt in [STIJL.md](STIJL.md), met meetbare doelen per stap (`tools/stijl.p
 - [ ] Echte trainer (KICKR CORE) en hartslagmeter: verbinden, helling, ERG, FIT-bestand in Strava.
 - [ ] Frametijden meten op de laptop (Iris Xe) en de pc (RTX), WebGPU tegen WebGL 2, op vaste punten: Domaso-kade, Veldzoom-bos, een eigen route.
 - [ ] De Bad Iburg-route opnieuw bouwen en vergelijken met de feedback (rijlijn, huizen, water, minimap).
-- [ ] **Twee hoogtes op dezelfde weg** (Domaso 19,395 km: 1,71 m) oplossen. Raakt de weerstand van de trainer.
+- [x] **Twee hoogtes op dezelfde weg** (14.0, `herhaling.py`). Alleen de handgemaakte Domaso-wereld heeft het nog op 19,395 km.
 
 ### B. Wat vanaf de fiets opvalt
 - [x] **Echte gebouwen in heel Europa** (13.2). Nog doen: de echte diensten controleren op de pc van de eigenaar, en kerken hun echte vorm geven.
@@ -111,3 +117,5 @@ Wordt een voorstel aangenomen, zet het dan in het besluitenlog hieronder en pas 
 | 13.4 | Stijl 'late middag' als koers voor het beeld | De eigenaar koos dit na achttien voorbeelden. Gemeten doelen maken dat we zien of het lukt. Zie STIJL.md. |
 | 13.4 | Automatische kwaliteit past alleen nog de tekenschaal op en neer aan | Schaduw en gras aan en uit zetten bleef knipperen op een computer die net op het randje zat. |
 | 13.4 | Eigen temporele anti-aliasing in plaats van die van three.js | Geen extra tekengang voor beweging, geen spook achter de fietser, en meteen opschaling. |
+| 14.0 | Eén wereld per trainingsgebied, met losse ritten erdoorheen | Een wereld bouwen duurt lang, een rit ontwerpen een paar seconden. Zo krijgt elke workout een eigen rit zonder opnieuw te bouwen. |
+| 14.0 | Het interval hoort bij de weg, niet bij de klok | Een blok dat halverwege een klim stopt of in een afdaling begint, rijdt niet. Een paar tellen verschil met het schema is niet erg. |

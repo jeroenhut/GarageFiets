@@ -105,7 +105,7 @@ Tien keer per seconde:
 
 1. Vermogen en cadans van de trainer lezen (`trainer.py`, Bluetooth FTMS via `bleak`; of `SimTrainer`).
 2. Snelheid berekenen (`physics.py`): zwaartekracht, rolweerstand (wegdek × banden), luchtweerstand met tegen- en zijwind (`weather.py`, `terrain.py`), traagheid, en een maximum in bochten.
-3. De helling op de nieuwe positie naar de trainer sturen. In ERG-modus (workout) gaat het doelvermogen naar de trainer.
+3. De helling op de nieuwe positie naar de trainer sturen. In ERG-modus (workout) gaat het doelvermogen naar de trainer. Bij een trainingsrit bepaalt de plek op de weg welk blok geldt (`training.Plan`), anders de klok.
 4. Opnemen (`Recorder`): elke seconde een punt voor het FIT-bestand, plus rondes en zones.
 5. De toestand als JSON naar de browser sturen.
 
@@ -119,6 +119,9 @@ Bij stoppen of finish schrijft `fitfile.py` een FIT-bestand. Daarna volgt eventu
 | `settings.json` | bibliotheek | Gedeelde instellingen: atleet, fietsen, wind, tokens. **Privé.** |
 | `routes/<slug>/route.gpx`, `meta.json` | bibliotheek | De route en metadata |
 | `routes/<slug>/shelter.json` | bibliotheek | Beschutting per 20 m (wind) |
+| `routes/gebied-<id>/` | bibliotheek | Trainingsgebied: `gebied.json` (omschrijving), `net.json` (wegennet, klimmen, bouwroute) |
+| `routes/<training>/rit.json` | bibliotheek | Trainingsrit: stukken weg, workout en geplande tijden. Gebruikt de wereld van zijn gebied. |
+| `gebieden.json` | bibliotheek | Eigen gebieden |
 | `worlds/<slug>/world.json` | bibliotheek | Route in lokale meters, wegprofiel, hoogteprofiel (`profileV2`), tegellijst, statistiek, `built.app` (bouwversie) |
 | `worlds/<slug>/tiles/*.glb`, `*.json` | bibliotheek | Geometrie per tegel, instances per tegel |
 | `worlds/<slug>/far.glb`, `map2d.json`, `keuzes.json` | bibliotheek | Verre omgeving, minimapkaart, verantwoording van bouwkeuzes |

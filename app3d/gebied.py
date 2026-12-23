@@ -1,0 +1,924 @@
+"""Trainingsgebieden: een streek met klimmen in kaart brengen en er één wereld van maken waar veel ritten in passen.
+
+    voorbereiden(slug)   wegen (OpenStreetMap) + hoogte (AHN in Nederland, anders zie dem.py) -> klimmen zoeken, een compact
+                         wegennet kiezen dat ze verbindt, en een bouwroute die elke weg minstens één keer aandoet
+    rit_lijn(...)        een rit door het gebied: stukken weg achter elkaar, in beide rijrichtingen
+    rit_data(slug)       alles wat de speler en de trainer van zo'n rit moeten weten
+
+De bouwroute wordt een gewone wereld (pipeline.build). Rijd je een training, dan blijft die wereld staan en verschilt
+alleen de lijn die je volgt. Wat al eens gereden is, wordt maar één keer getekend (`dubbel`, zie herhaling.py).
+"""
+
+from __future__ import annotations
+
+import heapq
+import json
+import math
+import time
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+from scipy.ndimage import gaussian_filter1d
+
+from app import config, training
+from app.physics import Bike
+from app.route import R_EARTH, Route, haversine, to_local_xy
+
+VERSIE = 1
+STAP = 10.0  # m tussen hoogtepunten
+WEGEN = "trunk primary secondary tertiary unclassified residential living_street road cycleway service track path pedestrian"
+LINKS = "primary_link secondary_link tertiary_link"
+
+# Kant-en-klare gebieden (gebieden.json, naar de Klimkaart van de eigenaar: github.com/jeroenhut/Klimkaart).
+# `duur` = de intervallen (s) waar het gebied voor bedoeld is; `km` = lengte van het wegennet; `klimmen` = bekende klimmen
+# (naam, lengte m, stijging m) voor advies voordat het gebied in kaart is gebracht. Daarna telt alleen wat er gemeten is.
+GEBIEDEN = json.loads((Path(__file__).parent / "gebieden.json").read_text("utf-8"))
+
+
+def catalogus(gid: str) -> dict | None:
+    return next((g for g in GEBIEDEN if g["id"] == gid), None)
+
+
+def slug_van(gid: str) -> str:
+    return "gebied-" + gid
+
+
+# ------------------------------------------------------------------ wegen
+
+
+def wegen_ophalen(g: dict, cache: Path | None = None, client=None, sleep=time.sleep) -> list[dict]:
+    """Alle fietsbare wegen in het gebied, met de knooppunten erbij."""
+    import httpx
+
+    from .osm3d import MIRRORS, UA
+
+    if cache and cache.exists():
+        try:
+            c = json.loads(cache.read_text("utf-8"))
+            if c.get("v") == VERSIE:
+                return c["elements"]
+        except (ValueError, KeyError):
+            pass
+    dlat = g["straal"] * 1000 / 111320
+    dlon = dlat / math.cos(math.radians(g["lat"]))
+    kader = f"{g['lat'] - dlat:.5f},{g['lon'] - dlon:.5f},{g['lat'] + dlat:.5f},{g['lon'] + dlon:.5f}"
+    q = f'[out:json][timeout:180];way["highway"~"^({"|".join((WEGEN + " " + LINKS).split())})$"]({kader});out body geom;'
+    eigen = client is None
+    client = client or httpx.Client(timeout=240)
+    fout = None
+    try:
+        for poging in range(10):
+            try:
+                r = client.post(MIRRORS[poging % len(MIRRORS)], data={"data": q}, headers=UA)
+                r.raise_for_status()
+                els = [e for e in r.json().get("elements", []) if e.get("type") == "way" and "geometry" in e]
+                if els:
+                    break
+                fout = "geen wegen gevonden"
+            except (httpx.HTTPError, ValueError) as e:
+                fout = e
+            sleep(min(60, 5 * (poging + 1)))
+        else:
+            raise RuntimeError(f"OpenStreetMap (Overpass) geeft geen wegen, probeer het later opnieuw: {fout}")
+    finally:
+        if eigen:
+            client.close()
+    if cache:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps({"v": VERSIE, "elements": els}, separators=(",", ":")), "utf-8")
+    return els
+
+
+def fietsbaar(t: dict) -> tuple[float, float] | None:
+    """(voorkeur, ruwheid) van een weg: hoe hoger de voorkeur, hoe liever we hem mijden. None = niet op de racefiets."""
+    from .osm3d import PAVED, SETTS, UNPAVED
+
+    hw, s = t.get("highway", ""), t.get("surface", "")
+    fiets = t.get("bicycle", "")
+    if t.get("area") == "yes" or fiets in ("no", "dismount"):
+        return None
+    if t.get("access") in ("private", "no") and fiets not in ("yes", "designated", "permissive"):
+        return None
+    if s in UNPAVED:
+        return None
+    if hw in ("track", "path", "pedestrian") and s not in (*PAVED, *SETTS) and t.get("tracktype") != "grade1":
+        return None
+    if hw == "service" and t.get("service") in ("parking_aisle", "driveway", "drive-through", "emergency_access"):
+        return None
+    mijd = {
+        "trunk": 3.0,
+        "primary": 1.0,
+        "secondary": 0.3,
+        "tertiary": 0.0,
+        "unclassified": 0.0,
+        "residential": 0.15,
+        "living_street": 0.3,
+        "cycleway": 0.12,
+        "service": 0.4,
+        "track": 0.3,
+        "path": 0.35,
+        "pedestrian": 1.5,
+    }.get(hw.replace("_link", ""), 0.3)
+    ruw = 1.6 if s in ("cobblestone", "unhewn_cobblestone", "sett") else 1.25 if s in SETTS else 1.0
+    return mijd, ruw
+
+
+class Graaf:
+    """Wegen als knooppunten en randen. Alles in meters rond (lat0, lon0): x = oost, y = noord."""
+
+    def __init__(self, lat0, lon0):
+        self.lat0, self.lon0 = lat0, lon0
+        self.xy: dict = {}
+        self.h: dict = {}
+        self.randen: list[dict] = []  # a, b, pts [knoop...], L, naam, mijd, ruw, brug [bool per stukje]
+
+    def lonlat(self, x, y):
+        k = math.radians(1) * R_EARTH
+        return self.lon0 + np.asarray(x) / (k * math.cos(math.radians(self.lat0))), self.lat0 + np.asarray(y) / k
+
+    @classmethod
+    def uit_osm(cls, els: list[dict], lat0: float, lon0: float) -> "Graaf":
+        G = cls(lat0, lon0)
+        buur: dict = {}
+        for e in els:
+            t = e.get("tags") or {}
+            f = fietsbaar(t)
+            if f is None:
+                continue
+            ids = e.get("nodes") or []
+            geo = e["geometry"]
+            if len(ids) != len(geo):  # zonder knoopnummers: op plek
+                ids = [(round(p["lat"], 6), round(p["lon"], 6)) for p in geo]
+            x, y = to_local_xy(np.array([p["lat"] for p in geo]), np.array([p["lon"] for p in geo]), lat0, lon0)
+            info = (
+                t.get("name") or t.get("ref") or "",
+                f[0],
+                f[1],
+                t.get("bridge") not in (None, "no") or t.get("tunnel") not in (None, "no"),
+            )
+            for i, k in enumerate(ids):
+                G.xy.setdefault(k, (float(x[i]), float(y[i])))
+            for a, b in zip(ids[:-1], ids[1:]):
+                if a != b:
+                    buur.setdefault(a, {})[b] = info
+                    buur.setdefault(b, {})[a] = info
+        G._ketens(buur, set())
+        return G
+
+    def _ketens(self, buur: dict, houd: set):
+        """Rechtdoorgaande punten samenvoegen: alleen kruisingen, doodlopende einden en `houd` blijven knooppunt."""
+        sleutel = {k for k, v in buur.items() if len(v) != 2 or k in houd}
+        if not sleutel and buur:
+            sleutel = {next(iter(buur))}
+        gezien = set()
+        self.randen = []
+        for a in sleutel:
+            for b in buur[a]:
+                if (a, b) in gezien:
+                    continue
+                pad, info = [a, b], [buur[a][b]]
+                gezien.add((a, b))
+                while pad[-1] not in sleutel:
+                    c = next((q for q in buur[pad[-1]] if q != pad[-2]), None)
+                    if c is None or (pad[-1], c) in gezien:
+                        break
+                    info.append(buur[pad[-1]][c])
+                    gezien.add((pad[-1], c))
+                    pad.append(c)
+                gezien.add((pad[-1], pad[-2]))
+                for p, q in zip(pad[1:], pad[:-1]):
+                    gezien.add((p, q))
+                self._rand(pad, info)
+
+    def _rand(self, pad, info):
+        P = np.array([self.xy[k] for k in pad])
+        s = np.hypot(*np.diff(P, axis=0).T)
+        L = float(s.sum())
+        if L < 0.5:
+            return
+        namen: dict = {}
+        for w, i in zip(s, info):
+            namen[i[0]] = namen.get(i[0], 0) + w
+        benoemd = {k: v for k, v in namen.items() if k}
+        self.randen.append(
+            dict(
+                a=pad[0],
+                b=pad[-1],
+                pts=pad,
+                L=L,
+                naam=max(benoemd, key=benoemd.get) if benoemd else "",
+                mijd=float(np.average([i[1] for i in info], weights=np.maximum(s, 1e-3))),
+                ruw=float(np.average([i[2] for i in info], weights=np.maximum(s, 1e-3))),
+                info=info,
+            )
+        )
+
+    def grootste(self):
+        """Alleen het grootste samenhangende stuk houden."""
+        groep: dict = {}
+
+        def wortel(k):
+            while groep.setdefault(k, k) != k:
+                groep[k] = groep[groep[k]]
+                k = groep[k]
+            return k
+
+        for r in self.randen:
+            groep[wortel(r["a"])] = wortel(r["b"])
+        som: dict = {}
+        for r in self.randen:
+            w = wortel(r["a"])
+            som[w] = som.get(w, 0) + r["L"]
+        best = max(som, key=som.get)
+        self.randen = [r for r in self.randen if wortel(r["a"]) == best]
+        return self
+
+    def deel(self, randen: set[int], houd: set) -> "Graaf":
+        """Nieuwe graaf met alleen deze randen; `houd` zijn knooppunten die moeten blijven bestaan."""
+        G = Graaf(self.lat0, self.lon0)
+        G.xy = self.xy
+        buur: dict = {}
+        for e in randen:
+            r = self.randen[e]
+            for a, b, i in zip(r["pts"][:-1], r["pts"][1:], r["info"]):
+                buur.setdefault(a, {})[b] = i
+                buur.setdefault(b, {})[a] = i
+        G._ketens(buur, houd)
+        return G
+
+    def hoogtes(self, dem):
+        """Hoogteprofiel per rand, elke STAP meter. Op een knooppunt is er één hoogte voor alle wegen die er samenkomen."""
+        qx, qy, plek = [], [], []
+        for r in self.randen:
+            P = np.array([self.xy[k] for k in r["pts"]])
+            s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+            n = max(2, int(math.ceil(s[-1] / STAP)) + 1)
+            d = np.linspace(0, s[-1], n)
+            plek.append((len(qx), n, d, s))
+            qx += np.interp(d, s, P[:, 0]).tolist()
+            qy += np.interp(d, s, P[:, 1]).tolist()
+        lon, lat = self.lonlat(np.array(qx), np.array(qy))
+        z = np.asarray(dem.sample(lat, lon), float)
+        z = np.where(np.isfinite(z), z, np.nan)
+        if np.isnan(z).any():
+            z = np.where(np.isnan(z), np.nanmedian(z), z)
+        raw = [z[i : i + n].copy() for i, n, _, _ in plek]
+        for r, zz, (_, n, d, s) in zip(self.randen, raw, plek):  # brug of tunnel: rechte lijn
+            m = np.zeros(n, bool)
+            for k, i in enumerate(r["info"]):
+                if i[3]:
+                    m |= (d >= s[k] - 6) & (d <= s[k + 1] + 6)
+            if m.any() and not m.all():
+                zz[m] = np.interp(d[m], d[~m], zz[~m])
+            r["h"] = zz
+        som: dict = {}
+        for r in self.randen:
+            for k, e in ((r["a"], r["h"][:3]), (r["b"], r["h"][-3:])):
+                som.setdefault(k, []).append(float(np.mean(e)))
+        self.h = {k: float(np.median(v)) for k, v in som.items()}
+        w = np.exp(-0.5 * (np.arange(-5, 6) / 2.0) ** 2)
+        w /= w.sum()
+        for r in self.randen:
+            zz = r["h"]
+            zz[0], zz[-1] = self.h[r["a"]], self.h[r["b"]]
+            if len(zz) > 3:
+                k = 5
+                g = np.pad(zz, k, mode="reflect", reflect_type="odd") if len(zz) > k else np.pad(zz, k, mode="edge")
+                g = np.convolve(g, w, mode="valid")
+                g[0], g[-1] = zz[0], zz[-1]
+                r["h"] = g
+        return self
+
+    # -------------------------------------------------------------- zoeken
+
+    def buren(self):
+        uit: dict = {}
+        for e, r in enumerate(self.randen):
+            uit.setdefault(r["a"], []).append((r["b"], e, 0))
+            uit.setdefault(r["b"], []).append((r["a"], e, 1))
+        return uit
+
+    def kortste(self, van, kosten):
+        """Dijkstra vanaf één of meer knooppunten -> (afstand, {knoop: (vorige knoop, rand)})"""
+        N = self._buren = getattr(self, "_buren", None) or self.buren()
+        dist = {k: 0.0 for k in van}
+        terug: dict = {}
+        q = [(0.0, i, k) for i, k in enumerate(van)]
+        heapq.heapify(q)
+        nr = len(q)
+        while q:
+            d, _, k = heapq.heappop(q)
+            if d > dist[k]:
+                continue
+            for m, e, _ in N.get(k, []):
+                nd = d + kosten[e]
+                if nd < dist.get(m, math.inf) - 1e-9:
+                    dist[m], terug[m] = nd, (k, e)
+                    nr += 1
+                    heapq.heappush(q, (nd, nr, m))
+        return dist, terug
+
+
+def _pad(terug, k):
+    uit = []
+    while k in terug:
+        k, e = terug[k]
+        uit.append(e)
+    return uit
+
+
+# ------------------------------------------------------------------ klimmen vinden
+
+VLAK = 0.02  # tot 2% telt een weg niet als klim
+
+
+def zoek_klimmen(G: Graaf, min_hoogte: float = 14.0, min_pct: float = 2.8) -> list[dict]:
+    """Alle klimmen: van een top terug naar beneden, zo ver als het de moeite waard blijft.
+
+    Een pad van voet x naar top T is h(T) - h(x) - 2% van de lengte - 2 x elke meter die je onderweg weer daalt waard. Omdat
+    het hoogteverschil alleen van begin en eind afhangt, vindt één Dijkstra per top alle beste voetpunten."""
+    n = len(G.randen)
+    if not n:
+        return []
+    kost = np.zeros((n, 2))
+    for e, r in enumerate(G.randen):
+        dh = np.diff(r["h"])
+        daal = float(-np.minimum(0, dh).sum())
+        klim = float(np.maximum(0, dh).sum())
+        kost[e] = VLAK * r["L"] + 2 * daal + 1e-3, VLAK * r["L"] + 2 * klim + 1e-3  # a->b, b->a
+    N = G.buren()
+    laag = min(G.h.values())
+    kandidaten = []
+    for T, hT in G.h.items():
+        if hT - laag < min_hoogte:
+            continue
+        # gaat het vanaf hier nog lonend verder omhoog, dan is dit geen top
+        if any(G.h[m] - hT - kost[e, om] > 0.8 for m, e, om in N.get(T, [])):
+            continue
+        dist, volg = {T: 0.0}, {}
+        q, nr = [(0.0, 0, T)], 0
+        while q:
+            c, _, k = heapq.heappop(q)
+            if c > dist[k]:
+                continue
+            for m, e, om in N.get(k, []):  # rijden van m naar k: tegen de richting (k -> m) in
+                nc = c + kost[e, 1 - om]
+                if nc < hT - laag and nc < dist.get(m, math.inf) - 1e-9:
+                    dist[m], volg[m] = nc, (k, 2 * e + (1 - om))
+                    nr += 1
+                    heapq.heappush(q, (nc, nr, m))
+        waarde = {k: hT - G.h[k] - c for k, c in dist.items()}
+        gekozen = []
+        for x in sorted(waarde, key=waarde.get, reverse=True)[:400]:
+            if waarde[x] < 0.35 * min_hoogte or len(gekozen) >= 7:
+                break
+            bogen, k = [], x
+            while k in volg:
+                k, b = volg[k]
+                bogen.append(b)
+            L = sum(G.randen[b // 2]["L"] for b in bogen)
+            m = hT - G.h[x]
+            if m < min_hoogte or m / max(L, 1) < min_pct / 100 or L < 180:
+                continue
+            if any(_overlap(G, bogen, g["bogen"]) > 0.55 for g in gekozen):
+                continue
+            gekozen.append(dict(voet=x, top=T, bogen=bogen, L=L, m=m, waarde=waarde[x]))
+        kandidaten += gekozen
+    kandidaten.sort(key=lambda k: -k["waarde"])
+    uit = []
+    for k in kandidaten:
+        if all(_overlap(G, k["bogen"], g["bogen"]) < 0.6 for g in uit):
+            uit.append(k)
+        if len(uit) >= 60:
+            break
+    return uit
+
+
+def _overlap(G, a, b):
+    """Welk deel van de kortste van twee klimmen is dezelfde weg?"""
+    s = set(a) & set(b)
+    L = lambda q: sum(G.randen[x // 2]["L"] for x in q)
+    return L(s) / max(1.0, min(L(a), L(b)))
+
+
+def profiel(G, bogen):
+    d, h = [0.0], []
+    for b in bogen:
+        r = G.randen[b // 2]
+        z = r["h"][::-1] if b & 1 else r["h"]
+        q = np.linspace(0, r["L"], len(z))
+        if not h:
+            h.append(float(z[0]))
+        h += z[1:].tolist()
+        d += (q[1:] + d[-1]).tolist()
+    return np.array(d), np.array(h)
+
+
+def beschrijf(G, k, namen_op: dict | None = None) -> dict:
+    d, h = profiel(G, k["bogen"])
+    q = np.arange(0, d[-1] + 1, 10.0)
+    z = np.interp(q, d, h)
+    w = min(10, len(z) - 1)
+    steil = float(((z[w:] - z[:-w]) / (10.0 * w)).max()) if w else 0.0
+    straat: dict = {}
+    for b in k["bogen"]:
+        r = G.randen[b // 2]
+        if r["naam"]:
+            straat[r["naam"]] = straat.get(r["naam"], 0) + r["L"] * max(
+                0.2, abs(float(r["h"][-1] - r["h"][0])) / r["L"] * 20
+            )
+    volg = sorted(straat, key=straat.get, reverse=True)
+    naam = volg[0] if volg else "Naamloze klim"
+    if namen_op is not None:
+        basis = naam
+        if basis in namen_op:
+            tweede = next((n for n in volg[1:] if n != basis), None)
+            naam = f"{basis} via {tweede}" if tweede else basis
+            nr = 2
+            while naam in namen_op:
+                naam = f"{basis} ({nr})"
+                nr += 1
+        namen_op[naam] = 1
+    return dict(
+        naam=naam,
+        bogen=[int(b) for b in k["bogen"]],
+        L=round(float(d[-1])),
+        m=round(float(h[-1] - h[0]), 1),
+        pct=round(100 * float(h[-1] - h[0]) / max(float(d[-1]), 1), 1),
+        steil=round(100 * steil, 1),
+        top=round(float(h[-1])),
+    )
+
+
+# ------------------------------------------------------------------ het net kiezen
+
+
+def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
+    """Uit alle wegen een compact net halen: de klimmen die bij het gebied horen, met verbindingen die rondjes geven."""
+    klim = zoek_klimmen(G)
+    if not klim:
+        raise RuntimeError("Hier zijn geen klimmen gevonden. Kies een ander gebied of een grotere omtrek.")
+    lo, hi = g["duur"]
+    watt = ftp * (1.12 if hi <= 420 else 1.0 if hi <= 1000 else 0.92)
+    for k in klim:
+        d, h = profiel(G, k["bogen"])
+        k["tijd"] = float(training.rijd(d, h, watt, bike)[0][-1])
+        kort = max(0.0, math.log(lo / k["tijd"]))
+        lang = max(0.0, math.log(k["tijd"] / (1.5 * hi)))
+        ruw = np.average(
+            [G.randen[b // 2]["mijd"] for b in k["bogen"]], weights=[G.randen[b // 2]["L"] for b in k["bogen"]]
+        )
+        k["punt"] = (
+            math.exp(-1.8 * kort - 1.2 * lang) * min(1.35, (100 * k["m"] / k["L"] / 5) ** 0.5) * math.exp(-0.3 * ruw)
+        )
+    L = np.array([r["L"] for r in G.randen])
+    basis = L * (1 + np.array([r["mijd"] for r in G.randen])) + 12
+    budget = g["km"] * 1000
+    klim.sort(key=lambda k: -k["punt"])
+    net: set[int] = set()
+    houd: set = set()
+    gekozen = []
+
+    def knopen():
+        return {q for e in net for q in (G.randen[e]["a"], G.randen[e]["b"])}
+
+    def voeg(k):
+        eigen = {b // 2 for b in k["bogen"]}
+        # van de top (en van de voet) naar de rest, liever niet over dezelfde klim terug
+        duur = basis.copy()
+        duur[list(eigen)] *= 7
+        rest = knopen()
+        net.update(eigen)
+        for punt, doel in ((k["voet"], rest), (k["top"], rest or {k["voet"]})):
+            if not doel or punt in doel:
+                continue
+            kosten = duur.copy()
+            kosten[list(net - eigen)] *= 0.15
+            dist, terug = G.kortste([punt], kosten)
+            doel = [q for q in doel if q in dist]
+            if doel:
+                net.update(_pad(terug, min(doel, key=dist.get)))
+        houd.update((k["voet"], k["top"]))
+        gekozen.append(k)
+
+    voeg(klim[0])
+    while len(gekozen) < 14:
+        lengte = float(L[list(net)].sum())
+        if lengte > budget:
+            break
+        kosten = basis.copy()
+        kosten[list(net)] *= 0.05
+        dist, _ = G.kortste(list(knopen()), kosten)
+        beste = None
+        for k in klim:
+            if any(k is q for q in gekozen):
+                continue
+            nieuw = sum(L[b // 2] for b in k["bogen"] if b // 2 not in net)
+            erbij = nieuw + dist.get(k["voet"], 1e9) + dist.get(k["top"], 1e9)
+            if lengte + erbij > 1.25 * budget or nieuw < 0.3 * k["L"]:
+                continue
+            w = k["punt"] / (erbij + 0.05 * budget)
+            if beste is None or w > beste[0]:
+                beste = (w, k)
+        if not beste or beste[1]["punt"] < 0.12 * klim[0]["punt"]:
+            break
+        voeg(beste[1])
+    _vlakke_lus(G, net, basis, L, budget)
+    K = G.deel(net, houd)
+    return K, dict(gevonden=len(klim), gekozen=len(gekozen), watt=round(watt))
+
+
+def _vlakke_lus(G, net, basis, L, budget):
+    """Om in te rijden en uit te rusten: is er weinig vlakke weg, dan een lus erbij."""
+    pct = np.array([abs(r["h"][-1] - r["h"][0]) / r["L"] for r in G.randen])
+    vlak = lambda s: float(sum(L[e] for e in s if pct[e] < 0.018))
+    for _ in range(3):
+        if vlak(net) > 5500 or L[list(net)].sum() > 1.35 * budget:
+            return
+        kosten = basis * (1 + 25 * pct)
+        start = list({q for e in net for q in (G.randen[e]["a"], G.randen[e]["b"])})
+        eigen = kosten.copy()
+        eigen[list(net)] *= 0.2
+        dist, terug = G.kortste(start, eigen)
+        ver = [k for k, d in dist.items() if 1100 < d < 3200]
+        if not ver:
+            return
+        x = max(ver, key=dist.get)
+        heen = _pad(terug, x)
+        kosten[list(net | set(heen))] *= 6
+        dist, terug = G.kortste([x], kosten)
+        doel = min((k for k in start if k in dist), key=dist.get)
+        net.update(heen)
+        net.update(_pad(terug, doel))
+
+
+# ------------------------------------------------------------------ bouwroute
+
+
+def bouwroute(G: Graaf) -> list[int]:
+    """Bogen in de volgorde waarin je elke weg minstens één keer rijdt, met zo weinig mogelijk dubbel (postbodeprobleem)."""
+    L = np.array([r["L"] for r in G.randen])
+    N = G.buren()
+    oneven = [k for k, v in N.items() if len(v) % 2]
+    extra: list[int] = []
+    if len(oneven) > 2:
+        zoek = {k: G.kortste([k], L) for k in oneven}
+        paren = sorted(
+            (zoek[a][0].get(b, 1e12), i, j) for i, a in enumerate(oneven) for j, b in enumerate(oneven) if i < j
+        )
+        # begin gretig, verbeter daarna door paren om te wisselen; twee knopen mogen begin en eind blijven
+        vrij, koppel = set(range(len(oneven))), []
+        for w, i, j in paren:
+            if i in vrij and j in vrij:
+                koppel.append((i, j))
+                vrij -= {i, j}
+        D = lambda i, j: zoek[oneven[i]][0].get(oneven[j], 1e12)
+        beter = True
+        while beter:
+            beter = False
+            for p in range(len(koppel)):
+                for q in range(p):
+                    (a, b), (c, d) = koppel[p], koppel[q]
+                    nu = D(a, b) + D(c, d)
+                    for x, y in (((a, c), (b, d)), ((a, d), (b, c))):
+                        if D(*x) + D(*y) < nu - 1e-6:
+                            koppel[p], koppel[q], beter = x, y, True
+                            nu = D(*x) + D(*y)
+                            (a, b), (c, d) = x, y
+        koppel.remove(max(koppel, key=lambda k: D(*k)))
+        for i, j in koppel:
+            extra += _pad(zoek[oneven[i]][1], oneven[j])
+    aan: dict = {}
+    for nr, e in enumerate([*range(len(G.randen)), *extra]):
+        r = G.randen[e]
+        aan.setdefault(r["a"], []).append((nr, 2 * e))
+        if r["a"] != r["b"]:
+            aan.setdefault(r["b"], []).append((nr, 2 * e + 1))
+    start = next((k for k, v in aan.items() if len(v) % 2), next(iter(aan)))
+    gebruikt = set()
+    stapel, uit = [(start, None)], []
+    eind = lambda b: G.randen[b // 2]["a"] if b & 1 else G.randen[b // 2]["b"]
+    while stapel:
+        k, via = stapel[-1]
+        vrij = [q for q in aan.get(k, []) if q[0] not in gebruikt]
+        if vrij:
+            # niet omkeren als het anders kan
+            nr, b = min(vrij, key=lambda q: (via is not None and q[1] == via ^ 1, q[0]))
+            gebruikt.add(nr)
+            stapel.append((eind(b), b))
+        else:
+            stapel.pop()
+            if via is not None:
+                uit.append(via)
+    return uit[::-1]
+
+
+def _punten(G, b):
+    """(lon, lat, hoogte, afstand) langs een boog: elk knikpunt plus elke STAP meter."""
+    r = G.randen[b // 2]
+    P = np.array([G.xy[k] for k in r["pts"]])
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    q = np.unique(np.round(np.concatenate([s, np.linspace(0, s[-1], len(r["h"]))]), 3))
+    q[-1] = s[-1]
+    q = q[np.r_[True, np.diff(q) > 0.4]]
+    if q[-1] < s[-1] - 1e-6:
+        q = np.r_[q[:-1], s[-1]] if len(q) > 1 else np.r_[q, s[-1]]
+    lon, lat = G.lonlat(np.interp(q, s, P[:, 0]), np.interp(q, s, P[:, 1]))
+    h = np.interp(q, np.linspace(0, s[-1], len(r["h"])), r["h"])
+    return (lon, lat, h)[:3] if not b & 1 else (lon[::-1], lat[::-1], h[::-1])
+
+
+def lijn_route(naam: str, lijn: dict) -> Route:
+    """De bouwroute als Route, met precies de bewaarde punten en hoogtes (niet nog eens gladgestreken)."""
+    rt = Route(naam, lijn["lat"], lijn["lon"], lijn["h"])
+    rt.ele = np.asarray(lijn["h"], float)
+    rt.vast = True
+    return rt
+
+
+def maak_net(G: Graaf, g: dict, info: dict, bron: str) -> tuple[dict, Route]:
+    """Wegennet, klimmen en bouwroute als gegevens om te bewaren, plus de route zelf."""
+    tour = bouwroute(G)
+    lon, lat, h, grens = [], [], [], [0]
+    for b in tour:
+        lo, la, z = _punten(G, b)
+        begin = 1 if lon else 0
+        lon += lo[begin:].tolist()
+        lat += la[begin:].tolist()
+        h += z[begin:].tolist()
+        grens.append(len(lon) - 1)
+    lijn = dict(lat=np.round(lat, 7).tolist(), lon=np.round(lon, 7).tolist(), h=np.round(h, 2).tolist())
+    rt = lijn_route(g["naam"], lijn)
+    eerste: dict = {}
+    for i, b in enumerate(tour):
+        if b // 2 not in eerste:
+            eerste[b // 2] = [round(float(rt.dist[grens[i]]), 2), round(float(rt.dist[grens[i + 1]]), 2), int(b & 1)]
+    nr = {k: i for i, k in enumerate(G.h)}
+    randen = []
+    for e, r in enumerate(G.randen):
+        lo, la, _ = _punten(G, 2 * e)
+        randen.append(
+            dict(
+                a=nr[r["a"]],
+                b=nr[r["b"]],
+                L=round(r["L"], 2),
+                h=np.round(r["h"], 2).tolist(),
+                p=np.round(np.stack([lo, la], 1), 7).tolist(),
+                naam=r["naam"],
+                ruw=round(r["ruw"], 2),
+                tour=eerste[e],
+            )
+        )
+    namen: dict = {}
+    klimmen = [
+        beschrijf(G, k, namen) for k in zoek_klimmen(G, min_hoogte=min(14.0, 0.55 * max(info.get("top", 40), 20)))
+    ]
+    data = dict(
+        versie=VERSIE,
+        id=g["id"],
+        naam=g["naam"],
+        bron=bron,
+        randen=randen,
+        klimmen=klimmen,
+        lijn=lijn,
+        lengte=round(sum(r["L"] for r in G.randen)),
+        bouwlengte=round(rt.length),
+        info=info,
+        gemaakt=time.time(),
+    )
+    return data, rt
+
+
+def in_kaart(
+    g: dict, dem, ftp: float, bike: Bike, els=None, cache=None, voortgang=lambda t, f: None
+) -> tuple[dict, Route]:
+    voortgang("Wegen ophalen", 0.0)
+    els = els if els is not None else wegen_ophalen(g, cache)
+    G = Graaf.uit_osm(els, g["lat"], g["lon"]).grootste()
+    voortgang(f"Hoogte van {len(G.randen)} wegen", 0.3)
+    G.hoogtes(dem)
+    voortgang("Klimmen zoeken", 0.6)
+    K, info = kies_net(G, g, ftp, bike)
+    K.hoogtes(dem)
+    voortgang("Bouwroute maken", 0.9)
+    return maak_net(K, g, info, getattr(dem, "bron", "onbekend"))
+
+
+# ------------------------------------------------------------------ opslag en bouwen
+
+
+def _map(slug: str) -> Path:
+    return config.library() / "routes" / slug
+
+
+def fietser() -> tuple[float, Bike]:
+    """FTP en fietsmodel uit de instellingen."""
+    from app.server import active_bike
+
+    sh = config.shared()
+    b = active_bike(sh)
+    return float(sh["athlete"]["ftp"]), Bike(
+        rider_kg=float(sh["athlete"]["weight"]), bike_kg=float(b["weight"]), cda=float(b["cda"])
+    )
+
+
+def aanmaken(g: dict) -> str:
+    """Gebied klaarzetten om te bouwen: alleen de omschrijving, het zware werk doet de bouwer."""
+    slug = slug_van(g["id"])
+    d = _map(slug)
+    d.mkdir(parents=True, exist_ok=True)
+    config.write_json(d / "gebied.json", g)
+    m = config.read_json_retry(d / "meta.json", {})
+    m.update(name=g["naam"], gebied=g["id"], created=m.get("created") or time.time())
+    config.write_json(d / "meta.json", m)
+    return slug
+
+
+def is_gebied(slug: str) -> bool:
+    return (_map(slug) / "gebied.json").is_file()
+
+
+def osm_elementen(slug: str) -> list | None:
+    """Kaartgegevens van het gebied waar deze rit doorheen gaat, als de bouwer ze al heeft opgehaald."""
+    if not is_rit(slug):
+        return None
+    rit = config.read_json_retry(_map(slug) / "rit.json", {})
+    return (config.read_json_retry(_map(rit.get("gebied", "-")) / "osm3d.json", None) or {}).get("elements")
+
+
+def net_van(slug: str) -> dict | None:
+    n = config.read_json_retry(_map(slug) / "net.json", None)
+    return n if n and n.get("versie") == VERSIE else None
+
+
+def bouw_route(slug: str) -> Route:
+    net = net_van(slug)
+    return lijn_route(net["naam"], net["lijn"])
+
+
+def voorbereiden(slug: str, voortgang=lambda t, f: None, dem=None, els=None):
+    """Vóór het bouwen: is het gebied nog niet in kaart gebracht, doe dat dan nu."""
+    if not is_gebied(slug) or (net_van(slug) and (_map(slug) / "route.gpx").is_file()):
+        return
+    from .dem import Hoogtemodel
+
+    d = _map(slug)
+    g = json.loads((d / "gebied.json").read_text("utf-8"))
+    dem = dem or Hoogtemodel(config.image_cache() / "dem")
+    ftp, bike = fietser()
+    net, rt = in_kaart(g, dem, ftp, bike, els=els, cache=d / "wegen.json", voortgang=voortgang)
+    (d / "route.gpx").write_text(rt.to_gpx(), "utf-8")
+    config.write_json(d / "net.json", net)
+    from .elevation import VERSION
+
+    m = config.read_json_retry(d / "meta.json", {})
+    m.update(
+        name=g["naam"],
+        length=rt.length,
+        climb=round(float(np.maximum(0, np.diff(rt.ele)).sum())),
+        elevation={"versie": VERSION, "bron": net["bron"]},
+    )
+    config.write_json(d / "meta.json", m)
+    print(f"Gebied {g['naam']}: {len(net['klimmen'])} klimmen, {net['lengte'] / 1000:.1f} km weg ({net['bron']})")
+
+
+# ------------------------------------------------------------------ een rit door het gebied
+
+
+def rit_lijn(net: dict, wereld: dict, stukken: list) -> dict:
+    """Stukken [(boog, s0, s1, blok)] -> punten elke 2 m in de gebouwde wereld.
+
+    x, y, z = plek; b = afstand op de bouwroute (voor wegbreedte, kleur en bebouwing); grens = [(blok, begin in m)]."""
+    R = wereld["route"]
+    X, Y, Z = (np.asarray(R[k], float) for k in "xyz")
+    basis = np.arange(len(X)) * float(R["step"])
+    basis[-1] = wereld["length"]
+    lijn, grens = [], []  # lijn: [x, y, z, b]
+    vorige = None
+    zijwaarts = None  # na omkeren: terug naar het midden van de weg
+    for boog, s0, s1, blok in stukken:
+        r = net["randen"][boog // 2]
+        d0, d1, om = r["tour"]
+        u = np.linspace(s0, s1, max(2, int(math.ceil((s1 - s0) / 2.0)) + 1))
+        langs = u if not boog & 1 else r["L"] - u
+        t = langs / r["L"]
+        b = d1 - t * (d1 - d0) if om else d0 + t * (d1 - d0)
+        P = np.stack([np.interp(b, basis, q) for q in (X, Y, Z)] + [b], 1)
+        if vorige is not None and vorige == boog ^ 1 and len(lijn) > 3:
+            # omkeren: een halve cirkel naar links
+            p = np.array(lijn[-1])
+            f = p[[0, 2]] - np.array(lijn[-3])[[0, 2]]
+            f /= max(1e-6, float(np.hypot(*f)))
+            links = np.array([f[1], -f[0]])
+            for a in (0.33, 0.67):
+                q = p[[0, 2]] + links * 1.5 * (1 - math.cos(a * math.pi)) + f * 1.5 * math.sin(a * math.pi)
+                lijn.append([q[0], p[1], q[1], p[3]])
+            zijwaarts = links * 3.0
+        if zijwaarts is not None:
+            af = np.r_[0, np.cumsum(np.hypot(*np.diff(P[:, [0, 2]], axis=0).T))]
+            w = np.clip(1 - af / 16, 0, 1)
+            P[:, [0, 2]] += zijwaarts * (w * w * (3 - 2 * w))[:, None]
+            zijwaarts = None
+        if not grens or grens[-1][0] != blok:
+            grens.append([int(blok), len(lijn) if not lijn else len(lijn) - 1])
+        lijn += P[1 if lijn and vorige != boog ^ 1 else 0 :].tolist()
+        vorige = boog
+    A = np.array(lijn)
+    s = np.r_[0, np.cumsum(np.hypot(*np.diff(A[:, [0, 2]], axis=0).T))]
+    houd = np.r_[True, np.diff(s) > 0.02]
+    L = float(s[-1])
+    q = np.arange(0, L, 2.0)
+    if L - q[-1] > 0.05:
+        q = np.r_[q, L]
+    x, y, z = (np.interp(q, s[houd], A[houd, i]) for i in range(3))
+    x, z = (gaussian_filter1d(k, 1.2, mode="nearest") for k in (x, z))  # hoeken van kruisingen iets afronden
+    # b niet interpoleren over een sprong tussen twee wegen
+    dicht = np.clip(np.searchsorted(s, q), 1, len(s) - 1)
+    dicht = np.where(np.abs(s[dicht - 1] - q) < np.abs(s[dicht] - q), dicht - 1, dicht)
+    return dict(step=2, length=L, x=x, y=y, z=z, b=A[dicht, 3], grens=[[b, round(float(s[i]), 1)] for b, i in grens])
+
+
+def rit_bewaren(basis: str, rit: dict) -> str:
+    """Rit als route in de bibliotheek zetten. De GPX (uit het wegennet) is voor de lijst en voor export."""
+    slug, k = basis, 2
+    while _map(slug).exists():
+        oud = config.read_json_retry(_map(slug) / "rit.json", {})
+        if all(oud.get(q) == rit[q] for q in ("gebied", "stukken", "workout")):
+            return slug  # precies deze rit staat er al
+        slug = f"{basis}-{k}"
+        k += 1
+    net = net_van(rit["gebied"])
+    n = training.Net(net)
+    lat, lon, h = [], [], []
+    for boog, s0, s1, _ in rit["stukken"]:
+        r = net["randen"][boog // 2]
+        P = np.array(r["p"])[:: -1 if boog & 1 else 1]
+        s = np.r_[0, np.cumsum(haversine(P[:-1, 1], P[:-1, 0], P[1:, 1], P[1:, 0]))]
+        s *= r["L"] / max(s[-1], 1e-6)
+        q = np.unique(np.r_[s0, s[(s > s0) & (s < s1)], s1])
+        d, z = n.profiel(boog)
+        lon += np.interp(q, s, P[:, 0]).tolist()
+        lat += np.interp(q, s, P[:, 1]).tolist()
+        h += np.interp(q, d, z).tolist()
+    ver = np.r_[True, haversine(np.array(lat[:-1]), np.array(lon[:-1]), np.array(lat[1:]), np.array(lon[1:])) > 0.3]
+    rt = Route(rit["naam"], np.array(lat)[ver], np.array(lon)[ver], np.array(h)[ver])
+    d = _map(slug)
+    d.mkdir(parents=True)
+    (d / "route.gpx").write_text(rt.to_gpx(), "utf-8")
+    config.write_json(d / "rit.json", rit)
+    meta = dict(name=rit["naam"], length=rit["lengte"], climb=rit["stijging"], rit=rit["gebied"], created=time.time())
+    config.write_json(d / "meta.json", meta)
+    return slug
+
+
+@lru_cache(maxsize=3)
+def _rit(slug: str, stempel):
+    d = _map(slug)
+    rit = json.loads((d / "rit.json").read_text("utf-8"))
+    ws = config.library() / "worlds" / rit["gebied"] / "world.json"
+    wereld = json.loads(ws.read_text("utf-8"))
+    net = json.loads((_map(rit["gebied"]) / "net.json").read_text("utf-8"))
+    lijn = rit_lijn(net, wereld, rit["stukken"])
+    wereld = dict(origin=wereld["origin"], length=wereld["length"])  # de rest is groot en niet meer nodig
+    blokken = []
+    g = {b: s for b, s in lijn["grens"]}
+    volg = [*sorted(g.values()), lijn["length"]]
+    for deel, (b, s) in zip(rit["delen"], sorted(g.items(), key=lambda q: q[1])):
+        blokken.append({**deel, "van": s, "tot": round(volg[volg.index(s) + 1], 1)})
+    return rit, wereld, lijn, blokken
+
+
+def is_rit(slug: str) -> bool:
+    return (_map(slug) / "rit.json").is_file()
+
+
+def rit_data(slug: str):
+    """(rit, wereld van het gebied, lijn, blokken). Wordt opnieuw berekend als het gebied opnieuw is gebouwd."""
+    d = _map(slug)
+    rit = json.loads((d / "rit.json").read_text("utf-8"))
+    ws = config.library() / "worlds" / rit["gebied"] / "world.json"
+    if not ws.is_file():
+        raise FileNotFoundError("Het gebied van deze training is nog niet gebouwd")
+    return _rit(slug, (ws.stat().st_mtime_ns, (d / "rit.json").stat().st_mtime_ns))
+
+
+def rit_route(slug: str) -> Route:
+    """De rit als route met exact de weghoogte uit de wereld, voor trainer, dashboard en FIT-bestand."""
+    rit, wereld, lijn, _ = rit_data(slug)
+    o = wereld["origin"]
+    k = math.radians(1) * R_EARTH
+    d = np.minimum(np.arange(len(lijn["x"])) * 2.0, lijn["length"])
+    d[-1] = lijn["length"]
+    lat = o["lat"] - lijn["z"] / k
+    lon = o["lon"] + lijn["x"] / (k * math.cos(math.radians(o["lat"])))
+    rt = Route(rit["naam"], lat, lon, lijn["y"] + o["ele"])
+    rt.dist = d
+    rt.ele = lijn["y"] + o["ele"]
+    glad = np.convolve(np.pad(rt.ele, 3, mode="edge"), np.ones(7) / 7, mode="valid")
+    rt.grade = np.clip(np.gradient(glad, d), -0.25, 0.25)
+    rt.is_world = True
+    return rt
+
+
+__all__ = ["GEBIEDEN", "in_kaart", "voorbereiden", "rit_data", "rit_route", "haversine"]

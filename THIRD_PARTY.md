@@ -36,7 +36,9 @@ Materialen die tijdens het bouwen worden gedownload (ambientCG, Poly Haven, beid
 ### Meegeleverde werelden (`domaso/`, `europa/`)
 
 - **OpenStreetMap**: © OpenStreetMap-bijdragers, **ODbL 1.0** (openstreetmap.org/copyright). Wegen, gebouwcontouren, landgebruik en namen.
-- **Hoogte**: Mapzen Terrain Tiles op AWS Open Data (Terrarium). Bronvermelding: github.com/tilezen/joerd/blob/master/docs/attribution.md
+- **Hoogte in Nederland**: Actueel Hoogtebestand Nederland (AHN), Rijkswaterstaat via PDOK, CC-0.
+- **Kaart bij Trainen**: grenzen en kust uit Natural Earth, publiek domein, via de [Klimkaart](https://github.com/jeroenhut/Klimkaart).
+- **Hoogte elders**: Mapzen Terrain Tiles op AWS Open Data (Terrarium). Bronvermelding: github.com/tilezen/joerd/blob/master/docs/attribution.md
 - **Landbedekking**: © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, **CC BY 4.0**.
 - **Veldzoom, Bergweide en Sierra** zijn fictief (ontworpen plattegronden en profielen).
 - Zie ook [docs/archief/BRONNEN-LARIO.md](docs/archief/BRONNEN-LARIO.md) voor Domaso – Livo.

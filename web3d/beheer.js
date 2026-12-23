@@ -25,7 +25,7 @@ const ZC = ['--z1', '--z2', '--z3', '--z4', '--z5', '--z6', '--z7'].map(
 let CFG = null;
 
 // ================================================================= tabbladen
-const TABS = ['lib', 'make', 'rides', 'settings'];
+const TABS = ['lib', 'train', 'make', 'rides', 'settings'];
 export function showTab(t) {
   if (document.body.classList.contains('riding')) return;
   $$('#gfnav [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
@@ -34,6 +34,7 @@ export function showTab(t) {
     history.replaceState(null, '', t === 'lib' ? location.pathname : '#' + t);
   } catch {}
   if (t === 'lib') window.GF3D_reload?.();
+  if (t === 'train') window.GF3D_trainen?.();
   if (t === 'make') initMap();
   if (t === 'rides') loadRides();
   if (t === 'settings') loadCfg();

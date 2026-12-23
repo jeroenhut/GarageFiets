@@ -28,8 +28,9 @@
           <circle cx="16" cy="18.5" r="1.2" /></svg
         >Garagefiets</strong
       >
-      <button data-t="lib" class="on">Fietsen</button><button data-t="make">Route maken</button
-      ><button data-t="rides">Ritten</button><button data-t="settings">Instellingen</button>
+      <button data-t="lib" class="on">Fietsen</button><button data-t="train">Trainen</button
+      ><button data-t="make">Route maken</button><button data-t="rides">Ritten</button
+      ><button data-t="settings">Instellingen</button>
       <button id="mTrainer" type="button">Trainer verbinden</button>
     </nav>
     <!-- ======================= hoofdmenu (menu.js) ======================= -->
@@ -88,6 +89,43 @@
       <div id="mGrond">
         <canvas id="mProfiel" aria-label="Hoogteprofiel van de route"></canvas>
         <output id="mPunt" hidden></output>
+      </div>
+    </section>
+
+    <!-- ======================= trainen (trainen.js) ======================= -->
+    <section id="train" class="mgmt">
+      <div id="tLinks">
+        <h1>Trainen</h1>
+        <div id="tKies">
+          <select id="tWorkout" aria-label="Training"></select>
+          <button id="tNieuw" class="stil" type="button">.zwo toevoegen</button>
+          <input type="file" id="tBestand" hidden accept=".zwo,.erg,.mrc" />
+        </div>
+        <canvas id="tStaaf" aria-hidden="true"></canvas>
+        <p id="tSamen" role="status"></p>
+        <p id="tFtp" class="mut"></p>
+        <h2 id="tKop">Gebieden</h2>
+        <div id="tLijst"></div>
+        <div id="tOnder">
+          <button id="tAlles" class="stil" type="button">Alle gebieden in kaart brengen</button>
+          <details id="tEigen">
+            <summary>Eigen gebied toevoegen</summary>
+            <form id="tForm">
+              <input id="tZoek" placeholder="Plaats of berg, bijv. Valkenburg" aria-label="Plaats of berg" required />
+              <select id="tMaat" aria-label="Waarvoor">
+                <option value="kort">blokken tot 2 minuten</option>
+                <option value="maximaal" selected>blokken van 2 tot 5 minuten</option>
+                <option value="omslag">blokken van 5 tot 15 minuten</option>
+                <option value="lang">blokken van 15 tot 30 minuten</option>
+              </select>
+              <button class="b" type="submit">Toevoegen</button>
+            </form>
+          </details>
+        </div>
+      </div>
+      <div id="tRechts">
+        <div id="tKaart"></div>
+        <div id="tGebied" hidden></div>
       </div>
     </section>
 
@@ -217,7 +255,7 @@
             </tr>
             <tr>
               <td>N</td>
-              <td>workoutstap overslaan</td>
+              <td>workoutstap overslaan (niet bij Trainen)</td>
             </tr>
             <tr>
               <td>S</td>
@@ -390,6 +428,7 @@
           <div><b id="woT">0</b><span>doel W</span></div>
           <div><b id="woL">0:00</b><span id="woLbl">stap</span></div>
         </div>
+        <div class="bar" id="woBar" hidden><div></div></div>
         <div class="mut" id="woNext"></div>
       </div>
 
@@ -464,7 +503,14 @@
             ></span
             ><span></span>
           </div>
-          <div class="sens">
+          <div class="sens" id="sturingRij" hidden>
+            <span>Trainer</span
+            ><select id="sturing" style="grid-column: span 3">
+              <option value="vermogen">Houdt je vermogen vast op de klim (ERG)</option>
+              <option value="helling">Volgt de echte helling, je stuurt zelf op vermogen</option>
+            </select>
+          </div>
+          <div class="sens" id="woRij">
             <span>Workout</span
             ><select id="woSel">
               <option value="">Geen: vrij fietsen</option></select

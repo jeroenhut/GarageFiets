@@ -13,7 +13,7 @@ from pathlib import Path
 from app import config
 
 from . import elevation, osm3d
-from .dem import DEM
+from .dem import DEM, Hoogtemodel
 from .world import build_world
 
 
@@ -114,10 +114,11 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
             except Exception as e:
                 traceback.print_exc()
                 verslag = {"bronnen": [], "fouten": {"algemeen": str(e)[:200]}}
-        dem = DEM(config.image_cache() / "dem")
+        dem = Hoogtemodel(config.image_cache() / "dem")
         prog("Hoogteprofiel verbeteren", 0.3)
         try:
-            route = improve_elevation(slug, route, routes_dir, dem, elements)
+            if not getattr(route, "vast", False):  # een trainingsgebied heeft zijn hoogtes al (gebied.py)
+                route = improve_elevation(slug, route, routes_dir, dem, elements)
         except Exception as e:
             print("Hoogteprofiel verbeteren mislukt, houd het oude:", e)
         prog("Materialen (eenmalig)", 0.44)

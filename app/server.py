@@ -20,7 +20,7 @@ from fastapi import FastAPI, File, HTTPException, Request, UploadFile, WebSocket
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
-from . import config, strava, system
+from . import config, strava, system, training
 from . import workout as wo
 from . import generator as gen
 from .fitfile import Sample, summarize, write_activity
@@ -91,8 +91,14 @@ def load_route(slug: str) -> Route:
 
 def riding_route(slug):
     """De route zoals je hem fietst: met het hoogteprofiel van de gebouwde 3D-wereld (als die er is)."""
+    from app3d import gebied
     from app3d.profiel import for_ride
 
+    if gebied.is_rit(safe(slug)):
+        try:
+            return gebied.rit_route(slug)
+        except FileNotFoundError:  # het gebied is nog niet gebouwd: alleen het profiel uit het wegennet
+            return load_route(slug)
     rt = load_route(slug)
     folder = (
         route_input(slug).parent / "world"
@@ -287,7 +293,9 @@ def ensure_shelter(slug: str, rt: Route) -> dict | None:
     if d is not None and "surface" in d:
         return d
     try:
-        els = fetch_osm(rt)
+        from app3d import gebied
+
+        els = gebied.osm_elementen(slug) or fetch_osm(rt)
         d = compute_shelter(rt, els)
         d["surface"] = compute_surface(rt, els)  # wegdek: klinkers, grind, kasseien...
         config.write_json(routes_dir() / slug / "shelter.json", d)
@@ -387,7 +395,7 @@ async def upload_workout(file: UploadFile = File(...)):
     except Exception as e:
         raise HTTPException(400, f"Workout niet leesbaar: {e}")
     (workouts_dir() / name).write_text(text, "utf-8")
-    return {"name": w.name, "duration": w.duration}
+    return {"source": "file", "id": name, "name": w.name, "duration": w.duration}
 
 
 def load_workout(ref: dict) -> "wo.Workout":
@@ -395,7 +403,9 @@ def load_workout(ref: dict) -> "wo.Workout":
     if ref.get("source") == "icu":
         icu = config.shared()["intervals"]
         return wo.icu_workout(icu["athlete_id"], icu["api_key"], ref["id"])
-    p = workouts_dir() / safe(str(ref["id"]))
+    p = workouts_dir() / Path(str(ref["id"])).name  # namen met spaties en haakjes mogen gewoon
+    if not p.is_file():
+        raise HTTPException(404, "Workout niet gevonden")
     return wo.parse_file(p.name, p.read_text("utf-8", errors="replace"), ftp)
 
 
@@ -685,7 +695,7 @@ def strava_status():
 # ------------------------------------------------------------------ rijden
 
 
-def workout_state(W: dict, target, ftp: float):
+def workout_state(W: dict, target, ftp: float, d: float = 0.0):
     wk = W["wk"]
     if not wk:
         return {"error": W["err"]} if W["err"] else None
@@ -719,6 +729,9 @@ def workout_state(W: dict, target, ftp: float):
                 "label": nxt.label,
             },
         )
+    if W.get("plan") and not W["done"]:  # training op de weg: afstand tot de top of tot de volgende voet
+        out["plan"] = W["plan"].stand(d, ftp, W["int"])
+        out["next"] = None
     if not W["sent_profile"]:
         W["sent_profile"] = True
         out["profile"] = [[round(s.duration), s.start, s.end, s.free] for s in wk.steps]
@@ -764,9 +777,21 @@ async def ride(ws: WebSocket, slug: str):
         "demo": False,
     }
     auto_lap = float(sh.get("auto_lap_km", 0) or 0) * 1000
-    W = {"wk": None, "t": 0.0, "i": -1, "int": 1.0, "done": False, "err": None, "sent_profile": False}
+    W = {"wk": None, "t": 0.0, "i": -1, "int": 1.0, "done": False, "err": None, "sent_profile": False, "plan": None}
+    opt["helling"] = False  # True: de trainer volgt de echte helling, ook tijdens een workout
 
-    def new_lap(kind: str):
+    from app3d import gebied
+
+    if gebied.is_rit(slug):  # trainingsrit: de workout hoort bij de weg (zie training.Plan)
+        try:
+            rit, _, _, delen = gebied.rit_data(slug)
+            W["wk"] = wo.Workout.from_dict(rit["workout"])
+            W["plan"] = training.Plan(W["wk"], delen)
+            opt["helling"] = rit.get("sturing") == "helling"
+        except (OSError, ValueError, KeyError) as e:
+            W["err"] = f"Training laden mislukt: {e}"
+
+    def new_lap(kind: str, naam: str | None = None):
         """Sluit de lopende ronde af en begin een nieuwe."""
         if not rec.lap(kind):
             return
@@ -779,6 +804,9 @@ async def ride(ws: WebSocket, slug: str):
             "dist": round(st["d"] - L["d"]),
             "kmh": round((st["d"] - L["d"]) / max(sec, 1) * 3.6, 1),
             "kind": kind,
+            "naam": naam,
+            "kj": round(st["kj"] - L["kj"]),
+            "vam": round((st["asc"] - L["asc"]) / max(sec, 1) * 3600),
         }
         st["lap"] = {"n": L["n"] + 1, "el": st["elapsed"], "kj": st["kj"], "d": st["d"], "asc": st["asc"]}
 
@@ -834,6 +862,10 @@ async def ride(ws: WebSocket, slug: str):
                 bike.bike_kg, bike.cda = float(nb["weight"]), float(nb["cda"])
             elif cmd == "lap" and st["running"]:
                 new_lap("manual")
+            elif cmd == "sturing":
+                opt["helling"] = msg.get("value") == "helling"
+            elif cmd == "workout" and W["plan"]:
+                pass  # een trainingsrit heeft zijn eigen workout
             elif cmd == "workout":
                 try:
                     W.update(
@@ -850,7 +882,7 @@ async def ride(ws: WebSocket, slug: str):
                     await HUB.trainer.set_target_power(None)
             elif cmd == "intensity" and W["wk"]:
                 W["int"] = round(min(1.5, max(0.5, W["int"] + float(msg.get("delta", 0)))), 2)
-            elif cmd == "skip" and W["wk"] and not W["done"]:
+            elif cmd == "skip" and W["wk"] and not W["done"] and not W["plan"]:
                 W["t"] = W["wk"].step_start(max(W["i"], 0) + 1)
             elif cmd == "wind":
                 opt["wind"] = bool(msg["value"])
@@ -923,7 +955,13 @@ async def ride(ws: WebSocket, slug: str):
             target = None
             wk = W["wk"]
             if wk and not W["done"]:
-                if st["running"]:
+                if W["plan"]:
+                    vorig = W["plan"].deel
+                    if W["plan"].tik(st["d"], dt if st["running"] else 0.0) and st["running"]:
+                        if sh.get("workout_laps", True):
+                            new_lap("workout", vorig.get("naam"))
+                    W["t"] = W["plan"].tijd(st["d"])
+                elif st["running"]:
                     W["t"] += dt
                 i, x, frac = wk.at(W["t"])
                 if i >= len(wk.steps):
@@ -932,12 +970,12 @@ async def ride(ws: WebSocket, slug: str):
                         new_lap("workout")
                 else:
                     if i != W["i"]:
-                        if W["i"] >= 0 and st["running"] and sh.get("workout_laps", True):
+                        if W["i"] >= 0 and st["running"] and sh.get("workout_laps", True) and not W["plan"]:
                             new_lap("workout")
                         W["i"] = i
                     if frac is not None:
                         target = frac * float(ath["ftp"]) * W["int"]
-            if target is not None and st["running"]:
+            if target is not None and st["running"] and not opt["helling"]:
                 await t.set_target_power(target)
             else:
                 await t.set_target_power(None)
@@ -978,7 +1016,8 @@ async def ride(ws: WebSocket, slug: str):
                 },
                 "last_lap": st["last_lap"],
                 "auto_lap_km": auto_lap / 1000,
-                "workout": workout_state(W, target, float(ath["ftp"])),
+                "workout": workout_state(W, target, float(ath["ftp"]), st["d"]),
+                "sturing": "helling" if opt["helling"] else "vermogen",
                 "surface": {"label": surf_label, "rough": rough, "crr": crr},
                 "braking": st.get("braking", False) and st["running"],
                 "bike": {

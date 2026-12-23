@@ -27,6 +27,7 @@ ruff check .                               # Python-lint
 |---|---|---|
 | Route, GPX, heen-en-weertjes | `app/route.py` | `test_core` |
 | Rit, trainer, fysica, FIT | `app/server.py` (`ride`), `app/trainer.py`, `app/physics.py`, `app/fitfile.py` | `test_server`, `test_workout` |
+| Trainen: advies, ritten, gebieden | `app/training.py`, `app3d/gebied.py`, `app3d/trainen.py`, `web3d/trainen.js` | `test_training` (`nepgebied`) |
 | Wind en beschutting | `app/weather.py`, `app/terrain.py` | `test_wind` |
 | Wereld bouwen | `app3d/pipeline.py`, `app3d/world.py` | `test_world`, `test_pipeline` |
 | Hoogteprofiel | `app3d/elevation.py`, `app3d/profiel.py` | `test_elevation`, `check_lario2` |
@@ -42,6 +43,10 @@ ruff check .                               # Python-lint
 | Golven vormen banen of een raster | `water()` in `web3d/gpu.js`; het meer in `web3d/lario.js` | `web3d/reflection.js` |
 | Dak steekt uit | Het gebouw in de tegel; `gable_roof`, `roof_detail` in `app3d/buildings.py` | `app3d/world.py` (gebouwen), `europa.py` |
 | Demo springt verkeerd | `PageDown` in `web3d/app3d.js` | `posAt` in `world3d.js` |
+| Klim ontbreekt of heeft een verkeerde hoogte | `zoek_klimmen` en `kies_net` in `app3d/gebied.py`; bron onder de klimtabel | `AHN`, `Hoogtemodel` in `app3d/dem.py` |
+| Trainingsrit past slecht, te weinig afwisseling | `opties`, `omweg`, `ontwerp` in `app/training.py` | `raming` (advies per gebied) |
+| Interval begint of eindigt verkeerd tijdens de rit | `Plan` in `app/training.py`; `ride` in `app/server.py` | `rit_lijn` in `app3d/gebied.py` |
+| Weg dubbel getekend of twee hoogtes | `app3d/herhaling.py`; `omit` in `world.json` | `overslaan` in `web3d/world3d.js` |
 | Verkeerde weerstand | `for_ride` in `app3d/profiel.py`; `ride` in `app/server.py` | `app/physics.py`, `app/trainer.py` |
 | Gras of objecten zweven | `heightAt` in `web3d/world3d.js` | `h_at` in `app3d/world.py` (moeten gelijk zijn) |
 | Gebouw krijgt verkeerde of geen winkel | `app3d/functies.py` | `web3d/puien.js` (`test_functies`) |
@@ -68,6 +73,8 @@ Het **debugpaneel** in de demo (zwarte balk, H verbergt) toont versie, wereld, b
 - **Nieuw beeld bekijken zonder videokaart:** `localStorage gf3d.look = 'test'` dwingt het af, `World.still(true)` stopt de tekenlus, daarna tekent alleen `snapshot()` (acht beelden over elkaar voor de vloeiende randen, dus een minuut of meer).
 - **Opruimen in WebGPU:** `geometry.dispose()` is niet genoeg, een gewone Mesh moet zelf `dispose` melden (`afmelden` in `world3d.js`), anders lekt er geheugen. Gebruik nooit `DynamicDrawUsage`: three.js verstuurt zo'n buffer bij elke tekengang opnieuw.
 - **Nieuw voorwerp met schaduw?** Zet het op de juiste laag (`lagen.js`), anders wordt het in alle vier de schaduwvakken getekend.
+- **Trainingsrit in de speler:** eerst wordt het hele wegennet getekend, daarna vervangt `volgRit` `W.route`, `W.length` en `W.road` door de rit. Moet je iets weten over álle wegen, gebruik dan `W.net`.
+- **Bouwroute van een gebied** (`route.vast`) wordt niet gladgestreken of opgeschoond: `net.json` verwijst naar afstanden op die route.
 - **Twee fietsmodellen:** de rit rekent op de server (`app/physics.py`), de demo in de browser (`steadyV`, `cornerCap`).
 - **Domaso is handwerk** (`profiel.repair_lario`, `lario.js`, `packs/lario`). Geen algemene regels van maken. Test verbeteringen ook op een eigen GPX.
 - **Bestaande werelden** zien wijzigingen in de bouwer pas na *opnieuw bouwen*. Zeg dat erbij. Oude `world.json` moet blijven laden.

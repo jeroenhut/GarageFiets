@@ -55,6 +55,7 @@ export async function laad() {
   try {
     onthouden = localStorage.getItem('gf3d.route');
   } catch {}
+  routes = routes.filter(r => !r.gebied); // een gebied zelf fiets je via Trainen
   const eigen = routes.filter(r => !r.builtin);
   const wie =
     routes.find(r => r.slug === (gekozen?.slug || onthouden)) || eigen.find(r => r.ready) || eigen[0] || routes[0];
@@ -69,6 +70,14 @@ export async function laad() {
     })
     .catch(() => {});
   sensoren();
+}
+/** Een route klaarzetten in het menu, bijvoorbeeld een nieuwe trainingsrit. */
+export async function kiesSlug(slug) {
+  gekozen = null;
+  try {
+    localStorage.setItem('gf3d.route', slug);
+  } catch {}
+  await laad();
 }
 export const heeftFoto = slug => {
   const r = routes.find(q => q.slug === slug);
@@ -99,11 +108,15 @@ function lijst() {
           )
           .join('')}</ul>`
       : '';
-  const eigen = routes.filter(r => !r.builtin);
+  const eigen = routes.filter(r => !r.builtin && !r.rit);
   $('#mLijst').innerHTML =
     (eigen.length
       ? groep('Mijn routes', eigen)
       : '<h2>Mijn routes</h2><p>Nog geen eigen route. Voeg een GPX-bestand toe, of teken er een bij Route maken.</p>') +
+    groep(
+      'Trainingen',
+      routes.filter(r => r.rit)
+    ) +
     groep(
       'Kant-en-klare ritten',
       routes.filter(r => r.builtin)
@@ -130,8 +143,8 @@ function kies(r, scroll = true) {
   $('#mKeuze').classList.toggle('lang', naam(r).length > 14);
   $('#mFiets').hidden = !r.ready;
   $('#mBouw').hidden = bezig(r) || (r.ready && !r.builtin) || r.builtin;
-  $('#mBouw').textContent = 'Wereld bouwen';
-  $('#mOver').hidden = !r.ready && r.world?.state !== 'error';
+  $('#mBouw').textContent = r.rit ? 'Gebied bouwen' : 'Wereld bouwen';
+  $('#mOver').hidden = !r.ready && r.world?.state !== 'error' && !r.rit;
   if ($('#mOver').hidden) blad(false);
   const s = stand(r);
   $('#mStand').textContent =
@@ -551,6 +564,7 @@ function vulBlad() {
     r.slug === DOMASO ? '/static3d/packs/lario/index.html' : r.europe || eu ? '/static3d/packs/europa/index.html' : '';
   $('#mBladInhoud').innerHTML = `<dl>${regels.join('')}</dl>
     <div class="row">${r.builtin ? '' : '<button class="b" id="mOpnieuw">Opnieuw bouwen</button>'}
+    ${r.rit ? '<button class="b" id="mWeg">Training verwijderen</button>' : ''}
     ${modellen ? `<a class="b" href="${modellen}" target="_blank" rel="noopener">3D-modellen bekijken</a>` : ''}
     <a class="b" href="/static3d/atelier.html" target="_blank" rel="noopener">Fiets en renner bekijken</a></div>
     ${eu && !r.europe ? '<details id="mKeuzes"><summary>Keuzes per gebouw en akker</summary><div></div></details>' : ''}`;
@@ -562,6 +576,15 @@ function vulBlad() {
       bouw();
     };
   }
+  const w = $('#mWeg');
+  if (w)
+    w.onclick = async () => {
+      if (!confirm(`${naam(r)} verwijderen? Het gebied blijft staan.`)) return;
+      await doe.api(`/gf/api/routes/${r.slug}`, { method: 'DELETE' }).catch(e => doe.toast(e.message));
+      blad(false);
+      gekozen = null;
+      laad();
+    };
   const k = $('#mKeuzes');
   if (k) k.ontoggle = () => k.open && keuzes(k, r);
 }

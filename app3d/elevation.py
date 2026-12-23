@@ -22,7 +22,7 @@ import numpy as np
 
 from app.route import Route, haversine
 
-VERSION = 1
+VERSION = 2  # 2: AHN in Nederland; bij opnieuw bouwen wordt het profiel van een route vernieuwd
 STEP = 10.0
 MAX_GRADE = 0.22  # steiler dan 22% over 10 m is op een verharde weg vrijwel altijd een fout in het model
 

@@ -1329,6 +1329,7 @@ export async function loadWorld(s, canvas) {
     if (w.lario) await Promise.all([loadLario(A.bark?.map || A.wood.map, larioSky.material.map), lightField(slug)]);
   } else if (scene.environment === skyProbe) scene.environment = null;
   W = w;
+  W.net = { route: W.route, road: W.road, length: W.length };
   camPos = null;
   camLook = null;
   lastDistance = null;
@@ -1419,6 +1420,7 @@ export async function loadWorld(s, canvas) {
   }
   roadGroup = buildRoad(W);
   scene.add(roadGroup);
+  volgRit(W);
   if (W.lario) {
     placeLario(roadGroup, W.lario.global);
     const p = posAt(0);
@@ -1428,9 +1430,10 @@ export async function loadWorld(s, canvas) {
   roadGroup.children.forEach(vast);
   // mensen, fietsers en verkeer (leven.js); mislukt dat, dan gewoon een lege weg
   zetLeven(scene, W, levenEnv).catch(err => console.warn('Verkeer niet beschikbaar', err));
-  [startLine, finishLine].forEach(m => m && scene.remove(m));
+  for (const m of [startLine, finishLine, ...klimLijnen]) m && scene.remove(m);
   startLine = groundBanner('start', 12);
   finishLine = groundBanner('finish', W.length - 1);
+  klimLijnen = zetKlimLijnen();
   return W;
 }
 
@@ -1735,6 +1738,27 @@ async function initAO() {
   }
 }
 
+// ------------------------------------------------------------------ trainingsrit door een gebied
+// Een gebied is één wereld met veel wegen (app3d/gebied.py). Eerst wordt het hele wegennet getekend, langs de bouwroute;
+// daarna neemt de rit het over: W.route, W.length en W.road horen dan bij de rit, zodat al het andere (camera, gras,
+// verkeer, minimap) gewoon op afstand kan blijven rekenen. W.net houdt het hele wegennet vast.
+const overslaan = (W, i) => (W.lario ? W.lario.omit[i] : W.omit?.[i]); // stuk weg dat al eens getekend is
+function volgRit(W) {
+  const r = W.rit;
+  if (!r) return;
+  const oud = W.net.road,
+    n = Math.ceil(r.x.length / 10),
+    plek = Array.from({ length: n }, (_, s) => Math.floor(r.b[Math.min(r.b.length - 1, s * 10 + 5)] / 20)),
+    langs = a => (a?.length ? plek.map(k => a[Math.min(a.length - 1, k)]) : a);
+  W.route = { step: r.step, x: r.x, y: r.y, z: r.z };
+  W.length = r.length;
+  W.road = { ...oud, crossings: [], bumps: [], junctions: [], places: [] };
+  for (const k of ['width', 'color', 'marking', 'urban', 'lane']) W.road[k] = langs(oud[k]);
+}
+/** Plek op het wegennet (m langs de bouwroute) die hoort bij een afstand in de rit. */
+const netAfstand = d =>
+  W.rit && W.route !== W.net.route ? W.rit.b[Math.max(0, Math.min(W.rit.b.length - 1, Math.round(d / W.rit.step)))] : d;
+
 // ------------------------------------------------------------------ hoofdweg als lint met belijning
 function buildRoad(W) {
   const R = W.route,
@@ -1750,7 +1774,7 @@ function buildRoad(W) {
       uv = [];
     for (let i = 0; i < n - every; i += every) {
       const j = Math.min(n - 1, i + every);
-      if (W.lario && W.lario.omit[i]) continue;
+      if (overslaan(W, i)) continue;
       if (dash && Math.floor((i * step) / dash[0]) % dash[1] !== 0) continue;
       if (keep && !keep(i * step + (step * every) / 2)) continue;
       const seg = k => {
@@ -1914,7 +1938,7 @@ function buildRoad(W) {
         col = [],
         uv = [];
       for (let i = 0; i < n - 1; i++) {
-        if (W.lario && W.lario.omit[i]) continue;
+        if (overslaan(W, i)) continue;
         if (!urban(i * step + step / 2) || atJunction(side, i * step + step / 2) || covered(side, i * step + step / 2))
           continue;
         const pt = k => {
@@ -2085,7 +2109,7 @@ function roadCaps(W, mat, colorFn) {
     col = [],
     uv = [];
   for (let i = 1; i < n - 1; i++) {
-    if (W.lario && W.lario.omit[i]) continue;
+    if (overslaan(W, i)) continue;
     const ax = R.x[i] - R.x[i - 1],
       az = R.z[i] - R.z[i - 1],
       bx = R.x[i + 1] - R.x[i],
@@ -2142,7 +2166,7 @@ function roadDetails(W, g, urban) {
     [3, 1],
   ]; // rondjes/roosters uit de atlas (onderste rijen, v omhoog)
   for (let d = 15; d < L - 10; d += 20 + rnd() * 25) {
-    if (!urban(d) && rnd() > 0.12) continue;
+    if ((!urban(d) && rnd() > 0.12) || W.omit?.[Math.round(d / 2)]) continue;
     const w = widthAt(W, d),
       c = cells[Math.floor(rnd() * cells.length)],
       lat = (rnd() < 0.5 ? -1 : 1) * w * (0.12 + rnd() * 0.18);
@@ -2284,7 +2308,7 @@ async function placeCars(W, g, urban, rnd) {
   if (!CARS.length || (!g.parent && g.userData.dead)) return;
   const want = [];
   for (let d = 40; d < W.length - 30; d += 18 + rnd() * 40) {
-    if (!urban(d) || widthAt(W, d) < 5.5) continue;
+    if (!urban(d) || widthAt(W, d) < 5.5 || W.omit?.[Math.round(d / 2)]) continue;
     if (rnd() < 0.35) continue;
     const n = 1 + Math.floor(rnd() * 3);
     for (let k = 0; k < n; k++) want.push(d + k * 5.4);
@@ -2345,12 +2369,43 @@ export function herzetLeven() {
   ruimLeven(scene);
   return zetLeven(scene, W, levenEnv);
 }
-function groundBanner(kind, d) {
+// Trainingsrit: aan de voet van elke klim staat de naam op de weg, op de top een lijn. Kleuren als in de Klimkaart.
+let klimLijnen = [];
+const KRACHT = { maximaal: '#007965', omslag: '#355bbe', tempo: '#783e91' };
+function zetKlimLijnen() {
+  const gezet = [],
+    uit = [];
+  const zet = (soort, d, tekst, kleur) => {
+    const p = posAt(d);
+    if (gezet.some(q => Math.hypot(q.x - p.x, q.z - p.z) < 7)) return; // dezelfde klim, tweede keer
+    gezet.push(p);
+    uit.push(groundBanner(soort, d, tekst, kleur));
+  };
+  for (const b of W.rit?.blokken || []) {
+    if (b.soort !== 'interval') continue;
+    const m = Math.floor(b.duur / 60),
+      s = String(Math.round(b.duur % 60)).padStart(2, '0');
+    zet('voet', b.van + 3, `${b.naam}  ${m}:${s}`, KRACHT[b.kracht] || KRACHT.maximaal);
+    zet('top', b.tot - 7, 'TOP', KRACHT[b.kracht] || KRACHT.maximaal);
+  }
+  return uit;
+}
+function groundBanner(kind, d, tekst = 'START', kleur = '#58c322') {
   const t = canvasTex(
     512,
     96,
     (x, w, h) => {
-      if (kind === 'start') {
+      if (kind === 'voet' || kind === 'top') {
+        x.fillStyle = kleur;
+        x.fillRect(0, 0, w, h);
+        x.fillStyle = '#fff';
+        x.fillRect(0, 0, w, 7);
+        x.fillRect(0, h - 7, w, 7);
+        x.textAlign = 'center';
+        x.textBaseline = 'middle';
+        x.font = '800 52px Overpass, sans-serif';
+        x.fillText(tekst, w / 2, h / 2 + 4, w - 40);
+      } else if (kind === 'start') {
         x.fillStyle = '#58c322';
         x.fillRect(0, 0, w, h);
         x.fillStyle = '#fff';
@@ -2370,12 +2425,18 @@ function groundBanner(kind, d) {
   const p = posAt(d),
     w = widthAt(W, d);
   const m = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, 1.4),
-    new THREE.MeshLambertMaterial({ map: t, transparent: true })
+    new THREE.PlaneGeometry(w, kind === 'voet' || kind === 'top' ? 2.8 : 1.4), // letters uitgerekt, zoals op echt asfalt
+    new THREE.MeshLambertMaterial({
+      map: t,
+      polygonOffset: true, // anders wint het asfalt (dat zelf al van zijwegen wint)
+      polygonOffsetFactor: -8,
+      polygonOffsetUnits: -8,
+    })
   );
+  m.receiveShadow = true;
   m.rotation.order = 'YXZ';
   m.rotation.y = -p.h;
-  m.rotation.x = -Math.PI / 2;
+  m.rotation.x = Math.atan2(posAt(d + 1).y - posAt(d - 1).y, 2) - Math.PI / 2; // mee met de helling
   m.position.set(p.x, p.y + 0.07, p.z);
   scene.add(m);
   return m;
@@ -3130,7 +3191,8 @@ let ROADIDX = null;
 // ligt (x,z) op een ander stuk van de route (heen-en-terug, haarspeld)? dan geen auto of bord neerzetten
 function onOtherPass(x, z, d, margin) {
   onRoad(x, z, 0); // index opbouwen
-  const R = W.route,
+  d = netAfstand(d);
+  const R = W.net.route,
     cx = Math.floor(x / 10),
     cz = Math.floor(z / 10);
   for (let a = -2; a <= 2; a++)
@@ -3139,7 +3201,7 @@ function onOtherPass(x, z, d, margin) {
       if (!arr) continue;
       for (const i of arr) {
         if (Math.abs(i * R.step - d) < 40) continue;
-        const w = widthAt(W, i * R.step) / 2 + margin,
+        const w = widthAt(W.net, i * R.step) / 2 + margin,
           dx = x - R.x[i],
           dz = z - R.z[i];
         if (dx * dx + dz * dz < w * w) return true;
@@ -3148,10 +3210,11 @@ function onOtherPass(x, z, d, margin) {
   return false;
 }
 function onRoad(x, z, margin) {
-  const R = W.route;
+  const R = W.net.route;
   if (!ROADIDX || ROADIDX.W !== W) {
     ROADIDX = { W, cells: new Map() };
     for (let i = 0; i < R.x.length; i++) {
+      if (W.omit?.[i]) continue; // tweede keer over dezelfde weg
       const k = Math.floor(R.x[i] / 10) + ',' + Math.floor(R.z[i] / 10);
       (ROADIDX.cells.get(k) || ROADIDX.cells.set(k, []).get(k)).push(i);
     }
@@ -3163,7 +3226,7 @@ function onRoad(x, z, margin) {
       const arr = ROADIDX.cells.get(cx + a + ',' + (cz + b));
       if (!arr) continue;
       for (const i of arr) {
-        const w = widthAt(W, i * R.step) / 2 + margin;
+        const w = widthAt(W.net, i * R.step) / 2 + margin;
         const dx = x - R.x[i],
           dz = z - R.z[i];
         if (dx * dx + dz * dz < w * w) return true;

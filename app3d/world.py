@@ -22,7 +22,7 @@ from scipy.spatial import cKDTree
 
 from app.route import R_EARTH, Route, to_local_xy
 
-from . import osm3d, europa, functies, omgeving, velden, bronnen, woodland
+from . import osm3d, europa, functies, herhaling, omgeving, velden, bronnen, woodland
 from .zijwegen import SURFACES, SideRoads
 from .glb import optimize_meshes, flat_normals, write_glb
 
@@ -164,7 +164,8 @@ def build_world(
     (out_dir / "tiles").mkdir(exist_ok=True)
     from app.route import remove_backtracks
 
-    route = remove_backtracks(route)  # GPS-heen-en-weertjes van een paar meter vouwen de weg dubbel
+    if not getattr(route, "vast", False):  # een bouwroute van een trainingsgebied (gebied.py) klopt al precies
+        route = remove_backtracks(route)  # GPS-heen-en-weertjes van een paar meter vouwen de weg dubbel
     rt = route.resample(STEP)
     rt.dist = np.minimum(np.arange(len(rt.lat)) * STEP, route.length)
     rt.dist[-1] = route.length
@@ -199,6 +200,9 @@ def build_world(
         dem_r = np.where(np.isfinite(measured), measured, dem_r)
     bias = float(np.median(dem_r - rt.ele))
     road_y_abs = rt.ele + bias
+    omit = herhaling.dubbel(rx, rz)  # al eerder gereden: niet nog eens tekenen
+    road_y_abs = herhaling.gelijk(rx, rz, road_y_abs, omit)
+    rt.ele = road_y_abs - bias
     Y0 = float(road_y_abs[0])
     road_y = road_y_abs - Y0
 
@@ -754,7 +758,7 @@ def build_world(
             )  # berm direct naast de weg: wat stoffiger
             for t in range(m - 1):
                 kmax = int(min(OK[t].sum(), OK[t + 1].sum()))
-                if kmax < 2:
+                if kmax < 2 or (omit[ids[t]] and omit[ids[t + 1]]):
                     continue
                 key = (int(math.floor(X[t, 1] / TILE)), int(math.floor(Z[t, 1] / TILE)))
                 ext = verge_parts.setdefault(key, [[], [], [], [], 0])
@@ -1258,6 +1262,8 @@ def build_world(
     parcels.populate(ok_cells, dist, half, xs, zs, N, h_at, T)
     edge_rng = np.random.default_rng(seed + 937)
     for ir in range(n_r):
+        if omit[ir]:
+            continue
         alpha = math.radians(float(rt.heading[ir]))
         for side in (-1, 1):
             gap = edge_rng.uniform(2.10, 4.35) + route_half(ir)
@@ -1491,7 +1497,7 @@ def build_world(
     n_rail = n_post = n_rock = n_wall = 0
     for i in range(0, n_r, 2):  # elke 4 m
         s_ = min(len(road_urban) - 1, int(i * STEP // 20))
-        if road_urban[s_]:
+        if road_urban[s_] or omit[i]:
             continue
         hd = math.radians(float(rt.heading[i]))
         rv = np.array([math.cos(hd), math.sin(hd)])
@@ -1748,6 +1754,7 @@ def build_world(
             "z": np.round(rz, 2).tolist(),
             "y": np.round(road_y, 4).tolist(),
         },
+        **({"omit": omit.astype(int).tolist()} if omit.any() else {}),
         "hs": _hs_fix(),
         "region": reg,
         "road": {

@@ -32,6 +32,20 @@ def _heartbeat(pipeline, slug: str, stop: threading.Event):
             pipeline.set_status(slug)  # alleen 'updated' verversen
 
 
+def _route(slug: str, pipeline, load_route):
+    """De route om te bouwen. Een trainingsgebied wordt zo nodig eerst in kaart gebracht (gebied.py)."""
+    from . import gebied
+
+    if not gebied.is_gebied(slug):
+        return load_route(slug)
+    try:
+        gebied.voorbereiden(slug, lambda tekst, f: pipeline.set_status(slug, state="building", stage=tekst, pct=0))
+        return gebied.bouw_route(slug)
+    except Exception as e:
+        pipeline.set_status(slug, state="error", stage="fout", error=str(e))
+        raise
+
+
 def _loop(load_route, routes_dir):
     from . import pipeline
 
@@ -47,7 +61,7 @@ def _loop(load_route, routes_dir):
                         stop = threading.Event()
                         threading.Thread(target=_heartbeat, args=(pipeline, d.name, stop), daemon=True).start()
                         try:
-                            pipeline.build(d.name, load_route(d.name), routes_dir(), HOST)
+                            pipeline.build(d.name, _route(d.name, pipeline, load_route), routes_dir(), HOST)
                         except Exception:
                             traceback.print_exc()
                         finally:
