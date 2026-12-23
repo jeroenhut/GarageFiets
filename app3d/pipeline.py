@@ -97,7 +97,9 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
         elements = osm3d.fetch_corridor(
             route,
             cache=routes_dir / slug / "osm3d.json",
-            progress=lambda i, n: prog(f"OpenStreetMap ophalen ({i}/{n})", 0.1 * i / max(n, 1)),
+            progress=lambda i, n, tekst: prog(
+                tekst or f"OpenStreetMap ophalen ({min(i + 1, n)} van {n})", 0.1 * i / max(n, 1)
+            ),
         )
         gebouwen, verslag = [], {}
         if sh.get("world3d", {}).get("gebouwen3d", True):

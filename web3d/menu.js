@@ -1,4 +1,4 @@
-// Hoofdmenu (13.4): kies een route en stap op. Het landschap onderin is het hoogteprofiel van de gekozen route: de lijn is de
+// Beginscherm (15.3): vrij fietsen of een training. Daaronder het scherm Vrij fietsen (13.4): kies een route en stap op. Het landschap onderin is het hoogteprofiel van de gekozen route: de lijn is de
 // weg, de kleur is de helling. Erachter staat een foto uit de wereld zelf (omslag); is die er nog niet, dan tekent decor()
 // een avondlandschap met de heuvels van deze route. De rit zelf begint in app3d.js (openRide).
 import { hellingKleur } from './klim.js';
@@ -6,7 +6,6 @@ const $ = s => document.querySelector(s);
 const nl = (x, n = 1) => (+x || 0).toLocaleString('nl-NL', { minimumFractionDigits: n, maximumFractionDigits: n });
 const esc = s =>
   String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const DOMASO = 'domaso-livo-lario-3d-1';
 
 let doe, // { api, openRide, toast }
   routes = [],
@@ -26,6 +25,7 @@ export function begin(functies) {
   $('#pickGpx').onclick = () => $('#gpxInput').click();
   $('#gpxInput').onchange = importeer;
   $('#mTrainer').onclick = trainer;
+  for (const b of document.querySelectorAll('#start [data-naar]')) b.onclick = () => window.gfTab(b.dataset.naar);
   const p = $('#mProfiel');
   p.onpointermove = e => {
     muis = Math.max(0, Math.min(1, e.offsetX / p.clientWidth));
@@ -42,17 +42,18 @@ export function begin(functies) {
 /** Lijst en gegevens ophalen. Zolang er ergens gebouwd wordt, elke paar seconden opnieuw. */
 export async function laad() {
   clearTimeout(poll);
-  routes = await doe.api('/api3d/worlds');
+  const alles = await doe.api('/api3d/worlds');
   let onthouden = null;
   try {
     onthouden = localStorage.getItem('gf3d.route');
   } catch {}
-  routes = routes.filter(r => !r.gebied); // een gebied zelf fiets je via Trainen
+  routes = alles.filter(r => !r.gebied && !r.rit); // gebieden en trainingsritten staan bij Training
   const eigen = routes.filter(r => !r.builtin);
   const wie =
     routes.find(r => r.slug === (gekozen?.slug || onthouden)) || eigen.find(r => r.ready) || eigen[0] || routes[0];
   lijst();
   kies(wie, false);
+  begin2(alles.filter(r => r.rit));
   if (routes.some(bezig)) poll = setTimeout(() => laad().catch(() => {}), 3000);
   doe
     .api('/gf/api/rides')
@@ -63,13 +64,21 @@ export async function laad() {
     .catch(() => {});
   sensoren();
 }
-/** Een route klaarzetten in het menu, bijvoorbeeld een nieuwe trainingsrit. */
-export async function kiesSlug(slug) {
-  gekozen = null;
+/** Beginscherm: onder elke keuze meteen verder met de laatste route of training. */
+function begin2(trainingen) {
+  const zet = (knop, r) => {
+    knop.hidden = !r;
+    if (!r) return;
+    knop.textContent = `Verder met ${r.name}`;
+    knop.onclick = () => doe.openRide(r.slug, r.name);
+  };
+  let laatst = null;
   try {
-    localStorage.setItem('gf3d.route', slug);
+    laatst = localStorage.getItem('gf3d.laatsteRit');
   } catch {}
-  await laad();
+  zet($('#sVrijVerder'), gekozen?.ready ? gekozen : null);
+  const klaar = trainingen.filter(r => r.ready);
+  zet($('#sTrainVerder'), klaar.find(r => r.slug === laatst) || klaar[0]);
 }
 export const heeftFoto = slug => {
   const r = routes.find(q => q.slug === slug);
@@ -79,7 +88,7 @@ const bezig = r => {
   const w = r?.world || {};
   return w.state === 'queued' || (w.state === 'building' && Date.now() / 1000 - (w.updated || 0) < 120);
 };
-const naam = r => (r.slug === DOMASO ? 'Domaso naar Livo' : r.name);
+const naam = r => r.name;
 
 function stand(r) {
   const w = r.world || {};
@@ -100,17 +109,13 @@ function lijst() {
           )
           .join('')}</ul>`
       : '';
-  const eigen = routes.filter(r => !r.builtin && !r.rit);
+  const eigen = routes.filter(r => !r.builtin);
   $('#mLijst').innerHTML =
     (eigen.length
       ? groep('Mijn routes', eigen)
       : '<h2>Mijn routes</h2><p>Nog geen eigen route. Voeg een GPX-bestand toe, of teken er een bij Route maken.</p>') +
     groep(
-      'Trainingen',
-      routes.filter(r => r.rit)
-    ) +
-    groep(
-      'Kant-en-klare ritten',
+      'Proefritten',
       routes.filter(r => r.builtin)
     );
   for (const b of $('#mLijst').querySelectorAll('button')) {
@@ -135,8 +140,7 @@ function kies(r, scroll = true) {
   $('#mKeuze').classList.toggle('lang', naam(r).length > 14);
   $('#mFiets').hidden = !r.ready;
   $('#mBouw').hidden = bezig(r) || (r.ready && !r.builtin) || r.builtin;
-  $('#mBouw').textContent = r.rit ? 'Gebied bouwen' : 'Wereld bouwen';
-  $('#mOver').hidden = !r.ready && r.world?.state !== 'error' && !r.rit;
+  $('#mOver').hidden = !r.ready && r.world?.state !== 'error';
   if ($('#mOver').hidden) blad(false);
   const s = stand(r);
   $('#mStand').textContent =
@@ -162,8 +166,7 @@ function cijfers() {
   $('#mCijfers').textContent =
     `${nl((r.length || 0) / 1000)} kilometer${r.climb != null ? `, ${nl(r.climb, 0)} meter klimmen` : ''}`;
   const rit = ritten.find(q => String(q.id || '').endsWith('_' + r.slug) || q.slug === r.slug);
-  const tekst =
-    r.slug === DOMASO ? 'Van de oever van het Comomeer naar het bergdorp Livo, en weer terug.' : r.description || '';
+  const tekst = r.description || '';
   $('#mTekst').textContent = rit
     ? `Laatst gereden op ${new Date(rit.date * 1000).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}: ${nl(rit.seconds / 60, 0)} minuten, gemiddeld ${nl(rit.avg_power, 0)} watt.`
     : tekst && tekst.replace(/\.?$/, '.');
@@ -173,7 +176,7 @@ function cijfers() {
 function fiets() {
   if (!gekozen?.ready) return;
   blad(false);
-  doe.openRide(gekozen.slug);
+  doe.openRide(gekozen.slug, naam(gekozen));
 }
 async function bouw() {
   try {
@@ -239,12 +242,7 @@ function toets(e) {
 }
 
 // ------------------------------------------------------------------ foto achter het profiel
-const VAST = r =>
-  r.slug === DOMASO
-    ? '/static3d/packs/lario/preview/menu.jpg'
-    : r.europe
-      ? `/static3d/packs/europa/preview/${r.europe}.jpg`
-      : null;
+const VAST = r => (r.europe ? `/static3d/packs/europa/preview/${r.europe}.jpg` : null);
 function foto(r) {
   const url = r.omslag ? `/api3d/worlds/${r.slug}/omslag.jpg?v=${r.omslag}` : VAST(r);
   document.body.style.setProperty('--omslag', url ? `url("${url}")` : 'none');
@@ -549,15 +547,10 @@ function vulBlad() {
       'Vrij gemaakt voor de weg',
       `${nl(s.check.buildings_moved, 0)} huizen verschoven, ${nl(s.check.buildings_removed, 0)} weggelaten, ${nl(s.check.objects_moved + s.check.objects_removed, 0)} voorwerpen verplaatst of weggelaten`
     );
-  regel(
-    'Kaartgegevens',
-    `© OpenStreetMap contributors${s.ortho_tiles ? ', met luchtfoto als ondergrond' : ''}${r.slug === DOMASO ? ', ESA WorldCover 2021, Mapzen' : ''}`
-  );
-  const modellen =
-    r.slug === DOMASO ? '/static3d/packs/lario/index.html' : r.europe || eu ? '/static3d/packs/europa/index.html' : '';
+  regel('Kaartgegevens', `© OpenStreetMap contributors${s.ortho_tiles ? ', met luchtfoto als ondergrond' : ''}`);
+  const modellen = r.europe || eu ? '/static3d/packs/europa/index.html' : '';
   $('#mBladInhoud').innerHTML = `<dl>${regels.join('')}</dl>
     <div class="row">${r.builtin ? '' : '<button class="b" id="mOpnieuw">Opnieuw bouwen</button>'}
-    ${r.rit ? '<button class="b" id="mWeg">Training verwijderen</button>' : ''}
     ${modellen ? `<a class="b" href="${modellen}" target="_blank" rel="noopener">3D-modellen bekijken</a>` : ''}
     <a class="b" href="/static3d/atelier.html" target="_blank" rel="noopener">Fiets en renner bekijken</a></div>
     ${eu && !r.europe ? '<details id="mKeuzes"><summary>Keuzes per gebouw en akker</summary><div></div></details>' : ''}`;
@@ -569,15 +562,6 @@ function vulBlad() {
       bouw();
     };
   }
-  const w = $('#mWeg');
-  if (w)
-    w.onclick = async () => {
-      if (!confirm(`${naam(r)} verwijderen? Het gebied blijft staan.`)) return;
-      await doe.api(`/gf/api/routes/${r.slug}`, { method: 'DELETE' }).catch(e => doe.toast(e.message));
-      blad(false);
-      gekozen = null;
-      laad();
-    };
   const k = $('#mKeuzes');
   if (k) k.ontoggle = () => k.open && keuzes(k, r);
 }

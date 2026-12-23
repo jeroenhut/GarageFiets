@@ -42,7 +42,7 @@ npm install -g prettier eslint                               # JavaScript-opmaak
 
 1. **Training gaat voor beeld.** Raak je de route, het hoogteprofiel, de fysica of de opname, test dan ook een rit met de simulator (`tests/test_server.py`) en een FIT-bestand.
 2. **Hoogte op het terrein** moet in `app3d/world.py` (`h_at`) en `web3d/world3d.js` (`heightAt`) precies dezelfde driehoeken gebruiken.
-3. **Algemene regels gaan voor handwerk.** Verbeter je iets voor Domaso, test dan ook een zelfgebouwde wereld.
+3. **Algemene regels gaan voor handwerk.** Test een verbetering ook op een zelfgebouwde wereld.
 4. **Bestaande werelden blijven werken.** Nieuwe velden in `world.json` zijn optioneel. De speler moet oudere werelden kunnen laden.
 5. **Geen persoonlijke gegevens** in de repository: geen tokens, geen `settings.json`, geen ritten, geen eigen GPX met Strava-gegevens of je thuisadres.
 6. **Licenties**: voeg alleen onderdelen toe die vrij te verspreiden zijn, en zet ze in [THIRD_PARTY.md](THIRD_PARTY.md).
@@ -58,7 +58,7 @@ python -m tests.test_core        # één onderdeel
 - Elke fout die je oplost, krijgt bij voorkeur een test die zonder de oplossing faalt.
 - Tests gebruiken geen internet. Externe diensten worden nagebootst (zie `tests/test_pipeline.py`).
 - `tests/check_pose.py` heeft Playwright met Chromium nodig.
-- **Visuele wijzigingen**: maak schermafbeeldingen vóór en na op vaste punten (demo, Page Down per 250 m, de fotopunten van Domaso met N/V) en zet ze in de pull request.
+- **Visuele wijzigingen**: maak schermafbeeldingen vóór en na op vaste punten (demo, Page Down per 250 m) en zet ze in de pull request.
 
 ## Pull requests
 
@@ -77,7 +77,7 @@ python -m tests.test_core        # één onderdeel
 De meegeleverde werelden en modellen zijn samen ongeveer 590 MB. Het grootste bestand is ongeveer 32 MB, dus onder de GitHub-grens van 100 MB, maar de repository wordt er traag van. Advies voor de publicatie:
 
 - Zet de code en de kleine pakketten in Git.
-- Zet de gebouwde werelden (`domaso/world/tiles`, `europa/*/world/tiles`) en grote modelbestanden in **Git LFS** (`git lfs track "*.glb" "*.hdr"`), of lever ze als zip bij een **GitHub Release**.
+- Zet de gebouwde werelden (`europa/*/world/tiles`) en grote modelbestanden in **Git LFS** (`git lfs track "*.glb" "*.hdr"`), of lever ze als zip bij een **GitHub Release**.
 - De ongecomprimeerde tegels (`*.glb` naast `*.meshopt.glb`) zijn alleen nodig voor de editors en voor opnieuw exporteren. Ze kunnen in een aparte download.
 
 ## Gedrag

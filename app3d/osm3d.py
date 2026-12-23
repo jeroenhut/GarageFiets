@@ -2,63 +2,105 @@
 
 from __future__ import annotations
 
+import math
+
 import httpx
+import numpy as np
 
 from app.route import Route
 
 from .functies import QUERY
 from .omgeving import QUERY as QUERY2
+from .overpass import vraag
 
-OVERPASS = "https://overpass-api.de/api/interpreter"  # (eerste van MIRRORS)
-UA = {"User-Agent": "Garagefiets3D/1.0 (persoonlijke fietsapp)"}
-
-
-MIRRORS = [
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter",
-    "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
-]
-PIECE = 6000.0  # m route per aanvraag: kleine vragen lukken ook als de server druk is
+VAK = 6000.0  # m: zo groot is een vraag hooguit. Weinig grote vragen gaan veel sneller dan veel kleine (overpass.py)
 
 
-def _query(pts: str, radius: int) -> str:
-    a = f"around:{radius},{pts}"
-    extra = (QUERY + QUERY2).replace("{a}", a)  # winkels, scholen (functies.py), monumenten, spoor... (omgeving.py)
-    return f"""[out:json][timeout:180][maxsize:536870912];
+def _query(kader: str) -> str:
+    """Alles in een vak: 'zuid,west,noord,oost'."""
+    extra = (QUERY + QUERY2).replace("", "")  # winkels, scholen (functies.py), monumenten, spoor... (omgeving.py)
+    return f"""[out:json][timeout:180][maxsize:536870912][bbox:{kader}];
 (
- way({a})["building"];
- relation({a})["building"];
- way({a})["landuse"];
- relation({a})["landuse"];
- way({a})["natural"~"^(wood|scrub|water|heath|grassland|sand|beach|wetland|tree_row)$"];
- relation({a})["natural"~"^(wood|water|scrub|heath)$"];
- way({a})["leisure"~"^(park|garden|pitch|golf_course)$"];
- way({a})["waterway"~"^(river|canal|stream|ditch|riverbank)$"];
- way({a})["highway"];
- way({a})["barrier"~"^(hedge|fence|wall|guard_rail|retaining_wall)$"];
- way({a})["railway"="rail"];
- node({a})["natural"="tree"];
- node({a})["highway"~"^(street_lamp|traffic_signals|crossing|bus_stop)$"];
- node({a})["traffic_calming"~"^(bump|hump|table|cushion)$"];
- node({a})["place"~"^(city|town|village|hamlet|suburb|neighbourhood)$"];
- node({a})["amenity"~"^(bench|waste_basket|post_box|bicycle_parking)$"];
- node({a})["leisure"="picnic_table"];
+ way["building"];
+ relation["building"];
+ way["landuse"];
+ relation["landuse"];
+ way["natural"~"^(wood|scrub|water|heath|grassland|sand|beach|wetland|tree_row)$"];
+ relation["natural"~"^(wood|water|scrub|heath)$"];
+ way["leisure"~"^(park|garden|pitch|golf_course)$"];
+ way["waterway"~"^(river|canal|stream|ditch|riverbank)$"];
+ way["highway"];
+ way["barrier"~"^(hedge|fence|wall|guard_rail|retaining_wall)$"];
+ way["railway"="rail"];
+ node["natural"="tree"];
+ node["highway"~"^(street_lamp|traffic_signals|crossing|bus_stop)$"];
+ node["traffic_calming"~"^(bump|hump|table|cushion)$"];
+ node["place"~"^(city|town|village|hamlet|suburb|neighbourhood)$"];
+ node["amenity"~"^(bench|waste_basket|post_box|bicycle_parking)$"];
+ node["leisure"="picnic_table"];
 {extra});
 out geom;"""
+
+
+def _vakken(route: Route, radius: float) -> list[str]:
+    """De strook langs de route in rechthoeken van hooguit VAK meter, elk zo krap mogelijk om de route heen."""
+    r = route.resample(60)
+    m = 111320.0
+    k = m * math.cos(math.radians(float(r.lat[0])))
+    x, y = (r.lon - r.lon.min()) * k, (r.lat - r.lat.min()) * m
+    groep: dict = {}
+    n = [max(1, math.ceil(float(v.max()) / VAK)) for v in (x, y)]
+    for i, (a, b) in enumerate(zip(x, y)):
+        sl = tuple(min(q - 1, int(v / max(1.0, float(w.max())) * q)) for v, w, q in ((a, x, n[0]), (b, y, n[1])))
+        groep.setdefault(sl, []).append(i)
+    uit = []
+    for _, i in sorted(groep.items()):
+        la, lo = r.lat[i], r.lon[i]
+        dla, dlo = (radius + 60) / m, (radius + 60) / k
+        uit.append(f"{la.min() - dla:.5f},{lo.min() - dlo:.5f},{la.max() + dla:.5f},{lo.max() + dlo:.5f}")
+    return uit
+
+
+def _langs(els: list, route: Route, radius: float) -> list:
+    """Alleen wat binnen `radius` meter van de route ligt; een vak bevat ook de hoeken eromheen."""
+    from shapely import LineString, Point, STRtree
+
+    r = route.resample(20)
+    m = 111320.0
+    la0, lo0 = float(r.lat[0]), float(r.lon[0])
+    k = m * math.cos(math.radians(la0))
+    P = np.column_stack([(r.lon - lo0) * k, (r.lat - la0) * m])
+    boom = STRtree([LineString(P[i : i + 26]) for i in range(0, len(P) - 1, 25)])
+
+    def vormen(e):
+        if "lat" in e:
+            yield [e]
+        if e.get("geometry"):
+            yield [p for p in e["geometry"] if p]
+        for lid in e.get("members") or ():
+            yield from vormen(lid)
+
+    uit = []
+    for e in els:
+        for g in vormen(e):
+            if not g:
+                continue
+            q = [((p["lon"] - lo0) * k, (p["lat"] - la0) * m) for p in g]
+            v = LineString(q) if len(q) > 1 else Point(q[0])
+            if len(boom.query(v, predicate="dwithin", distance=radius)):
+                uit.append(e)
+                break
+    return uit
 
 
 def fetch_corridor(
     route: Route, radius: int = 300, client: httpx.Client | None = None, progress=None, cache=None, sleep=None
 ) -> list:
-    """OSM rond de route, in stukken van 6 km. Bij een drukke of haperende server (429/502/503/504, time-out)
-    wacht hij even en probeert hij een andere Overpass-server. Het resultaat wordt bewaard (cache): opnieuw
-    bouwen hoeft het niet opnieuw op te halen."""
+    """OSM rond de route, in vakken van hooguit 6 km. Het resultaat wordt bewaard (cache): opnieuw bouwen hoeft het niet
+    opnieuw op te halen. progress(i, n, tekst): tekst vertelt het als een server druk is."""
     import hashlib
     import json
-    import time as _t
 
-    sleep = sleep or _t.sleep
     r = route.resample(120)
     # sleutel: grof (lengte, begin, eind, middenpunt) zodat een fijner hoogteprofiel de cache niet ongeldig maakt
     mid = len(r.lat) // 2
@@ -80,50 +122,25 @@ def fetch_corridor(
                 oud = c["elements"]
         except (ValueError, KeyError):
             pass
-    own = client is None
-    client = client or httpx.Client(timeout=240)
-    n = len(r.lat)
-    per = max(2, int(PIECE / 120))
-    pieces = [(i, min(n, i + per + 1)) for i in range(0, n - 1, per)]
+    vakken = _vakken(route, radius)
+    progress = progress or (lambda i, n, tekst="": None)
     seen, out = set(), []
-    mirror = 0
-    try:
-        for pi, (i0, i1) in enumerate(pieces):
-            if progress:
-                progress(pi, len(pieces))
-            pts = ",".join(f"{la:.5f},{lo:.5f}" for la, lo in zip(r.lat[i0:i1], r.lon[i0:i1]))
-            q = _query(pts, radius)
-            last = None
-            for attempt in range(10):
-                url = MIRRORS[mirror % len(MIRRORS)]
-                try:
-                    resp = client.post(url, data={"data": q}, headers=UA)
-                    if resp.status_code in (429, 502, 503, 504):
-                        raise httpx.HTTPStatusError(f"{resp.status_code}", request=resp.request, response=resp)
-                    resp.raise_for_status()
-                    els = resp.json().get("elements", [])
-                    break
-                except (httpx.HTTPError, ValueError) as e:
-                    last = e
-                    mirror += 1  # volgende server
-                    sleep(min(60, 5 * (attempt + 1)))
-            else:
-                if oud is not None:
-                    print(
-                        "Overpass onbereikbaar: ik gebruik de eerder opgehaalde kaart (zonder nieuwere soorten gebouwen en voorwerpen)"
-                    )
-                    return oud
-                raise RuntimeError(f"OpenStreetMap (Overpass) is nu overbelast, probeer het later opnieuw: {last}")
-            for el in els:
-                k = (el.get("type"), el.get("id"))
-                if el.get("id") is None or k not in seen:
-                    seen.add(k)
-                    out.append(el)
-        if progress:
-            progress(len(pieces), len(pieces))
-    finally:
-        if own:
-            client.close()
+    for i, vak in enumerate(vakken):
+        progress(i, len(vakken), "")
+        try:
+            els = vraag(_query(vak), client, sleep, lambda t, i=i: progress(i, len(vakken), t))
+        except RuntimeError:
+            if oud is None:
+                raise
+            print("Overpass onbereikbaar: ik gebruik de eerder opgehaalde kaart (zonder nieuwere soorten gebouwen)")
+            return oud
+        for el in els:
+            k = (el.get("type"), el.get("id"))
+            if el.get("id") is None or k not in seen:
+                seen.add(k)
+                out.append(el)
+    out = _langs(out, route, radius)
+    progress(len(vakken), len(vakken), "")
     if cache is not None:
         try:
             cache.write_text(json.dumps({"key": key, "elements": out}), "utf-8")
@@ -149,23 +166,7 @@ def fetch_places(route: Route, margin_deg: float = 0.04, cache=None, client: htt
         r.lon.max() + margin_deg * 1.5,
     )
     q = f"""[out:json][timeout:60];node["place"~"^(city|town|village|hamlet|suburb|neighbourhood|locality)$"]["name"]({s_:.4f},{w_:.4f},{n_:.4f},{e_:.4f});out;"""
-    own = client is None
-    client = client or httpx.Client(timeout=90)
-    try:
-        last = None
-        for url in MIRRORS:
-            try:
-                resp = client.post(url, data={"data": q}, headers=UA)
-                resp.raise_for_status()
-                els = resp.json().get("elements", [])
-                break
-            except (httpx.HTTPError, ValueError) as e:
-                last = e
-        else:
-            raise RuntimeError(f"Plaatsnamen ophalen mislukt: {last}")
-    finally:
-        if own:
-            client.close()
+    els = vraag(q, client)
     if cache is not None:
         try:
             cache.write_text(json.dumps({"elements": els}), "utf-8")

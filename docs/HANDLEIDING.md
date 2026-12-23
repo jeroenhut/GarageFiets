@@ -92,7 +92,9 @@ Details en voorbeelden: [archief/VERSIE-2.md](archief/VERSIE-2.md).
 
 ## 4. Fietsen
 
-1. Kies rechts in het hoofdmenu een route (of met ↑ en ↓) en klik **Fietsen**. Beweeg over het hoogteprofiel om hoogte en helling te zien. De foto op de achtergrond komt uit je eigen wereld: hij wordt bij de eerste keer vanzelf gemaakt, en elke foto met **S** vervangt hem.
+Het beginscherm geeft twee keuzes. Bij **Vrij fietsen** kies jij de route. Bij **Training** kies je een training en maakt de app er een route bij in een van de gebieden.
+
+1. Kies bij **Vrij fietsen** rechts een route (of met ↑ en ↓) en klik **Fietsen**. Beweeg over het hoogteprofiel om hoogte en helling te zien. De foto op de achtergrond komt uit je eigen wereld: hij wordt bij de eerste keer vanzelf gemaakt, en elke foto met **S** vervangt hem.
 2. Verbind de trainer en de hartslagmeter (elke Bluetooth-borstband of een horloge met *hartslag uitzenden*). Sluit eerst de Wahoo-app, ROUVY en Zwift, want een sensor koppelt vaak met maar één app tegelijk.
 3. Kies fiets, renner, camera-afstand en eventueel een workout. Klik **Start**.
 
@@ -128,13 +130,13 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 
 **Workouts**: kies in het startscherm een geplande workout uit intervals.icu of een eigen .zwo-, .erg- of .mrc-bestand. De trainer houdt het doelvermogen vast. Elke stap wordt een ronde in het FIT-bestand.
 
-Een workout uit het startscherm loopt op de klok: je sprint kan dus in een afdaling vallen. Wil je dat elk blok op een klim ligt, gebruik dan het tabblad **Trainen**.
+Een workout uit het startscherm loopt op de klok: je sprint kan dus in een afdaling vallen. Wil je dat elk blok op een klim ligt, gebruik dan **Training**.
 
 **Zwift-knoppen**: de gratis app BikeControl zet Zwift Click/Play/Ride-knoppen om in toetsen.
 
 ### Trainen: een rit die bij je workout past
 
-1. Open **Trainen** en kies een workout, of voeg een .zwo-bestand toe. Controleer eerst je FTP en gewicht bij **Instellingen**, want daar hangt alles van af.
+1. Open **Training** en kies een van de standaardtrainingen, of voeg een .zwo-bestand toe. Wat je niet gebruikt, haal je weg met **Training verwijderen**. Controleer eerst je FTP en gewicht bij **Instellingen**, want daar hangt alles van af.
 2. Je ziet welke gebieden passen, de beste bovenaan. De kleur zegt waar een gebied voor bedoeld is: oranje tot 2 minuten, groen 2 tot 5, blauw 5 tot 15, paars langer.
 3. Kies een gebied en klik **In kaart brengen**. Dat haalt wegen en hoogtes op en zoekt alle klimmen. Het duurt een paar minuten en kan op elke computer. Met **Alle gebieden in kaart brengen** doe je ze in één keer.
 4. Je krijgt drie ritten. In de tabel staat per interval de klim, wat je gepland had, wat het wordt, en hoeveel kJ het kost. **Andere ritten** zoekt verder.
@@ -162,7 +164,6 @@ Klik in het startscherm op **Controleronde**. De demo rijdt dan vanzelf langs re
 
 ## 6. Meegeleverde routes
 
-- **Domaso – Livo** (Comomeer, 21 km, 628 hm): een met de hand verfijnde wereld met fotopunten (N/V in de demo) en fotostand (P).
 - **Marktdorp**: een verzonnen Nederlands dorp met winkelstraat, school, brandweer, molen en vee. Hier zie je alle soorten gebouwen bij elkaar.
 - **Veldzoom, Bergweide, Sierra**: korte, fictieve proefritten in drie Europese streken.
 

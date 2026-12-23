@@ -25,7 +25,8 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `trainer.py` | 290 | Bluetooth FTMS (bleak): trainer en hartslag verbinden, vermogen en cadans lezen, helling (SIM) of doelvermogen (ERG) sturen. `SimTrainer` voor tests en demo. |
 | `weather.py` | 130 | Actuele wind en windstoten van Open-Meteo op meerdere punten langs de route |
 | `terrain.py` | 325 | Beschutting per 20 m uit OSM: bos, bebouwing, bomenrijen en heggen aan de windkant. Wegdek en rolweerstand. |
-| `training.py` | 865 | **Trainen**: workout in blokken verdelen, klimtijd en kJ, wegennet doorzoeken, ritten ontwerpen, advies per gebied, en `Plan` dat tijdens de rit het blok aan de weg koppelt |
+| `standaard.py` | 90 | De standaardtrainingen, als leesbare tekst: een training toevoegen is één regel |
+| `training.py` | 1020 | **Trainen**: workout in blokken verdelen, klimtijd en kJ, wegennet doorzoeken, ritten ontwerpen, advies per gebied, en `Plan` dat tijdens de rit het blok aan de weg koppelt |
 | `workout.py` | 215 | Workouts lezen (.zwo, .erg, .mrc), intervals.icu (geplande workouts, upload) |
 | `fitfile.py` | 365 | FIT-bestanden schrijven (Garmin FIT-protocol): records, rondes, sessie |
 | `strava.py` | 115 | Strava OAuth en upload |
@@ -39,7 +40,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `server.py` | 245 | **Het programma.** Mount `app.server` onder `/gf`, serveert `web3d/` als `/static3d`, werelden (`/worlds/...`), modellen en materialen, `/api3d/worlds` (lijst en bouwopdracht), `map2d.json` (zo nodig achteraf gemaakt). Start de bouwer. |
 | `trainen.py` | 370 | API van het tabblad Trainen (`/api3d/trainen/...`): gebieden, in kaart brengen, advies, voorstellen, rit bewaren |
 | `gebied.py` | 920 | Trainingsgebied: wegen ophalen, klimmen zoeken, compact wegennet, bouwroute (postbodeprobleem), en de lijn van een rit door de gebouwde wereld |
-| `gebieden.json` | 40 | De catalogus: 38 gebieden met hun bekende klimmen, naar de Klimkaart van de eigenaar |
+| `gebieden.json` | 40 | De catalogus: 37 gebieden met hun bekende klimmen, naar de Klimkaart van de eigenaar |
 | `herhaling.py` | 105 | Twee keer over dezelfde weg of een kruising met zichzelf: één keer tekenen, één hoogte |
 | `controle.py` | 110 | Bewaart een controleronde (screenshots, `logboek.json`, `LEESMIJ.md`) in `<bibliotheek>/controle/` en maakt er een zip van |
 | `functies.py` | 560 | Wat voor gebouw is het? OSM-punten en -terreinen aan gebouwen koppelen, puien over gevels verdelen, spullen op straat, speeltuinen, vee, masten, knooppunten, fietsstroken |
@@ -51,7 +52,8 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `builder.py` | 65 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim + hartslag in `status.json`. |
 | `pipeline.py` | 155 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
 | `world.py` | 1640 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
-| `osm3d.py` | 290 | Overpass-query's (in stukken, met wisselende servers en cache), plaatsnamen, landgebruikklassen, wegstijl, gebouwparameters |
+| `overpass.py` | 90 | Een vraag stellen aan OpenStreetMap: welke server, wachten bij drukte |
+| `osm3d.py` | 290 | Wat we van OpenStreetMap vragen (in vakken van 6 km, met cache), plaatsnamen, landgebruikklassen, wegstijl, gebouwparameters |
 | `dem.py` | 245 | Hoogte: `Hoogtemodel` gebruikt het AHN (PDOK) in Nederland en Terrarium-tegels (AWS Open Data) daarbuiten |
 | `elevation.py` | 260 | Hoogteprofiel verbeteren: eigen GeoTIFF's, IGN Frankrijk, bruggen en tunnels, uitschieters, gladmaken |
 | `landcover.py` | 105 | ESA WorldCover (10 m) per stukje lezen via HTTP-range-requests |
@@ -78,6 +80,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `klim.js` | 115 | Klimmen uit het hoogteprofiel halen, het klimbord midden boven in beeld, en de kleuren per helling |
 | `menu.js` | 600 | **Hoofdmenu**: routelijst, hoogteprofiel als landschap, omslagfoto, bouwen, GPX toevoegen, 'Over deze wereld' |
 | `trainen.js` | 540 | **Tabblad Trainen**: workout kiezen, kaart en lijst met gebieden, voorgestelde ritten met profiel en tabel |
+| `rijlijn.js` | 120 | De vloeiende lijn die de fietser rijdt: plek, richting en kromming; gedempte veer en afstand voor het beeld |
 | `klimkaart.js` | 50 | Kaartvlakken uit de Klimkaart (Natural Earth) en de omrekening van plek naar kaart |
 | `beheer.js` | 590 | Tabbladen: Route maken (maplibre-kaart, tekenen, rondjes, klimmen, segmenten, GPX-import), Ritten, Instellingen |
 | `app3d.js` | 900 | Rijscherm: startscherm, omslagfoto maken, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
@@ -109,7 +112,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `undergrowth.js` | 245 | Gras, bloemen, graan en bosbodem rond de fietser, live geplaatst |
 | `europa.js` | 160 | Europese planten, veldmodules en strooiobjecten |
 | `lod.js` | 55 | Detail per afstand (gedeelde indexbuffers) |
-| `lario.js`, `larioStops.js` | 280, 120 | Alleen Domaso: plaatsgebonden modellen, het meer, fotopunten |
+| `lario.js`, `larioStops.js` | 280, 120 | Ongebruikt sinds 15.3 (de rit Domaso is eruit); kan weg |
 | `rider.js`, `anatomy.js` | 480, 420 | Renner op de fiets: vormen, houding, inverse kinematica, trappen |
 | `riderExport.js`, `atelier.js`, `atelier.html` | | Fietsviewer en GLB-export van renner plus fiets |
 | `audio.js` | 155 | Geluid zonder bestanden (Web Audio): wind, banden per wegdek, freewheel, vogels |
@@ -120,9 +123,8 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 
 | Map | Doet |
 |---|---|
-| `domaso/` | Meegeleverde wereld Domaso – Livo: `route/`, `world/`, `rijlijn.json` (voor eigen engines) |
 | `europa/` | Vier fictieve proefritten. `demo.py` en `marktdorp.py` bouwen ze opnieuw zonder netwerk. |
-| `tools/` | Hulpscripts: `compress.mjs` (Meshopt), `export_lario.py` (Domaso als losse GLB), `far_tone.py` (schaduwcorrectie bergbeelden in een bestaande wereld), `lario_upgrade.py`, `woodland.py`, `athletes.py`, `clouds.py`, `surfaces.py`, `detail.py`, `standalone_cube.py`, `stijl.py` (licht en kleur van schermafbeeldingen meten) |
+| `tools/` | Hulpscripts: `compress.mjs` (Meshopt), `far_tone.py` (schaduwcorrectie bergbeelden in een bestaande wereld), `woodland.py`, `athletes.py`, `clouds.py`, `surfaces.py`, `detail.py`, `standalone_cube.py`, `stijl.py` (licht en kleur van schermafbeeldingen meten) |
 | `tests/` | Tests zonder internet. `run_all.py` draait ze allemaal. `test_*` = kern en bouw, `check_*` = meegeleverde werelden en pakketten, `*.mjs` = JavaScript. |
 | `docs/` | Deze documentatie. `archief/` bevat oude uitgavenotities. |
 

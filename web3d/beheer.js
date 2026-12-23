@@ -25,15 +25,15 @@ const ZC = ['--z1', '--z2', '--z3', '--z4', '--z5', '--z6', '--z7'].map(
 let CFG = null;
 
 // ================================================================= tabbladen
-const TABS = ['lib', 'train', 'make', 'rides', 'settings'];
+const TABS = ['start', 'lib', 'train', 'make', 'rides', 'settings'];
 export function showTab(t) {
   if (document.body.classList.contains('riding')) return;
   $$('#gfnav [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
   TABS.forEach(id => $('#' + id).classList.toggle('on', id === t));
   try {
-    history.replaceState(null, '', t === 'lib' ? location.pathname : '#' + t);
+    history.replaceState(null, '', t === 'start' ? location.pathname : '#' + t);
   } catch {}
-  if (t === 'lib') window.GF3D_reload?.();
+  if (t === 'lib' || t === 'start') window.GF3D_reload?.();
   if (t === 'train') window.GF3D_trainen?.();
   if (t === 'make') initMap();
   if (t === 'rides') loadRides();
@@ -376,12 +376,10 @@ $('#genGo').onclick = async () => {
       method: 'POST',
       body: JSON.stringify({ lon: c[0], lat: c[1], km: +$('#genKm').value, profile: $('#profile').value }),
     });
-    map
-      .getSource('cands')
-      .setData({
-        type: 'FeatureCollection',
-        features: r.candidates.map((k, i) => ({ ...line(k.coords), properties: { color: CAND_COL[i] } })),
-      });
+    map.getSource('cands').setData({
+      type: 'FeatureCollection',
+      features: r.candidates.map((k, i) => ({ ...line(k.coords), properties: { color: CAND_COL[i] } })),
+    });
     out.innerHTML = r.candidates
       .map(
         (
@@ -587,6 +585,6 @@ async function loadRides() {
   );
 }
 
-// beginnen op het tabblad uit het adres (#make, #rides, #settings)
+// beginnen op het tabblad uit het adres (#lib, #train, #make, #rides, #settings)
 const start = location.hash.slice(1);
-if (TABS.includes(start) && start !== 'lib') showTab(start);
+if (TABS.includes(start) && start !== 'start') showTab(start);

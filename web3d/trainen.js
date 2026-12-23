@@ -24,6 +24,7 @@ let doe, // { api, toast, fiets(slug) }
   keuze = null, // id van het gekozen gebied
   voorstel = null, // { gebied, ref, sleutel, ritten, nr, zaad }
   bezig = false,
+  uitleg = new Map(), // training -> één zin over waar hij goed voor is
   wijs = null, // muis op het profiel (0 tot 1)
   poll = null;
 const lees = k => {
@@ -53,6 +54,12 @@ export function begin(functies) {
     vraagAdvies();
   };
   $('#tNieuw').onclick = () => $('#tBestand').click();
+  $('#tWegTr').onclick = trainingWeg;
+  $('#tTerugTr').onclick = async () => {
+    await doe.api('/gf/api/workouts/standaard', { method: 'POST' }).catch(e => doe.toast(e.message));
+    await workouts();
+  };
+  for (const b of $('#tSoort').querySelectorAll('button')) b.onclick = () => toonLijst(b.dataset.lijst);
   $('#tBestand').onchange = toevoegen;
   $('#tAlles').onclick = () => inKaart({ alle: true });
   $('#tForm').onsubmit = eigen;
@@ -64,23 +71,101 @@ export function begin(functies) {
 }
 
 export async function laad() {
-  await Promise.all([workouts(), haalGebieden()]);
+  await Promise.all([workouts(), haalGebieden(), bewaarde()]);
+  await vraagAdvies();
+}
+/** Links: een nieuwe rit maken, of een bewaarde rit pakken. */
+function toonLijst(welke) {
+  for (const b of $('#tSoort').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.lijst === welke);
+  $('#tNieuweRit').hidden = welke !== 'nieuw';
+  $('#tBewaard').hidden = welke !== 'bewaard';
+  if (welke === 'bewaard') bewaarde().catch(e => doe.toast(e.message));
+  else staaf();
+}
+async function bewaarde() {
+  const rij = (await doe.api('/api3d/worlds')).filter(r => r.rit);
+  $('#tSoort [data-lijst="bewaard"]').textContent = rij.length ? `Bewaarde ritten (${rij.length})` : 'Bewaarde ritten';
+  $('#tBewaard').innerHTML = rij.length
+    ? rij
+        .map(r => {
+          const w = r.world || {},
+            s = r.ready
+              ? ''
+              : w.state === 'queued'
+                ? 'Wacht op de pc'
+                : w.state === 'building'
+                  ? `Gebied bouwt: ${w.stage || 'bezig'}, ${w.pct ?? 0}%`
+                  : w.state === 'error'
+                    ? 'Bouwen is mislukt: ' + w.error
+                    : 'Het gebied is nog niet gebouwd';
+          return `<div class="rit" data-slug="${esc(r.slug)}"><b>${esc(r.name)}</b><span>${nl((r.length || 0) / 1000, 1)} km, ${nl(r.climb)} m klimmen</span>${s ? `<span class="w">${esc(s)}</span>` : ''}
+            <div class="rij">${r.ready ? '<button class="b p" data-doe="fiets" type="button">Fietsen</button>' : ['queued', 'building'].includes(w.state) ? '' : '<button class="b" data-doe="bouw" type="button">Gebied bouwen</button>'}
+            <button class="stil" data-doe="weg" type="button">Verwijderen</button></div></div>`;
+        })
+        .join('')
+    : '<p>Je hebt nog geen ritten bewaard. Kies bij <i>Nieuwe rit maken</i> een training en een gebied.</p>';
+  for (const b of $('#tBewaard').querySelectorAll('[data-doe]'))
+    b.onclick = async () => {
+      const r = rij.find(q => q.slug === b.closest('.rit').dataset.slug);
+      if (b.dataset.doe === 'fiets') return fiets(r.slug, r.name);
+      if (b.dataset.doe === 'weg' && !confirm(`${r.name} verwijderen? De training zelf en het gebied blijven staan.`))
+        return;
+      const [url, method] =
+        b.dataset.doe === 'weg' ? [`/gf/api/routes/${r.slug}`, 'DELETE'] : [`/api3d/worlds/${r.slug}/build`, 'POST'];
+      await doe.api(url, { method }).catch(e => doe.toast(e.message));
+      await bewaarde();
+    };
+}
+function fiets(slug, naam) {
+  schrijf('gf3d.laatsteRit', slug);
+  doe.fiets(slug, naam);
+}
+/** De gekozen training wissen: een eigen bestand, of een standaardtraining (die is terug te zetten). */
+async function trainingWeg() {
+  const r = ref(),
+    naam = $('#tWorkout').selectedOptions[0]?.textContent;
+  if (!r) return;
+  const vraag =
+    r.source === 'file'
+      ? `${naam} verwijderen? Het bestand gaat uit je bibliotheek. Bewaarde ritten blijven werken.`
+      : `${naam} uit de lijst halen? Met "Verwijderde terugzetten" krijg je hem terug.`;
+  if (!confirm(vraag)) return;
+  try {
+    await doe.api(`/gf/api/workouts/${r.source}/${encodeURIComponent(r.id)}`, { method: 'DELETE' });
+  } catch (e) {
+    return doe.toast(e.message);
+  }
+  schrijf('gf3d.training', '');
+  $('#tWorkout').value = '';
+  voorstel = null;
+  await workouts();
   await vraagAdvies();
 }
 async function workouts() {
-  const { workouts: rij, error } = await doe.api('/gf/api/workouts');
+  const { workouts: rij, error, standaard_weg: weg } = await doe.api('/gf/api/workouts');
   const oud = $('#tWorkout').value || lees('gf3d.training') || '';
+  uitleg = new Map(rij.map(w => [`${w.source}|${w.id}`, w.uitleg || '']));
+  const groepen = new Map();
+  for (const w of rij.filter(w => !w.error)) {
+    const g = w.source === 'icu' ? 'Gepland in intervals.icu' : w.source === 'file' ? 'Mijn trainingen' : w.soort;
+    groepen.set(g, [...(groepen.get(g) || []), w]);
+  }
   $('#tWorkout').innerHTML =
     '<option value="">Kies een training</option>' +
-    rij
-      .filter(w => !w.error)
+    [...groepen]
       .map(
-        w =>
-          `<option value="${esc(w.source + '|' + w.id)}">${w.source === 'icu' ? esc(w.date || '') + ' ' : ''}${esc(w.name)}</option>`
+        ([g, ws]) =>
+          `<optgroup label="${esc(g)}">${ws
+            .map(
+              w =>
+                `<option value="${esc(w.source + '|' + w.id)}">${w.source === 'icu' ? esc(w.date || '') + ' ' : ''}${esc(w.name)}</option>`
+            )
+            .join('')}</optgroup>`
       )
       .join('');
   $('#tWorkout').value = oud;
   if ($('#tWorkout').selectedIndex < 0) $('#tWorkout').value = '';
+  $('#tTerugTr').hidden = !weg;
   if (error) doe.toast(error);
 }
 async function haalGebieden() {
@@ -137,10 +222,12 @@ async function vraagAdvies() {
       return;
     }
   }
-  const w = advies?.workout;
+  const w = advies?.workout,
+    zin = uitleg.get($('#tWorkout').value);
+  $('#tWegTr').hidden = !r || r.source === 'icu';
   $('#tSamen').textContent = w
-    ? `${w.samenvatting}. ${Math.round(w.duur / 60)} minuten, ${nl(w.kj)} kJ.`
-    : 'Kies een training of voeg een .zwo-bestand toe. Dan zie je welke gebieden erbij passen.';
+    ? `${zin ? zin + ' ' : ''}${w.samenvatting}. ${Math.round(w.duur / 60)} minuten, ${nl(w.kj)} kJ.`
+    : 'Kies hierboven een training. Dan zie je welke gebieden erbij passen, en maakt de app er een route bij.';
   staaf();
   teken();
 }
@@ -313,7 +400,7 @@ function paneel() {
   const a = raad(g.id),
     kan = ['kaart', 'klaar', 'bouwt'].includes(g.stand) || (g.stand === 'fout' && g.gemeten);
   const r = ref();
-  if (kan && r && advies?.workout.intervallen && !voorstel && !bezig) ontwerp(1);
+  if (kan && r && advies && !voorstel && !bezig) ontwerp(1);
   const rit = voorstel?.ritten?.[voorstel.nr];
   el.style.setProperty('--k', SOORT[g.soort][0]);
   el.innerHTML = `
@@ -353,7 +440,6 @@ function melding(g, r, kan) {
   if (bezig) return 'Ritten ontwerpen…';
   if (voorstel?.fout) return voorstel.fout;
   if (!r) return 'Kies links een training, dan ontwerp ik er ritten bij.';
-  if (!advies?.workout.intervallen) return 'Deze training heeft geen intervallen. Kies een gewone route bij Fietsen.';
   return '';
 }
 const grof = g =>
@@ -381,12 +467,14 @@ function ritDeel(g, r) {
   return `<div id="tKeus" role="group" aria-label="Voorgestelde ritten">${voorstel.ritten
     .map(
       (q, i) =>
-        `<button data-nr="${i}" aria-pressed="${i === voorstel.nr}"><b>Rit ${i + 1}</b> ${esc([...new Set(q.intervallen.map(k => k.naam))].slice(0, 3).join(', '))}</button>`
+        `<button data-nr="${i}" aria-pressed="${i === voorstel.nr}"><b>Rit ${i + 1}</b> ${esc([...new Set(q.intervallen.map(k => k.naam))].slice(0, 3).join(', ') || `${nl(q.lengte / 1000)} km, ${nl(q.stijging)} m klimmen`)}</button>`
     )
     .join('')}<button id="tAnders" class="stil" type="button">Andere ritten</button></div>
     <div id="tActie"><p id="tFeiten"><b>${nl(r.duur / 60)} minuten</b>, ${nl(r.lengte / 1000, 1)} km, ${nl(r.stijging)} m klimmen, ${nl(r.kj)} kJ, TSS ${nl(r.tss)}</p><button id="tFiets" class="hoofd" type="button">${klaar ? 'Fiets deze rit' : 'Bewaar rit en bouw gebied'}</button><span>${klaar ? '' : g.stand === 'bouwt' ? esc(STAND(g)) : 'De pc bouwt het gebied één keer. Daarna staat elke rit hier meteen klaar.'}</span></div>
     <div id="tProfielVak"><canvas id="tProfiel" aria-label="Hoogteprofiel met de intervallen"></canvas><output id="tPunt" hidden></output></div>
-    <table class="tTabel"><thead><tr><th></th><th>Klim</th><th>Gepland</th><th>Wordt</th><th>Vermogen</th><th>Kost</th><th>Hoogte</th><th>Rust erna</th></tr></thead><tbody>${iv
+    ${r.glooiend ? '<p class="mut">Geen klim is hier lang genoeg voor je blokken. Daarom liggen ze op glooiende weg; elk blok duurt ongeveer zo lang als gepland.</p>' : ''}
+    ${iv.length ? '' : '<p class="mut">Een rustige rit zonder blokken, zo vlak als het hier kan.</p>'}
+    <table class="tTabel"${iv.length ? '' : ' hidden'}><thead><tr><th></th><th>${r.glooiend ? 'Weg' : 'Klim'}</th><th>Gepland</th><th>Wordt</th><th>Vermogen</th><th>Kost</th><th>Hoogte</th><th>Rust erna</th></tr></thead><tbody>${iv
       .map((k, i) => {
         const na = r.delen[r.delen.indexOf(r.delen.find(d => d.van === k.van && d.soort === 'interval')) + 1];
         return `<tr><td>${i + 1}</td><td>${esc(k.naam)}${k.deels ? ' <small>laatste deel</small>' : k.aanloop > 20 ? ` <small>vanaf ${nl(k.aanloop)} m voor de voet</small>` : ''}</td><td>${mmss(k.doel)}</td><td><b>${mmss(k.duur)}</b></td><td>${k.watt} W</td><td>${k.kj} kJ</td><td>${k.stijging} m, ${nl(k.pct, 1)}%</td><td>${na?.soort === 'rust' ? `${mmss(na.duur)} <small>van ${mmss(na.doel)}</small>` : ''}</td></tr>`;
@@ -435,9 +523,9 @@ async function bewaar(g) {
         sturing: lees('gf3d.sturing') || 'vermogen',
       }),
     });
-    if (j.stand === 'klaar') return doe.fiets(j.slug);
-    doe.toast('Bewaard bij Fietsen. De pc bouwt nu ' + g.naam + '.');
-    await haalGebieden();
+    if (j.stand === 'klaar') return fiets(j.slug, g.naam);
+    doe.toast('Bewaard bij Bewaarde ritten. De pc bouwt nu ' + g.naam + '.');
+    await Promise.all([haalGebieden(), bewaarde()]);
     teken();
   } catch (e) {
     doe.toast(e.message);
@@ -536,7 +624,7 @@ function profiel() {
     const wat =
       deel?.soort === 'interval'
         ? `${deel.naam}, ${deel.watt} W`
-        : { inrijden: 'inrijden', rust: 'rust', uitrijden: 'uitrijden' }[deel?.soort] || '';
+        : { inrijden: 'inrijden', rust: 'rust', uitrijden: 'uitrijden', duur: 'rustig doorrijden' }[deel?.soort] || '';
     punt.textContent = `${nl(q / 1000, 1)} km, ${Math.round(op(q))} m hoog, ${wat}`;
     punt.style.left = Math.max(120, Math.min(W - 120, X(q))) + 'px';
   }

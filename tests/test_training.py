@@ -45,13 +45,13 @@ bl = T.blokken(
 iv = [b for b in bl if b.soort == "interval"]
 assert len(iv) == 2 and iv[0].label == "reeks" and iv[0].duur == 570 and iv[0].kracht == "maximaal", iv
 assert iv[1].duur == 1500 and iv[1].kracht == "tempo", iv[1]  # twee harde stappen achter elkaar: één klim
-assert T.blokken(zwo('<SteadyState Duration="3600" Power="0.65"/>'))[0].soort == "inrijden"
+assert T.blokken(zwo('<SteadyState Duration="3600" Power="0.65"/>'))[0].soort == "duur"
 
 # ---- 2. advies: korte blokken naar korte klimmen, lange naar lange
 kort, lang = [("Kort", 330, 33)], [("Lang", 9000, 460)]
 b1, b20 = T.blokken(parse_zwo(N.zwo("a", 8, 60, 120, 1.25))), T.blokken(parse_zwo(N.zwo("b", 2, 1200, 480, 0.95)))
 score = lambda k, b: T.raming(k, b, 285, bike)["score"]
-assert score(kort, b1) > score(lang, b1) + 10 and score(lang, b20) > score(kort, b20) + 40
+assert score(kort, b1) > score(lang, b1) + 10 and score(lang, b20) > score(kort, b20) + 15
 assert "langste klim" in T.raming(kort, b20, 285, bike)["reden"]
 
 
@@ -73,7 +73,7 @@ assert len(_k) == 2 and all(38 < k["m"] < 46 and k["L"] < 900 for k in _k), _k
 _naam = GB.beschrijf(_G, _k[0], {}, [["Dak van Drenthe", 500, 45, 52.78, 6.5]])["naam"]
 assert _naam == "Dak van Drenthe", _naam
 assert GB.beschrijf(_G, _k[0], {})["naam"].startswith("Klim naar 5"), "zonder bekende klim: de hoogte"
-assert len({g["id"] for g in GB.GEBIEDEN}) == len(GB.GEBIEDEN) >= 38
+assert len({g["id"] for g in GB.GEBIEDEN}) == len(GB.GEBIEDEN) >= 37
 
 # ---- 3. gebied in kaart
 net, rt = GB.in_kaart(N.GEBIED, N.NepDEM(), 285, bike, els=N.wegen())
@@ -97,7 +97,7 @@ for r in ritten:
     assert all(k["stijging"] > 25 for k in r["intervallen"])
     for (a, _, z, _), (b, s, _, _) in zip(r["stukken"], r["stukken"][1:]):  # alles sluit op elkaar aan
         assert (a == b and abs(z - s) < 0.02) or (W.eind(a) == W.kop(b) and s == 0), "gat in de rit"
-assert T.ontwerp(W, b20, 285, bike) == [], "20 minuten past hier niet"
+assert all(r["glooiend"] for r in T.ontwerp(W, b20, 285, bike)), "geen klim van 20 minuten: dan over glooiende weg"
 print("ontwerp ok", [(r["score"], r["klimmen"], [k["duur"] for k in r["intervallen"]]) for r in ritten])
 
 # ---- 5. twee keer over dezelfde weg: één keer tekenen, één hoogte
@@ -192,6 +192,40 @@ if naam:
     assert c.get(f"/worlds/{j['slug']}/tiles/{naam}").status_code == 200, "tegels komen uit het gebied"
 prof = c.get(f"/api3d/routes/{j['slug']}").json()["profile"]
 assert abs(prof["length"] - rw["rit"]["length"]) < 0.01
+
+
+# standaardtrainingen: allemaal bruikbaar, ook zonder blokken of zonder klim die lang genoeg is
+from app import standaard  # noqa: E402
+
+lijst = c.get("/gf/api/workouts").json()["workouts"]
+std = [w for w in lijst if w["source"] == "standaard"]
+assert {w["soort"] for w in std} == set(standaard.SOORTEN) and len(std) >= 18
+for w in std:
+    bl = T.blokken(standaard.training(w["id"]))
+    hard = [b for b in bl if b.soort == "interval"]
+    assert bool(hard) == (w["soort"] not in ("Duurtraining", "Herstel") or "tempoblokken" in w["name"]), w["name"]
+    assert abs(sum(b.duur for b in bl) - w["duration"]) < 1
+ref2 = {"source": "standaard", "id": "duurtraining-1-uur"}
+v2 = c.post("/api3d/trainen/ritten", json={"ref": ref2, "gebied": "klein"}).json()["ritten"]
+assert v2 and abs(v2[0]["duur"] - 3600) < 400 and not v2[0]["intervallen"] and v2[0]["delen"][0]["soort"] == "duur"
+ref3 = {"source": "standaard", "id": "drempel-2-x-20-minuten"}
+v3 = c.post("/api3d/trainen/ritten", json={"ref": ref3, "gebied": "klein"}).json()["ritten"]
+assert v3 and v3[0]["glooiend"] and [abs(k["duur"] - 1200) < 180 for k in v3[0]["intervallen"]] == [True, True], v3
+assert c.post("/api3d/trainen/advies", json={"ref": ref2}).json()["gebieden"][0]["rang"] > 80
+plan = T.Plan(standaard.training("duurtraining-1-uur"), v2[0]["delen"])
+plan.tik(v2[0]["lengte"] / 2, 1)
+assert 1700 < plan.tijd(v2[0]["lengte"] / 2) < 1900 and plan.stand(10, 250)["n"] == 0
+# verwijderen: een standaardtraining is terug te halen, een eigen bestand is weg
+assert c.delete("/gf/api/workouts/standaard/duurtraining-1-uur").json()["ok"]
+j2 = c.get("/gf/api/workouts").json()
+assert len(j2["workouts"]) == len(lijst) - 1 and j2["standaard_weg"] == 1
+c.post("/gf/api/workouts/standaard")
+assert len(c.get("/gf/api/workouts").json()["workouts"]) == len(lijst)
+(gf.workouts_dir() / "weg.zwo").write_text(N.zwo("weg", 4, 60, 120, 1.3), "utf-8")
+assert c.delete("/gf/api/workouts/file/weg.zwo").json()["ok"] and not (gf.workouts_dir() / "weg.zwo").exists()
+assert c.delete("/gf/api/workouts/file/weg.zwo").status_code == 404
+assert c.delete("/gf/api/workouts/icu/1").status_code == 400
+print("standaard ok", len(std))
 
 
 # uitrijden in versnelde tijd: elke ronde van de lus telt als een halve seconde

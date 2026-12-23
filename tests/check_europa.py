@@ -135,7 +135,7 @@ def test_rides():
 
     c = TestClient(app)
     listing = c.get('/api3d/worlds').json()
-    assert sum(1 for r in listing if r['builtin']) == 5
+    assert sum(1 for r in listing if r['builtin']) == 4
     pack = Path('web3d/packs/europa')
     models = json.loads((pack / 'models/index.json').read_text())
     houses = json.loads((pack / 'huizen/index.json').read_text('utf-8'))

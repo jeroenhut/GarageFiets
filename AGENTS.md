@@ -32,7 +32,6 @@ ruff check .                               # Python-lint
 | Wereld bouwen | `app3d/pipeline.py`, `app3d/world.py` | `test_world`, `test_pipeline` |
 | Hoogteprofiel | `app3d/elevation.py`, `app3d/profiel.py` | `test_elevation`, `check_lario2` |
 | Europese huizen en modellen | `app3d/europa.py`, `buildings.py`, `catalogus.py` | `check_europa` |
-| Domaso | `web3d/lario.js`, `web3d/packs/lario/` | `check_lario2` |
 | Renner en fiets | `web3d/rider.js`, `anatomy.js` | `check_cube`, `check_pose` |
 
 ## Waar begin je met zoeken?
@@ -82,9 +81,7 @@ Het **debugpaneel** in de demo (zwarte balk, H verbergt) toont versie, wereld, b
 - **Trainingsrit in de speler:** eerst wordt het hele wegennet getekend, daarna vervangt `volgRit` `W.route`, `W.length` en `W.road` door de rit. Moet je iets weten over álle wegen, gebruik dan `W.net`.
 - **Bouwroute van een gebied** (`route.vast`) wordt niet gladgestreken of opgeschoond: `net.json` verwijst naar afstanden op die route.
 - **Twee fietsmodellen:** de rit rekent op de server (`app/physics.py`), de demo in de browser (`steadyV`, `cornerCap`).
-- **Domaso is handwerk** (`profiel.repair_lario`, `lario.js`, `packs/lario`). Geen algemene regels van maken. Test verbeteringen ook op een eigen GPX.
 - **Bestaande werelden** zien wijzigingen in de bouwer pas na *opnieuw bouwen*. Zeg dat erbij. Oude `world.json` moet blijven laden.
-- **Domaso-wereld in de repo:** gebouwd vóór 12.10 (`far_ortho: false`, geen `built`-veld). Wijzig je tegels, vernieuw dan ook de `.meshopt.glb`.
 - `web3d/larioStops.js` wordt als JSON gelezen: niet opmaken. `.bat`/`.ps1` houden CRLF, `install.ps1` een BOM.
 - **Geen persoonlijke gegevens** in Git: geen tokens, `settings.json`, ritten of GPX met Strava-gegevens.
 - Tests gebruiken **geen internet**. Boots diensten na zoals in `tests/test_pipeline.py`.

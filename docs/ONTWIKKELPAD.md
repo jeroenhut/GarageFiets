@@ -17,7 +17,7 @@ Deze principes wegen zwaar. Wie er een wil veranderen, moet dat extra goed onder
 1. **Werkt lokaal en zonder account.** Internet is alleen nodig voor het bouwen van een wereld en voor optionele uploads.
 2. **Vloeiend op een laptop.** Doel: 60 fps op een Intel Iris Xe met automatische kwaliteit. Zwaar rekenwerk hoort bij het bouwen, niet bij het rijden.
 3. **Training gaat voor beeld.** Helling, weerstand, ritopname en FIT mogen nooit kapotgaan door een visuele verbetering.
-4. **Algemene regels gaan voor handwerk.** Een verbetering moet werken voor elke GPX, niet alleen voor de meegeleverde routes. Handwerk (zoals Domaso) is een referentie, geen sjabloon.
+4. **Algemene regels gaan voor handwerk.** Een verbetering moet werken voor elke GPX, niet alleen voor de meegeleverde routes. Handwerk is een referentie, geen sjabloon.
 5. **Echte data waar die er is, herkenbare schatting waar die ontbreekt.** Een OSM-tag gaat voor een aanname. Een aanname is in `keuzes.json` terug te vinden.
 6. **Eenvoud.** Liever minder code die iedereen snapt dan een slimme constructie. Geen bouwstap voor de browsercode, geen zware frameworks.
 7. **Open data en open licenties.** Alles wat meegeleverd wordt, moet vrij te verspreiden zijn (zie [THIRD_PARTY.md](../THIRD_PARTY.md)).
@@ -43,9 +43,9 @@ Uitgewerkt in [STIJL.md](STIJL.md), met meetbare doelen per stap (`tools/stijl.p
 ### A. Eerst: controleren op echte hardware
 - [ ] Windows-installatie van 12.12 op een schone pc (install.bat, start.bat, bijwerken via de bibliotheek).
 - [ ] Echte trainer (KICKR CORE) en hartslagmeter: verbinden, helling, ERG, FIT-bestand in Strava.
-- [ ] Frametijden meten op de laptop (Iris Xe) en de pc (RTX), WebGPU tegen WebGL 2, op vaste punten: Domaso-kade, Veldzoom-bos, een eigen route.
+- [ ] Frametijden meten op de laptop (Iris Xe) en de pc (RTX), WebGPU tegen WebGL 2, op vaste punten: Veldzoom-bos, een eigen route.
 - [ ] De Bad Iburg-route opnieuw bouwen en vergelijken met de feedback (rijlijn, huizen, water, minimap).
-- [x] **Twee hoogtes op dezelfde weg** (14.0, `herhaling.py`). Alleen de handgemaakte Domaso-wereld heeft het nog op 19,395 km.
+- [x] **Twee hoogtes op dezelfde weg** (14.0, `herhaling.py`).
 
 ### B. Wat vanaf de fiets opvalt
 - [x] **Echte gebouwen in heel Europa** (13.2). Nog doen: de echte diensten controleren op de pc van de eigenaar, en kerken hun echte vorm geven.

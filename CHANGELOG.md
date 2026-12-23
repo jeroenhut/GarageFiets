@@ -15,6 +15,32 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.3] · Vloeiende bochten, twee duidelijke ingangen en kant-en-klare trainingen · 23 december 2026
+Gemaakt door: Claude, op verzoek van de eigenaar.
+
+### Nieuw
+- Beginscherm met twee keuzes: **Vrij fietsen** (jij kiest de route) en **Training** (jij kiest een training, de app maakt er een route bij). Trainingsritten staan niet meer tussen de routes, maar bij *Training*, onder *Bewaarde ritten*.
+- Negentien standaardtrainingen: VO2max, drempel, tempo, sprint, duur en herstel (`app/standaard.py`).
+- Duurtrainingen krijgen ook een route: een rondrit door het gebied, zo vlak mogelijk en met weinig dubbele wegen. Is geen klim lang genoeg voor een blok (2 x 20 minuten bij Nijmegen), dan ligt het blok op glooiende weg.
+- Trainingen verwijderen: eigen bestanden, standaardtrainingen (terug te zetten) en bewaarde ritten.
+
+### Opgelost
+- Houterige bochten. De rijrichting sprong per 2 meter weg; nu rijdt de fietser over één gladde lijn (`web3d/rijlijn.js`). Hij zet het hellen iets voor de bocht in, kijkt de bocht in, en stuur en camera volgen dezelfde lijn. De afstand loopt ook gelijkmatig door tussen de metingen van de trainer.
+- OpenStreetMap ophalen duurde lang door kapotte reserveservers en oplopende pauzes. Nu weinig grote vragen, kapotte servers overslaan, en bij traagheid een tweede server erbij (`app3d/overpass.py`).
+- Ritten ontwerpen in een gebied met veel klimmen gaat drie tot vier keer sneller.
+
+### Verwijderd
+- De meegeleverde rit Domaso naar Livo (277 MB) en het gebied Emmen. Een eigen GPX van Domaso blijft werken.
+
+### Getest
+- Bochten: grootste sprong in richting per beeld van 0,67 naar 0,03 graad op de proefritten; foto's in vier echte bochten van Bad Iburg.
+- Overpass: servers nagemeten vanaf de pc van de eigenaar; de nieuwe ophaalcode zelf alleen met nagebootste servers.
+- Alle negentien trainingen in Rijk van Nijmegen met echte wegen. Schermen doorgeklikt. Volledige testreeks in orde.
+- Niet getest: een rit op de KICKR en het gevoel van de bochten op volle beeldsnelheid.
+- Opnieuw bouwen: niet nodig.
+
+---
+
 ## [15.2] · Veel meer klimmen · 23 december 2026
 Gemaakt door: Claude, na "Voeg bij alle gebieden veel meer klimmen toe. Ik mis bijvoorbeeld Dak van Drenthe".
 

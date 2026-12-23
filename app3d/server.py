@@ -59,16 +59,7 @@ builder.start(gf.load_route, gf.routes_dir)
 def worlds():
     import json
 
-    manifest = json.loads((config.ROOT / "domaso/world/world.json").read_text("utf-8"))
-    out = [
-        dict(
-            gf.read_meta(gf.LARIO_SLUG),
-            slug=gf.LARIO_SLUG,
-            builtin=True,
-            ready=True,
-            world={"state": "done", "stats": manifest["stats"]},
-        )
-    ]
+    out = []
     for slug, folder in gf.EUROPA_SLUGS.items():
         w = json.loads((config.ROOT / "europa" / folder / "world/world.json").read_text("utf-8"))
         out.append(
@@ -82,7 +73,7 @@ def worlds():
             )
         )
     for r in gf.list_routes():
-        if r["slug"] == gf.LARIO_SLUG or r["slug"] in gf.EUROPA_SLUGS:
+        if r["slug"] in gf.EUROPA_SLUGS:
             continue
         s = pipeline.status(r.get("rit") or r["slug"])  # een trainingsrit gebruikt de wereld van zijn gebied
         wj = pipeline.worlds_dir() / (r.get("rit") or r["slug"]) / "world.json"
@@ -140,7 +131,7 @@ def omslag_bewaren(slug: str, body: dict):
 
 @app.post("/api3d/worlds/{slug}/build")
 def build(slug: str):
-    if slug == gf.LARIO_SLUG or slug in gf.EUROPA_SLUGS:
+    if slug in gf.EUROPA_SLUGS:
         raise HTTPException(409, "Ingebouwde rit, importeer de GPX voor een eigen kopie")
     if gebied.is_rit(slug):
         slug = gf.read_meta(slug)["rit"]
@@ -172,8 +163,6 @@ def test_gebouwen():
 def world_root(slug):
     if slug in gf.EUROPA_SLUGS:
         return config.ROOT / "europa" / gf.EUROPA_SLUGS[slug] / "world"
-    if slug == gf.LARIO_SLUG:
-        return config.ROOT / "domaso/world"
     if gebied.is_rit(gf.safe(slug)):
         slug = gf.read_meta(slug)["rit"]
     return pipeline.worlds_dir() / gf.safe(slug)

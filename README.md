@@ -26,7 +26,7 @@ Voor bouwen met meerdere computers (een pc die werelden bouwt, een laptop in de 
 - **Routes**: GPX importeren, zelf tekenen op de kaart (BRouter), een rondje van een gekozen lengte laten zoeken, een bekende klim kiezen of een Strava-segment ophalen.
 - **3D-wereld bouwen**: uit OpenStreetMap, hoogtedata (AHN, Terrarium/SRTM, IGN, eigen GeoTIFF's), ESA WorldCover en optioneel luchtfoto's. Huizen per streek, bomen per soort en hoogte, bermen, muurtjes, vangrails, plaatsnaamborden en verre bergen.
 - **Fietsen**: Bluetooth FTMS-trainer en hartslagmeter, de echte helling op de trainer, actuele wind met beschutting, rolweerstand per wegdek, remmen voor bochten, ERG-workouts (.zwo, .erg, .mrc, intervals.icu), rondes en geluid.
-- **Trainen**: geef een workout (.zwo) en de app ontwerpt een rit waarin elk interval op een klim ligt, berekend op je FTP en gewicht. Met advies welk gebied past, van de VAM-berg tot de Brocken.
+- **Training**: kies een standaardtraining of geef een workout (.zwo) en de app ontwerpt een rit waarin elk interval op een klim ligt, berekend op je FTP en gewicht. Met advies welk gebied past, van de VAM-berg tot de Brocken.
 - **Na de rit**: FIT-bestand met rondes, zones en screenshots. Automatisch uploaden naar Strava en intervals.icu.
 - **Weergave**: three.js met WebGPU en een WebGL 2-terugval. De kwaliteit past zich aan, zodat het ook op een laptop met ingebouwde grafische chip vloeiend loopt.
 

@@ -19,22 +19,45 @@
     </script>
   </head>
   <body>
-    <div id="larioLoad" hidden role="status">Domaso laden…</div>
+    <div id="larioLoad" hidden role="status">Laden…</div>
     <nav id="gfnav">
-      <strong
-        ><svg viewBox="0 0 32 28" aria-hidden="true">
+      <button data-t="start" id="mHuis" aria-label="Garagefiets, begin">
+        <svg viewBox="0 0 32 28" aria-hidden="true">
           <path d="M3 27V12L16 2l13 10v15" />
           <circle cx="16" cy="18.5" r="7" />
-          <circle cx="16" cy="18.5" r="1.2" /></svg
-        >Garagefiets</strong
-      >
-      <button data-t="lib" class="on">Fietsen</button><button data-t="train">Trainen</button
-      ><button data-t="make">Route maken</button><button data-t="rides">Ritten</button
+          <circle cx="16" cy="18.5" r="1.2" />
+        </svg>
+        Garagefiets
+      </button>
+      <button data-t="lib">Vrij fietsen</button><button data-t="train">Training</button
+      ><button data-t="make" class="scheiding">Route maken</button><button data-t="rides">Ritten</button
       ><button data-t="settings">Instellingen</button>
       <button id="mTrainer" type="button">Trainer verbinden</button>
     </nav>
-    <!-- ======================= hoofdmenu (menu.js) ======================= -->
-    <section id="lib" class="on">
+    <!-- ======================= begin: twee manieren om te fietsen (menu.js) ======================= -->
+    <section id="start" class="on">
+      <div class="weg" id="sVrij">
+        <h1>Vrij fietsen</h1>
+        <p>Jij kiest de route en rijdt in je eigen tempo.</p>
+        <div class="rij">
+          <button class="hoofd" type="button" data-naar="lib">Kies een route</button>
+          <button class="stil" type="button" id="sVrijVerder" hidden></button>
+        </div>
+      </div>
+      <div class="weg" id="sTrain">
+        <h1>Training</h1>
+        <p>
+          Jij kiest een training. De app maakt er een route bij in een van de gebieden, met je blokken op de klimmen.
+        </p>
+        <div class="rij">
+          <button class="hoofd" type="button" data-naar="train">Kies een training</button>
+          <button class="stil" type="button" id="sTrainVerder" hidden></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= vrij fietsen (menu.js) ======================= -->
+    <section id="lib">
       <canvas id="mLand" aria-hidden="true"></canvas>
       <div id="mFoto" aria-hidden="true"></div>
       <div id="mKeuze">
@@ -95,32 +118,41 @@
     <!-- ======================= trainen (trainen.js) ======================= -->
     <section id="train" class="mgmt">
       <div id="tLinks">
-        <h1>Trainen</h1>
-        <div id="tKies">
-          <select id="tWorkout" aria-label="Training"></select>
-          <button id="tNieuw" class="stil" type="button">.zwo toevoegen</button>
-          <input type="file" id="tBestand" hidden accept=".zwo,.erg,.mrc" />
+        <h1>Training</h1>
+        <div id="tSoort" role="group" aria-label="Wat wil je zien">
+          <button type="button" data-lijst="nieuw" aria-pressed="true">Nieuwe rit maken</button
+          ><button type="button" data-lijst="bewaard" aria-pressed="false">Bewaarde ritten</button>
         </div>
-        <canvas id="tStaaf" aria-hidden="true"></canvas>
-        <p id="tSamen" role="status"></p>
-        <p id="tFtp" class="mut"></p>
-        <h2 id="tKop">Gebieden</h2>
-        <div id="tLijst"></div>
-        <div id="tOnder">
-          <button id="tAlles" class="stil" type="button">Alle gebieden in kaart brengen</button>
-          <details id="tEigen">
-            <summary>Eigen gebied toevoegen</summary>
-            <form id="tForm">
-              <input id="tZoek" placeholder="Plaats of berg, bijv. Valkenburg" aria-label="Plaats of berg" required />
-              <select id="tMaat" aria-label="Waarvoor">
-                <option value="kort">blokken tot 2 minuten</option>
-                <option value="maximaal" selected>blokken van 2 tot 5 minuten</option>
-                <option value="omslag">blokken van 5 tot 15 minuten</option>
-                <option value="lang">blokken van 15 tot 30 minuten</option>
-              </select>
-              <button class="b" type="submit">Toevoegen</button>
-            </form>
-          </details>
+        <div id="tBewaard" hidden></div>
+        <div id="tNieuweRit">
+          <select id="tWorkout" aria-label="Training"></select>
+          <div id="tKies">
+            <button id="tNieuw" class="stil" type="button">.zwo toevoegen</button>
+            <button id="tWegTr" class="stil" type="button" hidden>Training verwijderen</button>
+            <button id="tTerugTr" class="stil" type="button" hidden>Verwijderde terugzetten</button>
+            <input type="file" id="tBestand" hidden accept=".zwo,.erg,.mrc" />
+          </div>
+          <canvas id="tStaaf" aria-hidden="true"></canvas>
+          <p id="tSamen" role="status"></p>
+          <p id="tFtp" class="mut"></p>
+          <h2 id="tKop">Gebieden</h2>
+          <div id="tLijst"></div>
+          <div id="tOnder">
+            <button id="tAlles" class="stil" type="button">Alle gebieden in kaart brengen</button>
+            <details id="tEigen">
+              <summary>Eigen gebied toevoegen</summary>
+              <form id="tForm">
+                <input id="tZoek" placeholder="Plaats of berg, bijv. Valkenburg" aria-label="Plaats of berg" required />
+                <select id="tMaat" aria-label="Waarvoor">
+                  <option value="kort">blokken tot 2 minuten</option>
+                  <option value="maximaal" selected>blokken van 2 tot 5 minuten</option>
+                  <option value="omslag">blokken van 5 tot 15 minuten</option>
+                  <option value="lang">blokken van 15 tot 30 minuten</option>
+                </select>
+                <button class="b" type="submit">Toevoegen</button>
+              </form>
+            </details>
+          </div>
         </div>
       </div>
       <div id="tRechts">
@@ -518,9 +550,10 @@
             </select>
           </div>
           <div class="sens" id="woRij">
-            <span>Workout</span
+            <span title="Je trainer houdt het vermogen van de training aan; de route staat er los van"
+              >Training erbij</span
             ><select id="woSel">
-              <option value="">Geen: vrij fietsen</option></select
+              <option value="">Geen</option></select
             ><span></span><span></span>
           </div>
           <div class="row">

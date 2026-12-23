@@ -48,11 +48,9 @@ def slug_van(gid: str) -> str:
 # ------------------------------------------------------------------ wegen
 
 
-def wegen_ophalen(g: dict, cache: Path | None = None, client=None, sleep=time.sleep) -> list[dict]:
+def wegen_ophalen(g: dict, cache: Path | None = None, client=None, sleep=None, melding=None) -> list[dict]:
     """Alle fietsbare wegen in het gebied, met de knooppunten erbij."""
-    import httpx
-
-    from .osm3d import MIRRORS, UA
+    from .overpass import vraag
 
     if cache and cache.exists():
         try:
@@ -65,26 +63,9 @@ def wegen_ophalen(g: dict, cache: Path | None = None, client=None, sleep=time.sl
     dlon = dlat / math.cos(math.radians(g["lat"]))
     kader = f"{g['lat'] - dlat:.5f},{g['lon'] - dlon:.5f},{g['lat'] + dlat:.5f},{g['lon'] + dlon:.5f}"
     q = f'[out:json][timeout:180];way["highway"~"^({"|".join((WEGEN + " " + LINKS).split())})$"]({kader});out body geom;'
-    eigen = client is None
-    client = client or httpx.Client(timeout=240)
-    fout = None
-    try:
-        for poging in range(10):
-            try:
-                r = client.post(MIRRORS[poging % len(MIRRORS)], data={"data": q}, headers=UA)
-                r.raise_for_status()
-                els = [e for e in r.json().get("elements", []) if e.get("type") == "way" and "geometry" in e]
-                if els:
-                    break
-                fout = "geen wegen gevonden"
-            except (httpx.HTTPError, ValueError) as e:
-                fout = e
-            sleep(min(60, 5 * (poging + 1)))
-        else:
-            raise RuntimeError(f"OpenStreetMap (Overpass) geeft geen wegen, probeer het later opnieuw: {fout}")
-    finally:
-        if eigen:
-            client.close()
+    els = [e for e in vraag(q, client, sleep, melding) if e.get("type") == "way" and "geometry" in e]
+    if not els:
+        raise RuntimeError("OpenStreetMap kent hier geen wegen")
     if cache:
         cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(
@@ -759,7 +740,7 @@ def in_kaart(
     g: dict, dem, ftp: float, bike: Bike, els=None, cache=None, voortgang=lambda t, f: None
 ) -> tuple[dict, Route]:
     voortgang("Wegen ophalen", 0.0)
-    els = els if els is not None else wegen_ophalen(g, cache)
+    els = els if els is not None else wegen_ophalen(g, cache, melding=lambda t: voortgang(t, 0.0))
     G = Graaf.uit_osm(els, g["lat"], g["lon"]).grootste()
     voortgang(f"Hoogte van {len(G.randen)} wegen", 0.3)
     G = G.hoogtes(dem).knikken(dem)

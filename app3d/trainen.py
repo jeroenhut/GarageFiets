@@ -303,7 +303,13 @@ def advies(body: dict):
     uit = []
     for g in alle():
         kl, gemeten = klimmen_van(g)
-        r = training.raming(kl, bl, ftp, bike, gemeten)
+        n = net_van(gebied.slug_van(g["id"])) if gemeten else None
+        km = n.data["lengte"] / 1000 if n else g["km"]
+        r = (
+            training.raming_duur(kl, km, bl[0], ftp, bike)
+            if bl and bl[0].soort == "duur"
+            else training.raming(kl, bl, ftp, bike, gemeten)
+        )
         # bij gelijke score eerst wat al gebouwd of in kaart is
         voor = {"klaar": 4, "bouwt": 3, "kaart": 2}.get(stand(g)["stand"], 0)
         uit.append(dict(id=g["id"], oordeel=training.oordeel(r["score"]), gemeten=gemeten, rang=r["score"] + voor, **r))
@@ -324,8 +330,8 @@ def ritten(body: dict):
     wk = _workout(body["ref"])
     bl = training.blokken(wk)
     ftp, bike = gebied.fietser()
-    if not any(b.soort == "interval" for b in bl):
-        raise HTTPException(400, "Deze workout heeft geen intervallen vanaf 76% van je FTP")
+    if not bl:
+        raise HTTPException(400, "Deze training is leeg")
     rij = training.ontwerp(n, bl, ftp, bike, varianten=3, zaad=int(body.get("zaad") or 1))
     if not rij:
         raise HTTPException(422, training.raming(klimmen_van(g)[0], bl, ftp, bike)["reden"] or "Hier past geen rit")

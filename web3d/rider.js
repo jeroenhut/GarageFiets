@@ -411,15 +411,17 @@ function ik(A, C, l1, l2, pole) {
   return A.clone().addScaledVector(dir, a).addScaledVector(perp, h);
 }
 
-export function updateLegs(g, ang, wheel = 0, steer = 0) {
+/** kijk = hoe ver het hoofd de bocht in draait (rad, rechts is plus), leun = hoe schuin de fiets hangt. */
+export function updateLegs(g, ang, wheel = 0, steer = 0, kijk = 0, leun = 0) {
   const u = g.userData;
   if (!u.model) return;
-  if (u.lastAngle === ang && u.lastSteer === steer) {
+  if (u.lastAngle === ang && u.lastSteer === steer && u.lastKijk === kijk) {
     for (const obj of u.wheels) obj.rotation.z = -wheel;
     return;
   }
   u.lastAngle = ang;
   u.lastSteer = steer;
+  u.lastKijk = kijk;
   const { B, rest, tail, suit } = u.model;
   const [femur, tibia, humerus, radius] = suit.lengths;
   const gw = g.getWorldQuaternion(new THREE.Quaternion());
@@ -444,9 +446,12 @@ export function updateLegs(g, ang, wheel = 0, steer = 0) {
   place(B.Spine02, head.clone().add(V(0, -0.183, 0.247)));
   setWorldQuat(B.Spine02, gw.clone().multiply(Q(-0.919, 0, 0)));
   place(B.NeckTwist01, head.clone().add(V(0, -0.081, 0.092)));
-  setWorldQuat(B.NeckTwist01, gw.clone().multiply(Q(-0.73, 0, 0)));
+  setWorldQuat(B.NeckTwist01, gw.clone().multiply(Q(-0.73, -0.3 * kijk, -0.2 * leun)));
   place(B.Head, head);
-  setWorldQuat(B.Head, gw.clone().multiply(Q(-0.07 + 0.014 * Math.sin(ang), 0.023 * Math.sin(ang), 0)));
+  setWorldQuat(
+    B.Head,
+    gw.clone().multiply(Q(-0.07 + 0.014 * Math.sin(ang), 0.023 * Math.sin(ang) - 0.75 * kijk, -0.6 * leun))
+  );
   for (const s of [-1, 1]) {
     const p = s < 0 ? 'L_' : 'R_',
       bone = k => B[p + k],

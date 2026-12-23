@@ -133,11 +133,10 @@ Configuratie heeft altijd standaardwaarden (`LOCAL_DEFAULT`, `SHARED_DEFAULT` in
 
 ## 6. Meegeleverde werelden en pakketten
 
-- `domaso/`: Domaso – Livo, met de hand verfijnd (kade, boten, keermuren, fotopunten). Het hoogteprofiel is gecorrigeerd met `app3d/profiel.repair_lario`. Die correctie geldt **alleen** voor deze rit.
 - `europa/`: drie fictieve proefritten (Veldzoom, Bergweide, Sierra) met de Europese bouwregels.
 - `web3d/packs/`: modellen en texturen (renner en fiets, auto's, Europese huizen, Lario-modellen, natuur). Elk pakket heeft zijn eigen licentie, zie [THIRD_PARTY.md](../THIRD_PARTY.md).
 
-Algemene regels (voor elke GPX) en lokaal handwerk (alleen Domaso) zijn gescheiden. Verbeter je iets aan Domaso, test dan ook een zelfgebouwde route elders.
+Algemene regels (voor elke GPX) gaan voor handwerk op één plek.
 
 ## 7. Testen
 

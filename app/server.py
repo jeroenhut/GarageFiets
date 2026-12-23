@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
 from . import config, strava, system, training
+from . import standaard
 from . import workout as wo
 from . import generator as gen
 from .fitfile import Sample, summarize, write_activity
@@ -58,15 +59,12 @@ def slugify(name: str) -> str:
 
 # Bundled ride is read from the application folder. The NAS library stays separate.
 EUROPA_SLUGS = {f"eu-{n}-v1": n for n in ("marktdorp", "veldzoom", "bergweide", "sierra")}
-LARIO_SLUG = "domaso-livo-lario-3d-1"
 
 
 def route_input(slug: str) -> Path:
-    """Map met route.gpx en meta.json. De ingebouwde ritten (Domaso, Europa) staan in het programma zelf."""
+    """Map met route.gpx en meta.json. De ingebouwde proefritten staan in het programma zelf."""
     if slug in EUROPA_SLUGS:
         return ROOT / "europa" / EUROPA_SLUGS[slug] / "route"
-    if slug == LARIO_SLUG:
-        return ROOT / "domaso" / "route"
     return routes_dir() / safe(slug)
 
 
@@ -100,11 +98,7 @@ def riding_route(slug):
         except FileNotFoundError:  # het gebied is nog niet gebouwd: alleen het profiel uit het wegennet
             return load_route(slug)
     rt = load_route(slug)
-    folder = (
-        route_input(slug).parent / "world"
-        if slug in EUROPA_SLUGS or slug == LARIO_SLUG
-        else config.library() / "worlds" / safe(slug)
-    )
+    folder = route_input(slug).parent / "world" if slug in EUROPA_SLUGS else config.library() / "worlds" / safe(slug)
     return for_ride(rt, folder / "world.json")
 
 
@@ -236,7 +230,7 @@ async def import_gpx(file: UploadFile = File(...)):
 def _store(rt: Route) -> dict:
     slug = base = slugify(rt.name)
     k = 2
-    while (routes_dir() / slug).exists() or slug == LARIO_SLUG or slug in EUROPA_SLUGS:
+    while (routes_dir() / slug).exists() or slug in EUROPA_SLUGS:
         slug = f"{base}-{k}"
         k += 1
     (routes_dir() / slug).mkdir(parents=True)
@@ -383,7 +377,32 @@ def list_workouts():
                 )
         except Exception as e:
             err = f"intervals.icu: {e}"
-    return {"workouts": out, "error": err}
+    weg = config.shared().get("standaard_weg") or []
+    out += standaard.lijst(weg)
+    return {"workouts": out, "error": err, "standaard_weg": len(weg)}
+
+
+@app.delete("/api/workouts/{source}/{wid}")
+def delete_workout(source: str, wid: str):
+    """Eigen bestand wissen, of een standaardtraining verbergen (die is terug te zetten)."""
+    if source == "standaard" and standaard.training(wid):
+        weg = config.shared().get("standaard_weg") or []
+        config.save(None, {"standaard_weg": sorted({*weg, wid})})
+    elif source == "file":
+        p = workouts_dir() / Path(wid).name
+        if not p.is_file():
+            raise HTTPException(404, "Training niet gevonden")
+        p.unlink()
+    else:
+        raise HTTPException(400, "Deze training komt uit intervals.icu; verwijder hem daar")
+    return {"ok": True}
+
+
+@app.post("/api/workouts/standaard")
+def standaard_terug():
+    """Alle verwijderde standaardtrainingen terugzetten."""
+    config.save(None, {"standaard_weg": []})
+    return {"ok": True}
 
 
 @app.post("/api/workouts/upload")
@@ -403,6 +422,10 @@ def load_workout(ref: dict) -> "wo.Workout":
     if ref.get("source") == "icu":
         icu = config.shared()["intervals"]
         return wo.icu_workout(icu["athlete_id"], icu["api_key"], ref["id"])
+    if ref.get("source") == "standaard":
+        if w := standaard.training(str(ref["id"])):
+            return w
+        raise HTTPException(404, "Training niet gevonden")
     p = workouts_dir() / Path(str(ref["id"])).name  # namen met spaties en haakjes mogen gewoon
     if not p.is_file():
         raise HTTPException(404, "Workout niet gevonden")

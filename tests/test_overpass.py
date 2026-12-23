@@ -1,41 +1,74 @@
-"""OpenStreetMap ophalen: in stukken, andere server bij 502/429, en cache bij opnieuw bouwen."""
+"""OpenStreetMap ophalen: weinig vragen, kapotte servers overslaan, wachten bij drukte, en cache bij opnieuw bouwen."""
 
-import sys, tempfile
+import sys
+import tempfile
+import time
 from pathlib import Path
+
 import httpx
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from tests import test_world as TW
-from app3d import osm3d
+from app3d import osm3d, overpass  # noqa: E402
+from tests import test_world as TW  # noqa: E402
 
-calls = []
 FIXED = TW.demo_osm()
+gevraagd, geslapen, meldingen = [], [], []
+MAIN = "overpass-api.de"
 
 
-def handler(req):
-    calls.append(req.url.host)
-    if req.url.host == "overpass-api.de":
-        return httpx.Response(502)
-    if req.url.host == "overpass.kumi.systems" and len([c for c in calls if c == "overpass.kumi.systems"]) == 1:
-        return httpx.Response(429)
-    return httpx.Response(200, json={"elements": FIXED})
+def server(gedrag):
+    def handler(req):
+        gevraagd.append(req.url.host)
+        return gedrag(req.url.host, gevraagd.count(req.url.host))
+
+    gevraagd.clear(), geslapen.clear(), meldingen.clear(), overpass._stuk.clear()
+    return httpx.Client(transport=httpx.MockTransport(handler))
 
 
-client = httpx.Client(transport=httpx.MockTransport(handler))
+goed = lambda: httpx.Response(200, json={"elements": FIXED})
+kapot = lambda: httpx.Response(200, text="<html>runtime error</html>")
+
+# 1. de hoofdserver doet het: één vraag per vak, verder niets
 rt = TW.demo_route()
 cache = Path(tempfile.mkdtemp()) / "osm3d.json"
-osm3d.PIECE = 600.0
+osm3d.VAK = 900.0
 prog = []
-els = osm3d.fetch_corridor(
-    rt, client=client, cache=cache, progress=lambda i, n: prog.append((i, n)), sleep=lambda s: None
+cl = server(lambda h, n: goed())
+els = osm3d.fetch_corridor(rt, client=cl, cache=cache, progress=lambda *a: prog.append(a), sleep=geslapen.append)
+vakken = len(osm3d._vakken(rt, 300))
+assert vakken > 1 and gevraagd == [MAIN] * vakken and not geslapen, gevraagd
+assert prog[-1][:2] == (vakken, vakken) and cache.exists()
+assert 0.5 * len(FIXED) < len({(e["type"], e.get("id")) for e in els}), len(els)
+assert osm3d.fetch_corridor(rt, client=cl, cache=cache) == els and len(gevraagd) == vakken, "cache niet gebruikt"
+
+# 2. hoofdserver vraagt om geduld, twee reserveservers zijn stuk, de laatste doet het: zonder pauze klaar
+cl = server(lambda h, n: httpx.Response(429) if h == MAIN else goed() if "mail" in h else kapot())
+assert overpass.vraag("x", cl, geslapen.append) == FIXED and not geslapen and len(gevraagd) == 4
+overpass.vraag("x", cl, geslapen.append)
+assert len(gevraagd) == 6, "een kapotte server wordt de tweede keer overgeslagen"
+
+# 3. alles druk: even wachten, dat melden, en dan opnieuw
+cl = server(lambda h, n: goed() if n > 1 else httpx.Response(429))
+assert overpass.vraag("x", cl, geslapen.append, meldingen.append) == FIXED
+assert geslapen == [3] and "druk" in meldingen[0]
+
+# 4. de hoofdserver is traag: een tweede server komt erbij en wint
+overpass.GEDULD = 0.1
+cl = server(lambda h, n: (time.sleep(1.5), goed())[1] if h == MAIN else goed())
+t = time.time()
+assert overpass.vraag("x", cl, geslapen.append) == FIXED and time.time() - t < 1
+
+# 5. een half antwoord telt niet
+cl = server(
+    lambda h, n: (
+        httpx.Response(200, json={"elements": [], "remark": "runtime error: timed out"}) if h == MAIN else goed()
+    )
 )
-print(len(els), "elementen,", len(calls), "aanvragen:", calls[:6], "voortgang", prog[-1])
-assert (
-    len(els) == len(FIXED) + 2 * sum(1 for e in FIXED if e.get('id') is None)
-    and prog[-1][0] == prog[-1][1] > 1
-    and cache.exists()
-)
-n = len(calls)
-els2 = osm3d.fetch_corridor(rt, client=client, cache=cache, sleep=lambda s: None)
-assert len(calls) == n and len(els2) == len(els), "cache niet gebruikt"
+assert overpass.vraag("x", cl, geslapen.append) == FIXED
+
+# 6. alleen wat echt langs de route ligt blijft over
+la, lo = float(rt.lat[0]), float(rt.lon[0])
+dicht = {"type": "node", "id": 1, "lat": la + 0.001, "lon": lo}
+ver = {"type": "node", "id": 2, "lat": la + 0.02, "lon": lo + 0.05}
+assert osm3d._langs([dicht, ver], rt, 300) == [dicht]
 print("OK overpass")

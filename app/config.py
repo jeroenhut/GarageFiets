@@ -93,6 +93,7 @@ SHARED_DEFAULT = {
     "strava": {"client_id": "", "client_secret": "", "auto_upload": False},
     "intervals": {"athlete_id": "", "api_key": "", "auto_upload": False},
     "sound": {"enabled": True, "volume": 0.6},
+    "standaard_weg": [],  # standaardtrainingen die de gebruiker uit de lijst heeft gehaald
     "workout_laps": True,  # elke workoutstap wordt een ronde
     # bouwopties: luchtfoto's (ortho; met Cesium ion-token scherper), meshopt-compressie van de tegels
     "world3d": {"ortho": True, "gebouwen3d": True, "meshopt": True, "ion_token": ""},

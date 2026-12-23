@@ -33,6 +33,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { Regelaar } from './regelaar.js';
 import { buildRider, updateLegs, removeRider } from './rider.js';
+import { maakRijlijn, maakAfstand, veer } from './rijlijn.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { cycleMap, drawMinimap, indexMap } from './minimap.js';
 
@@ -78,8 +79,7 @@ const HG = new Hoogteraster(); // hoogte en grondkleur van de geladen terreinteg
 let crank = 0,
   wheelRot = 0,
   camPos = null,
-  camLook = null,
-  riderLean = 0;
+  camLook = null;
 export const state = { d: 0, v: 0, cadence: 0, power: 0, running: false, colors: null };
 
 // ------------------------------------------------------------------ textures (procedureel, geen bestanden nodig)
@@ -2522,9 +2522,15 @@ export function posAt(d) {
     i = Math.max(0, Math.min(R.x.length - 2, Math.floor(d / R.step))),
     j = i + 1;
   const t = Math.max(0, Math.min(1, (d - i * R.step) / Math.max(0.0001, Math.min(R.step, W.length - i * R.step))));
+  // kompasrichting (rad), over ± 3 punten; tussen twee punten in loopt hij gelijkmatig door
   const k0 = Math.max(0, i - 3),
-    k1 = Math.min(R.x.length - 1, i + 3);
-  const h = Math.atan2(R.x[k1] - R.x[k0], -(R.z[k1] - R.z[k0])); // kompasrichting (rad)
+    k1 = Math.min(R.x.length - 1, i + 3),
+    k2 = Math.max(0, i - 2),
+    k3 = Math.min(R.x.length - 1, i + 4);
+  const h = Math.atan2(
+    (R.x[k1] - R.x[k0]) * (1 - t) + (R.x[k3] - R.x[k2]) * t,
+    -((R.z[k1] - R.z[k0]) * (1 - t) + (R.z[k3] - R.z[k2]) * t)
+  );
   return { x: R.x[i] + (R.x[j] - R.x[i]) * t, y: R.y[i] + (R.y[j] - R.y[i]) * t, z: R.z[i] + (R.z[j] - R.z[i]) * t, h };
 }
 
@@ -3541,7 +3547,11 @@ function ensureRider() {
 const shadowU = new THREE.Vector3(),
   shadowV = new THREE.Vector3();
 let lastDistance = null,
-  riderOff = null;
+  lijn = null, // zie rijlijn.js
+  lijnVan = null,
+  afstand = null,
+  leun = null,
+  kijk = null;
 function loop() {
   requestAnimationFrame(loop);
   if (!W || Q.suspended) return;
@@ -3551,33 +3561,29 @@ function loop() {
   if (lightMode === 'echt' && minute !== Math.floor(Date.now() / 60000)) setSun();
   adapt(dt);
   ensureRider();
-  const d = Math.min(W.length - 0.5, Math.max(0, state.d));
+  if (lijnVan !== W) {
+    lijnVan = W;
+    lijn = maakRijlijn(W.route, W.length, d => widthAt(W, d));
+    afstand = maakAfstand();
+    leun = { p: 0, v: 0 };
+    kijk = { p: 0, v: 0 };
+  }
+  const v = state.running ? state.v || 0 : 0;
+  const d = afstand(Math.min(W.length - 0.5, Math.max(0, state.d)), v, dt);
   const p = posAt(d),
-    ahead = posAt(d + 15);
-  // fietser: iets rechts van het midden (Nederland: rechts rijden)
-  const right = new THREE.Vector3(Math.cos(p.h), 0, Math.sin(p.h));
-  const bend = Math.cos(posAt(d - 5).h - posAt(d + 5).h);
-  // Rijlijn: vaste afstand rechts van het midden. De wegbreedte springt per 20 m (zijweg, kruising); daarom de
-  // breedte over ±40 m middelen en de lijn rustig laten bijsturen, anders schuift de fietser heen en weer.
-  let wsum = 0;
-  for (let k = -4; k <= 4; k++) wsum += widthAt(W, Math.max(0, Math.min(W.length, d + k * 10)));
-  const offWant = Math.min(1.2, wsum / 9 / 4) * (W.lario ? THREE.MathUtils.smoothstep(bend, -0.85, 0.82) : 1);
-  riderOff =
-    riderOff === null || Math.abs(riderOff - offWant) > 3
-      ? offWant
-      : riderOff + (offWant - riderOff) * Math.min(1, dt * 0.8);
-  const off = riderOff;
+    ahead = posAt(d + 15),
+    hier = lijn(d); // de rijlijn: rechts van het midden, met vloeiende bochten (rijlijn.js)
   if (rider) {
-    rider.position.set(p.x + right.x * off, p.y + 0.04, p.z + right.z * off);
+    rider.position.set(hier.x, p.y + 0.04, hier.z);
     rider.rotation.order = 'YXZ';
-    rider.rotation.y = -p.h; // model kijkt langs -z
-    // schuin in de bocht zoals in het echt: tan(hoek) = v² · kromming / g, nooit meer dan 35°
-    const a0 = posAt(d - 6),
-      a1 = posAt(d + 6);
-    const turn = ((a1.h - a0.h + 3 * Math.PI) % (2 * Math.PI)) - Math.PI;
-    const want = Math.max(-0.42, Math.min(0.42, -Math.atan((state.v * state.v * (turn / 12)) / 9.81)));
-    riderLean += (want - riderLean) * Math.min(1, dt * 3);
-    rider.rotation.z = riderLean;
+    rider.rotation.y = -hier.h; // model kijkt langs -z
+    // schuin in de bocht zoals in het echt: tan(hoek) = v² · kromming / g. Een fietser zet dat iets voor de bocht al in.
+    const voor = lijn(d + v * 0.3);
+    const helt = Math.max(-0.5, Math.min(0.5, -Math.atan((v * v * voor.k) / 9.81)));
+    rider.rotation.z = veer(leun, helt, 5, dt);
+    // hoofd en blik gaan de bocht in, vóór de fiets uit
+    const blik = Math.max(-0.75, Math.min(0.75, lijn(d + 3 + v * 0.9).h - hier.h));
+    veer(kijk, blik, 4, dt);
     // fiets helt mee met de helling (anders zakt het voorwiel bergop door het wegdek)
     const g0 = posAt(d - 1.2),
       g1 = posAt(d + 1.2);
@@ -3585,56 +3591,49 @@ function loop() {
     const moving = state.running && state.v > 0.1;
     if (moving && state.cadence > 0) crank += (state.cadence / 60) * 2 * Math.PI * dt;
     if (moving) wheelRot += (state.v / 0.34) * dt;
-    updateLegs(rider, crank, wheelRot, THREE.MathUtils.clamp(-turn / 12, -0.18, 0.18));
-    riderShadow.visible = !!W.lario || !Q.shadows;
+    updateLegs(rider, crank, wheelRot, THREE.MathUtils.clamp(-hier.k * 1.05, -0.3, 0.3), kijk.p, leun.p);
+    riderShadow.visible = !Q.shadows;
     riderShadow.material.opacity = Q.shadows ? 0.56 : 1;
     riderShadow.position.set(rider.position.x, p.y + 0.06, rider.position.z);
-    riderShadow.rotation.set(-Math.PI / 2, 0, -p.h);
+    riderShadow.rotation.set(-Math.PI / 2, 0, -hier.h);
   }
-  beweegLeven(dt, d, state.running ? state.v : 0, levenEnv);
+  beweegLeven(dt, d, v, levenEnv);
   beweegSfeer(dt, d, levenEnv, lucht);
-  // camera: 0 = eigen ogen (vanaf het stuur), anders zoveel meter achter de fietser, vloeiend
+  // camera: 0 = eigen ogen (vanaf het stuur), anders zoveel meter achter de fietser, over dezelfde vloeiende lijn
   const cd = Q.cam,
-    eyes = cd < 0.5;
-  const from = posAt(Math.max(0, d - cd)),
-    turn = Math.cos(p.h - from.h);
-  const reach =
-    W.lario || W.europa ? Math.max(2, (eyes ? 12 : 4 + cd * 0.48) * Math.max(0.22, turn)) : eyes ? 25 : 8 + cd;
+    eyes = cd < 0.5,
+    achter = lijn(d - cd),
+    turn = Math.cos(hier.h - achter.h), // 1 = rechtdoor, -1 = haarspeld
+    reach = Math.max(2, (eyes ? 12 : 4 + cd * 0.48) * Math.max(0.22, turn));
   if (rider) rider.visible = !eyes;
   let want, look;
   if (eyes) {
-    const fw = posAt(d + 0.4),
-      la = posAt(d + reach);
-    want = new THREE.Vector3(fw.x + right.x * off, fw.y + 1.55, fw.z + right.z * off);
-    look = new THREE.Vector3(la.x + right.x * off, la.y + 1.2, la.z + right.z * off);
+    const la = lijn(d + reach),
+      f = lijn(d + 0.4);
+    want = new THREE.Vector3(f.x, posAt(d + 0.4).y + 1.55, f.z);
+    look = new THREE.Vector3(la.x, posAt(d + reach).y + 1.2, la.z);
   } else {
-    const bh = posAt(Math.max(0, d - cd)),
-      la = posAt(d + reach);
-    want = new THREE.Vector3(
-      bh.x + right.x * off * 0.6,
-      Math.max(bh.y, p.y) + 1.1 + cd * 0.17,
-      bh.z + right.z * off * 0.6
-    );
-    look = new THREE.Vector3(la.x + right.x * off * 0.5, la.y + 1.0, la.z + right.z * off * 0.5);
-  }
-  if ((W.lario || W.europa) && !eyes) {
-    // At tight bends keep the avatar in the shot; ease towards a higher view at U-turns.
+    // iets links van de rijlijn, dan zie je langs de fietser de weg in
+    const naast = (q, m) => [q.x - Math.cos(q.h) * m, q.z - Math.sin(q.h) * m],
+      la = lijn(d + reach),
+      [ax, az] = naast(achter, 0.4 * achter.naast),
+      [lx, lz] = naast(la, 0.5 * la.naast);
+    want = new THREE.Vector3(ax, Math.max(posAt(Math.max(0, d - cd)).y, p.y) + 1.1 + cd * 0.17, az);
+    look = new THREE.Vector3(lx, posAt(d + reach).y + 1.0, lz);
+    // in een krappe bocht de fietser in beeld houden, en van wat hoger kijken
     const blend = THREE.MathUtils.smoothstep(turn, -0.8, 1) * 0.54;
-    look.lerp(new THREE.Vector3(p.x + right.x * off, p.y + 0.92, p.z + right.z * off), 1 - blend);
+    look.lerp(new THREE.Vector3(hier.x, p.y + 0.92, hier.z), 1 - blend);
     want.y += Math.max(0, 1 - turn) * 0.85;
-  }
-  if ((W.lario || W.europa) && !eyes && d < cd) {
-    want.add(new THREE.Vector3(-Math.sin(p.h), 0, Math.cos(p.h)).multiplyScalar(cd - d));
-  }
-  if ((W.lario || W.europa) && (d + reach > W.length || Math.hypot(look.x - want.x, look.z - want.z) < 1.8)) {
-    look.set(p.x + Math.sin(p.h) * 6, p.y + 1.15, p.z - Math.cos(p.h) * 6);
+    const recht = 1 - THREE.MathUtils.smoothstep(Math.hypot(look.x - want.x, look.z - want.z), 1.2, 3);
+    if (recht)
+      look.lerp(new THREE.Vector3(hier.x + Math.sin(hier.h) * 6, p.y + 1.15, hier.z - Math.cos(hier.h) * 6), recht);
   }
   if (!camPos || (lastDistance !== null && Math.abs(lastDistance - d) > 40)) {
     camPos = want.clone();
     camLook = look.clone();
   }
   lastDistance = d;
-  const k = Math.min(1, dt * (eyes ? 10 : 4));
+  const k = 1 - Math.exp(-dt * (eyes ? 10 : 4));
   camPos.lerp(want, k);
   camLook.lerp(look, k);
   camera.position.copy(camPos);

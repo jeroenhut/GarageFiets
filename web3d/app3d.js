@@ -150,8 +150,8 @@ async function loadList() {
 Menu.begin({
   api,
   toast,
-  openRide: slug =>
-    openRide(slug).catch(e => {
+  openRide: (slug, naam) =>
+    openRide(slug, naam).catch(e => {
       leave();
       toast('Laden mislukt: ' + e.message);
       console.error(e);
@@ -161,24 +161,27 @@ Menu.begin({
 Trainen.begin({
   api,
   toast,
-  fiets: async slug => {
-    window.gfTab('lib');
-    await Menu.kiesSlug(slug);
-    $('#mFiets').click();
-  },
+  fiets: (slug, naam) =>
+    openRide(slug, naam).catch(e => {
+      leave();
+      toast('Laden mislukt: ' + e.message);
+      console.error(e);
+    }),
 });
 window.GF3D_trainen = () => Trainen.laad().catch(e => toast(e.message));
 
 // ------------------------------------------------------------------ rit openen
-async function openRide(slug) {
-  $('#lib').classList.remove('on');
+let vanaf = 'lib'; // het scherm waar je na de rit weer uitkomt
+async function openRide(slug, naam) {
+  vanaf = ['start', 'lib', 'train'].find(t => $('#' + t).classList.contains('on')) || 'lib';
+  $('#' + vanaf).classList.remove('on');
   $('#ride').classList.add('on');
   document.body.classList.add('riding');
-  $('#larioDemo').hidden = slug !== 'domaso-livo-lario-3d-1';
+  $('#larioDemo').hidden = true;
   $('#fotoQ').checked = false;
   $('#autoQ').disabled = false;
   const progress = $('#larioLoad');
-  progress.textContent = `${$('#mNaam').textContent} laden…`;
+  progress.textContent = `${naam || 'Wereld'} laden…`;
   progress.hidden = false;
   let W;
   try {
@@ -221,7 +224,7 @@ async function openRide(slug) {
   try {
     const wl = await api('/gf/api/workouts');
     $('#woSel').innerHTML =
-      '<option value="">Geen: vrij fietsen</option>' +
+      '<option value="">Geen</option>' +
       wl.workouts
         .filter(w => !w.error)
         .map(
@@ -314,8 +317,7 @@ function leave() {
   navigator.keyboard?.unlock?.();
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
   $('#ride').classList.remove('on');
-  $('#lib').classList.add('on');
-  loadList();
+  window.gfTab(vanaf);
 }
 $('#leave').onclick = () => {
   if (R.last?.recording >= 60) send({ cmd: 'stop' });
@@ -454,7 +456,9 @@ function onState(s) {
   if (W && !W.error) {
     const P = W.plan; // trainingsrit: het blok hoort bij de weg, dus tel af in meters
     $('#woBar').hidden = !P;
-    $('#woName').textContent = (P?.soort === 'interval' ? `Klim ${P.nr} van ${P.n}` : W.name).toUpperCase();
+    $('#woName').textContent = (
+      P?.soort === 'interval' ? `${P.top === false ? 'Blok' : 'Klim'} ${P.nr} van ${P.n}` : W.name
+    ).toUpperCase();
     $('#woInt').textContent = Math.round(W.intensity * 100) + '%';
     $('#woT').textContent = W.done ? '–' : W.free ? 'vrij' : W.target;
     $('#woL').textContent = W.done ? 'klaar' : fmt(W.left);
@@ -462,8 +466,16 @@ function onState(s) {
     if (P) {
       const klim = P.soort === 'interval';
       $('#woL').textContent = P.meter >= 1000 ? (P.meter / 1000).toFixed(1).replace('.', ',') + ' km' : P.meter + ' m';
-      $('#woLbl').textContent = klim ? 'tot de top' : P.soort === 'uitrijden' ? 'tot de finish' : 'tot de klim';
-      $('#woNext').textContent = klim ? `${P.naam}, ${fmt(P.bezig)} bezig. ${P.straks || ''}` : P.straks || 'Uitrijden';
+      $('#woLbl').textContent = klim
+        ? P.top === false
+          ? 'tot de rust'
+          : 'tot de top'
+        : ['uitrijden', 'duur'].includes(P.soort)
+          ? 'tot de finish'
+          : 'tot de klim';
+      $('#woNext').textContent = klim
+        ? `${P.naam}, ${fmt(P.bezig)} bezig. ${P.straks || ''}`
+        : P.straks || (P.soort === 'duur' ? 'Rustig doorrijden' : 'Uitrijden');
       $('#woBar div').style.width = 100 * P.deel + '%';
     } else
       $('#woNext').textContent = W.next

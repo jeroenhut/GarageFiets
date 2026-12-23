@@ -590,17 +590,20 @@ body.nohud #minimap {
   z-index: 20;
 }
 /* boven het landschap is de balk doorzichtig */
-body:has(#lib.on) #gfnav {
+body:has(#lib.on, #start.on) #gfnav {
   background: linear-gradient(#1e1628cc, #1e162800);
 }
-#gfnav strong {
+#gfnav #mHuis {
   display: flex;
   align-items: center;
   gap: 12px;
   margin-right: clamp(10px, 2.4vw, 44px);
   font-size: clamp(20px, 1.1vw, 27px);
   font-weight: 800;
-  padding-top: 3px;
+  border-color: transparent;
+}
+#gfnav .scheiding {
+  margin-left: clamp(10px, 2.4vw, 44px);
 }
 #gfnav svg {
   width: 30px;
@@ -637,6 +640,64 @@ body:has(#lib.on) #gfnav {
 }
 body.riding #gfnav {
   display: none;
+}
+
+/* begin: twee manieren om te fietsen, elk een half scherm */
+#start.on {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+#start .weg {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 100px clamp(20px, 4vw, 72px) clamp(40px, 9vh, 110px);
+  background-position: center;
+  background-size: cover;
+}
+#sVrij {
+  background-image:
+    linear-gradient(#1e162800 30%, #1e1628d9 72%, #1e1628), url('/static3d/packs/europa/preview/bergweide.jpg');
+}
+#sTrain {
+  background-image:
+    linear-gradient(#33263f59, #33263fe6 62%, #33263f), url('/static3d/packs/europa/preview/sierra.jpg');
+}
+#start h1 {
+  margin: 0;
+  font-size: clamp(38px, 5.4vw, 112px);
+  font-weight: 800;
+  line-height: 0.96;
+  letter-spacing: -0.025em;
+}
+#start p {
+  min-height: 2.9em;
+  max-width: 27em;
+  margin: 0.8em 0 0;
+  font-size: clamp(17px, 1.3vw, 26px);
+  line-height: 1.45;
+}
+#start .rij {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+  min-height: 118px;
+  margin-top: 24px;
+}
+#start .stil {
+  text-align: left;
+}
+@media (max-width: 860px) {
+  #start.on {
+    grid-template-columns: 1fr;
+    overflow: auto;
+  }
+  #start .rij,
+  #start p {
+    min-height: 0;
+  }
 }
 
 #lib {
@@ -979,7 +1040,7 @@ body.riding #gfnav {
     overflow-x: auto;
     gap: 6px;
   }
-  #gfnav strong {
+  #gfnav #mHuis {
     font-size: 0;
     gap: 0;
   }
@@ -1237,13 +1298,66 @@ table.laps tr.best td {
   font-weight: 800;
   line-height: 1;
 }
-#tKies {
+#tSoort {
+  display: flex;
+  gap: 4px 22px;
+  margin: 0 0 18px;
+}
+#tSoort button {
+  padding: 6px 0 4px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--mut);
+  font-size: 18px;
+  cursor: pointer;
+}
+#tSoort [aria-pressed='true'] {
+  border-color: var(--graan);
+  color: var(--licht);
+  font-weight: 700;
+}
+#tNieuweRit:not([hidden]) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+#tBewaard {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #7a6689 transparent;
+}
+#tBewaard .rit {
+  display: grid;
+  gap: 3px;
+  padding: 14px 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 16px;
+}
+#tBewaard .rit b {
+  font-size: 18px;
+}
+#tBewaard .w {
+  color: #ffd27a;
+}
+#tBewaard .rij {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 20px;
+  margin-top: 6px;
 }
-#tKies select {
-  flex: 1;
+#tKies {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 22px;
+  margin-top: 8px;
+}
+#tWorkout {
+  width: 100%;
   min-width: 0;
   padding: 11px 12px 8px;
   font-size: 17px;

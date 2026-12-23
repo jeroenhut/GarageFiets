@@ -1,5 +1,5 @@
 // Meshopt compression for Garagefiets GLBs with one tightly packed accessor per view.
-// Example: node tools/compress.mjs domaso/world europa/bergweide/world
+// Example: node tools/compress.mjs europa/sierra/world europa/bergweide/world
 import fs from 'node:fs';
 import path from 'node:path';
 import { MeshoptEncoder as encoder } from './meshopt_encoder.mjs';
