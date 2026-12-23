@@ -5,6 +5,8 @@ import { roadside } from './undergrowth.js';
 import { meadow } from './gras.js';
 import { wildeBerm } from './berm.js';
 import { bosrand } from './verte.js';
+import { baan, DUUR } from './vlucht.js';
+import { zetPoorten } from './poorten.js';
 import { puien } from './puien.js';
 import { zetLeven, beweegLeven, ruimLeven, levenStats } from './leven.js';
 import { zetSfeer, beweegSfeer, bijPubliek, rookBij, sfeerStand } from './sfeer.js';
@@ -1441,7 +1443,45 @@ export async function loadWorld(s, canvas) {
   startLine = groundBanner('start', 12);
   finishLine = groundBanner('finish', W.length - 1);
   klimLijnen = zetKlimLijnen();
+  zetTraining([]);
+  vlucht?.klaar();
+  vlucht = null;
   return W;
+}
+
+// ------------------------------------------------------------------ training in beeld en de openingsvlucht
+let poorten = null,
+  straks = null, // volgende blok van een training op tijd
+  vlucht = null;
+/** Blokken van de training op de weg zetten (poorten.js). */
+export function zetTraining(blokken) {
+  poorten?.weg();
+  poorten = zetPoorten(scene, blokken, { posAt, breed: d => widthAt(W, d), lengte: W.length });
+}
+/** Training op tijd: wat komt er zo? { over (s), kop, regel, kleur } of null. */
+export function zetStraks(q) {
+  straks = q;
+}
+/** Camera van hoog boven de streek naar achter de fietser. Klaar als hij er is, of als je hem afbreekt. */
+export function openingsvlucht() {
+  if (Q.cam < 0.5) return Promise.resolve();
+  const d = Math.max(0, state.d),
+    ver = [140, 320, 520].map(m => posAt(Math.min(W.length - 1, d + m))),
+    land = { x: 0, y: 0, z: 0 };
+  for (const q of ver) {
+    land.x += q.x / 3;
+    land.y += q.y / 3 + 1.5;
+    land.z += q.z / 3;
+  }
+  // draai om de kant heen waar het laagste land ligt: daar is het uitzicht
+  const p = posAt(d),
+    hoogte = k => heightAt(p.x + Math.cos(p.h) * k * 160, p.z + Math.sin(p.h) * k * 160)?.y ?? p.y;
+  return new Promise(klaar => {
+    vlucht = { t: 0, land, kant: hoogte(1) < hoogte(-1) ? 1 : -1, klaar };
+  });
+}
+export function stopVlucht() {
+  if (vlucht && vlucht.t < DUUR - 1.2) vlucht.haast = true;
 }
 
 export function suspend() {
@@ -1796,7 +1836,7 @@ function volgRit(W) {
   W.route = { step: r.step, x: r.x, y: r.y, z: r.z };
   W.length = r.length;
   W.road = { ...oud, crossings: [], bumps: [], junctions: [], places: [] };
-  for (const k of ['width', 'color', 'marking', 'urban', 'lane', 'soort']) W.road[k] = langs(oud[k]);
+  for (const k of ['width', 'color', 'marking', 'urban', 'lane', 'soort', 'dicht']) W.road[k] = langs(oud[k]);
   if (oud.w2) W.road.w2 = r.b.map(b => oud.w2[Math.min(oud.w2.length - 1, Math.round(b / 2))]);
 }
 /** Plek op het wegennet (m langs de bouwroute) die hoort bij een afstand in de rit. */
@@ -2430,6 +2470,15 @@ const levenEnv = {
   posAt,
   heightAt,
   urban: isUrban,
+  // wegsoort uit OpenStreetMap en hoe stads het hier is (0-1); werelden van voor 15.4 weten dat niet
+  wegsoort: d => W.road.soort?.[Math.min(W.road.soort.length - 1, Math.max(0, Math.floor(d / 20)))] || null,
+  stads: d => {
+    const q = W.road.dicht;
+    return q ? q[Math.min(q.length - 1, Math.max(0, Math.floor(d / 20)))] : isUrban(d) ? 0.45 : 0.05;
+  },
+  get fietsland() {
+    return W.land ? W.land === 'nl' : !!W.europa?.styles?.includes('Lage Landen');
+  },
   get camera() {
     return camera;
   },
@@ -3610,6 +3659,7 @@ function loop() {
     riderShadow.position.set(rider.position.x, p.y + 0.06, rider.position.z);
     riderShadow.rotation.set(-Math.PI / 2, 0, -hier.h);
   }
+  poorten?.bij(d, v, straks);
   beweegLeven(dt, d, v, levenEnv);
   beweegSfeer(dt, d, levenEnv, lucht);
   // camera: 0 = eigen ogen (vanaf het stuur), anders zoveel meter achter de fietser, over dezelfde vloeiende lijn
@@ -3645,10 +3695,24 @@ function loop() {
     camPos = want.clone();
     camLook = look.clone();
   }
+  if (vlucht) {
+    vlucht.t += Math.min(dt, 0.05) * (vlucht.haast ? 5 : 1); // een hapering tijdens het laden mag geen sprong geven
+    const q = baan(vlucht.t / DUUR, p, want, look, vlucht.land, vlucht.kant),
+      grond = heightAt(q.x, q.z)?.y;
+    camPos.set(q.x, vlucht.t < DUUR * 0.9 && grond != null ? Math.max(q.y, grond + 9) : q.y, q.z);
+    camLook.set(q.kx, q.ky, q.kz);
+    if (vlucht.t >= DUUR) {
+      const { klaar } = vlucht;
+      vlucht = null;
+      klaar();
+    }
+  }
   lastDistance = d;
-  const k = 1 - Math.exp(-dt * (eyes ? 10 : 4));
-  camPos.lerp(want, k);
-  camLook.lerp(look, k);
+  if (!vlucht) {
+    const k = 1 - Math.exp(-dt * (eyes ? 10 : 4));
+    camPos.lerp(want, k);
+    camLook.lerp(look, k);
+  }
   camera.position.copy(camPos);
   if (Q.look) {
     // zijwaarts kijken (controleronde): kijkrichting om de camera draaien, positief = naar rechts

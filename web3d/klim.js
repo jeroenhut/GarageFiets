@@ -1,5 +1,5 @@
 // Klimmen onderweg (15.0): waar begint en eindigt een klim, hoe heet hij, en het bord midden boven in beeld met de naam, de
-// resterende meters en de helling in blokjes. Op een trainingsrit komen de klimmen uit de rit zelf (W.rit), anders uit het
+// resterende meters, de geschatte tijd en het profiel als lijn. Op een trainingsrit komen de klimmen uit de rit zelf (W.rit), anders uit het
 // hoogteprofiel. De naam is de straatnaam uit OpenStreetMap (road.names, werelden vanaf 15.0) of anders een volgnummer.
 
 const KLEUR = [
@@ -52,7 +52,7 @@ export function vindKlimmen(prof, W) {
   }
   const namen = W?.road?.names || [];
   uit = uit.map((k, i) => {
-    const n = Math.max(8, Math.min(30, Math.round((k.tot - k.van) / 40))),
+    const n = Math.max(12, Math.min(60, Math.round((k.tot - k.van) / 25))),
       stap = (k.tot - k.van) / n,
       h = Array.from({ length: n + 1 }, (_, j) => hoogteBij(k.van + j * stap)),
       deel = h.slice(1).map((y, j) => (y - h[j]) / stap);
@@ -71,44 +71,195 @@ function straat(namen, k) {
   return beste && beste[1] > 0.3 * (k.tot - k.van) ? beste[0] : null;
 }
 
+// ------------------------------------------------------------------ het bord
 const el = id => document.getElementById(id),
-  meters = m => (m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(0, Math.round(m)) + ' m');
-let nu = null;
-/** Bij elke status van de rit: het bord bijwerken. */
-export function toonKlim(klimmen, d, helling) {
+  meters = m => (m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(0, Math.round(m)) + ' m'),
+  klok = s => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`,
+  STAPPEN = [25, 50, 100, 200, 250, 500, 1000, 2000];
+/** Vakken met een ronde maat (50 m, 100 m, ...), hooguit tien: [{ van, tot, pct }]. */
+export function vakken(k) {
+  const L = k.tot - k.van,
+    stap = STAPPEN.find(q => L / q <= 10.4) || 5000,
+    h = d => {
+      const f = Math.max(0, Math.min(1, (d - k.van) / L)) * k.deel.length,
+        i = Math.min(k.deel.length - 1, Math.floor(f));
+      return k.h[i] + (k.h[i + 1] - k.h[i]) * (f - i);
+    },
+    uit = [];
+  for (let a = k.van; a < k.tot - 0.01; a += stap) {
+    let b = Math.min(k.tot, a + stap);
+    if (k.tot - b < 0.45 * stap) b = k.tot; // geen snipper aan het eind
+    uit.push({ van: a, tot: b, pct: (h(b) - h(a)) / (b - a), h0: h(a), h1: h(b) });
+    if (b === k.tot) break;
+  }
+  return uit;
+}
+/** Klim als vloeiende lijn met een gekleurd vlak eronder, zoals klimsites hem tekenen. */
+function tekenKlim(k, breed, hoog, dpr) {
+  const c = document.createElement('canvas');
+  c.width = breed;
+  c.height = hoog;
+  const x = c.getContext('2d'),
+    links = 40 * dpr,
+    rechts = breed - 40 * dpr,
+    boven = 26 * dpr,
+    onder = hoog - 2 * dpr,
+    laag = Math.min(...k.h),
+    span = Math.max(8, Math.max(...k.h) - laag),
+    X = d => links + ((rechts - links) * (d - k.van)) / (k.tot - k.van),
+    Y = h => onder - 10 * dpr - ((onder - 10 * dpr - boven) * (h - laag)) / span,
+    P = k.h.map((h, i) => [X(k.van + ((k.tot - k.van) * i) / (k.h.length - 1)), Y(h)]);
+  // vloeiend door de punten (Catmull-Rom)
+  const lijn = q => {
+    q.moveTo(...P[0]);
+    for (let i = 0; i < P.length - 1; i++) {
+      const a = P[Math.max(0, i - 1)],
+        b = P[i],
+        e = P[i + 1],
+        f = P[Math.min(P.length - 1, i + 2)];
+      q.bezierCurveTo(
+        b[0] + (e[0] - a[0]) / 6,
+        b[1] + (e[1] - a[1]) / 6,
+        e[0] - (f[0] - b[0]) / 6,
+        e[1] - (f[1] - b[1]) / 6,
+        ...e
+      );
+    }
+  };
+  const vlak = new Path2D();
+  lijn(vlak);
+  vlak.lineTo(P.at(-1)[0], onder);
+  vlak.lineTo(P[0][0], onder);
+  vlak.closePath();
+  const V = vakken(k);
+  // kleur loopt van vak naar vak in elkaar over, net als de helling
+  const verloop = x.createLinearGradient(links, 0, rechts, 0);
+  V.forEach(v => verloop.addColorStop(((v.van + v.tot) / 2 - k.van) / (k.tot - k.van), hellingKleur(v.pct)));
+  x.save();
+  x.clip(vlak);
+  x.globalAlpha = 0.86;
+  V.forEach(v => {
+    x.fillStyle = hellingKleur(v.pct);
+    x.fillRect(X(v.van), 0, X(v.tot) - X(v.van) + 1, hoog);
+  });
+  const naarOnder = x.createLinearGradient(0, boven, 0, onder);
+  naarOnder.addColorStop(0, 'rgba(255,255,255,0)');
+  naarOnder.addColorStop(1, 'rgba(255,248,232,0.42)');
+  x.globalAlpha = 1;
+  x.fillStyle = naarOnder;
+  x.fillRect(0, 0, breed, hoog);
+  x.fillStyle = 'rgba(255,255,255,0.85)';
+  V.slice(1).forEach(v => x.fillRect(X(v.van) - dpr, 0, 2 * dpr, hoog));
+  x.restore();
+  x.beginPath();
+  lijn(x);
+  x.lineWidth = 4 * dpr;
+  x.lineJoin = x.lineCap = 'round';
+  x.strokeStyle = verloop;
+  x.stroke();
+  // percentage in elk vak
+  x.textAlign = 'center';
+  x.textBaseline = 'middle';
+  V.forEach(v => {
+    const b = X(v.tot) - X(v.van),
+      m = Math.min(16 * dpr, b * 0.55);
+    if (b < 15 * dpr) return;
+    x.font = `800 ${m}px Overpass, sans-serif`;
+    const y = Math.min(onder - 11 * dpr, (Y(v.h0) + Y(v.h1)) / 2 + 20 * dpr);
+    x.lineWidth = 3 * dpr;
+    x.strokeStyle = 'rgba(30,22,40,0.55)';
+    const t = Math.round(v.pct * 100) + '';
+    x.strokeText(t, (X(v.van) + X(v.tot)) / 2, y);
+    x.fillStyle = '#fff';
+    x.fillText(t, (X(v.van) + X(v.tot)) / 2, y);
+  });
+  // hoogte aan de voet en op de top
+  const vlag = (px, py, tekst, kant) => {
+    x.font = `800 ${12.5 * dpr}px Overpass, sans-serif`;
+    const w = x.measureText(tekst).width + 12 * dpr,
+      h = 19 * dpr,
+      vx = Math.max(0, Math.min(breed - w, px - w / 2 + kant * 8 * dpr)),
+      vy = Math.max(0, py - 32 * dpr);
+    x.strokeStyle = x.fillStyle = '#fbf0da';
+    x.lineWidth = 1.5 * dpr;
+    x.beginPath();
+    x.moveTo(px, py);
+    x.lineTo(px, vy + h);
+    x.stroke();
+    x.beginPath();
+    x.roundRect(vx, vy, w, h, 5 * dpr);
+    x.fill();
+    x.fillStyle = '#33263f';
+    x.fillText(tekst, vx + w / 2, vy + h / 2 + dpr);
+  };
+  vlag(P[0][0], P[0][1], Math.round(k.h[0]) + ' m', -1);
+  vlag(P.at(-1)[0], P.at(-1)[1], Math.round(k.h.at(-1)) + ' m', 1);
+  return { c, X, Y };
+}
+
+let nu = null,
+  plaat = null;
+/** Bij elke status van de rit: het bord bijwerken. tijdTot(van, tot) schat hoelang je daar nog over doet (s). */
+export function toonKlim(klimmen, d, helling, tijdTot) {
   const bord = el('klim'),
     k = klimmen?.find(q => d > q.van - AANLOOP && d < q.tot);
   bord.hidden = !k;
   if (!k) return void (nu = null);
   if (nu !== k) {
     nu = k;
+    plaat = null;
     el('klimNaam').textContent = k.naam || (k.n > 1 ? `Klim ${k.nr} van ${k.n}` : 'Klim');
-    const laag = Math.min(...k.h),
-      span = Math.max(8, Math.max(...k.h) - laag);
-    el('klimBlok').innerHTML = k.deel
-      .map((g, i) => {
-        const y = 14 + (86 * (k.h[i + 1] - laag)) / span;
-        return `<i style="height:${y.toFixed(1)}%;--h:${hellingKleur(g)}"></i>`;
-      })
-      .join('');
   }
+  const voor = k.van - d,
+    hier = Math.max(d, k.van),
+    f = ((hier - k.van) / (k.tot - k.van)) * k.deel.length,
+    i = Math.min(k.deel.length - 1, Math.floor(f)),
+    h = k.h[i] + (k.h[i + 1] - k.h[i]) * Math.min(1, f - i),
+    top = k.h.at(-1),
+    s = tijdTot?.(hier, k.tot);
   el('nuPct').textContent = (helling * 100).toFixed(1).replace('.', ',').replace('-', '−') + '%';
   el('nuPct').style.setProperty('--h', hellingKleur(helling));
-  const voor = k.van - d;
   el('klimRest').textContent = voor > 0 ? `over ${meters(voor)}` : meters(k.tot - d);
-  const rest = Math.max(0.001, k.tot - Math.max(d, k.van)),
-    top = k.h.at(-1),
-    f = Math.max(0, Math.min(1, (d - k.van) / (k.tot - k.van))) * k.deel.length,
-    i = Math.min(k.deel.length - 1, Math.floor(f)),
-    hier = k.h[i] + (k.h[i + 1] - k.h[i]) * Math.min(1, f - i);
-  el('klimInfo').textContent = `nog ${Math.max(0, Math.round(top - hier))} hoogtemeters, gemiddeld ${(
-    (100 * (top - hier)) /
-    rest
+  el('klimTijd').textContent = s > 0 && s < 5 * 3600 ? (voor > 0 ? 'duurt ' : 'nog ') + klok(s) : '';
+  el('klimInfo').textContent = `nog ${Math.max(0, Math.round(top - h))} meter omhoog, gemiddeld ${(
+    (100 * (top - h)) /
+    Math.max(1, k.tot - hier)
   )
     .toFixed(1)
     .replace('.', ',')}%`;
-  [...el('klimBlok').children].forEach((b, j) => {
-    b.classList.toggle('weg', j < i);
-    b.classList.toggle('hier', j === i && voor <= 0);
-  });
+  const c = el('klimLijn'),
+    dpr = Math.min(2, window.devicePixelRatio || 1),
+    B = Math.round(c.clientWidth * dpr),
+    H = Math.round(c.clientHeight * dpr);
+  if (!B || !H) return;
+  if (!plaat || plaat.B !== B || plaat.H !== H) {
+    plaat = { ...tekenKlim(k, B, H, dpr), B, H };
+    c.width = B;
+    c.height = H;
+  }
+  const x = c.getContext('2d'),
+    px = plaat.X(hier),
+    py = plaat.Y(h);
+  x.clearRect(0, 0, B, H);
+  x.drawImage(plaat.c, 0, 0);
+  if (voor <= 0) {
+    // wat je gehad hebt, wordt donker
+    x.globalCompositeOperation = 'source-atop';
+    x.fillStyle = 'rgba(30,22,40,0.55)';
+    x.fillRect(plaat.X(k.van), 0, px - plaat.X(k.van), H);
+    x.globalCompositeOperation = 'source-over';
+  }
+  x.strokeStyle = 'rgba(251,240,218,0.9)';
+  x.lineWidth = 2 * dpr;
+  x.beginPath();
+  x.moveTo(px, py);
+  x.lineTo(px, H);
+  x.stroke();
+  x.beginPath();
+  x.arc(px, py, 7 * dpr, 0, 7);
+  x.fillStyle = '#e3a92f';
+  x.fill();
+  x.lineWidth = 3 * dpr;
+  x.strokeStyle = '#fff';
+  x.stroke();
 }

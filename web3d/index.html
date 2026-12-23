@@ -139,7 +139,15 @@
           <div id="tLijst"></div>
           <div id="tOnder">
             <button id="tAlles" class="stil" type="button">Alle gebieden in kaart brengen</button>
-            <button id="tHermeet" class="b" type="button" hidden title="Een deel van de wegen liep door een fout in 15.2 en 15.3 als een rechte lijn door het land. De wegenkaart is er al, dus dit gaat snel.">Gebieden opnieuw meten</button>
+            <button
+              id="tHermeet"
+              class="b"
+              type="button"
+              hidden
+              title="Een deel van de wegen liep door een fout in 15.2 en 15.3 als een rechte lijn door het land. De wegenkaart is er al, dus dit gaat snel."
+            >
+              Gebieden opnieuw meten
+            </button>
             <details id="tEigen">
               <summary>Eigen gebied toevoegen</summary>
               <form id="tForm">
@@ -299,6 +307,14 @@
               <td>geluid aan/uit</td>
             </tr>
             <tr>
+              <td>E</td>
+              <td>ERG aan/uit tijdens een training</td>
+            </tr>
+            <tr>
+              <td>J</td>
+              <td>kaart van de hele route</td>
+            </tr>
+            <tr>
               <td>K</td>
               <td>kaart: dichtbij, hele route, uit</td>
             </tr>
@@ -442,19 +458,23 @@
           <div><b id="lapW">0</b><span>gem W</span></div>
           <div><b id="lapK">0.00</b><span>km</span></div>
         </div>
-        <div class="hd"><span>TRAINING</span></div>
+        <div class="hd"><span>RIT</span></div>
         <div class="row3">
           <div><b id="tW">0</b><span>gem W</span></div>
           <div><b id="tKj">0</b><span>kJ</span></div>
           <div><b id="tKmh">0.0</b><span>gem km/u</span></div>
           <div><b id="tVam">0</b><span>VAM</span></div>
         </div>
+        <ol id="rondes" aria-label="Laatste rondes"></ol>
       </div>
+      <div id="blokMeld" role="status"><b></b><span></span></div>
+      <div id="aftel" aria-hidden="true"></div>
+      <div id="titel" aria-hidden="true"><b></b><span></span></div>
       <div id="tc">
         <div id="klim" class="glass" hidden>
           <div class="kop"><b id="nuPct">0%</b><span id="klimNaam"></span><b id="klimRest"></b></div>
-          <div id="klimBlok"></div>
-          <div id="klimInfo"></div>
+          <canvas id="klimLijn" aria-hidden="true"></canvas>
+          <div class="voet"><span id="klimInfo"></span><b id="klimTijd"></b></div>
         </div>
         <div id="wind" class="glass" hidden><span id="windA">⬆</span><span id="windT"></span><b id="windW"></b></div>
         <div id="demoTag" hidden>
@@ -462,18 +482,20 @@
         </div>
         <div id="dbg" hidden></div>
       </div>
-      <canvas id="minimap" width="360" height="360" title="Kaart (K)"></canvas>
+      <canvas id="minimap" width="360" height="360" title="Klik voor de hele route. K wisselt de kaart."></canvas>
       <div id="tr">
         <span id="rec">●</span><span class="glass timer" id="clock">00:00:00</span><button id="menuBtn">MENU</button>
       </div>
       <div id="wo" class="glass" hidden>
-        <div class="hd"><span id="woName">WORKOUT</span><span class="mut" id="woInt"></span></div>
-        <div class="row3">
-          <div><b id="woT">0</b><span>doel W</span></div>
+        <div class="woKop"><b id="woName">Training</b><span class="mut" id="woInt"></span></div>
+        <div class="woGroot">
+          <div><b id="woT">0</b><span>watt</span></div>
           <div><b id="woL">0:00</b><span id="woLbl">stap</span></div>
         </div>
-        <div class="bar" id="woBar" hidden><div></div></div>
+        <div id="woMeter" title="Links rijd je onder je doel, rechts erboven"><i></i><u id="woNaald"></u></div>
+        <div class="bar"><div id="woDeel"></div></div>
         <div class="mut" id="woNext"></div>
+        <button id="ergKnop" type="button" aria-pressed="true">ERG <b>aan</b><kbd>E</kbd></button>
       </div>
 
       <div id="bl">
@@ -489,6 +511,7 @@
         </div>
       </div>
       <div id="bc">
+        <canvas id="woLijn" hidden></canvas>
         <canvas id="prof"></canvas>
         <div class="dist">
           <b id="dD">0.00 km</b> → <span id="dT"></span>&nbsp;&nbsp;&nbsp;<b id="cD">0 m</b> ↗ <span id="cT"></span>
@@ -561,6 +584,9 @@
             <label><input type="checkbox" id="windOn" checked /> Actuele wind</label
             ><label><input type="checkbox" id="soundOn" checked /> Geluid</label>
             <label><input type="checkbox" id="autoQ" checked /> Automatische kwaliteit (60 fps)</label>
+            <label title="De camera vliegt eerst over de streek en zakt dan tot achter je. Overslaan kan met een toets."
+              ><input type="checkbox" id="vluchtOn" checked /> Openingsvlucht</label
+            >
           </div>
           <div class="sens">
             <span>Licht</span
@@ -648,6 +674,7 @@
           </div>
           <div class="row">
             <button class="b p big" id="resume">Verder fietsen</button
+            ><button class="b" id="kaartKnop">Kaart van de route</button
             ><button class="b" id="lapBtn">Nieuwe ronde</button><button class="b" id="shot">Screenshot</button>
           </div>
           <div class="row">
@@ -660,6 +687,17 @@
           <div id="doneTxt" class="mut"></div>
           <div class="row"><button class="b p" id="doneBack">Naar routes</button></div>
         </div>
+      </div>
+      <div id="routekaart" hidden role="dialog" aria-label="Kaart van de hele route">
+        <div class="rkKop">
+          <h2 id="rkNaam"></h2>
+          <button class="b" id="rkMeer" type="button" aria-label="Dichterbij">+</button>
+          <button class="b" id="rkMin" type="button" aria-label="Verder weg">−</button>
+          <button class="b" id="rkHeel" type="button">Hele route</button>
+          <button class="b p" id="rkDicht" type="button">Sluiten</button>
+        </div>
+        <canvas id="rkKaart"></canvas>
+        <canvas id="rkProfiel"></canvas>
       </div>
     </section>
 

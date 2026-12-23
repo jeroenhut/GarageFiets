@@ -124,6 +124,16 @@ def _bebouwde_kom(rx, rz, n, huizen) -> list[int]:
     return [1 if u[k] or (0 < k < n - 1 and u[k - 1] and u[k + 1]) else 0 for k in range(n)]
 
 
+def _dichtheid(rx, rz, n, huizen) -> list[float]:
+    """Per 20 m: hoe stads is het hier? Geteld aan de huizen binnen 90 m."""
+    if not len(huizen):
+        return [0.0] * n
+    b = cKDTree(huizen)
+    p = np.minimum(len(rx) - 1, np.arange(n) * 10)
+    k = np.array([len(q) for q in b.query_ball_point(np.stack([rx[p], rz[p]], 1), 90.0)], float)
+    return np.round(np.clip(gaussian_filter1d(k, 2.0, mode="nearest") / 70, 0, 1), 2).tolist()
+
+
 def build_world(
     route: Route,
     out_dir: Path,
@@ -1708,11 +1718,13 @@ def build_world(
         },
         **({"omit": omit.astype(int).tolist()} if omit.any() else {}),
         "region": reg,
+        "land": streektaal,
         "road": {
             "step": 20,
             "width": np.round(road_w, 1).tolist(),
             "w2": np.round(rw_pt, 2).tolist(),  # breedte per routepunt, met geleidelijke overgangen
             "soort": road_hw,
+            "dicht": _dichtheid(rx, rz, seg_n, huizen),  # 0 = buitengebied, 1 = stad: voor drukte op straat
             "vlak": 1,  # stoep, stoeprand en berm zitten in de tegels (straatvlak.py)
             "color": np.round(road_c, 3).tolist(),
             "marking": road_mark.tolist(),

@@ -52,7 +52,7 @@ export function indexMap(m) {
 }
 const MAP_COL = { w: '#9cc9e6', g: '#b5d69c', b: '#bdbcb7', r: '#ffffff' },
   MAP_ORDER = ['w', 'g', 'b', 'r'];
-function mapLayers(ctx, list, tx, lw) {
+export function mapLayers(ctx, list, tx, lw) {
   ctx.lineJoin = 'round';
   for (const kind of MAP_ORDER) {
     ctx.beginPath();
@@ -101,7 +101,7 @@ function mapLayers(ctx, list, tx, lw) {
     }
 }
 // namen: plaatsen groot en vet, straten klein langs de weg; altijd leesbaar rechtop, met witte rand
-function mapLabels(ctx, M2, tx, rot, near, Wd, H) {
+export function mapLabels(ctx, M2, tx, rot, near, Wd, H) {
   if (!M2?.labels?.length) return;
   const placed = [];
   const free = (x0, y0, x1, y1) => !placed.some(b => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]);

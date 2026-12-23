@@ -153,5 +153,19 @@ window.Sound = (() => {
     init();
     if (enabled) set(master.gain, volume, 0.3);
   }
-  return { init, update, setEnabled, setVolume, pause, resume };
+  /** Tik bij het aftellen naar een blok; de laatste is hoger. */
+  function tik(hoog) {
+    if (!ctx || !enabled) return;
+    const o = ctx.createOscillator(),
+      g = ctx.createGain(),
+      t = ctx.currentTime;
+    o.frequency.value = hoog ? 1320 : 880;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + (hoog ? 0.45 : 0.16));
+    o.connect(g).connect(master);
+    o.start(t);
+    o.stop(t + 0.5);
+  }
+  return { init, update, setEnabled, setVolume, pause, resume, tik };
 })();

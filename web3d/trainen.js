@@ -63,7 +63,10 @@ export function begin(functies) {
   $('#tBestand').onchange = toevoegen;
   $('#tAlles').onclick = () => inKaart({ alle: true });
   $('#tHermeet').onclick = () =>
-    inKaart({ ids: gebieden.filter(g => g.krom && !['bezig', 'bouwt'].includes(g.stand)).map(g => g.id), opnieuw: true });
+    inKaart({
+      ids: gebieden.filter(g => g.krom && !['bezig', 'bouwt'].includes(g.stand)).map(g => g.id),
+      opnieuw: true,
+    });
   $('#tForm').onsubmit = eigen;
   new ResizeObserver(() => {
     staaf();

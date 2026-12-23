@@ -7,6 +7,8 @@ import { runTour } from './controle.js';
 import * as Menu from './menu.js';
 import * as Trainen from './trainen.js';
 import { hellingKleur, toonKlim, vindKlimmen } from './klim.js';
+import * as Training from './trainingbeeld.js';
+import * as Kaart from './routekaart.js';
 const seasonMenu = document.querySelector('#season');
 seasonMenu.value = seasonSetting();
 seasonMenu.onchange = () => localStorage.setItem('gf3d.season', seasonMenu.value);
@@ -213,10 +215,12 @@ async function openRide(slug, naam) {
   let acc = 0;
   R.cum = det.profile.ele.map((e, i) => (acc += i ? Math.max(0, e - det.profile.ele[i - 1]) : 0));
   R.klimmen = vindKlimmen(det.profile, W);
-  $('#rname').textContent = det.name;
+  $('#rname').textContent = R.naam = det.name;
   $('#stTitle').textContent = det.name;
   $('#dT').textContent = km2(W.length) + ' km';
   $('#cT').textContent = Math.round(R.cum.at(-1)) + ' m';
+  const atleet = CFG.shared.athlete;
+  World.zetTraining(Training.begin({ rit: W.rit, lengte: W.length, atleet, zonekleuren: ZC }));
   await setRider(CFG.shared.avatar.rider === 'vrouw' ? 'vrouw' : 'man', false);
   World.state.d = 0;
   $('#bike').innerHTML = (CFG.shared.bikes || []).map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
@@ -274,14 +278,37 @@ async function fs() {
     await navigator.keyboard?.lock?.(['Escape']);
   } catch {}
 }
-$('#go').onclick = () => {
+$('#go').onclick = async () => {
   Sound.resume();
   Sound.setEnabled($('#soundOn').checked);
   fs();
+  show(null);
+  const slug = R.slug;
+  await vliegIn();
+  if (R.slug !== slug) return; // intussen weggegaan
   send({ cmd: 'start' });
   R.state = 'riding';
-  show(null);
 };
+const vluchtOn = $('#vluchtOn');
+vluchtOn.checked = localStorage.getItem('gf3d.vlucht') !== 'uit';
+vluchtOn.onchange = () => localStorage.setItem('gf3d.vlucht', vluchtOn.checked ? 'aan' : 'uit');
+/** Openingsvlucht: eerst de streek, dan jij. Een toets of klik slaat hem over. */
+async function vliegIn() {
+  if (!vluchtOn.checked) return;
+  const t = $('#titel');
+  t.querySelector('b').textContent = R.naam;
+  t.querySelector('span').textContent =
+    `${(R.W.length / 1000).toFixed(1).replace('.', ',')} kilometer, ${Math.round(R.cum.at(-1))} meter omhoog`;
+  document.body.classList.add('vlucht');
+  t.classList.add('aan');
+  const naamWeg = setTimeout(() => t.classList.remove('aan'), 5600);
+  await World.openingsvlucht();
+  clearTimeout(naamWeg);
+  t.classList.remove('aan');
+  document.body.classList.remove('vlucht');
+}
+const inVlucht = () => document.body.classList.contains('vlucht');
+$('#c3d').addEventListener('pointerdown', () => inVlucht() && World.stopVlucht());
 $('#resume').onclick = () => {
   Sound.resume();
   fs();
@@ -305,8 +332,32 @@ $('#lapBtn').onclick = () => {
   setTimeout(() => send({ cmd: 'lap' }), 300);
 };
 $('#shot').onclick = () => shot('handmatig');
+function kaartAanUit() {
+  if (Kaart.isOpen()) return Kaart.sluit();
+  if (!R.W || R.state === 'idle') return;
+  Kaart.open({ W: R.W, prof: R.prof, klimmen: R.klimmen, naam: R.naam, d: D.on ? D.d : R.last?.d || 0 });
+}
+Kaart.maak();
+$('#kaartKnop').onclick = $('#minimap').onclick = kaartAanUit;
+/** Trainer houdt het vermogen vast (ERG), of volgt de helling. */
+function zetErg(aan) {
+  $('#sturing').value = aan ? 'vermogen' : 'helling';
+  if (R.W?.rit) localStorage.setItem('gf3d.sturing', $('#sturing').value);
+  D.erg = aan;
+  send({ cmd: 'sturing', value: $('#sturing').value });
+  toast(
+    aan ? 'ERG aan: de trainer houdt je vermogen vast' : 'ERG uit: de trainer volgt de helling, jij stuurt op watt'
+  );
+}
+$('#ergKnop').onclick = () => {
+  zetErg($('#ergKnop').getAttribute('aria-pressed') !== 'true');
+  $('#ergKnop').blur(); // anders zet de spatiebalk ERG om in plaats van te pauzeren
+};
 function leave() {
   World.suspend();
+  World.stopVlucht();
+  document.body.classList.remove('vlucht');
+  Kaart.sluit();
   if (World.photoActive()) photoQuality(false);
   stopDemo();
   document.body.classList.remove('idle', 'nohud');
@@ -367,6 +418,13 @@ document.addEventListener('fullscreenchange', () => {
 document.addEventListener('keydown', e => {
   if (!$('#ride').classList.contains('on') || ['INPUT', 'SELECT'].includes(e.target.tagName)) return;
   const k = e.key;
+  if (inVlucht()) {
+    e.preventDefault();
+    return World.stopVlucht();
+  }
+  if (k === 'j' || k === 'J') return kaartAanUit();
+  if (k === 'Escape' && Kaart.isOpen()) return Kaart.sluit();
+  if ((k === 'e' || k === 'E') && !$('#wo').hidden) return $('#ergKnop').click();
   if (k === 'Escape' || k === ' ' || k === 'm' || k === 'M') {
     e.preventDefault();
     if (R.state !== 'idle') $('#menuBtn').click();
@@ -451,58 +509,24 @@ function onState(s) {
     $('#windW').textContent = (w.watts > 0 ? '+' : '') + w.watts + ' W';
     $('#windW').style.color = w.watts > 5 ? '#ff6b5e' : w.watts < -5 ? '#4cd964' : '#cfd6df';
   }
-  const W = s.workout;
-  $('#wo').hidden = !W || !!W.error;
-  if (W && !W.error) {
-    const P = W.plan; // trainingsrit: het blok hoort bij de weg, dus tel af in meters
-    $('#woBar').hidden = !P;
-    $('#woName').textContent = (
-      P?.soort === 'interval' ? `${P.top === false ? 'Blok' : 'Klim'} ${P.nr} van ${P.n}` : W.name
-    ).toUpperCase();
-    $('#woInt').textContent = Math.round(W.intensity * 100) + '%';
-    $('#woT').textContent = W.done ? '–' : W.free ? 'vrij' : W.target;
-    $('#woL').textContent = W.done ? 'klaar' : fmt(W.left);
-    $('#woLbl').textContent = W.done ? 'workout' : W.label || `stap ${W.i + 1}/${W.n}`;
-    if (P) {
-      const klim = P.soort === 'interval';
-      $('#woL').textContent = P.meter >= 1000 ? (P.meter / 1000).toFixed(1).replace('.', ',') + ' km' : P.meter + ' m';
-      $('#woLbl').textContent = klim
-        ? P.top === false
-          ? 'tot de rust'
-          : 'tot de top'
-        : ['uitrijden', 'duur'].includes(P.soort)
-          ? 'tot de finish'
-          : 'tot de klim';
-      $('#woNext').textContent = klim
-        ? `${P.naam}, ${fmt(P.bezig)} bezig. ${P.straks || ''}`
-        : P.straks || (P.soort === 'duur' ? 'Rustig doorrijden' : 'Uitrijden');
-      $('#woBar div').style.width = 100 * P.deel + '%';
-    } else
-      $('#woNext').textContent = W.next
-        ? `Daarna ${fmt(W.next.dur)} ${W.next.free ? 'vrij' : '@ ' + W.next.w + ' W'}`
-        : '';
-    $('#pw').style.color = W.target
-      ? Math.abs(p3 - W.target) <= W.target * 0.05
-        ? '#4cd964'
-        : p3 < W.target
-          ? '#7fd3ff'
-          : '#ff6b5e'
-      : '';
-  } else $('#pw').style.color = '';
+  const nieuweRonde = s.last_lap && R.lastLap !== s.last_lap.n ? s.last_lap : null;
+  World.zetStraks(Training.bij(s, R.W.length, p3, nieuweRonde));
   if (s.last_lap && R.lastLap !== s.last_lap.n) {
     R.lastLap = s.last_lap.n;
     const L = s.last_lap;
     if (L.naam) {
       (R.klim ||= []).push(L);
       toast(`${L.naam}: ${fmt(L.time)}, ${L.avg_power} W, ${L.kj} kJ`);
-    } else if (!R.W?.rit || L.kind === 'manual')
-      toast(`🏁 Ronde ${s.last_lap.n}: ${fmt(s.last_lap.time)} · ${s.last_lap.avg_power} W`);
+    } else if (L.kind !== 'workout') toast(`Ronde ${L.n}: ${fmt(L.time)}, ${L.avg_power} W`);
   }
   try {
     if (!s.demo) Sound.update(s);
   } catch {}
   drawProfile(s.d);
-  toonKlim(R.klimmen, s.d, s.grade);
+  // op een blok telt het vermogen van de training, anders wat je de laatste drie seconden trapt
+  const watt = (s.workout?.plan?.soort === 'interval' && s.workout.target) || Math.max(80, p3);
+  toonKlim(R.klimmen, s.d, s.grade, (van, tot) => reistijd(watt, van, tot));
+  Kaart.schuif(s.d);
   if (s.finished && R.state === 'riding') {
     R.state = 'finishing';
     shot('finish');
@@ -698,6 +722,15 @@ function steadyV(P, grade) {
   }
   return (lo + hi) / 2;
 }
+/** Geschatte tijd (s) van a tot b bij dit vermogen, met het echte profiel. */
+function reistijd(P, a, b) {
+  let t = 0;
+  for (let d = a; d < b; d += 20) {
+    const stuk = Math.min(20, b - d);
+    t += stuk / Math.max(0.8, steadyV(P, gradeAt(d + stuk / 2)));
+  }
+  return t;
+}
 function gradeAt(d) {
   const w = R.W;
   if (w?.profileV2) {
@@ -781,7 +814,10 @@ function startDemo() {
     zones: [0, 0, 0, 0, 0, 0, 0],
     ridden: 0,
     up: 0,
+    blok: null,
+    ronde: null,
   });
+  R.lastLap = null;
   if (R.W.europa) D.d = Number($('#larioKm').value) || 0;
   if (R.W.lario) {
     const target = $('#larioKm').value;
@@ -876,10 +912,58 @@ function demoTick() {
       braking: !!D.braking,
       surface: null,
       wind: { on: false },
-      workout: null,
+      workout: demoTraining(),
+      sturing: D.erg === false ? 'helling' : 'vermogen',
+      last_lap: D.ronde,
       demo: true,
     });
   }
+}
+/** Demo van een trainingsrit: de blokken komen uit de rit, en met ERG aan rijdt de demo precies het gevraagde vermogen. */
+function demoTraining() {
+  const blokken = R.W.rit?.blokken;
+  if (!blokken) return null;
+  const i = blokken.findIndex(b => D.d < b.tot),
+    b = blokken[i],
+    n = blokken.filter(q => q.soort === 'interval').length;
+  if (!b) return { name: R.naam, intensity: 1, done: true };
+  const nr = blokken.slice(0, i + 1).filter(q => q.soort === 'interval').length,
+    volg = blokken[i + 1];
+  if (D.blok !== i) {
+    const vorig = blokken[D.blok];
+    if (vorig && D.d - vorig.tot < 60 && D.d >= vorig.tot)
+      D.ronde = {
+        n: (D.ronde?.n || 0) + 1,
+        kind: 'workout',
+        naam: vorig.naam,
+        time: D.t - D.blokT,
+        avg_power: Math.round(((D.kj - D.blokKj) * 1000) / Math.max(1, D.t - D.blokT)),
+        kj: Math.round(D.kj - D.blokKj),
+      };
+    Object.assign(D, { blok: i, blokT: D.t, blokKj: D.kj });
+  }
+  if (D.erg !== false) D.w = b.watt;
+  return {
+    name: R.naam,
+    intensity: 1,
+    done: false,
+    target: b.watt,
+    n: blokken.length,
+    i,
+    plan: {
+      soort: b.soort,
+      nr,
+      n,
+      naam: b.naam,
+      meter: Math.max(0, Math.round(b.tot - D.d)),
+      deel: Math.max(0, Math.min(1, (D.d - b.van) / Math.max(1, b.tot - b.van))),
+      bezig: Math.round(D.t - D.blokT),
+      top: (b.klim ?? 0) >= 0,
+      straks: volg
+        ? `Daarna ${volg.soort === 'interval' ? `${volg.naam}: ${fmt(volg.duur)} op ${volg.watt} W` : `${volg.soort}: ${fmt(volg.duur)}`}`
+        : '',
+    },
+  };
 }
 function stopDemo() {
   D.on = false;
@@ -895,9 +979,13 @@ function stopDemo() {
     document.querySelectorAll('.camL').forEach(l => (l.textContent = camLabel(c.cam)));
   }
 }
-$('#demo').onclick = () => {
+$('#demo').onclick = async () => {
   Sound.setEnabled(false);
-  startDemo();
+  show(null);
+  fs();
+  const slug = R.slug;
+  if (!(Number($('#larioKm').value) > 0)) await vliegIn(); // alleen als je bij het begin start
+  if (R.slug === slug) startDemo();
 };
 // controleronde: demo starten en automatisch langs relevante plekken (web3d/controle.js)
 $('#tour').onclick = async () => {

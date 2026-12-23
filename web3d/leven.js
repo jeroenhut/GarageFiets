@@ -1,3 +1,5 @@
+// Drukte (15.4) hangt af van de weg en de omgeving: zie drukte(). In de stad lopen er mensen en rijden er bussen, op een
+// provinciale weg alleen auto's, op een bospad een wandelaar. In Nederland en Vlaanderen zijn er veel meer fietsers.
 // Leven op straat (13.1): wandelaars, honden, fietsers, auto's, bussen en treinen rond de fietser.
 // Er hoeft niets voor gebouwd te worden: alles volgt de route (posAt) en werkt dus ook in bestaande werelden. Alleen
 // treinen hebben de spoorlijnen uit een nieuw gebouwde wereld nodig (W.spoor).
@@ -18,11 +20,69 @@ export function levenStand() {
   const s = localStorage.getItem('gf3d.leven');
   return standen.includes(s) ? s : 'rustig';
 }
+// Hoogste aantal dat tegelijk meedoet: [lopers, fietsers, auto's]. Hoeveel er echt zijn, bepaalt drukte().
 const AANTAL = {
-  // [lopers, fietsers, auto's]
-  rustig: [14, 6, 4],
-  druk: [30, 12, 9],
+  rustig: [20, 14, 9],
+  druk: [40, 28, 18],
 };
+// auto's per kilometer op een rustige dag, in het buitengebied en in de stad
+const AUTOS_KM = {
+  motorway: [22, 24],
+  trunk: [18, 20],
+  primary: [13, 18],
+  secondary: [9, 15],
+  tertiary: [5, 11],
+  unclassified: [1.6, 6],
+  road: [1.6, 6],
+  residential: [0.8, 4],
+  living_street: [0.2, 1.2],
+  service: [0.2, 1.5],
+};
+const PAD = ['cycleway', 'path', 'footway', 'track', 'bridleway', 'pedestrian', 'steps'];
+/** Hoeveel van deze soort weggebruikers zie je hier per kilometer? */
+export function drukte(rol, soort, stads, kom, nl) {
+  const s = (soort || (kom ? 'residential' : 'unclassified')).replace('_link', ''),
+    pad = PAD.includes(s),
+    groot = ['motorway', 'trunk', 'primary', 'secondary'].includes(s);
+  if (rol === 'auto') {
+    const [land, stad] = AUTOS_KM[s] || (pad ? [0, 0] : [1, 4]);
+    return land + (stad - land) * stads;
+  }
+  if (rol === 'fietser') {
+    if (s === 'motorway' || s === 'trunk' || s === 'steps') return 0;
+    const buiten = pad ? 5 : groot ? 1.5 : 3,
+      binnen = groot ? 14 : 20;
+    return (buiten + (binnen - buiten) * stads) * (nl ? 1 : 0.24);
+  }
+  // voetgangers: in de stad overal, buiten alleen op paden en stille weggetjes
+  if (kom || stads > 0.3) return 5 + 55 * stads * (groot ? 0.7 : 1);
+  if (pad) return 5;
+  return s === 'tertiary' || groot ? 0 : 1.2;
+}
+/** Past dit model hier? Een bus rijdt niet over een landweg, een trekker niet door de stad. */
+function past(w, soort, stads, kom, nl) {
+  const s = soort || 'unclassified',
+    door = ['primary', 'secondary', 'tertiary', 'trunk'].includes(s);
+  switch (w.naam) {
+    case 'vrachtwagen':
+      return door ? 1 : 0;
+    case 'lijnbus':
+      return door && stads > 0.08 ? 1 : 0;
+    case 'trekker_kar':
+      return !kom && stads < 0.12 && s !== 'primary' && s !== 'trunk' ? 1 : 0;
+    case 'racer_oranje':
+    case 'racer_wit':
+      return kom ? 0.3 : 1;
+    case 'bakfiets':
+    case 'fiets_vrouw':
+      return nl ? (kom ? 1.2 : 0.7) : 0.5;
+    case 'kind':
+      return kom ? 1 : 0.15;
+    case 'wandelaar':
+      return kom ? 0.35 : 1.6;
+  }
+  return 1;
+}
 const AUTOS = ['compact', 'hatchback', 'sedan', 'wagon', 'minivan'],
   LAK = [0xc4c7c9, 0x23262a, 0xf2f2f2, 0x9c2a26, 0x2b4a72, 0x5b6b78, 0x9aa5b4, 0x2f7f74, 0xd0a13a],
   ZWAAR = {
@@ -218,7 +278,18 @@ export async function zetLeven(scene, W, env) {
     plan = [];
   const kies = (lijst, i) => lijst[i % lijst.length];
   const lopers = Object.keys(M).filter(k => M[k].soort === 'loper'),
-    fietsers = ['fiets_vrouw', 'racer_oranje', 'fiets_man', 'bakfiets', 'racer_wit', 'fiets_oudere'],
+    fietsers = env.fietsland
+      ? [
+          'fiets_vrouw',
+          'fiets_man',
+          'racer_oranje',
+          'fiets_oudere',
+          'bakfiets',
+          'fiets_man',
+          'fiets_vrouw',
+          'racer_wit',
+        ]
+      : ['racer_oranje', 'fiets_man', 'racer_wit', 'fiets_vrouw', 'racer_oranje', 'fiets_oudere'],
     honden = ['hond_bruin', 'hond_wit', 'hond_zwart'];
   for (let i = 0; i < nl; i++)
     plan.push({ naam: kies(lopers, i * 3 + 1), rol: 'loper', hond: i % 4 === 1 ? kies(honden, i >> 2) : null });
@@ -240,7 +311,8 @@ export async function zetLeven(scene, W, env) {
     return w;
   });
   scene.add(groep);
-  wereld = { groep, soorten, wie, W, sinds: null, treinen: maakTreinen(W, M, groep) };
+  const aantal = { loper: nl, fietser: nf, auto: na };
+  wereld = { groep, soorten, wie, W, sinds: null, stand, aantal, treinen: maakTreinen(W, M, groep) };
 }
 export function ruimLeven(scene) {
   if (!wereld) return;
@@ -256,7 +328,6 @@ function plekVoor(w, d, env) {
     kom = env.urban(d);
   if (d < 2 || d > W.length - 2) return null;
   if (w.rol === 'loper') {
-    if (!kom && w.id % 3) return null; // buiten de bebouwde kom loopt er een derde
     const kant = kom ? w.kant : -1; // buiten: links, tegen het verkeer in
     return kant * (b / 2 + (kom ? (kant < 0 ? 1.45 : 1.0) : 0.62));
   }
@@ -269,7 +340,27 @@ function plekVoor(w, d, env) {
   if (b < (breed > 2 ? 5.9 : 5)) return null;
   return w.richting * Math.max(breed / 2 + 0.12, b / 2 - breed / 2 - 0.5);
 }
+/** Kiest een nieuwe plek verderop, en loot of er op die plek iemand rijdt of loopt. Zo niet, dan over een meter of 60 weer. */
 function opnieuw(w, d, eerste, env) {
+  const r = Math.random;
+  plaatsen(w, d, eerste, env);
+  const at = Math.max(0, w.d),
+    soort = env.wegsoort(at),
+    stads = env.stads(at),
+    kom = env.urban(at),
+    nl = env.fietsland,
+    druk = wereld.stand === 'druk' ? 1.9 : 1,
+    stuk = ((bereik(w) + ACHTER) / 1000) * (w.rol === 'loper' ? 1.15 : 1);
+  w.aan =
+    r() < (drukte(w.rol, soort, stads, kom, nl) * druk * stuk * past(w, soort, stads, kom, nl)) / wereld.aantal[w.rol];
+  w.tot = d + 35 + r() * 70;
+  if (!w.aan) {
+    w.zicht = false;
+    w.s.weg(w.i);
+    w.h?.s.weg(w.h.i);
+  }
+}
+function plaatsen(w, d, eerste, env) {
   const r = Math.random;
   w.kant = r() < 0.7 ? 1 : -1;
   w.richting =
@@ -300,7 +391,8 @@ export function beweegLeven(dt, d, v, env) {
     (x - hier.x) ** 2 + (z - hier.z) ** 2 < 26 * 26 || kegel.intersectsSphere(bol.set(plaats.set(x, y + 1, z), r + 4));
   for (const w of wie) {
     if (sprong) opnieuw(w, d, true, env);
-    else if (w.d < d - ACHTER || w.d > d + bereik(w) + 4) opnieuw(w, d, false, env);
+    else if (w.aan ? w.d < d - ACHTER || w.d > d + bereik(w) + 4 : d > w.tot) opnieuw(w, d, false, env);
+    if (!w.aan) continue;
     // --- snelheid: in de bocht, achter een ander, of achter de fietser
     let wil = w.basis;
     if (w.rol !== 'loper') {
@@ -321,12 +413,15 @@ export function beweegLeven(dt, d, v, env) {
       // achter de fietser blijven tot de andere helft vrij is, dan ruim erlangs
       const gat = w.d - d,
         L = w.s.model.L / 2;
-      const vrij = !wie.some(o => o.richting < 0 && o.zicht && o.rol !== 'loper' && o.d > d - 8 && o.d < d + 95);
+      // alleen inhalen als er naast de fietser en de camera een hele rijstrook is
+      const ruim = env.widthAt(wereld.W, w.d) > 2 * w.s.model.B + 1.7;
+      const vrij =
+        ruim && !wie.some(o => o.richting < 0 && o.zicht && o.rol !== 'loper' && o.d > d - 8 && o.d < d + 95);
       if (gat < -4 && gat > -16 - L && !vrij && !w.haalt) wil = Math.min(wil, v * (gat > -9 - L ? 0.8 : 1));
       else if (gat > -24 && gat < 14 + L) w.haalt = true;
       else w.haalt = false;
       if (w.haalt && plek !== null) {
-        plek = -Math.max(0.55, w.s.model.B / 2 - 0.1);
+        plek = -Math.max(w.s.model.B / 2 + 0.45, env.widthAt(wereld.W, w.d) / 2 - w.s.model.B / 2 - 0.35);
         wil = Math.max(wil, v + 4.5);
       }
     }
@@ -346,6 +441,8 @@ export function beweegLeven(dt, d, v, env) {
       x = p.x + Math.cos(p.h) * w.lat,
       z = p.z + Math.sin(p.h) * w.lat;
     w.zicht = plek !== null && !env.opAnder(x, z, w.d);
+    // nooit door de camera heen: vlak ernaast valt een voertuig even weg
+    if (w.rol === 'auto' && Math.hypot(x - cam.position.x, z - cam.position.z) < w.s.model.L / 2 + 1.4) w.zicht = false;
     if (!w.zicht) {
       w.s.weg(w.i);
       w.h?.s.weg(w.h.i);
