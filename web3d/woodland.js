@@ -73,6 +73,7 @@ export async function prepareWoodland(w, season, plantLit, windify, renderer) {
       if (made) trees.set(name, made);
       await new Promise(done => setTimeout(done));
     }
+    trees.set('meidoorn', tree('meidoorn', season, renderer));
     return;
   }
   await Promise.all(
@@ -135,7 +136,9 @@ export function grow(group, inst, w, density) {
       const pool = mixFor(w, y)[k === 'conifer' ? 1 : 0];
       if (!species && noise(z, x) > Math.max(0.38, density)) continue;
       const n = (noise(Math.floor(x / 36), Math.floor(z / 36)) + 0.29 * noise(z, x)) % 1;
-      const name = species || (k === 'bush' ? 'hazel' : pool[Math.floor(n * pool.length)]);
+      let name = species || (k === 'bush' ? 'hazel' : pool[Math.floor(n * pool.length)]);
+      // hier en daar een meidoorn in bloei tussen de gewone bomen (nieuw beeld)
+      if (modern && k === 'tree' && noise(x * 0.37, z * 0.53) < 0.08) name = 'meidoorn';
       const profile = trees.get(name) || trees.get(pool[0]);
       if (!batches.has(profile)) batches.set(profile, []);
       batches.get(profile).push(row);

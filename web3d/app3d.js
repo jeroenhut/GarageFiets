@@ -6,6 +6,7 @@ import { stops } from './larioStops.js';
 import { runTour } from './controle.js';
 import * as Menu from './menu.js';
 import * as Trainen from './trainen.js';
+import { hellingKleur, toonKlim, vindKlimmen } from './klim.js';
 const seasonMenu = document.querySelector('#season');
 seasonMenu.value = seasonSetting();
 seasonMenu.onchange = () => localStorage.setItem('gf3d.season', seasonMenu.value);
@@ -208,6 +209,7 @@ async function openRide(slug) {
   Object.assign(R, { slug, W, prof: det.profile, state: 'idle', pw: [], last: null });
   let acc = 0;
   R.cum = det.profile.ele.map((e, i) => (acc += i ? Math.max(0, e - det.profile.ele[i - 1]) : 0));
+  R.klimmen = vindKlimmen(det.profile, W);
   $('#rname').textContent = det.name;
   $('#stTitle').textContent = det.name;
   $('#dT').textContent = km2(W.length) + ' km';
@@ -488,6 +490,7 @@ function onState(s) {
     if (!s.demo) Sound.update(s);
   } catch {}
   drawProfile(s.d);
+  toonKlim(R.klimmen, s.d, s.grade);
   if (s.finished && R.state === 'riding') {
     R.state = 'finishing';
     shot('finish');
@@ -521,18 +524,6 @@ function onState(s) {
   World.state.running = s.running;
 })();
 
-const gradeColor = g =>
-  g >= 0.1
-    ? '#b3261e'
-    : g >= 0.07
-      ? '#e5484d'
-      : g >= 0.045
-        ? '#f28a30'
-        : g >= 0.02
-          ? '#f2c230'
-          : g >= -0.02
-            ? '#4cd964'
-            : '#3fb6a8';
 function drawProfile(d) {
   const c = $('#prof'),
     p = R.prof;
@@ -546,7 +537,7 @@ function drawProfile(d) {
   const X = v => 10 + ((Wd - 20) * v) / L,
     Y = e => H - 2 - (H * 0.8 * (e - emin)) / span;
   for (let i = 1; i < p.dist.length; i++) {
-    x.fillStyle = gradeColor(p.grade[i]);
+    x.fillStyle = hellingKleur(p.grade[i]);
     x.globalAlpha = p.dist[i] <= d ? 1 : 0.55;
     x.beginPath();
     x.moveTo(X(p.dist[i - 1]), H);

@@ -43,6 +43,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `herhaling.py` | 105 | Twee keer over dezelfde weg of een kruising met zichzelf: één keer tekenen, één hoogte |
 | `controle.py` | 110 | Bewaart een controleronde (screenshots, `logboek.json`, `LEESMIJ.md`) in `<bibliotheek>/controle/` en maakt er een zip van |
 | `functies.py` | 560 | Wat voor gebouw is het? OSM-punten en -terreinen aan gebouwen koppelen, puien over gevels verdelen, spullen op straat, speeltuinen, vee, masten, knooppunten, fietsstroken |
+| `tuinen.py` | 100 | Voortuinen: muurtje, haag of hekje, tegelpad naar de voordeur, planten, soms een terras |
 | `omgeving.py` | 630 | Water op peil, bruggen, spoor en losse voorwerpen (monumenten, sport, camping, tuin, dieren) uit OpenStreetMap |
 | `gebouwdata.py` | 1132 | Echte gebouwen ophalen: 3DBAG, 3D Tiles (Duitsland, Zwitserland), BD TOPO, EUBUCCO en eigen CityGML/CityJSON. Alles naar één vorm, met cache per vakje |
 | `dakvorm.py` | 607 | Echte gebouwen koppelen aan OSM en aankleden: gevels tot de echte daklijn, overstek, goot, dakkapel, schoorsteen, zonnepanelen, bouwjaar |
@@ -74,6 +75,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 |---|---:|---|
 | `index.html` | 510 | De pagina: navigatie, schermen, HUD, importmap voor three.js |
 | `style3d.css` | | Opmaak |
+| `klim.js` | 115 | Klimmen uit het hoogteprofiel halen, het klimbord midden boven in beeld, en de kleuren per helling |
 | `menu.js` | 600 | **Hoofdmenu**: routelijst, hoogteprofiel als landschap, omslagfoto, bouwen, GPX toevoegen, 'Over deze wereld' |
 | `trainen.js` | 540 | **Tabblad Trainen**: workout kiezen, kaart en lijst met gebieden, voorgestelde ritten met profiel en tabel |
 | `klimkaart.js` | 50 | Kaartvlakken uit de Klimkaart (Natural Earth) en de omrekening van plek naar kaart |
@@ -95,6 +97,9 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `lagen.js` | 23 | Welk voorwerp hoort in welk schaduwvak (three.js-lagen) |
 | `raster.js` | 53 | Hoogte en grondkleur van het geladen terrein, compact opgeslagen |
 | `delen.js` | 17 | Dubbele texturen uit hetzelfde modelpakket samenvoegen |
+| `berm.js` | 430 | Wilde berm: vlekken bloemen per seizoen, hoge pluimen, houten hek of draad |
+| `verte.js` | 75 | Verre bosrand in drie lagen die in de nevel oplossen |
+| `sfeer.js` | 590 | Ballonnen, vogels, kudde, rook, en publiek met hekken, doeken en tekst op de weg bij toppen en de finish |
 | `leven.js` | 456 | Wandelaars, honden, fietsers, auto's en treinen rond de fietser. Alleen beeld, geen invloed op de rit. |
 | `ambient.js` | 45 | Contactschaduw in schermruimte (WebGPU, klassiek beeld) |
 | `reflection.js` | 90 | Waterreflectie met een tweede camera op lage resolutie |
@@ -130,6 +135,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | de snelheidsberekening veranderen | `app/physics.py` (rit), `web3d/app3d.js` `steadyV` (demo) |
 | een winkelsoort toevoegen of veranderen | `app3d/functies.py` (SOORTEN, STOEP), `web3d/puien.js` (SOORT, PICTO, ETALAGE) |
 | een los 3D-model toevoegen | `web3d/packs/europa/winkels.py` (bij gebouwen) of `omgeving.py` (landschap, water, spoor) |
+| tekst op spandoek of weg, plek van publiek | `SPANDOEK`, `VERF` en `plekken` in `web3d/sfeer.js` |
 | een wandelaar, fietser of voertuig toevoegen | `web3d/packs/leven/maak.py`, gedrag in `web3d/leven.js` |
 | een OSM-voorwerp een model geven | `app3d/omgeving.py` (VOORWERP) |
 | licht, schaduw en kleur van het nieuwe beeld | `web3d/beeld.js`, `setSun()` in `web3d/world3d.js`; doelen in [STIJL.md](STIJL.md), meten met `tools/stijl.py` |

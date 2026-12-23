@@ -70,6 +70,7 @@ export const SPECIES = {
     size: 0.72,
     bark: 0x6c5b4a,
     green: [90, 0.36, 0.33],
+    bloei: ['#fffaf2', '#fbe6e4'],
   },
   plane: {
     h: 11.1,
@@ -81,6 +82,18 @@ export const SPECIES = {
     size: 1.25,
     bark: 0xa09a83,
     green: [85, 0.36, 0.35],
+  },
+  meidoorn: {
+    h: 5.6,
+    w: 6.2,
+    clear: 0.2,
+    shape: round,
+    n: 62,
+    leaf: 'oval',
+    size: 0.7,
+    bark: 0x5c4b3f,
+    green: [84, 0.36, 0.34],
+    bloei: ['#fff6ec', '#fde3e2', '#f7c9d0'],
   },
   hazel: {
     h: 1.78,
@@ -227,7 +240,7 @@ function outline(c, kind, L) {
   }
   c.closePath();
 }
-function drawTwigs(spec, tone, bare, seed) {
+function drawTwigs(spec, tone, bare, seed, bloei) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = CELL * 2;
   const c = cv.getContext('2d', { willReadFrequently: true }),
@@ -299,14 +312,15 @@ function drawTwigs(spec, tone, bare, seed) {
             }
           }
       } else {
-        const len = { lobe: 66, oval: 56, heart: 54, small: 36, maple: 74, slim: 60 }[spec.leaf],
+        // brede vegen in plaats van losse nerfjes: van een paar meter afstand leest het als geschilderd blad
+        const len = { lobe: 104, oval: 90, heart: 88, small: 58, maple: 112, slim: 84 }[spec.leaf],
           per = { small: 3, slim: 3 }[spec.leaf] || 2;
         // eerst de achterste (donkere) laag, dan de voorste
         for (const pass of [0, 1])
           for (const [x, y, a, depth, f] of tips) {
             if (depth === 0 && f < 0.3) continue;
             for (let k = 0; k < per; k++) {
-              if (r() < 0.16) continue;
+              if (r() < 0.36) continue;
               c.save();
               c.translate(x + (r() - 0.5) * 12, y + (r() - 0.5) * 12);
               c.rotate(a + (k % 2 ? 1 : -1) * (0.35 + r() * 1.15));
@@ -327,14 +341,29 @@ function drawTwigs(spec, tone, bare, seed) {
               c.fillStyle = g;
               outline(c, spec.leaf, q);
               c.fill();
-              c.shadowColor = 'transparent';
-              c.strokeStyle = col(dl + 0.1, dh, -0.1);
-              c.lineWidth = 1.6;
-              c.beginPath();
-              c.moveTo(0, 0);
-              c.lineTo(0, -q * 0.9);
-              c.stroke();
               c.restore();
+            }
+          }
+        // bloesem: trosjes van vijf blaadjes langs de twijg
+        if (bloei)
+          for (const [x, y, , depth, f] of tips) {
+            if (depth === 0 && f < 0.3) continue;
+            for (let k = 0; k < 3; k++) {
+              if (r() < 0.22) continue;
+              const bx = x + (r() - 0.5) * 46,
+                by = y + (r() - 0.5) * 46,
+                s = 9 + r() * 7;
+              c.fillStyle = bloei[Math.floor(r() * bloei.length)];
+              for (let j = 0; j < 5; j++) {
+                const a = (j * 6.283) / 5 + k;
+                c.beginPath();
+                c.arc(bx + Math.cos(a) * s * 0.72, by + Math.sin(a) * s * 0.72, s * 0.62, 0, 7);
+                c.fill();
+              }
+              c.fillStyle = '#e5b45a';
+              c.beginPath();
+              c.arc(bx, by, s * 0.28, 0, 7);
+              c.fill();
             }
           }
       }
@@ -521,9 +550,11 @@ function grow(spec, seed, bare) {
       0.1 * Math.sin(a * 3 + lump[0] + t * 5) +
       0.07 * Math.sin(a * 5 + lump[1]) +
       0.06 * Math.sin(t * 11 + lump[2]);
-  const at = [];
-  let gap = Math.cbrt((ch * w * w) / spec.n) * 0.62;
-  for (let tries = 0; at.length < spec.n && tries < 9000; tries++) {
+  const at = [],
+    // minder en grotere trossen: de kroon leest als een stapel bollen met lucht ertussen, niet als één ruige bal
+    trossen = spec.whorl || spec.rise ? spec.n : Math.round(spec.n * 0.7);
+  let gap = Math.cbrt((ch * w * w) / trossen) * 0.62;
+  for (let tries = 0; at.length < trossen && tries < 9000; tries++) {
     if (tries % 900 === 899) gap *= 0.86;
     let t = r(),
       a = r() * 6.283;
@@ -638,7 +669,7 @@ function grow(spec, seed, bare) {
             // belichting: half de bol van de kroon, half de bol van de tros: zo krijgt de kroon bulten
             nn.subVectors(v, centre)
               .divideScalar(R)
-              .multiplyScalar(0.75)
+              .multiplyScalar(spec.whorl ? 0.75 : 0.55)
               .add(o.subVectors(v, p).divideScalar(spread + s))
               .normalize();
             const depth = Math.min(1, Math.hypot(v.x / R, (v.y - centre.y) / (ch * 0.55), v.z / R)),
@@ -653,8 +684,8 @@ function grow(spec, seed, bare) {
     };
   const gapSpread = Math.max(0.3 * spec.size, gap * 0.95);
   return {
-    hi: { leaf: make(spec.whorl ? 15 : 21, 1, 7), wood: wood.geometry() },
-    mid: { leaf: make(spec.whorl ? 3 : 4, 2.15, 13), wood: woodMid.geometry() },
+    hi: { leaf: make(spec.whorl ? 15 : 26, 1.04, 7), wood: wood.geometry() },
+    mid: { leaf: make(spec.whorl ? 3 : 5, 2.1, 13), wood: woodMid.geometry() },
   };
 }
 
@@ -729,7 +760,8 @@ export function tree(name, season, renderer) {
   let tone = spec.green;
   if (kind === 'lente') tone = [tone[0] - 10, Math.min(0.62, tone[1] + 0.06), tone[2] + 0.08];
   if (kind === 'herfst') tone = AUTUMN[name] || [40, 0.6, 0.4];
-  const map = drawTwigs(spec, tone, bare, seed);
+  const bloei = spec.bloei && (kind === 'lente' || (kind === 'zomer' && name === 'meidoorn')) ? spec.bloei : null;
+  const map = drawTwigs(spec, tone, bare, seed, bloei);
   const leafMat = crown(
       new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: CUT }),
       spec.h,

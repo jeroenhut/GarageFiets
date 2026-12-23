@@ -417,7 +417,18 @@
           <div><b id="tVam">0</b><span>VAM</span></div>
         </div>
       </div>
-      <div id="wind" class="glass" hidden><span id="windA">⬆</span><span id="windT"></span><b id="windW"></b></div>
+      <div id="tc">
+        <div id="klim" class="glass" hidden>
+          <div class="kop"><b id="nuPct">0%</b><span id="klimNaam"></span><b id="klimRest"></b></div>
+          <div id="klimBlok"></div>
+          <div id="klimInfo"></div>
+        </div>
+        <div id="wind" class="glass" hidden><span id="windA">⬆</span><span id="windT"></span><b id="windW"></b></div>
+        <div id="demoTag" hidden>
+          DEMO · ↑/↓ sneller/langzamer · PgDn/PgUp ±250 m · B = weer · H = scherm leeg · K = kaart · S = foto
+        </div>
+        <div id="dbg" hidden></div>
+      </div>
       <canvas id="minimap" width="360" height="360" title="Kaart (K)"></canvas>
       <div id="tr">
         <span id="rec">●</span><span class="glass timer" id="clock">00:00:00</span><button id="menuBtn">MENU</button>
@@ -446,7 +457,7 @@
       </div>
       <div id="bc">
         <canvas id="prof"></canvas>
-        <div class="pt">
+        <div class="dist">
           <b id="dD">0.00 km</b> → <span id="dT"></span>&nbsp;&nbsp;&nbsp;<b id="cD">0 m</b> ↗ <span id="cT"></span>
         </div>
       </div>
@@ -457,10 +468,6 @@
         <div class="mut" id="rname"></div>
       </div>
       <div id="toast"></div>
-      <div id="dbg" hidden></div>
-      <div id="demoTag" hidden>
-        DEMO · ↑/↓ sneller/langzamer · PgDn/PgUp ±250 m · B = weer · H = scherm leeg · K = kaart · S = foto
-      </div>
 
       <div id="ov" class="ov">
         <div class="card" id="startCard">

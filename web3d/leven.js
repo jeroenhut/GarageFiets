@@ -26,8 +26,8 @@ const AANTAL = {
 const AUTOS = ['compact', 'hatchback', 'sedan', 'wagon', 'minivan'],
   LAK = [0xc4c7c9, 0x23262a, 0xf2f2f2, 0x9c2a26, 0x2b4a72, 0x5b6b78, 0x9aa5b4, 0x2f7f74, 0xd0a13a],
   ZWAAR = {
-    bestelbus: [0xffffff, 0xe9c23a, 0x3a6ea5, 0xd9d9d6],
-    vrachtwagen: [0xc23a2c, 0x2f6f9a, 0xf0efe9],
+    bestelbus: [0xffffff, 0xe9c23a, 0x8193a0, 0xd9d9d6],
+    vrachtwagen: [0xc23a2c, 0x6d8796, 0xf0efe9],
     lijnbus: [0xffffff],
     trekker_kar: [0xffffff],
   };
@@ -46,7 +46,7 @@ const m0 = new T.Matrix4(),
 
 // ------------------------------------------------------------------ modellen laden
 let modellen = null;
-async function laad() {
+export async function laadModellen() {
   if (modellen) return modellen;
   const lader = new GLTFLoader(),
     uit = {},
@@ -79,7 +79,7 @@ async function laad() {
   return (modellen = uit);
 }
 // één soort op straat: een InstancedMesh per deel, met plek voor `n` stuks
-class Soort {
+export class Soort {
   constructor(naam, model, n, groep) {
     this.model = model;
     this.n = 0;
@@ -118,7 +118,8 @@ class Soort {
     for (const { im, per } of this.mesh) for (let k = 0; k < per; k++) im.setMatrixAt(i * per + k, NUL);
   }
   // stand van alle delen bij wereldmatrix A en fase f (radialen van de stap of trap)
-  zet(i, A, f, rol = 0) {
+  // juich 0-1 (publiek, sfeer.js): stil op de plaats, armen omhoog en op en neer
+  zet(i, A, f, rol = 0, juich = 0) {
     const s = this.model,
       P = s.plek || {};
     for (const { im, deel, per } of this.mesh)
@@ -130,13 +131,13 @@ class Soort {
           m1.copy(A);
           if (s.soort === 'loper') m1.multiply(m0.makeTranslation(0, 0.018 * Math.cos(2 * f), 0));
         } else if (s.soort === 'loper') {
-          const g = Math.sin(f) * kant,
-            heup = -(0.03 + 0.46 * g);
+          const g = juich ? 0 : Math.sin(f) * kant,
+            heup = juich ? 0 : -(0.03 + 0.46 * g);
           if (deel === 'arm') {
             const [x, y, z] = P.arm[k];
             m1.copy(A)
               .multiply(m0.makeTranslation(x, y, z))
-              .multiply(m2.makeRotationX(0.38 * g));
+              .multiply(m2.makeRotationX(juich ? -2.75 * juich + 0.32 * Math.sin(f + k * 1.4) : 0.38 * g));
           } else {
             const [x, y, z] = P.dij[k];
             m1.copy(A)
@@ -145,7 +146,7 @@ class Soort {
             // de knie buigt terwijl het been naar voren zwaait
             if (deel === 'scheen')
               m1.multiply(m0.makeTranslation(0, -s.dij, 0)).multiply(
-                m2.makeRotationX(0.1 + 0.85 * Math.max(0, Math.cos(f) * kant))
+                m2.makeRotationX(juich ? 0 : 0.1 + 0.85 * Math.max(0, Math.cos(f) * kant))
               );
           }
         } else if (s.soort === 'hond') {
@@ -208,7 +209,7 @@ export async function zetLeven(scene, W, env) {
   ruimLeven(scene);
   const stand = levenStand();
   if (stand === 'uit') return;
-  const M = await laad();
+  const M = await laadModellen();
   if (env.wereld() !== W) return; // intussen een andere route gekozen
   const groep = new T.Group();
   groep.name = 'leven';
@@ -263,6 +264,7 @@ function plekVoor(w, d, env) {
     if (w.richting < 0) return b < 2.6 ? null : -(b / 2 - 0.55);
     return b < 5 ? null : b / 2 - 0.5;
   }
+  if (env.publiek(d)) return null; // tussen de dranghekken rijdt geen verkeer
   const breed = w.s.model.B;
   if (b < (breed > 2 ? 5.9 : 5)) return null;
   return w.richting * Math.max(breed / 2 + 0.12, b / 2 - breed / 2 - 0.5);
@@ -470,7 +472,7 @@ export function levenStats() {
 }
 // voor de overzichtsplaat en tests: één model in een vaste stand
 export async function pose(naam, f = 0.9) {
-  const M = await laad(),
+  const M = await laadModellen(),
     g = new T.Group(),
     s = new Soort(naam, M[naam], 1, g);
   if (M[naam].soort === 'voertuig') s.kleur(0, 0xd9d9d6);

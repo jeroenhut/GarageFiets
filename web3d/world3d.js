@@ -3,8 +3,11 @@
 // Hoogte op het terrein: heightAt (zelfde driehoeken als h_at in app3d/world.py). Minimap: minimap.js.
 import { roadside } from './undergrowth.js';
 import { meadow } from './gras.js';
+import { wildeBerm } from './berm.js';
+import { bosrand } from './verte.js';
 import { puien } from './puien.js';
 import { zetLeven, beweegLeven, ruimLeven, levenStats } from './leven.js';
+import { zetSfeer, beweegSfeer, bijPubliek, rookBij, sfeerStand } from './sfeer.js';
 import { addRoadMesh, clearMask, isRoadMesh, onSideRoad } from './wegmasker.js';
 let verge;
 import { deelTexturen } from './delen.js';
@@ -65,6 +68,7 @@ const Q = {
 };
 let larioSky = null,
   euLight = null;
+let rand = null; // verre bosrand (verte.js)
 let highClouds = null,
   clouds = null,
   far = null,
@@ -1430,6 +1434,9 @@ export async function loadWorld(s, canvas) {
   roadGroup.children.forEach(vast);
   // mensen, fietsers en verkeer (leven.js); mislukt dat, dan gewoon een lege weg
   zetLeven(scene, W, levenEnv).catch(err => console.warn('Verkeer niet beschikbaar', err));
+  zetSfeer(scene, W, levenEnv)
+    .then(rookPlekken)
+    .catch(err => console.warn('Sfeer langs de weg niet beschikbaar', err));
   for (const m of [startLine, finishLine, ...klimLijnen]) m && scene.remove(m);
   startLine = groundBanner('start', 12);
   finishLine = groundBanner('finish', W.length - 1);
@@ -1584,6 +1591,7 @@ async function init(canvas) {
   highClouds.material.map.needsUpdate = true;
   highClouds.renderOrder = -3;
   scene.add(highClouds);
+  rand = bosrand(scene);
   window.addEventListener('resize', resize);
   resize();
   if (gpu3.active) {
@@ -1608,6 +1616,7 @@ async function init(canvas) {
 
 // licht: standaard een zonnige middag (zoals in Zwift); 'echt' = de tijd van nu, 'avond' = laag, warm licht
 const LIGHT = { middag: 13.5, laat: 17, ochtend: 9.5, avond: 19.0 };
+let lucht = { nacht: 0, grijs: 0, goud: 0 }; // voor sfeer.js
 let lightMode = 'middag',
   skyMode = 'fair';
 const skies = {
@@ -1658,6 +1667,22 @@ function setSun() {
     hemi.intensity = (2.05 - 0.15 * gold) * (1 - night * 0.5);
     renderer.toneMappingExposure = 1.0;
   }
+  // 'Late middag' (docs/STIJL.md): goudgeel licht van opzij, blauwpaarse schaduw en een rustige lucht. Alleen bij dit
+  // licht; ochtend, middag en avond houden hun eigen kleuren. In mist of onder een dik wolkendek blijft er minder van over.
+  const goud = lightMode === 'laat' ? (1 - night) * (1 - skies[skyMode].grey) : 0;
+  sun.userData.goud = goud;
+  lucht = { nacht: night, grijs: skies[skyMode].grey, goud };
+  if (goud) {
+    u.top.value.lerp(new THREE.Color(0x4f79c2), goud);
+    u.mid.value.lerp(new THREE.Color(0x92add9), goud);
+    u.hor.value.lerp(new THREE.Color(0xffe0ba), goud);
+    sun.color.lerp(new THREE.Color(0xffc878), goud);
+    hemi.color.lerp(new THREE.Color(0xb3accb), goud);
+    hemi.groundColor.lerp(new THREE.Color(0x7a5a5c), goud);
+    sun.intensity *= 1 + (Q.modern ? 0.12 : 0.05) * goud;
+    hemi.intensity *= 1 - (Q.modern ? 0.02 : 0.12) * goud;
+    renderer.toneMappingExposure *= 1 + 0.12 * goud;
+  }
   scene.fog.color.copy(mix(0xabc8e2, 0xf2ba92, low)).lerp(new THREE.Color(0x8294b7), night);
   const air = skies[skyMode];
   const haze = air.haze * (1 + 0.38 * low + (lightMode === 'ochtend' ? 0.32 : 0) + (season === 'winter' ? 0.27 : 0));
@@ -1670,12 +1695,14 @@ function setSun() {
   scene.fog.color.lerp(new THREE.Color(0xc8d3d9), air.grey * (1 - night));
   if (Q.modern) {
     gpu3.setSunLight(sun.color, sun.intensity / 3.1);
+    gpu3.setGoud(goud);
     if (composer?.modern) {
       const cu = composer.uniforms;
       cu.sunDir.value.copy(v);
-      cu.glow.value.copy(sun.color);
+      cu.glow.value.copy(sun.color).lerp(new THREE.Color(0xffe3cc), 0.7 * goud);
       cu.haze.value = 0.00085 * haze;
       cu.warm.value = 1 - air.grey;
+      cu.goud.value = goud;
     }
   }
   if (clouds) {
@@ -1687,6 +1714,20 @@ function setSun() {
   else if (W?.europa) scene.fog.far = (W.europa.styles.includes('Alpen en hoogland') ? 7000 : 4400) / haze;
   if (clouds) clouds.material.color.copy(mix(0xffffff, 0xefaf87, low)).lerp(new THREE.Color(0x72809b), night);
   if (larioSky) larioSky.material.color.copy(mix(0xc4e4ff, 0xffc897, low));
+  if (goud) {
+    scene.fog.color.lerp(new THREE.Color(0xe6c6a8), goud);
+    clouds.material.opacity *= 1 - 0.55 * goud;
+    highClouds.material.opacity *= 1 - 0.2 * goud;
+    for (const w of [clouds, highClouds]) w.material.color.lerp(new THREE.Color(0xffe6cc), goud);
+  }
+  if (rand)
+    rand.kleur(
+      new THREE.Color().copy(u.hor.value).lerp(scene.fog.color, 0.45),
+      mix(season === 'winter' ? 0x5c6258 : season === 'herfst' ? 0x7a5c34 : 0x42563a, 0x4d4a34, low).lerp(
+        new THREE.Color(0x182439),
+        night
+      )
+    );
   if (scene.environment === skyProbe) {
     scene.environmentIntensity = (0.29 - 0.13 * low) * (1 - 0.65 * night);
     scene.environmentRotation.y = Math.atan2(v.x, v.z) - 0.975;
@@ -2204,6 +2245,7 @@ function roadDetails(W, g, urban) {
     groups.mh,
     new THREE.MeshLambertMaterial({
       map: mhTex,
+      color: new THREE.Color(2.3, 2.15, 2.05), // het plaatje is donker; in laag licht werd het een zwart gat
       transparent: true,
       alphaTest: 0.3,
       depthWrite: false,
@@ -2359,6 +2401,10 @@ const levenEnv = {
   },
   widthAt: (w, d) => widthAt(w, Math.max(0, d)),
   opAnder: (x, z, d) => onOtherPass(x, z, d, 0.2),
+  publiek: d => bijPubliek(d),
+  opZij: (x, z) => onSideRoad(x, z, 0.3),
+  akker: (x, z) => tiles.get(`${Math.floor(x / W.tile)}_${Math.floor(z / W.tile)}`)?.akker?.has(vakje(x, z)),
+  opWeg: (x, z) => onRoad(x, z, 1.5) || onSideRoad(x, z, 1),
   wereld: () => W,
   get licht() {
     return Q.integrated;
@@ -2367,7 +2413,14 @@ const levenEnv = {
 export function herzetLeven() {
   if (!W) return;
   ruimLeven(scene);
-  return zetLeven(scene, W, levenEnv);
+  return Promise.all([zetLeven(scene, W, levenEnv), zetSfeer(scene, W, levenEnv).then(rookPlekken)]);
+}
+// Rook: schoorstenen van alle geladen tegels, een op de drie brandt
+function rookPlekken() {
+  const lijst = [];
+  for (const r of tiles.values())
+    for (const q of r.rook || []) if (Math.abs(Math.round(q[0] * 7 + q[2] * 13)) % 3 === 0) lijst.push(q);
+  rookBij(lijst);
 }
 // Trainingsrit: aan de voet van elke klim staat de naam op de weg, op de top een lijn. Kleuren als in de Klimkaart.
 let klimLijnen = [];
@@ -2500,6 +2553,7 @@ function streamTiles(x, z) {
   }
 }
 const kijkt = new THREE.Vector3();
+const vakje = (x, z) => Math.floor(x / 5) + ',' + Math.floor(z / 5);
 async function loadTile(t) {
   const rec = { group: new THREE.Group(), state: 'loading' };
   rec.group.name = 'tegel ' + t.id;
@@ -2522,6 +2576,8 @@ async function loadTile(t) {
     if (tiles.get(t.id) !== rec) return;
     rec.x = t.x + W.tile / 2;
     rec.z = t.z + W.tile / 2;
+    rec.rook = inst.rook;
+    delete inst.rook;
     if (gltf) {
       const delen = [];
       gltf.scene.traverse(o => o.isMesh && delen.push(o));
@@ -2608,6 +2664,9 @@ async function loadTile(t) {
       placeLario(rec.group, inst.lario);
       delete inst.lario;
     }
+    rec.akker = new Set();
+    for (const k of ['wheat', 'barley', 'maize', 'corn', 'rape', 'roots', 'sunflower'])
+      for (const q of inst['eu_' + k] || []) rec.akker.add(vakje(q[0], q[2]));
     rec.group.userData.grains = [...(inst.eu_wheat || []), ...(inst.eu_barley || [])];
     // nieuw beeld: heggen krijgen dezelfde struiken als de rest (bomen.js) in plaats van donkere bollen
     const plants = Q.modern ? hedgesToBushes(inst) : inst;
@@ -2615,6 +2674,8 @@ async function loadTile(t) {
     grow(rec.group, inst, W, Q.density);
     if (inst.pui || inst.knoop || inst.kabel) rec.own = (rec.own || []).concat(puien(rec.group, inst));
     await adem();
+    // de grote bloemenkaarten zijn vervangen door berm.js; de kleine horen bij de voortuinen
+    if (Q.modern && inst.eu_flowers) inst.eu_flowers = inst.eu_flowers.filter(q => q[3] < 0.62);
     if (W.europa) scatter(rec.group, inst, season);
     await adem();
     addInstances(rec.group, inst);
@@ -2622,6 +2683,7 @@ async function loadTile(t) {
     vast(rec.group);
     scene.add(rec.group);
     tegelsKlaar++;
+    rookPlekken();
     nearAt.n = -1;
     rec.state = 'ready';
     grassAt = -1e9;
@@ -3322,8 +3384,25 @@ function updateGrass3D(d) {
   grass3d.instanceMatrix.needsUpdate = true;
   if (grass3d.instanceColor) grass3d.instanceColor.needsUpdate = true;
 }
-let lawn = null;
+let lawn = null,
+  berm = null;
 function updateGrass(d) {
+  if (Q.grass > 0) {
+    // op een laptop een derde van de bloemen; het hek staat er altijd
+    berm ||= wildeBerm(scene, m => plantLit(windify(m, 0.047)));
+    berm.update(d, {
+      W,
+      posAt,
+      widthAt,
+      heightAt,
+      onRoad,
+      onSideRoad,
+      season,
+      tiles: tegelsKlaar,
+      amount: Q.modern ? 1 : Q.integrated ? 0.35 : 0.7,
+    });
+  }
+  if (berm) berm.groep.visible = Q.grass > 0;
   if (Q.modern) {
     if (Q.grass > 0) {
       lawn ||= meadow(scene);
@@ -3492,6 +3571,7 @@ function loop() {
     riderShadow.rotation.set(-Math.PI / 2, 0, -p.h);
   }
   beweegLeven(dt, d, state.running ? state.v : 0, levenEnv);
+  beweegSfeer(dt, d, levenEnv, lucht);
   // camera: 0 = eigen ogen (vanaf het stuur), anders zoveel meter achter de fietser, vloeiend
   const cd = Q.cam,
     eyes = cd < 0.5;
@@ -3560,7 +3640,8 @@ function loop() {
     }
   }
   sun.position.copy(sun.target.position).addScaledVector(sd, 200);
-  const panoramic = skyMode === 'fair' && !!(W.lario || W.europa) && lightMode !== 'avond' && lightMode !== 'echt';
+  // de foto-hemel past alleen bij gewoon daglicht; late middag heeft een rustig verloop met een paar dunne wolken
+  const panoramic = skyMode === 'fair' && !!(W.lario || W.europa) && !['avond', 'echt', 'laat'].includes(lightMode);
   sky.visible = !panoramic;
   clouds.visible = highClouds.visible = true;
   if (larioSky) {
@@ -3569,6 +3650,8 @@ function loop() {
     larioSky.rotation.y = Math.atan2(sd.x, sd.z) - 0.975;
   }
   sky.position.set(camera.position.x, 0, camera.position.z);
+  rand.groep.visible = !W.lario;
+  rand.groep.position.set(camera.position.x, p.y, camera.position.z);
   clouds.position.set(camera.position.x, p.y + (W.europa ? 4200 : 1800), camera.position.z);
   highClouds.position.set(camera.position.x, clouds.position.y + 1900, camera.position.z);
   TEX.clouds.offset.set(
@@ -3821,8 +3904,10 @@ export function stats() {
     backend: Q.backend,
     beeld: Q.modern ? 'nieuw' : 'klassiek',
     leven: levenStats(),
+    sfeer: sfeerStand(),
     bomen: bomen?.stand(),
     grasplukken: lawn?.stand(),
+    berm: berm?.stand(),
     gpu: Q.gpu,
     pending: loading,
     ready: Array.from(tiles.values()).filter(r => r.state === 'ready').length,
@@ -3953,6 +4038,16 @@ export function schaalProef(f) {
   Q.auto = false;
   zetSchaal(f);
 }
+/** Voor het afstellen van licht en kleur vanuit de browserconsole. */
+export const knoppen = () => ({
+  camera,
+  beeld: composer?.uniforms,
+  sun,
+  hemi,
+  scene,
+  renderer,
+  lucht: sky.material.uniforms,
+});
 export function snapshot() {
   // vloeiende randen hebben een paar beelden nodig; een losse foto tekent er daarom acht achter elkaar
   const n = composer?.vloeiend && Q.ao ? (Q.still ? 8 : 4) : 1;

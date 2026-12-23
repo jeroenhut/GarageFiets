@@ -183,7 +183,7 @@ export function roadside(scene, windify, plantLit) {
           const flower = !h.wood && !winter && patch > 0.57 && r < (spring ? 0.37 : autumn ? 0.045 : 0.19);
           tint.setRGB(autumn || winter ? 1.45 : 0.8 + 0.47 * patch, winter ? 0.81 : 1, 0.82 + 0.3 * r);
           if (flower) tint.setRGB(1, 1, 1);
-          if (!flower && quality.modern) continue; // het nieuwe beeld heeft eigen dicht gras (gras.js)
+          if (quality.modern) continue; // het nieuwe beeld heeft eigen dicht gras (gras.js) en bloemen (berm.js)
           const base = gap < 1 && Math.abs(h.y - p.y) < 0.45 ? Math.max(h.y, p.y) : h.y;
           put(
             flower ? 'flowers' : 'grass',

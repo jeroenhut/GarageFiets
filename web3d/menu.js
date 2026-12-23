@@ -1,19 +1,11 @@
 // Hoofdmenu (13.4): kies een route en stap op. Het landschap onderin is het hoogteprofiel van de gekozen route: de lijn is de
 // weg, de kleur is de helling. Erachter staat een foto uit de wereld zelf (omslag); is die er nog niet, dan tekent decor()
 // een avondlandschap met de heuvels van deze route. De rit zelf begint in app3d.js (openRide).
+import { hellingKleur } from './klim.js';
 const $ = s => document.querySelector(s);
 const nl = (x, n = 1) => (+x || 0).toLocaleString('nl-NL', { minimumFractionDigits: n, maximumFractionDigits: n });
 const esc = s =>
   String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const KLEUR = [
-  [0.1, '#c4302b'],
-  [0.07, '#dd5a2e'],
-  [0.045, '#e88a2c'],
-  [0.02, '#e3b02f'],
-  [-0.02, '#9dab45'],
-  [-9, '#6f9a8f'],
-];
-const hellingKleur = g => KLEUR.find(([v]) => g >= v)[1];
 const DOMASO = 'domaso-livo-lario-3d-1';
 
 let doe, // { api, openRide, toast }

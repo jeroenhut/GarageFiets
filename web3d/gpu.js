@@ -24,8 +24,11 @@ import {
   sin,
   cos,
   abs,
+  max,
+  floor,
   fract,
   cameraPosition,
+  cameraViewMatrix,
   normalWorld,
   normalViewGeometry,
   vertexColor,
@@ -45,11 +48,29 @@ const through = () => {
   const look = P.sub(cameraPosition).normalize();
   return look.dot(solar).max(0).pow(2.2).mul(0.75).add(0.13);
 };
+// 'Late middag' (docs/STIJL.md, stap 3): elke kroon krijgt een gouden zonkant en een koele, donkere schaduwkant, als een
+// geschilderde bol. Per plek verschilt de tint een beetje, zodat buurbomen niet dezelfde kleur hebben.
+const goud = uniform(0);
+export function setGoud(v) {
+  goud.value = v;
+}
+const geschilderd = (leaf, n) => {
+  const lit = n.dot(cameraViewMatrix.mul(vec4(solar, 0)).xyz),
+    zon = smoothstep(-0.3, 0.72, lit),
+    eigen = signal(P.xz.mul(0.13));
+  const verf = mix(vec3(0.55, 0.6, 0.62), vec3(1.62, 1.42, 0.6), zon).mul(
+    mix(vec3(0.84, 0.97, 0.92), vec3(1.2, 1.0, 0.78), eigen)
+  );
+  // grijsgroen blad (olijf) en bloesem nemen minder goud aan, anders lijkt het herfst
+  const grijs = smoothstep(0.26, 0.5, leaf.b.div(leaf.g.max(0.01)));
+  return leaf.mul(mix(vec3(1), verf, goud.mul(grijs.mul(-0.6).add(1))));
+};
 // Boomkroon en struik: normalen van de kroon als bol (gezet in woodland.js), deels omhoog gericht.
 export function leaves(m) {
   const n = mix(normalViewGeometry, transformNormalToView(vec3(0, 1, 0)), 0.22).normalize();
   m.normalNode = n;
-  const leaf = materialColor.rgb;
+  const leaf = geschilderd(materialColor.rgb, n);
+  m.colorNode = vec4(leaf, materialColor.a);
   m.emissiveNode = leaf
     .mul(vec3(0.95, 1.0, 0.36))
     .mul(sunLight)
@@ -86,9 +107,10 @@ export function crown(m, h, bare) {
 }
 export function crownFar(m, photo) {
   const s = texture(photo, uv()),
-    leaf = s.rgb.div(s.a.max(0.04));
+    n = mix(normalViewGeometry, transformNormalToView(vec3(0, 1, 0)), 0.3).normalize(),
+    leaf = geschilderd(s.rgb.div(s.a.max(0.04)), n);
   m.colorNode = vec4(leaf, s.a);
-  m.normalNode = mix(normalViewGeometry, transformNormalToView(vec3(0, 1, 0)), 0.3).normalize();
+  m.normalNode = n;
   m.emissiveNode = leaf
     .mul(vec3(0.95, 1.0, 0.36))
     .mul(sunLight)
@@ -240,7 +262,8 @@ export function wind(m, strength) {
   if (strength === 0.047 || strength === 0.12) {
     // All crop cards approximate foliage receiving light from above, even from the back.
     m.normalNode = transformNormalToView(vec3(0.12, 0.98, 0.14)).normalize();
-    m.emissiveNode = materialColor.rgb.mul(0.15);
+    // gloed in de eigen kleur; zonder de hoekpuntkleur werd elke bloem en halm vaal
+    m.emissiveNode = (m.vertexColors ? materialColor.rgb.mul(vertexColor().rgb) : materialColor.rgb).mul(0.15);
   } else if (modern && m.userData.crown) leaves(m);
   else if (m.map) m.emissiveNode = materialColor.rgb.mul(0.094);
   const phase = positionLocal.x.mul(0.62).add(positionLocal.z.mul(0.37)).add(t.mul(1.38));
@@ -278,6 +301,73 @@ export function mountains(m, rock, grass) {
   const height = mix(base, vec3(0.78, 0.87, 0.94), snow).mul(cracks.mul(0.97).add(0.62).add(border));
   m.colorNode = mix(height, vec3(0.082, 0.166, 0.231), smoothstep(330, 5900, P.distance(cameraPosition)).mul(0.33));
 }
+// ruis voor het wegdek: herhaalt zich niet, ook niet na kilometers
+const los = (a, b) => fract(sin(a.mul(12.9898).add(float(b).mul(78.233))).mul(43758.5453)),
+  los2 = q => fract(sin(q.x.mul(12.9898).add(q.y.mul(78.233))).mul(43758.5453)),
+  ruis = q => {
+    const i = floor(q),
+      f = fract(q),
+      s = f.mul(f).mul(f.mul(-2).add(3));
+    return mix(
+      mix(los2(i), los2(i.add(vec2(1, 0))), s.x),
+      mix(los2(i.add(vec2(0, 1))), los2(i.add(vec2(1, 1))), s.x),
+      s.y
+    );
+  };
+// Een weg met een verhaal (15.0): reparatievakken met een teernaad, dichtgesmeerde scheuren, haarscheurtjes en vlekken.
+// lat = meters uit het midden, d = meters langs de route
+const gebruikt = (c, lat, d) => {
+  const vak = floor(d.div(13)),
+    aan = los(vak, 3.7).greaterThan(0.56).select(float(1), float(0)),
+    lang = los(vak, 9.1).mul(6.5).add(1.4),
+    breed = los(vak, 5.5).mul(1.6).add(0.8),
+    kant = los(vak, 1.3).lessThan(0.5).select(float(-1), float(1));
+  const dx = abs(lat.mul(kant).sub(los(vak, 6.6).mul(0.8)).sub(breed.mul(0.5))).sub(breed.mul(0.5)),
+    dy = abs(d.sub(vak.mul(13)).sub(los(vak, 2.1).mul(5)).sub(lang.mul(0.5))).sub(lang.mul(0.5)),
+    rand = max(dx, dy).add(ruis(vec2(lat, d).mul(5)).mul(0.03));
+  const vlak = smoothstep(0.02, -0.02, rand).mul(aan),
+    naad = smoothstep(0.06, 0.025, abs(rand)).mul(aan);
+  const nieuw = los(vak, 7.7).lessThan(0.62).select(float(0.64), float(1.25));
+  const vlek = ruis(vec2(lat.mul(0.55), d.mul(0.12)));
+  // scheuren als lijnen van vaste dikte die slingeren: in de lengte (per 37 m) en dwars (per 9 m)
+  const golf = (q, z, a) => ruis(vec2(q, z)).sub(0.5).mul(a);
+  const stuk = floor(d.div(37)),
+    f = fract(d.div(37)),
+    heel = smoothstep(0, 0.03, f).mul(smoothstep(1, 0.97, f)),
+    midden = los(stuk, 8.8)
+      .sub(0.5)
+      .mul(3.4)
+      .add(golf(d.mul(0.28), stuk.mul(7.3), 1.2))
+      .add(golf(d.mul(1.5), stuk.add(3), 0.26)),
+    naast = abs(lat.sub(midden));
+  const rij = floor(d.div(9)),
+    over = abs(
+      d
+        .sub(rij.add(0.2).add(los(rij, 2.7).mul(0.6)).mul(9))
+        .sub(golf(lat.mul(0.9), rij.mul(3.1), 1.1))
+        .sub(golf(lat.mul(5), rij, 0.2))
+    );
+  const lijn = (af, dik) => smoothstep(dik, dik * 0.55, af),
+    kans = (n, z, g) => los(n, z).greaterThan(g).select(float(1), float(0));
+  const teer = max(
+    lijn(naast, 0.05)
+      .mul(kans(stuk, 4.4, 0.6))
+      .mul(heel),
+    lijn(over, 0.045).mul(kans(rij, 6.1, 0.82))
+  ).mul(vlak.oneMinus());
+  const haar = max(
+    lijn(abs(lat.sub(midden.negate().mul(0.8))), 0.016)
+      .mul(kans(stuk, 1.7, 0.45))
+      .mul(heel),
+    lijn(over.add(0.004), 0.018).mul(kans(rij, 9.3, 0.55))
+  );
+  return c
+    .mul(mix(float(0.8), float(1.14), vlek))
+    .mul(mix(float(1), nieuw, vlak))
+    .mul(naad.mul(-0.55).add(1))
+    .mul(haar.mul(-0.42).add(1))
+    .mul(teer.mul(-0.6).add(1));
+};
 export function surface(m, k, shade, A, eu) {
   if (!active) return;
   let c = materialColor.rgb;
@@ -325,7 +415,13 @@ export function surface(m, k, shade, A, eu) {
     const a = uv(),
       albedo = c.dot(vec3(0.29, 0.57, 0.14)).clamp(0.02, 0.42);
     const track = abs(abs(a.x).sub(1.12)).mul(2.7).pow(2).negate().exp();
-    const grain = sample(A.asphalt.map, P.xz.mul(0.114).add(0.72)).r;
+    // twee keer dezelfde foto, gedraaid en op een andere maat: anders zie je elke 9 m dezelfde scheur terug
+    const q2 = vec2(P.x.mul(0.8).add(P.z.mul(0.6)), P.z.mul(0.8).sub(P.x.mul(0.6)));
+    const grain = mix(
+      sample(A.asphalt.map, P.xz.mul(0.114).add(0.72)).r,
+      sample(A.asphalt.map, q2.mul(0.067)).r,
+      smoothstep(0.35, 0.65, ruis(P.xz.mul(0.13)))
+    );
     const edge = smoothstep(1.8, 3.8, abs(a.x));
     c = (modern ? vec3(0.046, 0.045, 0.043) : vec3(0.039, 0.042, 0.049))
       .add((modern ? vec3(0.5, 0.485, 0.46) : vec3(0.46, 0.48, 0.5)).mul(albedo))
@@ -336,6 +432,11 @@ export function surface(m, k, shade, A, eu) {
       const patches = signal(a.mul(vec2(0.34, 0.083))).sub(0.5);
       c = c.mul(chip.mul(0.77).add(patches.mul(0.23)).add(1)).add(vec3(0.017, 0.014, 0.008).mul(edge));
     }
+    c = gebruikt(c, a.x, a.y);
+  } else if (k === 'strisce') {
+    // verf slijt: vaal waar gereden wordt en hier en daar een schilfer eraf
+    const af = smoothstep(0.6, 0.78, ruis(P.xz.mul(6.5))).mul(smoothstep(0.35, 0.7, ruis(P.xz.mul(0.31))));
+    c = mix(c.mul(mix(float(0.7), float(0.98), ruis(P.xz.mul(1.7)))), vec3(0.055, 0.052, 0.05), af.mul(0.85));
   } else if (k === 'b_glass') {
     const shine = signal(P.xz.mul(0.34).add(P.y.mul(0.27)));
     c = mix(
@@ -349,12 +450,19 @@ export function surface(m, k, shade, A, eu) {
       .mul(evening)
       .mul(smoothstep(0.58, 0.78, shine));
   } else if (k === 'b_shutter') c = c.mul(fract(uv().y.mul(14)).mul(0.65).add(0.55));
-  else if (k.startsWith('b_'))
-    c = c.mul(
-      signal(P.xz.mul(0.64).add(P.y.mul(0.41)))
-        .mul(0.21)
-        .add(0.87)
-    );
+  else if (k.startsWith('b_')) {
+    // verweerd: muren met natte strepen en vlekken, daken met pannen in verschillende tinten en hier en daar mos
+    const langs = P.x.mul(normalWorld.z).sub(P.z.mul(normalWorld.x)),
+      muur = mix(float(0.76), float(1.07), ruis(vec2(langs.mul(1.2), P.y.mul(0.17)))).mul(
+        mix(float(0.9), float(1.06), ruis(vec2(langs.mul(0.37), P.y.mul(0.43))))
+      ),
+      pan = mix(float(0.7), float(1.2), ruis(P.xz.mul(vec2(1.9, 1.7)).add(P.y))).mul(
+        mix(float(0.86), float(1.1), ruis(P.xz.mul(0.31)))
+      ),
+      mos = smoothstep(0.6, 0.82, ruis(P.xz.mul(0.62).add(P.y.mul(0.4)))).mul(0.5),
+      dak = smoothstep(0.2, 0.4, normalWorld.y);
+    c = mix(c.mul(muur), mix(c.mul(pan), vec3(0.075, 0.082, 0.03), mos), dak);
+  }
   if (shade?.texture && ['asfalto', 'terrain', 'pietra', 'roads', 'strisce'].includes(k)) {
     const b = shade.box;
     const occ = sample(shade.texture, P.xz.sub(vec2(b.x, b.y)).div(vec2(b.z, b.w))).r;

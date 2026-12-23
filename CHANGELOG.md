@@ -15,6 +15,35 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.0] · De stijl 'late middag' · 23 december 2026
+Gemaakt door: Claude. De eigenaar vroeg om de zeven stappen van [STIJL.md](docs/STIJL.md) te bouwen, naar de sfeer van zijn achttien voorbeelden. Techniek en sfeer zijn overgenomen, geen modellen, merken of logo's.
+
+### Nieuw
+- **Licht en kleur**: lage zon, goudgeel licht, blauwpaarse schaduw en een rustige lucht bij 'laat in de middag'. De andere lichtstanden zijn niet veranderd.
+- **Wilde berm** (`berm.js`): vlekken lupine, klaproos, korenbloem en margriet per seizoen, en een houten hek of draad. Het gras is hoger en groeit over de rand van de weg.
+- **Bomen**: brede bladvegen met een gouden en een donkere kant, meidoorn en appel in bloei, en een verre bosrand in drie lagen (`verte.js`).
+- **De weg**: reparatievakken, dichtgesmeerde scheuren, vlekken en versleten strepen.
+- **Dorpen**: voortuinen met muurtje, haag of hekje en een pad naar de deur (`tuinen.py`), dikkere kozijnen, hoekstenen, markiezen, en verweerde muren en daken.
+- **Leven langs de route** (`sfeer.js`): luchtballonnen, vogels, grazende schapen en koeien, rook uit schoorstenen. Op de zwaarste klimmen en bij de finish staat juichend publiek achter hekken met spandoeken, met tekst op de weg.
+- **Klimbord** (`klim.js`): op elke route verschijnt bij een klim de naam, de resterende meters en hoogtemeters, en de helling in blokjes. Het hoogteprofiel onderin heeft nu dezelfde kleuren als het hoofdmenu.
+
+### Opgelost
+- Planten met eigen kleuren (bloemen, pluimen) waren in het nieuwe beeld bijna wit: ze gaven licht in plaats van hun eigen kleur.
+- Blokken bloemen met een rechte zaagrand in het gras. Ze zijn vervangen door de nieuwe berm.
+- Putdeksels waren in laag licht zwarte gaten.
+- Om de afstand onder het hoogteprofiel stond per ongeluk een kader uit een ander scherm.
+
+### Opnieuw bouwen nodig?
+Alleen voor voortuinen, de zwaardere gevels, rook en straatnamen op het klimbord. De rest werkt meteen in elke bestaande wereld, ook in Domaso. De vier voorbeeldwerelden zijn herbouwd.
+
+### Getest
+- Volledige testreeks zonder internet: in orde. Nieuw: `tests/klim.mjs` (begin, eind en naam van klimmen, geen valse klimmen op vlakke wegen).
+- Beelden in Marktdorp, Bergweide, Sierra en Domaso, in het nieuwe en het klassieke beeld. Metingen staan in STIJL.md; niet elke plek haalt elk doel.
+- Kosten op vier vaste plekken tegen 14.0: 12 tot 22% meer tekenopdrachten, 12 tot 34% meer driehoeken.
+- **Niet getest**: een echte videokaart, de laptop, Windows, de KICKR, en een nieuw gebouwde wereld uit echte kaartdata.
+
+---
+
 ## [14.0] · Trainen: ritten die bij je workout passen · 23 december 2026
 Gemaakt door: Claude. De eigenaar vroeg om volgeladen standaardwerelden voor verschillende trainingen (maximaal, omslagpunt, tempo), waarbij de app van een .zwo-bestand zelf een route maakt, met afwisseling in klimmen en in gebieden. Zijn [Klimkaart](https://github.com/jeroenhut/Klimkaart) (76 klimmen in 30 gebieden) is de basis van de catalogus, de kaart en de kleuren.
 

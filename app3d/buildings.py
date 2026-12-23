@@ -90,6 +90,7 @@ class Out:
 
     def __init__(self):
         self.d = {m: ([], [], []) for m in MATS}
+        self.rook = []  # monding van elke schoorsteen (15.0); de speler laat er een deel van roken
 
     def tri(self, mat, pts, uvs, col):
         P, U, C = self.d.setdefault(mat, ([], [], []))
@@ -194,7 +195,17 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
         wall(split, top, "eu_lariks" if "zone" in st else "wood", np.array([0.85, 0.78, 0.68]))
     # plint
     if (wall_mat in ("plaster", "brick") or "zone" in st and detailed) and H > 2.5:
-        o.box("stone", (a3 + b3) / 2 + up * (base + 0.35) + n * 0.02, t, n, L, 0.5, 0.04, np.array([0.8, 0.78, 0.74]))
+        o.box("stone", (a3 + b3) / 2 + up * (base + 0.38) + n * 0.03, t, n, L, 0.56, 0.06, np.array([0.72, 0.69, 0.64]))
+        if street and "zone" in st and st["accent"] not in ("kroon", "blok", "luiken", "trap", "vakwerk"):
+            # hoekstenen: om en om lang en kort (de andere stijlen hebben ze al in architecture)
+            hoek = np.random.default_rng(abs(int(1000 * (a[0] + 3 * a[1]))))
+            if hoek.random() < 0.42:
+                kleur = np.array([0.74, 0.70, 0.62]) * hoek.uniform(0.8, 1.05)
+                for u in (0.0, 1.0):
+                    for k in range(min(26, int((H - 0.75) / 0.4))):
+                        w = 0.52 if k % 2 else 0.34
+                        x = a3 + t * (w / 2 - 0.03 if u == 0 else L - w / 2 + 0.03)
+                        o.box("stone", x + up * (base + 0.87 + k * 0.4) + n * 0.035, t, n, w, 0.37, 0.07, kleur)
     if detailed and "zone" in st and L > 2.9 and not puien:
         architecture(o, a3, t, n, base, top, L, st, street, door, fh, floors)
         if door:
@@ -279,14 +290,18 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
                 continue
             p = lambda dx, dy, dz=0.025: c + t * dx + up * (y + dy) + n * dz
             o.quad("glass", p(-w / 2, 0), p(w / 2, 0), p(w / 2, h), p(-w / 2, h), glass)
-            # kozijn (4 latten) en middenstijl
-            o.box("trim", c + up * (y + h + 0.04) + n * 0.04, t, n, w + 0.16, 0.08, 0.08, trim)
-            o.box("trim", c + up * (y - 0.04) + n * 0.04, t, n, w + 0.16, 0.08, 0.08, trim)
-            o.box("trim", c - t * (w / 2 + 0.04) + up * (y + h / 2) + n * 0.04, t, n, 0.08, h, 0.08, trim)
-            o.box("trim", c + t * (w / 2 + 0.04) + up * (y + h / 2) + n * 0.04, t, n, 0.08, h, 0.08, trim)
-            o.box("trim", c + up * (y + h / 2) + n * 0.035, t, n, 0.05, h, 0.04, trim)
-            # vensterbank
-            o.box("stone", c + up * (y - 0.12) + n * 0.08, t, n, w + 0.3, 0.07, 0.18, np.array([0.85, 0.83, 0.8]))
+            # kozijn (4 latten) en middenstijl: bewust net iets te dik, zodat het raam diepte en een schaduwrand krijgt
+            o.box("trim", c + up * (y + h + 0.055) + n * 0.065, t, n, w + 0.24, 0.12, 0.13, trim)
+            o.box("trim", c + up * (y - 0.05) + n * 0.065, t, n, w + 0.24, 0.1, 0.13, trim)
+            o.box("trim", c - t * (w / 2 + 0.055) + up * (y + h / 2) + n * 0.065, t, n, 0.12, h, 0.13, trim)
+            o.box("trim", c + t * (w / 2 + 0.055) + up * (y + h / 2) + n * 0.065, t, n, 0.12, h, 0.13, trim)
+            o.box("trim", c + up * (y + h / 2) + n * 0.045, t, n, 0.065, h, 0.06, trim)
+            # vensterbank en een latei erboven
+            o.box("stone", c + up * (y - 0.15) + n * 0.11, t, n, w + 0.38, 0.1, 0.24, np.array([0.76, 0.73, 0.68]))
+            if street and wall_mat not in ("eu_rabat", "eu_delen", "eu_lariks", "wood"):
+                o.box(
+                    "stone", c + up * (y + h + 0.2) + n * 0.03, t, n, w + 0.4, 0.17, 0.07, np.array([0.72, 0.66, 0.58])
+                )
             # luiken, half open tegen de muur
             if st["shutters"]:
                 if st.get("shutter_open", True) and rng.random() < 0.85:  # open tegen de muur
@@ -298,11 +313,32 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
             if "zone" in st and (street or door):
                 if st["panes"] != 1:
                     o.box("trim", p(0, h * (0.5 if st["panes"] else 0.73), 0.055), t, n, w, 0.047, 0.045, trim)
-                if st["accent"] in ("luiken", "balkon", "chalet") and rng.random() < 0.54:
+                scherm = st.get("scherm")
+                if scherm is None:  # één op de zeven huizen heeft zonneschermen
+                    scherm = st["scherm"] = rng.random() < 0.15 and not st["shutters"]
+                if scherm and f == 0:
+                    baan = max(4, int(w / 0.24))
+                    for i in range(baan):
+                        x0, x1 = -w / 2 - 0.1 + (w + 0.2) * i / baan, -w / 2 - 0.1 + (w + 0.2) * (i + 1) / baan
+                        doek = trim if i % 2 else st["shutter_col"]
+                        o.quad(
+                            "trim",
+                            p(x0, h - 0.3, 0.86),
+                            p(x1, h - 0.3, 0.86),
+                            p(x1, h + 0.14, 0.13),
+                            p(x0, h + 0.14, 0.13),
+                            doek,
+                        )
+                        o.box("trim", p((x0 + x1) / 2, h - 0.37, 0.86), t, n, x1 - x0, 0.14, 0.025, doek, True)
+                if rng.random() < (0.6 if st["accent"] in ("luiken", "balkon", "chalet") else 0.24):
                     o.box("eu_eiken", p(0, -0.045, 0.22), t, n, w * 0.8, 0.19, 0.3, trim)
                     o.box("trim", p(0, 0.075, 0.22), t, n, w * 0.83, 0.14, 0.29, np.array([0.055, 0.15, 0.035]))
-                    for ii in (-0.26, 0, 0.26):
-                        o.box("trim", p(ii * w, 0.145, 0.32), t, n, 0.135, 0.13, 0.16, np.array([0.66, 0.026, 0.045]))
+                    bloem = [(0.66, 0.026, 0.045), (0.72, 0.09, 0.22), (0.80, 0.55, 0.50), (0.75, 0.32, 0.02)][
+                        int(rng.integers(4))
+                    ]
+                    for ii in (-0.34, -0.12, 0.1, 0.32):
+                        hoog = rng.uniform(0.1, 0.2)
+                        o.box("trim", p(ii * w, 0.12 + hoog / 2, 0.3), t, n, 0.17, hoog, 0.2, np.array(bloem))
             # balkon (straatkant, bovenverdiepingen, om het andere raam)
             if st["balcony"] and street and f >= 1 and k % 2 == 1 and floors >= 2:
                 bw = w + 0.8
@@ -369,6 +405,7 @@ def gable_roof(o: Out, box, top: float, pitch_deg: float, mat: str, col, wall_ma
         n3 = np.array([sx[0], 0, sx[1]])
         o.box(wall_mat, c + np.array([0, 0.5, 0]), t3, n3, 0.6, rh * 0.6 + 1.0, 0.6, tint)
         o.box("concrete", c + np.array([0, rh * 0.3 + 1.05, 0]), t3, n3, 0.75, 0.08, 0.75, np.array([0.5, 0.5, 0.5]))
+        o.rook.append([round(float(c[0]), 2), round(float(c[1] + rh * 0.3 + 1.1), 2), round(float(c[2]), 2)])
 
 
 def church(o: Out, P, base: float, rect, rng, reg: str, plaster_col, roof_col, campanile: bool = True):

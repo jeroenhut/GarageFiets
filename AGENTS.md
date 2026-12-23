@@ -53,6 +53,10 @@ ruff check .                               # Python-lint
 | Echt gebouw ontbreekt, zweeft of heeft een raar dak | `app3d/gebouwdata.py` (inlezen), `app3d/dakvorm.py` (tekenen); `gebouwbronnen` in de status | `tests/nephuizen.py` (`test_gebouwen`) |
 | Water, brug, spoor of los voorwerp verkeerd | `app3d/omgeving.py` | `web3d/packs/europa/omgeving.py` (`test_omgeving`) |
 | Wandelaars, fietsers, verkeer, treinen | `web3d/leven.js` | `web3d/packs/leven/maak.py` |
+| Publiek, ballonnen, vogels, kudde, rook | `web3d/sfeer.js` | `web3d/leven.js` (modellen) |
+| Bloemen of hek langs de weg | `web3d/berm.js` | `web3d/gras.js`, `web3d/undergrowth.js` |
+| Klimbord toont geen of een verkeerde klim | `vindKlimmen` in `web3d/klim.js` (`tests/klim.mjs`) | `road.names` in `app3d/world.py` |
+| Voortuin staat verkeerd | `app3d/tuinen.py` | gebouwenlus in `app3d/world.py` |
 | Beeld knippert, schaduw of gras springt aan en uit | `web3d/regelaar.js` (`tests/regelaar.mjs`), `maakRegelaar` in `web3d/world3d.js` | `web3d/taa.js` |
 | Randen onrustig, spook achter de fietser, beeld wazig | `web3d/taa.js`; `scherp` in `web3d/beeld.js` | Instellingen, Beeld, Randen op *Eenvoudig* om te vergelijken |
 | Hoofdmenu | `web3d/menu.js`, `web3d/style3d.css` | [docs/STIJL.md](docs/STIJL.md) |

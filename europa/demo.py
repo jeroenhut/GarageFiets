@@ -1,12 +1,12 @@
 """Drie fictieve voorbeeldritten. Zelfde wereldbouwer, zonder netwerk, echte GPX-indeling."""
-import math,json,sys
+import math,json,shutil,subprocess,sys
 from pathlib import Path
 from unittest.mock import patch
 import numpy as np
 from app.route import route_from_coords,R_EARTH
 from app.terrain import compute_shelter,compute_surface
 from app3d.world import build_world
-from app3d import landcover,far
+from app3d import landcover,far,kaart
 D=Path(__file__).parent
 PRESETS={
 'Veldzoom':(53.05,6.41,7,0,1800,'Lage Landen','Baksteen, goudgele akkers en een bosrand',
@@ -64,7 +64,7 @@ def build(name):
         t=math.atan((curve(s+1)-curve(s-1))*.5)+rng.uniform(-.067,.067)
         pts=[(x+u*w*.5*math.sin(t)+v*h*.5*math.cos(t),y+u*w*.5*math.cos(t)-v*h*.5*math.sin(t)) for u,v in [(-1,-1),(1,-1),(1,1),(-1,1)]]
         way(dict(building=b,**kw),pts+[pts[0]])
-    way(dict(highway='tertiary' if idx==0 else 'unclassified',width='6.1',surface='asphalt'),[xy(s,0) for s in range(-50,length+70,7)])
+    way(dict(highway='tertiary' if idx==0 else 'unclassified',width='6.1',surface='asphalt',name=('Molenweg','Kapellenberg','Camino del Encinar')[idx]),[xy(s,0) for s in range(-50,length+70,7)])
     for side in (-1,1):
         for j,(a,b) in enumerate([(-100,58),(357,615),(615,801),(801,970),(1187,1378),(1378,1572),(1572,length+150)]):
             c=crops[(j+(2 if side<0 else 0)-1)%8]
@@ -128,6 +128,8 @@ def build(name):
     wp=out/'world/world.json';w=json.loads(wp.read_text())
     w['europa']['demo']=True;w['stats']['mapillary']=False;w['stats']['europa']['demo']=True
     wp.write_text(json.dumps(w,separators=(',',':')),'utf-8')
+    kaart.build_map2d(out/'world')
+    if shutil.which('node'):subprocess.run(['node',str(Path(__file__).parents[1]/'tools/compress.mjs'),str(out/'world')],check=True)
     print(name,rt.length,st['buildings'],st['europa']['variants'])
 if __name__=='__main__':
     for name in sys.argv[1:] or PRESETS:build(name)

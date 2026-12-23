@@ -33,43 +33,53 @@ Schaduw tot 420 m, omgevingsschaduw, gloed, nevel, dicht gras, winkelpuien, verk
 
 ## 3. Het plan
 
-Volgorde: grootste zichtbare winst per uur werk eerst. *Bouwen* = werelden moeten opnieuw gebouwd worden.
+Alle zeven stappen zijn in 15.0 in een eerste volledige versie gebouwd. *Bouwen* = zichtbaar nadat de wereld opnieuw gebouwd is; de rest werkt meteen in elke bestaande wereld.
 
-### Stap 1. Licht en kleur (klein, geen bouwen)
-- [ ] Zon in 'laat in de middag' op 12 tot 16 graden hoogte, warmer; hemellicht blauwpaars en zwakker (`setSun`).
-- [ ] Eigen kleurpalet in `beeld.js`: schaduw naar aubergine, licht naar graan, groen naar geelgroen, minder helderheid.
-- [ ] Rustige lucht als verloop met dunne wolken, in plaats van de foto-hemel. Horizon en nevel krijgen dezelfde kleur.
-- **Klaar als** Marktdorp (dorp, veld, bos) en Domaso alle zes waarden van `tools/stijl.py` halen, en het andere licht (ochtend, middag) niet verandert.
+### Stap 1. Licht en kleur
+- [x] Zon in 'laat in de middag' op 19 graden, warmer; hemellicht blauwpaars (`setSun`). Eerst was 12 tot 16 graden bedoeld, maar dan ligt in een dorp de hele straat in de schaduw.
+- [x] Eigen kleurpalet in `beeld.js`: schaduw naar aubergine, licht naar graan, groen naar geelgroen.
+- [x] Rustige lucht als verloop met dunne wolken. Horizon en nevel in dezelfde kleur. Ochtend, middag en avond zijn niet veranderd.
 
-### Stap 2. Berm en veld (middel, grotendeels geen bouwen)
-- [ ] Bloemenberm die doorloopt: klaproos, margriet, lupine en hoog gras, in vlekken gegroepeerd (`gras.js`).
-- [ ] Graan, koolzaad en gras op het veld als dichte strook tot 60 m, daarna een vlak in dezelfde kleur (`velden.py`, `gras.js`).
-- [ ] Geploegd land met echte ruggen. Houten hek of draad langs weides (*bouwen*).
-- **Klaar als** er op tien vaste punten nergens een kale grondtextuur dichter dan 40 m te zien is, en het bos hooguit 15% meer driehoeken kost.
+### Stap 2. Berm en veld
+- [x] Doorlopende bloemenberm in vlekken, per seizoen anders (`berm.js`); hoger gras dat over de rand van de weg groeit (`gras.js`).
+- [x] Houten hek of draad langs open land.
+- [ ] Geploegd land met echte ruggen. Verderop dan 40 m ligt er nog kaal gras op het veld.
 
-### Stap 3. Bomen (groot, geen bouwen)
-- [ ] Blad als brede verfvegen, met de belichting van een bol, zodat elke boom een lichte en een donkere kant heeft (`bomen.js`).
-- [ ] Doorschijnend blad tegen de zon in. Per boom een eigen tint; fruitbomen en meidoorn in bloei in de lente en zomer.
-- [ ] Verre bosrand in drie lagen die in de nevel oplossen.
-- **Klaar als** een laan, een bos en een losse boom naast elkaar overtuigen, zonder dat de wissel tussen de detailniveaus opvalt.
+### Stap 3. Bomen
+- [x] Blad als brede verfvegen met een gouden en een donkere kant, per plek een eigen tint. Meidoorn en appel in bloei.
+- [x] Verre bosrand in drie lagen (`verte.js`).
+- [ ] Olijfbomen en ander licht blad worden in de zon iets te geel.
 
-### Stap 4. De weg (middel, deels *bouwen*)
-- [ ] Grote vlekken, scheuren, gevulde naden en putten als tweede laag over het asfalt.
-- [ ] Rode fietsstroken en klinkers waar OpenStreetMap ze kent (`cycleway`, `surface`), trottoirband met schaduw, gras dat over de rand groeit.
-- **Klaar als** twee kilometer weg nergens zichtbaar herhaalt.
+### Stap 4. De weg
+- [x] Reparatievakken met teernaad, dichtgesmeerde scheuren, haarscheurtjes, vlekken en versleten strepen (`gebruikt` in `gpu.js`).
+- [ ] Trottoirband met een duidelijke schaduw.
 
-### Stap 5. Dorpen (groot, *bouwen*)
-- [ ] Dikkere kozijnen, vensterbanken, hoekstenen, bloembakken, markiezen; verkleuring op dak en muur.
-- [ ] Tuinen: muurtje, haag, pad, terras. Nu ligt er tussen huis en stoep vaak alleen gras.
+### Stap 5. Dorpen (*bouwen*)
+- [x] Dikkere kozijnen, vensterbanken, hoekstenen, bloembakken, markiezen. Verwering op dak en muur werkt ook zonder bouwen.
+- [x] Voortuinen met muurtje, haag of hekje, pad en planten (`tuinen.py`).
+- [ ] Achtertuinen en open plekken in het dorp zijn nog een glad grasveld.
 
-### Stap 6. Leven (middel, geen bouwen)
-- [ ] Vogels, ballonnen, rook uit schoorstenen, schapen en koeien die bewegen.
-- [ ] Publiek met hekken, spandoeken en tekst op de weg op zware klimmen en bij de finish. Eigen ontwerp, zonder merken.
+### Stap 6. Leven
+- [x] Ballonnen, vogels en een kudde die graast (`sfeer.js`). Rook uit schoorstenen (*bouwen*).
+- [x] Publiek met hekken, spandoeken en tekst op de weg op de zwaarste klimmen en bij de finish. Tussen de hekken rijden geen auto's.
 
-### Stap 7. Dashboard (klein, geen bouwen)
-- [ ] Bij een klim: naam, resterende meters en het hellingprofiel in blokjes. Het hoofdmenu (13.4) gebruikt al dezelfde kleuren en letter.
+### Stap 7. Dashboard
+- [x] Klimbord met naam, resterende meters en helling in blokjes (`klim.js`), op elke route. De straatnaam erbij vraagt *bouwen*; anders staat er 'Klim 2 van 5'.
 
-**Laptop.** Stap 1, 4, 5 en 7 werken ook in het klassieke beeld. Stap 2, 3 en 6 krijgen daar een lichte versie of blijven uit. De beeldsnelheid op de Iris Xe mag niet dalen.
+### Gemeten in 15.0
+
+| | Doel | Dorp | Veld | Kom | Dorp, tweede plek | Bergweide |
+|---|---|---|---|---|---|---|
+| Helderheid midden | 15 tot 38 | 19 | 22 | 25 | 32 | 20 |
+| Donkerste deel | 7 tot 25 | 14 | 14 | 15 | *26* | 13 |
+| Verzadiging | 0,48 tot 0,62 | 0,49 | 0,51 | 0,49 | 0,53 | 0,60 |
+| Kleurtoon blad | 48 tot 64 | 58 | *66* | 60 | 52 | 64 |
+| Warmte in het licht | 30 tot 50 | *28* | *25* | 33 | 43 | 37 |
+| Warmte in de schaduw | -9 tot 10 | -5 | -8 | -7 | 8 | *-18* |
+
+*Cursief* = net buiten het doel. Dat zijn plekken die bijna helemaal in de schaduw liggen, en een blauwe bestelwagen vlak voor de camera (Bergweide; die is daarna grijs geworden). De kom haalt alle zes waarden.
+
+**Laptop.** Het klassieke beeld krijgt het licht, de weg, het klimbord, een derde van de bloemen en de helft van het publiek. Hoe snel dat op de Iris Xe is, is niet gemeten. Hapert het: zet *Verkeer en mensen* op *Geen*, dan is ook alles uit `sfeer.js` weg.
 
 ## 4. Kleuren
 

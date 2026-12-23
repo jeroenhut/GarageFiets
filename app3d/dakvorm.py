@@ -408,6 +408,7 @@ def dak(o: Out, vorm: Vorm, basis, st, kleur, plat, rng, *, breed, dicht, buur, 
             o.box(
                 'concrete', _drie(c) + OP * (y + 1.13), _drie(t1), _drie(n1), 0.78, 0.09, 0.78, np.ones(3) * 0.5, True
             )
+            o.rook.append([round(float(c[0]), 2), round(y + 1.18, 2), round(float(c[1]), 2)])
     if not dicht:
         return
     # dakramen en zonnepanelen: plat op het vlak

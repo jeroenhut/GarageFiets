@@ -115,6 +115,13 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
     warm: uniform(0.5),
     up: uniform(new Vector3(0, 1, 0)),
     scherp: uniform(0.95),
+    // 'late middag' (docs/STIJL.md): 0 = het gewone palet, 1 = goudgeel licht en blauwpaarse schaduw
+    goud: uniform(0),
+    donkerte: uniform(new Color().setRGB(0.99, 0.94, 1.02)), // tint van de schaduw
+    zonkant: uniform(new Color().setRGB(1.06, 1.0, 0.82)), // tint van wat in de zon ligt
+    vol: uniform(1.15), // verzadiging
+    diep: uniform(0.24), // zachte S-curve
+    verte: uniform(new Color().setRGB(0.86, 0.72, 0.62)), // kleur van nevel en horizon
   };
   // omgevingsschaduw op halve resolutie: onder struiken, langs stoepen, in portieken
   const gtao = ao(depth, null, camera);
@@ -143,17 +150,19 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
     dist = vp.length(),
     toward = vp.normalize().dot(u.sunView).max(0);
   const occ = mix(float(1), shade, smoothstep(70, 220, dist).oneMinus().mul(0.9));
-  let c = color.rgb.mul(mix(vec3(0.34, 0.36, 0.42), vec3(1), occ));
+  let c = color.rgb.mul(mix(mix(vec3(0.34, 0.36, 0.42), vec3(0.3, 0.25, 0.42), u.goud), vec3(1), occ));
   // nevel met zon erin: verderop lichter en, tegen de zon in, warmer
   // verre bergen hebben hun eigen nevel en tekening (far.py): daar nog maar een sluier overheen
   const air = float(1)
     .sub(dist.sub(25).max(0).mul(u.haze).negate().exp())
     .mul(mix(float(0.8), float(0.2), smoothstep(450, 1900, dist)));
-  const airCol = mix(vec3(0.62, 0.74, 0.86), u.glow.mul(1.5), toward.pow(2.5).mul(0.85));
+  const airCol = mix(mix(vec3(0.62, 0.74, 0.86), u.verte, u.goud), u.glow.mul(1.5), toward.pow(2.5).mul(0.85));
+  // het palet verderop maakt lichte delen geler; lucht en verte krijgen daarom vooraf het omgekeerde mee (crème, geen citroen)
+  const tegen = mix(vec3(1), vec3(0.93, 0.97, 1.75), u.goud);
   // de lucht loopt aan de horizon over in diezelfde nevel, anders steekt het land er hard tegen af
   const rise = vp.normalize().dot(u.up).max(0);
   const skyCol = mix(color.rgb.mul(1.12), airCol, rise.mul(-7.5).exp().mul(0.72));
-  c = isSky.select(skyCol, mix(c, airCol, air));
+  c = isSky.select(skyCol.mul(tegen), mix(c, airCol.mul(tegen), air));
   // zonnestralen: hoeveel lucht is er zichtbaar op de lijn naar de zon?
   let open = float(0);
   const step = u.sunUV.xy.sub(screenUV).mul(0.055);
@@ -193,8 +202,19 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
   g = mix(g, vec3(g.r.mul(1.03).add(0.008), g.g.mul(0.965), g.b.mul(0.9).add(0.006)), greenness);
   g = mix(vec3(luminance(g)), g, 1.07);
   g = mix(g, smoothstep(0, 1, g), 0.12); // zachte S-curve
+  // late middag: donkere delen naar aubergine, lichte delen naar graan, groen naar geelgroen, en meer kleur
+  // blauwe delen (de lucht) krijgen geen gele tint, anders wordt de hemel groen
+  const lucht = smoothstep(0.04, -0.06, mapped.r.sub(mapped.b)).mul(smoothstep(0.3, 0.6, l));
+  let w = mapped.mul(mix(mix(u.donkerte, u.zonkant, smoothstep(0.06, 0.55, l)), vec3(1), lucht));
+  w = w.add(vec3(0.02, 0.01, 0.036).mul(smoothstep(0.3, 0.0, l)));
+  const groen = clamp(w.g.sub(w.r.max(w.b)).mul(5), 0, 1);
+  w = mix(w, vec3(w.r.add(w.g.mul(0.27)), w.g.mul(0.95), w.b.mul(0.62)), groen);
+  w = max(mix(vec3(luminance(w)), w, u.vol), 0);
+  w = mix(w, smoothstep(0, 1, w), u.diep);
+  g = mix(g, w, u.goud);
   const edge = screenUV.sub(0.5).length();
-  g = g.mul(smoothstep(0.95, 0.42, edge).mul(0.13).add(0.87));
+  const rand = mix(float(0.13), float(0.24), u.goud); // hoeken iets donkerder
+  g = g.mul(smoothstep(0.95, 0.42, edge).mul(rand).add(float(1).sub(rand)));
 
   const pipe = new RenderPipeline(renderer);
   pipe.outputColorTransform = false;

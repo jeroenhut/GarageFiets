@@ -26,7 +26,7 @@ Deze principes wegen zwaar. Wie er een wil veranderen, moet dat extra goed onder
 
 Gerangschikt op wat de gebruiker het meest merkt. De nummers zijn een volgorde, geen belofte.
 
-**Advies na 14.0:** eerst twee echte trainingsgebieden bouwen (VAM-berg en Rijk van Nijmegen) en bijstellen op wat daar opvalt, met een rit op de echte trainer. Daarna stap 1 van de stijl (licht en kleur).
+**Advies na 15.0:** kijken op echte hardware. Eerst de beeldsnelheid op de pc en de laptop, dan een route opnieuw bouwen, en bijstellen op wat er opvalt. Ook twee echte trainingsgebieden bouwen (VAM-berg en Rijk van Nijmegen), met een rit op de trainer.
 
 ### T. Trainen
 - [x] Workout naar rit, advies per gebied, 32 gebieden, interval gekoppeld aan de klim (14.0).
@@ -37,7 +37,8 @@ Gerangschikt op wat de gebruiker het meest merkt. De nummers zijn een volgorde, 
 ### S. De stijl 'late middag'
 Uitgewerkt in [STIJL.md](STIJL.md), met meetbare doelen per stap (`tools/stijl.py`).
 - [x] Vloeiende randen en vaste kwaliteit zonder geknipper (13.4). Hoofdmenu in dezelfde stijl (13.4).
-- [ ] 1. Licht en kleur · 2. Berm en veld · 3. Bomen · 4. De weg · 5. Dorpen · 6. Leven · 7. Dashboard
+- [x] Licht en kleur, berm, bomen, weg, dorpen, leven langs de route en klimbord: eerste volledige versie (15.0).
+- [ ] De open punten in STIJL.md hoofdstuk 3, na beelden van de eigenaar.
 
 ### A. Eerst: controleren op echte hardware
 - [ ] Windows-installatie van 12.12 op een schone pc (install.bat, start.bat, bijwerken via de bibliotheek).

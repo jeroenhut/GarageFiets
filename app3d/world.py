@@ -22,7 +22,7 @@ from scipy.spatial import cKDTree
 
 from app.route import R_EARTH, Route, to_local_xy
 
-from . import osm3d, europa, functies, herhaling, omgeving, velden, bronnen, woodland
+from . import osm3d, europa, functies, herhaling, omgeving, tuinen, velden, bronnen, woodland
 from .zijwegen import SURFACES, SideRoads
 from .glb import optimize_meshes, flat_normals, write_glb
 
@@ -292,6 +292,7 @@ def build_world(
     road_w = np.full(seg_n, 5.0)
     road_c = np.tile(np.array([0.26, 0.27, 0.29]), (seg_n, 1))
     road_mark = np.zeros(seg_n, int)
+    road_naam = [''] * seg_n  # straatnaam, voor de naam van een klim in het dashboard
     road_lane = np.zeros(seg_n, int)  # fietsstrook: 1 rechts, 2 links, 3 beide
     if ways["roads"]:
         allp, info, adir = [], [], []
@@ -318,6 +319,7 @@ def build_world(
             if d < 10:
                 t = ways["roads"][info[i]][1]
                 w, c = osm3d.road_style(t)
+                road_naam[s] = t.get('name', '')
                 road_w[s], road_c[s] = max(2.5, w), c
                 hw = t.get("highway", "")
                 mee = float(adir[i] @ [math.sin(hd_[s]), -math.cos(hd_[s])]) > 0
@@ -1042,7 +1044,34 @@ def build_world(
             facing = float(np.dot(nrm2, np.array([rx[iw], rz[iw]]) - mid)) > 0.3 * dw and dw < 70
             edges.append((a, b, L, nrm2, facing, dw))
         door_i = max(range(len(edges)), key=lambda k: (edges[k][4], edges[k][2] / max(edges[k][5], 4))) if edges else -1
-        if door_i >= 0 and dr < 42 and not st['plain']:
+        met_tuin = False
+        if door_i >= 0 and dr < 60 and not st['plain'] and not fs and st['type'] < 8:
+            a, b, L, normal, facing, dw = edges[door_i]
+            if facing:
+
+                def pad(A, B, kleur):
+                    side_roads.T = T
+                    ya, yb = (h_at(q[:, 0], q[:, 1]) + 0.05 for q in (A, B))
+                    side_roads._strip("pavement", A, B, ya, yb, kleur, kleur)
+
+                rand = rw_pt[tree_r.query((a + b) / 2)[1]] / 2 + 1.9  # halve weg plus stoep
+                met_tuin = bool(
+                    tuinen.voortuin(
+                        out,
+                        a,
+                        b,
+                        normal,
+                        dw - rand,
+                        st,
+                        np.random.default_rng(europa.key('tuin', oid)),
+                        h_at=h_at,
+                        vrij=vrij,
+                        inst=inst,
+                        strook=pad,
+                    )
+                )
+                CHECK["tuinen"] = CHECK.get("tuinen", 0) + met_tuin
+        if door_i >= 0 and dr < 42 and not st['plain'] and not met_tuin:
             a, b, L, normal, facing, dw = edges[door_i]
             gr = np.random.default_rng(europa.key('garden', oid))
             if facing and L >= 7 and dw > 8 and not fs and gr.random() < 0.66:
@@ -1246,6 +1275,8 @@ def build_world(
                         0.25,
                         st["tint"],
                     )
+        for q in out.rook:
+            T(q[0], q[2])["inst"].setdefault("rook", []).append(q)
         for m_, (pp, uu, cc) in out.d.items():
             if pp:
                 tile["b"].setdefault(m_, ([], [], []))
@@ -1764,6 +1795,7 @@ def build_world(
             "marking": road_mark.tolist(),
             "lane": road_lane.tolist(),
             "lane_red": streektaal == "nl",
+            "names": [[s * 20, n] for s, n in enumerate(road_naam) if n != (road_naam[s - 1] if s else None)],
             "urban": road_urban,
             "crossings": _on_route(nodes["crossings"]),
             "bumps": _on_route(nodes["bumps"]),

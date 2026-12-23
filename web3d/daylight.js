@@ -18,9 +18,17 @@ export function solar(origin, mode, season = 'zomer', now = new Date()) {
   const eq = 9.87 * Math.sin(2 * b) - 7.53 * Math.cos(b) - 1.5 * Math.sin(b);
   const half = Math.acos(bound(-Math.tan(lat) * Math.tan(decl), -1, 1));
   // Presets follow a fraction of daylight, so late autumn still has an evening.
+  // 'laat' = late middag met lage zon: altijd rond 19 graden hoog, in de winter naar verhouding lager (docs/STIJL.md)
+  const top = 90 - Math.abs(lat - decl) / rad,
+    hoog = Math.min(19, 0.62 * top) * rad;
+  const laat = Math.acos(
+    bound((Math.sin(hoog) - Math.sin(lat) * Math.sin(decl)) / (Math.cos(lat) * Math.cos(decl)), -1, 1)
+  );
   const ha = live
     ? (now.getUTCHours() + now.getUTCMinutes() / 60 + eq / 60 + lon / 15 - 12) * 15 * rad
-    : half * ({ ochtend: -0.68, middag: 0.204, laat: 0.6, avond: 0.875 }[mode] ?? 0.204);
+    : mode === 'laat'
+      ? laat
+      : half * ({ ochtend: -0.68, middag: 0.204, avond: 0.875 }[mode] ?? 0.204);
   const east = -Math.cos(decl) * Math.sin(ha);
   const south = Math.sin(lat) * Math.cos(decl) * Math.cos(ha) - Math.cos(lat) * Math.sin(decl);
   const elevation =

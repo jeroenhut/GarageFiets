@@ -30,7 +30,7 @@ Op een NAS: open de share eerst één keer in Verkenner en laat Windows je wacht
 | Fietsen | Je fietsen met gewicht, CdA en banden (race of gravel). In het startscherm kies je welke je rijdt. |
 | Rijden | Wind aan/uit, afremmen voor bochten, automatische rondes, screenshots per km, geluid |
 | Beeldkwaliteit (startscherm) | *Nieuw beeld op een losse videokaart* is standaard. Een laptop met ingebouwde chip krijgt het lichtere klassieke beeld; je kunt het nieuwe daar ook aanzetten. |
-| Verkeer en mensen (startscherm) | *Rustig* is standaard. *Druk* geeft ongeveer twee keer zoveel wandelaars, fietsers en auto's, *Geen* laat de weg leeg. Hapert het beeld, zet dit dan eerst lager. |
+| Verkeer en mensen (startscherm) | *Rustig* is standaard. *Druk* geeft ongeveer twee keer zoveel wandelaars, fietsers en auto's, *Geen* laat de weg leeg, zonder publiek, ballonnen en dieren. Hapert het beeld, zet dit dan eerst lager. |
 | Deze computer | Bibliotheekmap, trainer en hartslagmeter, werelden bouwen op deze computer |
 | Luchtfoto's | Optioneel. Een Cesium ion-token geeft wereldwijd scherpere luchtfoto's. |
 | Strava | Client ID en Secret van je eigen Strava-app, automatisch uploaden |
@@ -121,6 +121,8 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 - **Wegdek**: uit OpenStreetMap. Kasseien en grind geven meer rolweerstand en een ander bandengeluid. Gravelbanden rollen beter op grind en slechter op asfalt.
 - **Bochten**: per 10 m wordt de bochtstraal berekend. Je remt af tot een realistische bochtsnelheid (zijwaarts 3,5 m/s², remmen 3 m/s²).
 - **Snelheid**: uit vermogen, gewicht, helling, rolweerstand en luchtweerstand, zoals in Zwift en ROUVY.
+
+**Klimbord**: vanaf 150 m voor een klim verschijnt midden boven in beeld de naam, hoe ver het nog is tot de top en de helling per stukje. Een klim telt mee vanaf 12 hoogtemeters en gemiddeld 2,8%. De straatnaam staat erbij in werelden die met 15.0 of nieuwer gebouwd zijn.
 
 **Workouts**: kies in het startscherm een geplande workout uit intervals.icu of een eigen .zwo-, .erg- of .mrc-bestand. De trainer houdt het doelvermogen vast. Elke stap wordt een ronde in het FIT-bestand.
 
