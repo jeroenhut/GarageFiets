@@ -20,7 +20,7 @@ _started = False
 
 def _claim(pipeline, slug: str) -> bool:
     token = f"{HOST}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
-    pipeline.set_status(slug, state="building", host=HOST, stage="opgepakt", pct=0, claim=token)
+    pipeline.set_status(slug, state="building", host=HOST, stage="opgepakt", pct=0, claim=token, begonnen=time.time())
     time.sleep(2)  # andere programma's de kans geven ook te claimen; de laatste wint
     return pipeline.status(slug).get("claim") == token
 

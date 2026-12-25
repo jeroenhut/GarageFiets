@@ -165,6 +165,9 @@ function kies(r, scroll = true) {
         : s && !r.ready
           ? s
           : '';
+  const w = r.world || {};
+  $('#mBalk').hidden = !(w.state === 'building' && bezig(r));
+  $('#mBalk i').style.width = `${w.pct || 0}%`;
   cijfers();
   if (anders) {
     foto(r);

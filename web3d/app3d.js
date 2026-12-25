@@ -1,11 +1,13 @@
 // Garagefiets 3D · rijscherm: routelijst, startscherm, HUD, pauzemenu, toetsen, demo (zelf rijdend) en de
 // websocket naar de rit op de server (/gf/ws/ride/<slug>). De fysica van een echte rit draait op de server
 // (app/server.py); de demo rekent zelf (steadyV, cornerCap). De 3D-scène zit in world3d.js.
+import * as Logboek from './logboek.js'; // eerst: ziet dan ook fouten bij het opstarten
 import { seasonSetting } from './daylight.js';
 import { stops } from './larioStops.js';
 import { runTour } from './controle.js';
 import * as Opmerking from './opmerking.js';
 import * as Menu from './menu.js';
+import * as Bouwbalk from './bouwbalk.js';
 import * as Trainen from './trainen.js';
 import { hellingKleur, toonKlim, vindKlimmen } from './klim.js';
 import * as Training from './trainingbeeld.js';
@@ -167,6 +169,11 @@ Menu.begin({
     }),
 });
 
+Logboek.begin(() => ({ rit: R.slug, stand: R.state, d: World.state.d || 0, stats: World.stats() }));
+for (const b of document.querySelectorAll('.logKnop'))
+  b.onclick = () => Logboek.opslaan().then(() => toast('Het logboek staat bij je downloads'));
+Bouwbalk.begin({ api, klaar: () => Menu.laad().catch(() => {}) });
+
 Trainen.begin({
   api,
   toast,
@@ -190,14 +197,24 @@ async function openRide(slug, naam) {
   $('#fotoQ').checked = false;
   $('#autoQ').disabled = false;
   const progress = $('#larioLoad');
-  progress.textContent = `${naam || 'Wereld'} laden…`;
+  $('#laadNaam').textContent = `${naam || 'Wereld'} laden`;
+  laadStap('', 0);
   progress.hidden = false;
   let W;
+  const t0 = performance.now();
+  Logboek.noteer('rit', `openen: ${slug}`);
   try {
-    W = await World.loadWorld(slug, $('#c3d'));
-  } finally {
+    W = await World.loadWorld(slug, $('#c3d'), laadStap);
+    const s = World.stats();
+    Logboek.noteer(
+      'rit',
+      `geladen in ${((performance.now() - t0) / 1000).toFixed(1)} s, ${s.backend}, ${s.beeld} beeld, ${s.gpu || ''}`
+    );
+  } catch (e) {
     progress.hidden = true;
+    throw e;
   }
+  landschap(); // het laadscherm blijft staan tot het startscherm klaar is
   $('#larioDemo').hidden = !(W.lario || W.europa);
   $('#larioKm').innerHTML = larioChoices;
   if (W.europa) {
@@ -253,11 +270,49 @@ async function openRide(slug, naam) {
   const s = await api('/gf/api/sensors');
   $('#sTr').textContent = s.trainer;
   $('#sHr').textContent = s.hr;
+  progress.hidden = true;
   show('startCard');
   connect(slug);
   drawProfile(0);
   setLight(savedLight, true);
   if (!Menu.heeftFoto(slug)) eersteOmslag(slug);
+}
+/** Eén stap van het laden, op het laadscherm en in het logboek. */
+function laadStap(tekst, deel) {
+  $('#laadStap').textContent = tekst;
+  $('#laadBalk').style.width = `${100 * deel}%`;
+  if (tekst) Logboek.noteer('rit', `laden: ${tekst}`);
+}
+/** Het landschap om je heen komt binnen terwijl het startscherm al open is. Je mag dan ook al vertrekken. */
+let landKlok = null;
+function landschap() {
+  clearInterval(landKlok);
+  const vak = $('#landLaad'),
+    t0 = performance.now();
+  const kijk = () => {
+    if (!document.body.classList.contains('riding')) return clearInterval(landKlok);
+    const { klaar, nodig, mislukt } = World.landschap(),
+      af = klaar >= nodig;
+    vak.hidden = af && !mislukt;
+    vak.querySelector('p').textContent = af
+      ? mislukt
+        ? `${mislukt} van ${nodig} stukken landschap laden niet. Bouw de wereld opnieuw, of sla het logboek op.`
+        : ''
+      : `Landschap laden: ${klaar} van ${nodig}`;
+    vak.querySelector('i').style.width = `${(100 * klaar) / Math.max(1, nodig)}%`;
+    if (!$('#larioLoad').hidden) {
+      $('#laadStap').textContent = af ? 'Bijna klaar' : `Landschap, ${klaar} van ${nodig} stukken`;
+      $('#laadBalk').style.width = `${88 + (12 * klaar) / Math.max(1, nodig)}%`;
+    }
+    if (!af) return;
+    clearInterval(landKlok);
+    Logboek.noteer(
+      'rit',
+      `landschap binnen na ${((performance.now() - t0) / 1000).toFixed(1)} s, ${nodig} stukken, ${mislukt} mislukt`
+    );
+  };
+  landKlok = setInterval(kijk, 400);
+  kijk();
 }
 /** Alles wat uit het hoogteprofiel volgt. */
 function hoogtes() {
@@ -279,6 +334,7 @@ function nieuweRit({ rit, profile, tekst, vanaf }) {
 function connect(slug) {
   ws = new WebSocket(`ws://${location.host}/gf/ws/ride/${slug}`);
   ws.onopen = () => {
+    Logboek.noteer('rit', 'verbonden met de server');
     send({ cmd: 'wind', value: $('#windOn').checked });
     send({ cmd: 'bike', id: $('#bike').value });
     if (R.W?.rit) {
@@ -287,7 +343,8 @@ function connect(slug) {
     } else if (R.wo) send({ cmd: 'workout', ref: R.wo });
   };
   ws.onmessage = e => onState(JSON.parse(e.data));
-  ws.onclose = () => {
+  ws.onclose = e => {
+    Logboek.noteer('rit', `verbinding gesloten (${e.code}), stand ${R.state}`);
     if (R.slug === slug && R.state !== 'done' && $('#ride').classList.contains('on'))
       setTimeout(() => connect(slug), 2000);
   };

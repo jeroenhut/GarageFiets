@@ -810,6 +810,28 @@ body.nohud #minimap {
   font-size: clamp(26px, 3.4vw, 54px);
   font-weight: 800;
 }
+#larioLoad[hidden] {
+  display: none;
+}
+#larioLoad > div {
+  width: min(620px, 82vw);
+}
+#larioLoad p {
+  margin: 0 0 20px;
+  text-wrap: balance;
+}
+#larioLoad #laadStap {
+  margin: 14px 0 0;
+  font-size: clamp(17px, 1.2vw, 22px);
+  font-weight: 500;
+}
+#landLaad {
+  margin: 0 0 14px;
+}
+#landLaad p {
+  margin: 0 0 6px;
+  color: var(--mut);
+}
 #larioDemo label {
   font-size: 0.87rem;
   white-space: nowrap;
@@ -908,6 +930,118 @@ body:has(#lib.on, #start.on) #gfnav {
 }
 #mTrainer {
   margin-left: auto;
+}
+/* voortgang van het bouwen (bouwbalk.js) */
+#gfnav #bouwKnop {
+  position: relative;
+  margin-left: auto;
+  padding: 9px 16px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--panel);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+#gfnav #bouwKnop[hidden] {
+  display: none;
+}
+#bouwKnop i {
+  position: absolute;
+  inset: auto auto 0 0;
+  height: 4px;
+  background: var(--graan);
+  transition: width 0.6s;
+}
+#bouwKnop.fout i {
+  background: var(--warn);
+}
+body.bouwt #mTrainer {
+  margin-left: 0;
+}
+#bouwPaneel {
+  position: fixed;
+  top: 68px;
+  right: clamp(12px, 4vw, 72px);
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100vh - 90px);
+  overflow: auto;
+  z-index: 21;
+  background: var(--panel);
+  color: var(--licht);
+  border-radius: 8px;
+  box-shadow: 0 12px 40px #0008;
+}
+#bouwPaneel[hidden],
+body.riding #bouwPaneel {
+  display: none;
+}
+#bouwPaneel ul {
+  list-style: none;
+  margin: 0;
+  padding: 4px 20px;
+}
+#bouwPaneel li {
+  padding: 14px 0 16px;
+}
+#bouwPaneel li + li {
+  border-top: 1px solid var(--line);
+}
+#bouwPaneel h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 0 0 8px;
+  font-size: 18px;
+  color: inherit;
+}
+#bouwPaneel h3 b {
+  font-variant-numeric: tabular-nums;
+}
+#bouwPaneel p {
+  margin: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+#bouwPaneel .bMut {
+  color: var(--mut);
+}
+#bouwPaneel .bFout {
+  color: var(--warn);
+}
+#bouwPaneel button {
+  margin: 10px 14px 0 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--graan);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.bStreep {
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--veld);
+}
+.bStreep[hidden] {
+  display: none;
+}
+.bStreep i {
+  display: block;
+  height: 100%;
+  background: var(--graan);
+  transition: width 0.6s;
+}
+#mBalk {
+  width: min(420px, 100%);
+  margin: 4px 0 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #bouwKnop i,
+  .bStreep i {
+    transition: none;
+  }
 }
 #mTrainer.goed {
   cursor: default;

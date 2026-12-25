@@ -19,7 +19,13 @@
     </script>
   </head>
   <body>
-    <div id="larioLoad" hidden role="status">Laden…</div>
+    <div id="larioLoad" hidden>
+      <div>
+        <p id="laadNaam" role="status">Laden…</p>
+        <div class="bStreep" aria-hidden="true"><i id="laadBalk"></i></div>
+        <p id="laadStap"></p>
+      </div>
+    </div>
     <nav id="gfnav">
       <button data-t="start" id="mHuis" aria-label="Garagefiets, begin">
         <svg viewBox="0 0 32 28" aria-hidden="true">
@@ -32,8 +38,12 @@
       <button data-t="lib">Vrij fietsen</button><button data-t="train">Training</button
       ><button data-t="make" class="scheiding">Route maken</button><button data-t="rides">Ritten</button
       ><button data-t="settings">Instellingen</button>
+      <button id="bouwKnop" type="button" aria-expanded="false" aria-controls="bouwPaneel" hidden>
+        <span></span><i></i>
+      </button>
       <button id="mTrainer" type="button">Trainer verbinden</button>
     </nav>
+    <div id="bouwPaneel" role="region" aria-label="Voortgang van het bouwen" hidden></div>
     <!-- ======================= begin: twee manieren om te fietsen (menu.js) ======================= -->
     <section id="start" class="on">
       <div class="weg" id="sVrij">
@@ -65,6 +75,7 @@
         <p id="mCijfers"></p>
         <p id="mTekst"></p>
         <p id="mStand" role="status"></p>
+        <div id="mBalk" class="bStreep" aria-hidden="true" hidden><i></i></div>
         <div id="mActies">
           <button id="mFiets" class="hoofd" type="button" hidden>Fietsen</button>
           <button id="mBouw" class="hoofd" type="button" hidden>Wereld bouwen</button>
@@ -366,6 +377,12 @@
             <option value="gl">WebGL 2, voor oudere computers</option>
           </select>
           <div class="mut" id="apiState" role="status">Wordt gestart bij de eerste rit</div>
+          <h2>Logboek</h2>
+          <div class="mut">
+            Gaat er iets mis? Sla het logboek op en stuur het zipbestand mee met je vraag. Het loopt altijd door, ook
+            tijdens het fietsen. Je sleutels, vermogen en hartslag staan er niet in.
+          </div>
+          <div class="row"><button class="b logKnop" type="button">Logboek opslaan</button></div>
           <h2>Deze computer</h2>
           <div class="mut">Naam: <b id="hostName"></b>, bibliotheek: <span id="who"></span></div>
           <label>Bibliotheekmap (bijv. <code>Z:\garagefiets</code>). Leeg = lokaal.</label
@@ -539,6 +556,10 @@
         <div class="card" id="startCard">
           <div class="apiRide" id="apiRide"></div>
           <h2 id="stTitle">Klaar?</h2>
+          <div id="landLaad" hidden>
+            <p role="status"></p>
+            <div class="bStreep" aria-hidden="true"><i></i></div>
+          </div>
           <div class="sens">
             <span>Trainer</span><span id="sTr" class="mut">-</span><button class="b" id="cTr">Kickr verbinden</button
             ><button class="b" id="cSim">Simulator</button>
@@ -693,7 +714,8 @@
             <button class="b p big" id="resume">Verder fietsen</button
             ><button class="b" id="kaartKnop">Kaart van de route</button
             ><button class="b" id="lapBtn">Nieuwe ronde</button><button class="b" id="shot">Screenshot</button
-            ><button class="b opmKnop" type="button">Opmerkingen</button>
+            ><button class="b opmKnop" type="button">Opmerkingen</button
+            ><button class="b logKnop" type="button">Logboek opslaan</button>
           </div>
           <div class="row">
             <button class="b danger" id="stop">Stoppen en opslaan</button

@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from app import config
+from app import config, logboek
 from app import server as gf
 
 from . import pipeline
@@ -25,6 +25,8 @@ from . import pipeline
 HOST = socket.gethostname()
 WEB = config.ROOT / "web3d"
 app = FastAPI(title="Garagefiets")
+logboek.begin()
+app.include_router(logboek.router)
 
 
 @app.get("/gf", include_in_schema=False)
@@ -44,10 +46,11 @@ from . import controle  # noqa: E402
 
 app.include_router(controle.router)  # controleronde: screenshots + logboek (web3d/controle.js)
 
-from . import gebied, rondes, trainen  # noqa: E402
+from . import gebied, rondes, trainen, voortgang  # noqa: E402
 
 app.include_router(rondes.router)  # Vrij fietsen: rondes over bekende klimmen
 app.include_router(trainen.router)  # tabblad Trainen: gebieden, advies en ritten bij een workout
+app.include_router(voortgang.router)  # balk met de voortgang van het bouwen
 app.mount("/gf", gf.app)
 
 # Draait Garagefiets 3D op de render-pc, dan bouwt hij zelf ook (de claim voorkomt dubbel werk met Garagefiets).

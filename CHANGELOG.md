@@ -15,6 +15,23 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.8.2] · Logboek en voortgang van bouwen en laden · 25 december 2026
+Gemaakt door: Claude, op verzoek van de eigenaar.
+
+### Nieuw
+- **Logboek** dat altijd doorloopt, ook tijdens het fietsen (`app/logboek.py`, `web3d/logboek.js`). *Logboek opslaan* staat bij Instellingen, in het pauzemenu en bij een mislukte bouw, en geeft één zipbestand. Erin: fouten van server en scherm, elke stap van een bouw met de duur, verbindingen, en tijdens een rit elke 15 seconden beelden per seconde en haperingen. Niet erin: sleutels, vermogen, hartslag en gewicht. Zeven dagen bewaard, op de computer zelf.
+- **Voortgang van het bouwen** bovenin elk scherm (`web3d/bouwbalk.js`, `app3d/voortgang.py`): percentage, stap, hoe lang al, wat er wacht en waarom iets mislukte. Meldt het ook als een bouw langer dan 2 minuten stil is.
+- **Voortgang van het laden**: het laadscherm noemt de stap en hoeveel stukken landschap binnen zijn, en blijft staan tot het startscherm klaar is.
+
+### Veranderd
+- Het zwarte venster toont geen gelukte opvragingen meer. Fouten vallen daardoor op.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests (nieuw: `test_logboek`), en in een browser op Linux: menu met nagebootste bouw, instellingen, zip opslaan en een wereld laden. Niet getest: Windows, een echte bouw van begin tot eind in beeld, en een lange rit.
+
 ## [15.8.1] · Precieze hoogte langs de grens · 25 december 2026
 Gemaakt door: Claude, naar aanleiding van een serverlog van de eigenaar (ronde Camerig en Vaalserberg).
 

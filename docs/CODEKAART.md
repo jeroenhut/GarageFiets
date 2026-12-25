@@ -73,6 +73,8 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `../tests/test_pandvorm.py` | 187 | Proeven met kaartvorm, bronkeuze, hoogte, stapeling en open binnenhoven |
 | `../tests/test_streekboek.py` | 108 | Controle over alle streken en typen, keuze in de praktijk en koppeling met voorbeelden |
 | `../tests/test_bouwboek.py` | 182 | Modelkeuze, maatwerk, dakbedekking op gedraaide L-vormen, pui, tuinpad, detail en GLB |
+| `voortgang.py` | 64 | Alle bouwen bij elkaar voor de balk bovenin (`/api3d/bouw`) |
+| `../app/logboek.py` | 266 | Logboek per dag, sleutels eruit, zip om op te sturen |
 | `builder.py` | 65 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim + hartslag in `status.json`. |
 | `pipeline.py` | 155 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
 | `world.py` | 2077 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
@@ -133,6 +135,8 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `raster.js` | 53 | Hoogte en grondkleur van het geladen terrein, compact opgeslagen |
 | `delen.js` | 17 | Dubbele texturen uit hetzelfde modelpakket samenvoegen |
 | `berm.js` | 472 | Wilde berm: vlekken bloemen per seizoen, hoge pluimen, houten hek of draad |
+| `logboek.js` | 140 | Fouten en soepelheid naar het logboek; wordt als eerste geladen |
+| `bouwbalk.js` | 103 | Knop en paneel met de voortgang van het bouwen |
 | `verte.js` | 83 | Verre bosrand in drie lagen die in de nevel oplossen |
 | `sfeer.js` | 590 | Ballonnen, vogels, kudde, rook, en publiek met hekken, doeken en tekst op de weg bij toppen en de finish |
 | `leven.js` | 600 | Wandelaars, honden, fietsers, auto's en treinen rond de fietser. Alleen beeld, geen invloed op de rit. |

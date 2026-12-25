@@ -1267,7 +1267,9 @@ function signMat(kind, num) {
 }
 
 // ------------------------------------------------------------------ wereld laden
-export async function loadWorld(s, canvas) {
+/** Wereld laden. stap(tekst, deel) komt bij elk onderdeel langs; deel loopt van 0 tot 1. */
+export async function loadWorld(s, canvas, stap = () => {}) {
+  stap('Kaart van de wereld', 0.02);
   if (Q.photoState) setPhotoQuality(false);
   slug = s;
   season = seasonSetting();
@@ -1279,10 +1281,14 @@ export async function loadWorld(s, canvas) {
       if (m) w.map2d = indexMap(m);
     })
     .catch(() => {});
-  if (!renderer) await init(canvas);
+  if (!renderer) {
+    stap('Videokaart starten', 0.08);
+    await init(canvas);
+  }
   state.d = 0;
   Q.suspended = false;
   W = null; // geen tegels laden voordat textures en materialen klaar zijn
+  stap('Wegdek, muren en modellen', 0.2);
   await loadAssets();
   A.groundTint = new THREE.Color().fromArray(
     {
@@ -1292,12 +1298,14 @@ export async function loadWorld(s, canvas) {
       winter: [1.21, 0.85, 0.98],
     }[streekOp(w) ? 'zomer' : season] // met streekgegevens kleurt heightGrid het gras zelf
   );
+  stap('Bomen en struiken', 0.5);
   await prepareWoodland(w, season, plantLit, windify, renderer);
   if (euLight) {
     euLight.texture.dispose();
     euLight = null;
   }
   if (w.europa) {
+    stap('Planten en huizen van deze streek', 0.7);
     const [_, tex] = await Promise.all([
       setupEurope(w, A, plantLit, windify),
       w.europa.ao && new THREE.TextureLoader().loadAsync('/worlds/' + slug + '/contact.png?v=' + w.europa.revision),
@@ -1308,6 +1316,7 @@ export async function loadWorld(s, canvas) {
       euLight = { texture: tex, box: new THREE.Vector4(...w.europa.ao) };
     }
   }
+  stap('Lucht en licht', 0.88);
   if (w.lario || w.europa) {
     if (!larioSky) {
       const map = await new HDRLoader().loadAsync(new URL('./packs/lario/Cielo.hdr', import.meta.url).href);
@@ -2629,6 +2638,18 @@ async function adem() {
   if (performance.now() - hap < max) return;
   await new Promise(r => (document.hidden ? setTimeout(r) : requestAnimationFrame(r)));
   hap = performance.now();
+}
+/** Hoeveel stukken landschap in de buurt zijn al binnen? Voor de balk op het startscherm en het logboek. */
+export function landschap() {
+  if (!W || !tiles.size) return { klaar: 0, nodig: 1, mislukt: 0 };
+  const p = posAt(state.d),
+    dichtbij = W.tiles.filter(t => tileDist(t, p.x, p.z) < Q.drawDist),
+    staat = dichtbij.map(t => tiles.get(t.id)?.state);
+  return {
+    klaar: staat.filter(q => q === 'ready' || q === 'error').length,
+    nodig: dichtbij.length,
+    mislukt: staat.filter(q => q === 'error').length,
+  };
 }
 function streamTiles(x, z) {
   // Vooruit langs de route kijken, ook om de bocht: wat er aankomt laadt eerst. Wat je achter je laat gaat eerder weg.

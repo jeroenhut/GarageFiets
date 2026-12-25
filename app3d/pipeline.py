@@ -10,7 +10,7 @@ import traceback
 from pathlib import Path
 
 
-from app import config
+from app import config, logboek
 
 from . import elevation, osm3d
 from .dem import DEM, Hoogtemodel
@@ -48,6 +48,7 @@ def set_status(slug: str, **kw):
     s = dict(_LAST_STATUS.get(slug) or status(slug))
     s.update(kw, updated=time.time())
     _LAST_STATUS[slug] = s
+    logboek.bouw(slug, s)
     p = worlds_dir() / slug / "status.json"
     try:
         config.write_json(p, s)
