@@ -96,7 +96,7 @@ Het hart van de bouw (ongeveer 1500 regels). De lagen, in volgorde:
 - `world3d.js` beheert de scène. `loadWorld` leest `world.json` en laadt tegels rond de fietser. Per beeld (`tick`) plaatst het de camera en de fietser op de route (`posAt`), laadt of verwijdert tegels, past de kwaliteit aan (resolutie, zichtafstand, gras, schaduw) en tekent de minimap.
 - **Automatische kwaliteit** (`regelaar.js`): alleen de tekenschaal gaat op en neer; in het nieuwe beeld blijft het venster daarbij op volle scherpte (`taa.js`). Gras, zicht en bomen gaan hooguit één keer omlaag en blijven dan zo. Schaduw blijft in het nieuwe beeld altijd aan. Doel: 60 fps op een Iris Xe.
 - **Detail dichtbij** (`undergrowth.js`): gras, bloemen en bosbodem worden live rond de fietser geplaatst, met vaste zaden per strook, zodat ze niet verspringen.
-- **Fietser** (`rider.js`, `anatomy.js`): REZVIVO-skelet op de CUBE Attain. Inverse kinematica: heupen bij het zadel, voeten op de pedalen, handen op het stuur. De cadans stuurt het trappen, de afstand de wielen.
+- **Fietser** (`rider.js`, `renner.js`): één lichaam met skelet op de CUBE Attain, gebouwd met `tools/mensen`. Inverse kinematica: heupen bij het zadel, voeten op de pedalen, handen op het stuur. De kleding wordt in de app ingekleurd uit een plaat die per beeldpunt de soort stof geeft. De cadans stuurt het trappen, de afstand de wielen.
 - **Rijlijn**: de fietser rijdt een vaste afstand rechts van het midden. Die is gebaseerd op de gemiddelde wegbreedte over ±40 m en wordt langzaam bijgestuurd.
 
 ### Op de server (`app/server.py`, websocket `ride`)

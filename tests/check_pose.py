@@ -27,10 +27,11 @@ def main():
                 page.wait_for_function('!!window.atelier')
                 for kind in ['man', 'vrouw']:
                     page.evaluate('async t=>{atelier.pose(0,0,0);await atelier.choose(t)}', kind)
-                    result = page.evaluate(check)
+                    result = page.evaluate(check.rstrip().rstrip(';'))
                     print(kind, result, flush=True)
                     assert max(result[k] for k in ('errorFoot', 'errorGrip', 'leg', 'arm')) < 0.0001
-                    assert 55 < result['minKnee'] < result['maxKnee'] < 165
+                    assert 55 < result['minKnee'] < result['maxKnee'] < 165 and result['minElbow'] > 90
+                    assert result['meshes'] == 1  # één tekenopdracht
                 browser.close()
         finally:
             server.shutdown()

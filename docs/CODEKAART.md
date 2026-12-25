@@ -123,7 +123,8 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `europa.js` | 160 | Europese planten, veldmodules en strooiobjecten |
 | `lod.js` | 55 | Detail per afstand (gedeelde indexbuffers) |
 | `lario.js`, `larioStops.js` | 280, 120 | Ongebruikt sinds 15.3 (de rit Domaso is eruit); kan weg |
-| `rider.js`, `anatomy.js` | 480, 463 | Renner op de fiets: vormen, houding, inverse kinematica, trappen, kleding per jaargetijde (`KLEDING`) |
+| `rider.js` | 150 | Renner op de fiets: trappen, sturen, voeten op de pedalen |
+| `renner.js` | 330 | Het lichaam met skelet, kleding inkleuren (`palet`), jaargetijden (`KLEDING`) |
 | `riderExport.js`, `atelier.js`, `atelier.html` | | Fietsviewer en GLB-export van renner plus fiets |
 | `audio.js` | 155 | Geluid zonder bestanden (Web Audio): wind, banden per wegdek, freewheel, vogels |
 | `vendor/` | | Meegeleverde bibliotheken: three.js r187, postprocessing, N8AO, maplibre. Niet aanpassen; vervangen door een nieuwere versie mag. |
@@ -134,7 +135,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | Map | Doet |
 |---|---|
 | `europa/` | Vier fictieve proefritten. `demo.py` en `marktdorp.py` bouwen ze opnieuw zonder netwerk. |
-| `tools/` | Hulpscripts: `compress.mjs` (Meshopt), `far_tone.py` (schaduwcorrectie bergbeelden in een bestaande wereld), `woodland.py`, `athletes.py`, `clouds.py`, `surfaces.py`, `detail.py`, `gebiedsbeelden.py` (beelden van de trainingsgebieden), `standalone_cube.py`, `stijl.py` (licht en kleur van schermafbeeldingen meten) |
+| `tools/` | Hulpscripts: `compress.mjs` (Meshopt), `far_tone.py` (schaduwcorrectie bergbeelden in een bestaande wereld), `woodland.py`, `mensen/` (de renners bouwen uit MakeHuman), `clouds.py`, `surfaces.py`, `detail.py`, `gebiedsbeelden.py` (beelden van de trainingsgebieden), `stijl.py` (licht en kleur van schermafbeeldingen meten) |
 | `tests/` | Tests zonder internet. `run_all.py` draait ze allemaal. `test_*` = kern en bouw, `check_*` = meegeleverde werelden en pakketten, `*.mjs` = JavaScript. |
 | `docs/` | Deze documentatie. `archief/` bevat oude uitgavenotities. |
 

@@ -85,7 +85,7 @@ SHARED_DEFAULT = {
     "bike_id": "race",
     "corners": True,  # afremmen voor bochten
     "wind": {"enabled": True},
-    # fietser in de 3D-app: man (Floris) of vrouw (Fenna), helm en brillenglazen
+    # fietser in de 3D-app: man of vrouw, helm en brillenglazen
     "avatar": {"rider": "man", "shell": "vent", "lens": "ice"},
     "brouter_profile": "fastbike",
     "screenshot_every_km": 5,

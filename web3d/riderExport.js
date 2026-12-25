@@ -99,7 +99,7 @@ export async function exportRide(type, gear = {}) {
       node: j.nodes.findIndex(n => n.name === name),
       samples: [],
     }));
-    const parent = { name: type === 'vrouw' ? 'Fenna' : 'Floris', children: [] };
+    const parent = { name: type === 'vrouw' ? 'Renster' : 'Renner', children: [] };
     scene.nodes.push(put(j.nodes, parent));
     scene.name = 'CUBE Attain';
     rider.traverse(o => {
@@ -162,7 +162,7 @@ export async function exportRide(type, gear = {}) {
     }
     j.animations = [anim];
     j.buffers[0].byteLength = cursor;
-    j.asset.generator = 'Garagefiets 12.7';
+    j.asset.generator = 'Garagefiets 15.5';
     j.asset.copyright = 'Includes modified REZVIVO components, GPL-3.0-or-later';
     const json = new TextEncoder().encode(JSON.stringify(j)),
       pad = new Uint8Array((4 - (json.length % 4)) % 4).fill(32);

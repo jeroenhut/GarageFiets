@@ -32,7 +32,7 @@ ruff check .                               # Python-lint
 | Wereld bouwen | `app3d/pipeline.py`, `app3d/world.py` | `test_world`, `test_pipeline` |
 | Hoogteprofiel | `app3d/elevation.py`, `app3d/profiel.py` | `test_elevation`, `check_lario2` |
 | Europese huizen en modellen | `app3d/europa.py`, `buildings.py`, `catalogus.py` | `check_europa` |
-| Renner en fiets | `web3d/rider.js`, `anatomy.js` | `check_cube`, `check_pose` |
+| Renner en fiets | `web3d/rider.js` (beweging), `renner.js` (lichaam en kleding), `tools/mensen/` (bouwt het model) | `check_cube`, `check_pose` |
 
 ## Waar begin je met zoeken?
 

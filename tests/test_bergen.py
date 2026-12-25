@@ -36,7 +36,11 @@ def bouw(uit):
     rt = route_from_coords([[p["lon"], p["lat"], float(dem.sample(p["lat"], p["lon"]))] for p in pts], "Bergweg")
     way = lambda i, tags, ps: {"type": "way", "id": i, "tags": tags, "geometry": [ll(*p) for p in ps]}
     els = [
-        way(1, {"natural": "water", "name": "Lago"}, [(-300, -600), (1200, -600), (1200, -62), (-300, -62), (-300, -600)]),
+        way(
+            1,
+            {"natural": "water", "name": "Lago"},
+            [(-300, -600), (1200, -600), (1200, -62), (-300, -62), (-300, -600)],
+        ),
         way(2, {"building": "house"}, [(300, 60), (312, 60), (312, 70), (300, 70), (300, 60)]),
         way(3, {"highway": "secondary"}, [(x, 40 * math.sin(x / 110)) for x in range(-40, 960, 20)]),
     ]
@@ -55,7 +59,10 @@ def test_bergweg():
 
 
 def test_gewoon():
-    assert json.dumps({"a": np.int64(3), "b": np.arange(2), "c": np.float32(0.5)}, default=gewoon) == '{"a": 3, "b": [0, 1], "c": 0.5}'
+    assert (
+        json.dumps({"a": np.int64(3), "b": np.arange(2), "c": np.float32(0.5)}, default=gewoon)
+        == '{"a": 3, "b": [0, 1], "c": 0.5}'
+    )
 
 
 if __name__ == "__main__":

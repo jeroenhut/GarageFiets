@@ -17,17 +17,12 @@ def names(model):
 
 
 assert {'Crankset', 'Pedal_L', 'Pedal_R', 'Wheel_Front', 'Wheel_Rear', 'Steering'} <= names(glb('Cube_Ride'))
-for name in ['Fenna', 'Floris']:
+for name in ['vrouw', 'man']:
     model = glb(name)
-    assert {'R_Thigh', 'L_Thigh', 'R_Foot', 'L_Foot', 'R_Hand', 'L_Hand', 'Head'} <= names(model)
+    assert {'DijR', 'DijL', 'VoetR', 'VoetL', 'HandR', 'HandL', 'Hoofd', 'Bekken', 'Staart'} <= names(model)
     assert model['skins']
-    assert any(
-        model['materials'][p['material']]['name'] == 'Zipper hardware'
-        and model['accessors'][p['attributes']['POSITION']]['count'] == 33
-        for mesh in model['meshes']
-        for p in mesh['primitives']
-    )
-assert glb('Fenna')['accessors'] != glb('Floris')['accessors']
+    assert len(model['meshes']) == 1 and len(model['meshes'][0]['primitives']) == 1  # één tekenopdracht
+assert glb('vrouw')['accessors'] != glb('man')['accessors']
 with tempfile.TemporaryDirectory() as test:
     os.environ['GF_DATA'] = test
     from app3d.server import app
@@ -36,13 +31,16 @@ with tempfile.TemporaryDirectory() as test:
         for path in (
             'atelier.html',
             'atelier.js',
-            'anatomy.js',
+            'renner.js',
             'riderExport.js',
             'rider.js',
             'packs/rider/Cube_Ride.glb',
-            'packs/rider/helmet.glb',
-            'packs/rider/Floris.glb',
-            'packs/rider/Fenna.glb',
+            'packs/rider/man.glb',
+            'packs/rider/man-vlak.png',
+            'packs/rider/man-relief.jpg',
+            'packs/rider/vrouw.glb',
+            'packs/rider/vrouw-vlak.png',
+            'packs/rider/vrouw-relief.jpg',
         ):
             assert client.get('/static3d/' + path).is_success
         url = prefix + '/api/config'

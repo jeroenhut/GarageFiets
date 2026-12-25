@@ -1,5 +1,5 @@
 Uit REZVIVO (https://github.com/thpg/rezvivo), GPL-3.0-or-later:
-- packs/rider/rider.glb, helmet.glb (REZVIVO shared anatomical avatar; hoofd: MakeHuman CC0)
+- packs/rider/man.glb, vrouw.glb: alleen schoenen, handen en handschoenen (REZVIVO shared anatomical avatar; lichaam: MakeHuman CC0)
 - packs/rezvivo/manholes.png
 packs/cars/*.glb: "Generic passenger car pack" door Comrade1280, CC BY 4.0 (zie packs/cars/ATTRIBUTION_CC-BY-4.0.txt)
 packs/streetsgl/*: Streets GL door StrandedKitty, MIT (zie LICENSE_StreetsGL_MIT.txt)

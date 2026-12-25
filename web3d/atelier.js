@@ -127,7 +127,7 @@ $('#saveGlb').onclick = async () => {
     const blob = await exportRide(kind, gear()),
       a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'Attain-' + (kind === 'man' ? 'Floris' : 'Fenna') + '.glb';
+    a.download = 'Attain-' + kind + '.glb';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 30000);
   } catch (e) {

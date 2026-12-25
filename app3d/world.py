@@ -1615,7 +1615,9 @@ def build_world(
         tid = f"{key[0]}_{key[1]}"
         if meshes:
             write_glb(out_dir / "tiles" / f"{tid}.glb", optimize_meshes(meshes))
-        (out_dir / "tiles" / f"{tid}.json").write_text(json.dumps(tl["inst"], separators=(",", ":"), default=gewoon), "utf-8")
+        (out_dir / "tiles" / f"{tid}.json").write_text(
+            json.dumps(tl["inst"], separators=(",", ":"), default=gewoon), "utf-8"
+        )
         index.append(
             {
                 "id": tid,

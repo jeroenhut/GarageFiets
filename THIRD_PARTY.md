@@ -19,7 +19,7 @@ Python-pakketten worden bij de installatie uit PyPI gehaald en niet meegeleverd 
 
 | Pakket | Inhoud | Herkomst en licentie |
 |---|---|---|
-| `rider/` | Renners (Floris, Fenna, `rider.glb`), helm | REZVIVO (github.com/thpg/rezvivo), **GPL-3.0-or-later** (`GPL-3.txt`). Hoofd gebaseerd op MakeHuman (CC0). Aangepast in dit project. |
+| `rider/` | Renners `man`, `vrouw` | Lichaam: MakeHuman (makehumancommunity.org), CC0. Schoenen, handen en handschoenen: REZVIVO (github.com/thpg/rezvivo), **GPL-3.0-or-later** (`GPL-3.txt`), aangepast. Kleding, helm, bril en platen: eigen werk (`tools/mensen`); opdruk gezet in Inter (OFL). |
 | `rider/Cube_Ride.glb` | CUBE Attain-fiets | Gemaakt in dit project naar beeldmateriaal van de eigenaar. Geen fabrieksmodel. GPL-3.0-or-later. |
 | `rezvivo/` | Putdeksels | REZVIVO, GPL-3.0-or-later (`LICENSE.txt`) |
 | `cars/` | Geparkeerde auto's | "Generic passenger car pack" door Comrade1280 (Sketchfab), **CC BY 4.0**, bewerkt door REZVIVO (`ATTRIBUTION_CC-BY-4.0.txt`) |
