@@ -78,6 +78,8 @@ ruff check .                               # Python-lint
 | Voortgang van bouwen of laden klopt niet | `web3d/bouwbalk.js`, `app3d/voortgang.py`; laden: `laadStap` en `landschap` in `web3d/app3d.js` | `set_status` in `app3d/pipeline.py` |
 | Hoofdmenu | `web3d/menu.js`, `web3d/style3d.css` | [docs/STIJL.md](docs/STIJL.md) |
 | Spiegeling in water, lichtbundels, zonrand, lantaarnlicht, hoekschaduw | `web3d/effecten.js`, [docs/EFFECTEN.md](docs/EFFECTEN.md) | `pond`, `lak`, `lamp` in `web3d/gpu.js`; `web3d/reflection.js`; `web3d/beeld.js` |
+| Verre bossen, dorpen of percelen kloppen niet | `verte.pts` (indeling bovenin `app3d/verteland.py`), `verte` in `stats()` | `web3d/verteland.js`, `velden()` in `web3d/gpu.js`, `app3d/far.py` |
+| Ramen, kozijnen, wat je achter het glas ziet | `ruit()` in `web3d/gpu.js` | `raam()` in `app3d/gevels.py`, `quad()` in `app3d/buildings.py` (maat van de ruit) |
 | Licht, schaduw, nevel, bomen, gras in het nieuwe beeld | `web3d/beeld.js`, `setSun` in `web3d/world3d.js` | `web3d/bomen.js`, `web3d/gras.js`, `web3d/gpu.js` |
 | Traag, haperingen, geheugen loopt op | `(await import("/static3d/world3d.js")).meting()` in de browserconsole; `drawScene`, `streamTiles`, `disposeTile` in `web3d/world3d.js` | `web3d/nabijebomen.js`, `lagen.js`, `plan()` in `beeld.js` |
 | Zijwegen, kruisingen, stoepen, kades, kier langs de weg | `app3d/straatvlak.py` (vorm), `app3d/grond.py` (terrein), `web3d/wegmasker.js` | `_verge_rows` in `app3d/world.py` (`test_zijwegen`) |

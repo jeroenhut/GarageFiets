@@ -290,6 +290,7 @@ def world_file(slug: str, name: str):
         "road.jpg",
         "grass.jpg",
         "far.glb",
+        "verte.pts",
         "far_ortho.jpg",
         "Ombra.png",
     ) and not re.fullmatch(r"far_\d_\d\.jpg", name):

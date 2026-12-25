@@ -57,7 +57,7 @@ export const SPECIES = {
     leaf: 'small',
     size: 0.95,
     bark: 0xd9d6cb,
-    green: [82, 0.4, 0.4],
+    green: [91, 0.37, 0.34],
     droop: 0.5,
   },
   apple: {
@@ -358,7 +358,8 @@ function drawTwigs(spec, tone, bare, seed, bloei) {
           for (const [x, y, a, depth, f] of tips) {
             if (depth === 0 && f < 0.3) continue;
             for (let k = 0; k < per; k++) {
-              if (r() < 0.3) continue;
+              // naar de punt van de twijg losser: een ijle rand in plaats van een dichte plaat
+              if (r() < 0.26 + 0.3 * f * (depth ? 1 : 0.4)) continue;
               const q = len * (0.66 + r() * 0.5),
                 dl = pass ? -0.04 + r() * 0.13 : -0.17 + r() * 0.08,
                 dh = r() * 18 - 9;
@@ -511,6 +512,20 @@ function barkTexture() {
 }
 
 // ------------------------------------------------------------------ groei
+const VLAK = [
+    [-0.5, 0],
+    [0.5, 0],
+    [0.5, 1],
+    [-0.5, 1],
+  ],
+  KNIK = [
+    [-0.5, 0],
+    [0, 0],
+    [0.5, 0],
+    [0.5, 1],
+    [0, 1],
+    [-0.5, 1],
+  ];
 class Mesh {
   constructor() {
     this.p = [];
@@ -670,7 +685,7 @@ function grow(spec, seed, bare) {
     }
   // --- blad: kaartjes rond elke tros
   const centre = new T.Vector3(0, y0 + ch * 0.45, 0),
-    make = (cards, scale, salt) => {
+    make = (cards, scale, salt, knik = 0) => {
       const g = new Mesh(),
         q = random(seed + salt),
         d = new T.Vector3(),
@@ -679,6 +694,7 @@ function grow(spec, seed, bare) {
         nn = new T.Vector3(),
         o = new T.Vector3(),
         c0 = new T.Vector3(),
+        bn = new T.Vector3(),
         spread = gapSpread;
       for (const p of at) {
         const tint = 0.9 + q() * 0.2,
@@ -710,35 +726,40 @@ function grow(spec, seed, bare) {
             ux = (cell % 2) * 0.5,
             uy = Math.floor(cell / 2) * 0.5,
             ids = [];
-          for (const [a, b] of [
-            [-0.5, 0],
-            [0.5, 0],
-            [0.5, 1],
-            [-0.5, 1],
-          ]) {
+          // Een twijg is geen plat vel: met knik buigt het kaartje als een dakje door, en hangt de punt iets (15.9).
+          bn.crossVectors(u, d);
+          const buig = knik * (0.75 + q() * 0.6) * (q() < 0.5 ? -1 : 1);
+          for (const [a, b] of knik ? KNIK : VLAK) {
             v.copy(c0)
               .addScaledVector(u, a * s)
-              .addScaledVector(d, b * s);
-            // belichting: half de bol van de kroon, half de bol van de tros: zo krijgt de kroon bulten
+              .addScaledVector(d, b * s)
+              .addScaledVector(bn, buig * s * (0.5 - Math.abs(a)) * (0.4 + b));
+            if (knik) v.y -= b * b * s * 0.12;
+            // belichting: vooral de bol van de hele kroon, en een beetje die van de tros. Tot en met 15.8 woog de tros het
+            // zwaarst: dan is elke tros een losse bal met een gele en een zwarte kant.
             nn.subVectors(v, centre)
               .divideScalar(R)
-              .multiplyScalar(spec.whorl ? 0.75 : 0.55)
-              .add(o.subVectors(v, p).divideScalar(spread + s))
+              .multiplyScalar(spec.whorl ? 0.9 : 1.05)
+              .add(o.subVectors(v, p).divideScalar((spread + s) * 1.7))
               .normalize();
             const depth = Math.min(1, Math.hypot(v.x / R, (v.y - centre.y) / (ch * 0.55), v.z / R)),
               under = 0.5 + 0.5 * Math.max(-1, Math.min(1, (v.y - p.y) / (spread * 0.9))),
-              ao = (0.42 + 0.58 * Math.pow(depth, 1.3)) * (0.74 + 0.26 * under) * tint;
+              ao = (0.5 + 0.5 * Math.pow(depth, 1.3)) * (0.78 + 0.22 * under) * tint;
             ids.push(g.vert(v, nn, ux + (a + 0.5) * 0.5, uy + (1 - b) * 0.5, ao * warm, ao, ao * 0.96));
           }
-          g.i.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
+          if (knik)
+            g.i.push(ids[0], ids[1], ids[4], ids[0], ids[4], ids[5], ids[1], ids[2], ids[3], ids[1], ids[3], ids[4]);
+          else g.i.push(ids[0], ids[1], ids[2], ids[0], ids[2], ids[3]);
         }
       }
       return g.geometry();
     };
   const gapSpread = Math.max(0.3 * spec.size, gap * 0.95);
   return {
-    hi: { leaf: make(spec.whorl ? 15 : 26, 1.04, 7), wood: wood.geometry() },
-    mid: { leaf: make(spec.whorl ? 3 : 5, 2.1, 13), wood: woodMid.geometry() },
+    hi: { leaf: make(spec.whorl ? 16 : 30, 0.96, 7, 0.34), wood: wood.geometry() },
+    // tot en met 15.8 vijf kaartjes van ruim 2 m per tros: van opzij zag je grote platen
+    mid: { leaf: make(spec.whorl ? 6 : 12, 1.4, 13), wood: woodMid.geometry() },
+    laag: { leaf: make(spec.whorl ? 3 : 5, 2.1, 13), wood: woodMid.geometry() }, // alleen voor de schaduw
   };
 }
 
@@ -828,7 +849,8 @@ export function tree(name, season, renderer) {
       spec.h
     );
   const variants = [],
-    mids = [];
+    mids = [],
+    laag = [];
   let first;
   for (let i = 0; i < 3; i++) {
     const g = grow(spec, seed + i * 101, bare);
@@ -845,10 +867,16 @@ export function tree(name, season, renderer) {
         { geo: g.mid.wood, mat: woodMat },
       ],
     });
+    laag.push({
+      parts: [
+        { geo: g.laag.leaf, mat: leafMat },
+        { geo: g.laag.wood, mat: woodMat },
+      ],
+    });
   }
   const photo = portrait(renderer, first.hi, leafMat, spec),
     far = crownFar(new T.MeshLambertMaterial({ side: T.DoubleSide, alphaTest: 0.3 }), photo);
-  const entry = { variants, mids, mat: far, geo: cross(spec), small: spec.h < 3 };
+  const entry = { variants, mids, laag, mat: far, geo: cross(spec), small: spec.h < 3 };
   made.set(key, entry);
   return entry;
 }

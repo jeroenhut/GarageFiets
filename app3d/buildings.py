@@ -106,6 +106,10 @@ class Out:
         if uv is None:
             w, h = np.linalg.norm(p1 - p0), np.linalg.norm(p3 - p0)
             uv = [(0, 0), (w, 0), (w, h), (0, h)]
+        if mat == "glass" and abs(p3[1] - p0[1]) > 0.3:
+            # de speler tekent achter elke ruit een kamer (ruit() in gpu.js) en moet weten hoe groot de ruit is.
+            # Blauw boven 0,7 = 'hier staat een maat'; glas heeft zelf geen puntkleur nodig.
+            col = np.array([min(1, np.linalg.norm(p1 - p0) / 8), min(1, np.linalg.norm(p3 - p0) / 8), 0.85])
         self.tri(mat, [p0, p1, p2, p0, p2, p3], [uv[0], uv[1], uv[2], uv[0], uv[2], uv[3]], col)
 
     def box(self, mat, c, t, n, sx, sy, sz, col, back=False):
@@ -309,12 +313,14 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
                 continue
             p = lambda dx, dy, dz=0.025: c + t * dx + up * (y + dy) + n * dz
             o.quad("glass", p(-w / 2, 0), p(w / 2, 0), p(w / 2, h), p(-w / 2, h), glass)
-            # kozijn (4 latten) en middenstijl: bewust net iets te dik, zodat het raam diepte en een schaduwrand krijgt
-            o.box("trim", c + up * (y + h + 0.055) + n * 0.065, t, n, w + 0.24, 0.12, 0.13, trim)
-            o.box("trim", c + up * (y - 0.05) + n * 0.065, t, n, w + 0.24, 0.1, 0.13, trim)
-            o.box("trim", c - t * (w / 2 + 0.055) + up * (y + h / 2) + n * 0.065, t, n, 0.12, h, 0.13, trim)
-            o.box("trim", c + t * (w / 2 + 0.055) + up * (y + h / 2) + n * 0.065, t, n, 0.12, h, 0.13, trim)
-            o.box("trim", c + up * (y + h / 2) + n * 0.045, t, n, 0.065, h, 0.06, trim)
+            # Slank kozijn dat voor de muur uitsteekt, met de ruit erin terug: dan valt er een schaduwrand op het glas.
+            # Daarbinnen het raamhout, dunner en verder naar achteren.
+            for yy in (y - 0.03, y + h + 0.03):
+                o.box("trim", c + up * yy + n * 0.05, t, n, w + 0.13, 0.065, 0.1, trim)
+            for s in (-1, 1):
+                o.box("trim", c + t * s * (w / 2 + 0.03) + up * (y + h / 2) + n * 0.05, t, n, 0.065, h, 0.1, trim)
+            if w > 0.75:
+                o.box("trim", c + up * (y + h / 2) + n * 0.04, t, n, 0.07, h, 0.035, trim)
             # vensterbank en een latei erboven
             o.box("stone", c + up * (y - 0.15) + n * 0.11, t, n, w + 0.38, 0.1, 0.24, np.array([0.76, 0.73, 0.68]))
             if street and st.get("latei", True) and wall_mat not in ("eu_rabat", "eu_delen", "eu_lariks", "wood"):
@@ -331,7 +337,7 @@ def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street:
                     o.box("shutter", c + up * (y + h / 2) + n * 0.06, t, n, w, h, 0.03, st["shutter_col"])
             if "zone" in st and (street or door):
                 if st["panes"] != 1:
-                    o.box("trim", p(0, h * (0.5 if st["panes"] else 0.73), 0.055), t, n, w, 0.047, 0.045, trim)
+                    o.box("trim", p(0, h * (0.5 if st["panes"] else 0.73), 0.038), t, n, w, 0.05, 0.034, trim)
                 scherm = st.get("scherm")
                 if scherm is None:  # één op de zeven huizen heeft zonneschermen
                     scherm = st["scherm"] = (

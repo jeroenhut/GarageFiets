@@ -15,6 +15,29 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.9] · Verte, ramen en bomen · 25 december 2026
+Gemaakt door: Claude, naar aanleiding van schermfoto's van de eigenaar (Camerig) en zijn Controleronde in Domaso.
+
+### Nieuw
+- **Het land in de verte is gevuld** (`app3d/verteland.py`, `web3d/verteland.js`): bossen, hagen, losse bomen, dorpen en kerken tot ruim 4 km van de route. Waar bos en bebouwing liggen komt uit ESA WorldCover; de losse bomen en huizen zelf zijn verzonnen. Weiland en akkers hebben er nu percelen met eigen kleur, met de hagen op de grens. Buiten de geladen tegels zie je de echte huizen alvast als eenvoudige vorm.
+- **Ramen** (`ruit()` in `web3d/gpu.js`): achter elke ruit zit een kamer die met je blik meedraait, met per raam andere meubels, gordijnen, vitrage of een rolgordijn. Het glas spiegelt de lucht en een verzonnen overkant van de straat, van opzij sterker dan van voren. Als het schemert brandt er in een deel van de kamers licht. De techniek heet 'interior mapping' (Joost van Dongen, 2008).
+
+### Veranderd
+- **Kozijnen** zijn slanker en steken uit, met de ruit erin terug. Tot nu toe lag het glas vóór het kozijn.
+- **Bomen en struiken**: twijgen zijn kleiner, geknikt en met meer per tros; de kroon wordt als één geheel belicht in plaats van als losse ballen; blad is minder geel en de schaduwkant minder zwart. Tot 72 m (was 65) staat er een boom met losse twijgen.
+- **Minder nevel** bij helder weer: heuvels en bergen houden hun vorm en kleur. Mist blijft mist.
+- **Minder zon op de weg in het bos**: in dicht bos is de schaduw van een kroon breder dan de kroon zelf en gaan de gaten tussen het blad deels dicht.
+- Struiken staan verder van de weg, zodat ze niet over het fietspad hangen.
+
+### Opgelost
+- **Ontbrekende muur onder huizen op een helling** (Domaso, punten 10, 25 en 42). De sokkel zat een halve hoogte te laag.
+
+### Opnieuw bouwen nodig?
+Ja, voor het verre land, de sokkels, de nieuwe kozijnen en de plek van de struiken. Nevel, bosschaduw, bomen en het glas werken meteen, ook in bestaande werelden.
+
+### Getest
+Alle tests (nieuw: `test_verteland`), en foto's van proefwerelden op Linux zonder videokaart. Niet getest: Windows, beelden per seconde op een echte videokaart, en het verre land met echte kaartgegevens (de proef had verzonnen heuvels en bos). Niet onderzocht: de lijn bij de kruising (punt 18) en de kade van Domaso (punt 44).
+
 ## [15.8.2] · Logboek en voortgang van bouwen en laden · 25 december 2026
 Gemaakt door: Claude, op verzoek van de eigenaar.
 

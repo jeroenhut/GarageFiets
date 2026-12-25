@@ -45,6 +45,7 @@ import {
   normalWorld,
   normalViewGeometry,
   vertexColor,
+  luminance,
 } from 'three/tsl';
 export let active = false;
 // 'Nieuw beeld' (13.0): bolle belichting en doorschijnend blad, dicht gras, rustiger terrein. Zie beeld.js.
@@ -71,8 +72,9 @@ const geschilderd = (leaf, n) => {
   const lit = n.dot(cameraViewMatrix.mul(vec4(solar, 0)).xyz),
     zon = smoothstep(-0.3, 0.72, lit),
     eigen = signal(P.xz.mul(0.13));
-  const verf = mix(vec3(0.55, 0.6, 0.62), vec3(1.62, 1.42, 0.6), zon).mul(
-    mix(vec3(0.84, 0.97, 0.92), vec3(1.2, 1.0, 0.78), eigen)
+  // Sinds 15.9 veel rustiger: de zonkant was bijna geel en de schaduwkant bijna zwart, en dan zie je verf in plaats van blad.
+  const verf = mix(vec3(0.74, 0.82, 0.86), vec3(1.13, 1.2, 0.82), zon).mul(
+    mix(vec3(0.9, 0.98, 0.95), vec3(1.04, 1.0, 0.9), eigen)
   );
   // grijsgroen blad (olijf) en bloesem nemen minder goud aan, anders lijkt het herfst
   const grijs = smoothstep(0.26, 0.5, leaf.b.div(leaf.g.max(0.01)));
@@ -156,14 +158,23 @@ function dakplaat() {
   bladerdak.minFilter = bladerdak.magFilter = LinearFilter;
   return bladerdak;
 }
+const bos = uniform(0); // 0 = open land, 1 = midden in het bos
+export function setBos(v) {
+  bos.value = v;
+}
 const sunFlecks = () => {
   const e1 = solar.cross(vec3(0.0, 1.0, 0.001)).normalize(),
     e2 = solar.cross(e1).normalize(),
-    q = vec2(P.dot(e1), P.dot(e2));
+    // Elke 11 m langs de zonnestraal een ander stuk van de plaat. Tot en met 15.8 lieten alle bomen het licht op dezelfde plek
+    // door: tien bomen achter elkaar gaven dan net zoveel zon op de weg als één boom.
+    laag = floor(P.dot(solar).div(11)),
+    q = vec2(P.dot(e1).add(laag.mul(3.71)), P.dot(e2).add(laag.mul(5.13)));
   // tweede keer gedraaid en groter: de herhaling van 9 m valt dan niet op, en er ontstaan dichte en open stukken
   const een = texture(dakplaat(), q.div(9)).r,
     twee = texture(dakplaat(), vec2(q.x.mul(0.8).add(q.y.mul(0.6)), q.y.mul(0.8).sub(q.x.mul(0.6))).div(15.7)).r;
-  return een.min(twee).greaterThan(0.5);
+  // In het bos vallen steeds meer openingen weg (setBos)
+  const dicht = ruis(q.mul(0.9)).lessThan(bos.mul(0.85));
+  return een.min(twee).greaterThan(0.5).or(dicht);
 };
 export function crown(m, h, bare) {
   leaves(m);
@@ -175,10 +186,13 @@ export function crownFar(m, photo) {
   const s = texture(photo, uv()),
     n = mix(normalViewGeometry, transformNormalToView(vec3(0, 1, 0)), 0.3).normalize(),
     leaf = geschilderd(s.rgb.div(s.a.max(0.04)), n);
-  m.colorNode = vec4(leaf, s.a);
+  // Van ver is de foto van de boom verkleind tot een paar beeldpunten en wordt hij doorschijnend; zonder deze ophoging
+  // verdwijnen bomen voorbij een kilometer.
+  const ver = cameraPosition.distance(P).sub(250).div(900).clamp(0, 1.6);
+  m.colorNode = vec4(leaf, s.a.mul(ver.add(1)).min(1));
   m.normalNode = n;
   m.emissiveNode = leaf
-    .mul(vec3(0.95, 1.0, 0.36))
+    .mul(vec3(0.95, 1.0, 0.6))
     .mul(sunLight)
     .mul(through())
     .mul(0.3)
@@ -206,6 +220,7 @@ export function grassBlades(m) {
   return m;
 }
 const t = uniform(0),
+  donker = uniform(0), // 0 = dag, 1 = lampen aan
   evening = uniform(0),
   solar = uniform(new Vector3(0, 1, 0));
 const shore = uniform(0);
@@ -367,7 +382,6 @@ export function lak(m) {
   return m;
 }
 /** Lantaarns: het glas (kenmerk 'gloei') brandt zodra het schemert. */
-const donker = uniform(0);
 export function setDonker(v) {
   donker.value = v;
 }
@@ -483,6 +497,187 @@ const wegdek = (A, q, a, tint) => {
   } else c = c.mul(scheur.mul(-0.62).add(1));
   return c;
 };
+// Land in de verte: percelen met elk hun eigen kleur gras, en boomkruinen in het bos. perceel() staat ook in
+// app3d/verteland.py: daar staan de hagen op dezelfde grenzen.
+const perceel = () => {
+  const a = sin(P.x.div(1900))
+      .mul(0.9)
+      .add(cos(P.z.div(2300)).mul(0.7)),
+    c = cos(a),
+    s = sin(a);
+  return vec2(P.x.mul(c).add(P.z.mul(s)).div(175), P.z.mul(c).sub(P.x.mul(s)).div(240));
+};
+const velden = (c, sterkte) => {
+  const l = c.dot(vec3(0.3, 0.6, 0.1)),
+    open = smoothstep(0.05, 0.12, l),
+    u = perceel(),
+    h = los2(floor(u)),
+    h2 = los2(floor(u).add(19.7)),
+    f = abs(fract(u).sub(0.5)), // naar de rand van het perceel toe donkerder: sloot, greppel, haag
+    rand = smoothstep(0.47, 0.497, max(f.x, f.y)),
+    grof = ruis(P.xz.mul(0.021))
+      .mul(0.6)
+      .add(ruis(P.xz.mul(0.09)).mul(0.4)),
+    kruin = ruis(P.xz.mul(0.11))
+      .mul(0.65)
+      .add(ruis(P.xz.mul(0.035)).mul(0.35));
+  const veld = mix(vec3(0.72, 0.9, 0.72), vec3(1.38, 1.14, 0.78), h)
+    .mul(h2.mul(0.35).add(0.82))
+    .mul(grof.mul(0.36).add(0.82))
+    .mul(rand.mul(-0.4).add(1));
+  return c.mul(mix(vec3(1), mix(vec3(kruin.mul(0.95).add(0.5)), veld, open), sterkte));
+};
+/** Het verre land (far.glb): met luchtbeeld alleen fijne tekening erbij, zonder luchtbeeld ook percelen. */
+export function verLand(m) {
+  if (!active || !modern) return m;
+  const kaart = m.map ? texture(m.map, uv()).rgb : null,
+    bron = kaart || vertexColor().rgb;
+  const vol = mix(vec3(luminance(bron)), bron, kaart ? 1.25 : 1).max(0);
+  m.colorNode = velden(vol, float(kaart ? 0.5 : 0.95));
+  if (kaart) m.emissiveNode = velden(vol, float(0.5)).mul(m.emissiveIntensity);
+  m.vertexColors = false;
+  return m;
+}
+// Ramen (15.9). Twee dingen maken een raam geloofwaardig: je kijkt een kamer in die met je blik meedraait, en het glas
+// spiegelt, van opzij veel meer dan van voren.
+// De kamer bestaat niet echt. Per beeldpunt wordt uitgerekend waar je blik de achtermuur, zijmuur, vloer of het plafond van
+// een denkbeeldige kamer raakt ('interior mapping', Joost van Dongen, 2008). De spiegeling is de lucht, met daaronder een
+// verzonnen overkant van de straat.
+// uv = meters vanaf linksonder in de ruit; puntkleur = maat van de ruit (buildings.py, quad), bij oude werelden onbekend.
+const ruit = m => {
+  const u = uv(),
+    maat = vertexColor(),
+    weet = maat.b.greaterThan(0.7).select(float(1), float(0)),
+    breed = mix(float(1.2), maat.r.mul(8), weet).max(0.3),
+    hoog = mix(float(1.5), maat.g.mul(8), weet).max(0.3),
+    N = normalWorld,
+    langs = vec3(N.z, 0, N.x.negate()).normalize(), // naar rechts, van buiten gezien
+    kijk = P.sub(cameraPosition).normalize();
+  // elk raam zijn eigen kamer, gordijnen en meubels: getrokken uit de plek van de linkeronderhoek
+  const hoek = P.sub(langs.mul(u.x)).sub(vec3(0, u.y, 0)),
+    zaad = floor(
+      vec2(hoek.dot(langs).add(hoek.dot(N).mul(3.7)), hoek.y)
+        .mul(2.2)
+        .add(0.5)
+    ),
+    h1 = los2(zaad),
+    h2 = los2(zaad.add(11.3)),
+    h3 = los2(zaad.add(27.9)),
+    h4 = los2(zaad.add(41.7));
+  // --- kamer: 4,2 m breed, 2,6 m hoog, 3 tot 5 m diep; de vensterbank zit op 0,8 m
+  const maatK = vec3(4.2, 2.6, h1.mul(2).add(3)),
+    p = vec3(u.x.sub(breed.mul(0.5)).add(h2.mul(1.2).add(1.5)), u.y.add(0.55).min(2.55), 0),
+    ri = vec3(kijk.dot(langs), kijk.y, kijk.dot(N).negate().max(0.02)),
+    veilig = vec3(
+      ri.x
+        .abs()
+        .max(0.001)
+        .mul(ri.x.lessThan(0).select(float(-1), float(1))),
+      ri.y
+        .abs()
+        .max(0.001)
+        .mul(ri.y.lessThan(0).select(float(-1), float(1))),
+      ri.z
+    ),
+    doel = vec3(ri.x.greaterThan(0).select(maatK.x, float(0)), ri.y.greaterThan(0).select(maatK.y, float(0)), maatK.z),
+    ts = doel.sub(p).div(veilig),
+    ver = ts.x.max(0).min(ts.y.max(0)).min(ts.z),
+    raak = p.add(ri.mul(ver)),
+    achter = ts.z.lessThanEqual(ver.add(0.001)),
+    vloer = ts.y.lessThanEqual(ver.add(0.001)).and(ri.y.lessThan(0)),
+    boven = ts.y.lessThanEqual(ver.add(0.001)).and(ri.y.greaterThan(0));
+  const behang = mix(vec3(0.62, 0.56, 0.47), mix(vec3(0.5, 0.55, 0.52), vec3(0.6, 0.42, 0.32), h3), h2.mul(0.8)),
+    // kast, deur of schilderij tegen de achtermuur
+    kx = raak.x.div(maatK.x),
+    kast = smoothstep(0.02, 0.0, abs(kx.sub(h3.mul(0.6).add(0.2))).sub(0.13)).mul(
+      raak.y.lessThan(h4.mul(1.1).add(0.8)).select(float(1), float(0))
+    ),
+    lijst = abs(kx.sub(h1.mul(0.5).add(0.25)))
+      .lessThan(0.09)
+      .and(abs(raak.y.sub(1.65)).lessThan(0.27))
+      .select(float(1), float(0)),
+    muur = mix(mix(behang, vec3(0.2, 0.25, 0.3), lijst.mul(kast.oneMinus())), vec3(0.17, 0.1, 0.06), kast);
+  const kamer = achter
+    .select(muur, vloer.select(vec3(0.3, 0.2, 0.12), boven.select(vec3(0.7, 0.68, 0.64), behang.mul(0.72))))
+    // bij het raam licht, achterin donker
+    .mul(raak.z.mul(-0.62).exp().mul(0.8).add(0.2));
+  // --- gordijn, vitrage of rolgordijn, vlak achter het glas
+  const plooi = sin(u.x.mul(46).add(sin(u.y.mul(1.3).add(h1.mul(9)))))
+      .mul(0.5)
+      .add(0.5),
+    dicht = h4.mul(0.16).add(0.1).mul(breed),
+    kant = smoothstep(0.03, 0, u.x.sub(dicht)).max(smoothstep(0.03, 0, breed.sub(u.x).sub(dicht)).mul(weet)),
+    gordijn = kant.mul(h3.lessThan(0.55).select(float(1), float(0))),
+    vitrage = u.y.lessThan(hoog.mul(0.52)).and(h1.lessThan(0.26)).select(float(0.72), float(0)),
+    rol = u.y
+      .greaterThan(hoog.mul(h2.mul(0.45).add(0.5)))
+      .and(h4.greaterThan(0.74))
+      .select(float(1), float(0)),
+    stof = mix(
+      vec3(0.62, 0.58, 0.5),
+      mix(vec3(0.42, 0.16, 0.11), vec3(0.2, 0.27, 0.33), h2),
+      h1.greaterThan(0.62).select(float(1), float(0))
+    ),
+    doek = gordijn.max(rol),
+    licht = doek.max(vitrage),
+    weefsel = mix(vec3(0.72, 0.71, 0.67), stof, doek).mul(mix(plooi.mul(0.45).add(0.55), float(0.9), rol));
+  // --- spiegeling; elke ruit staat een fractie scheef en oud glas golft
+  const scheef = langs
+      .mul(
+        h1
+          .sub(0.5)
+          .mul(0.05)
+          .add(ruis(u.mul(2.3).add(zaad)).sub(0.5).mul(0.012))
+      )
+      .add(
+        vec3(
+          0,
+          h2
+            .sub(0.5)
+            .mul(0.035)
+            .add(ruis(u.mul(1.7).add(zaad.yx)).sub(0.5).mul(0.01)),
+          0
+        )
+      ),
+    n = N.add(scheef).normalize(),
+    ref = reflect(kijk, n),
+    schuin = kijk.dot(n).negate().clamp(0, 1),
+    F = schuin.oneMinus().pow(4).mul(0.74).add(0.25),
+    // waar raakt de weerspiegelde blik de overkant, 16 m verderop?
+    s = float(16).div(ref.dot(N).max(0.05)).min(90),
+    o = P.add(ref.mul(s)),
+    ox = o.dot(langs),
+    oy = o.y.sub(hoek.y),
+    huis = floor(ox.div(7.5)),
+    daklijn = los2(vec2(huis, floor(hoek.dot(N).div(20))))
+      .mul(6)
+      .add(2.5),
+    raam = fract(ox.div(2.5))
+      .sub(0.5)
+      .abs()
+      .lessThan(0.2)
+      .and(fract(oy.div(2.9)).sub(0.5).abs().lessThan(0.22))
+      .select(float(0.45), float(1)),
+    gevel = mix(vec3(0.3, 0.24, 0.19), vec3(0.34, 0.33, 0.29), los2(vec2(huis, 3.1))).mul(raam),
+    groen = vec3(0.09, 0.13, 0.05).mul(ruis(vec2(ox, oy).mul(1.4)).add(0.5)),
+    straat = vec3(0.13, 0.125, 0.12),
+    overkant = mix(gevel, groen, los2(vec2(huis, 8.8)).lessThan(0.38).select(float(1), float(0))).mul(
+      sunLight.mul(0.5).add(0.35)
+    ),
+    onder = oy.lessThan(-1).select(straat, overkant),
+    beeld = mix(hemelkleur(ref.y.max(0)), onder, smoothstep(0.4, -0.4, oy.sub(daklijn))),
+    zon = sunLight.mul(ref.dot(solar).max(0).pow(900)).mul(6);
+  // 's avonds brandt er in een deel van de kamers licht
+  const aan = h3.greaterThan(0.55).select(float(1), float(0)).mul(donker),
+    lamp = vec3(1, 0.7, 0.42).mul(aan).mul(h2.mul(0.7).add(0.55)),
+    binnen = kamer.mul(vec3(0.13, 0.135, 0.15)).add(kamer.mul(lamp).mul(1.1)),
+    achterGlas = mix(binnen, weefsel.mul(vec3(0.13, 0.135, 0.15)).add(weefsel.mul(lamp).mul(0.8)), licht);
+  m.emissiveNode = mix(achterGlas, beeld, F).add(zon);
+  m.roughness = 0.5; // de spiegeling zit hierboven al
+  m.metalness = 0;
+  // zonlicht dat op het gordijn valt
+  return weefsel.mul(licht).mul(0.36).mul(F.oneMinus());
+};
 export function surface(m, k, shade, A, eu) {
   if (!active) return;
   let c = materialColor.rgb;
@@ -525,6 +720,9 @@ export function surface(m, k, shade, A, eu) {
       flatW = smoothstep(0.985, 0.996, normalWorld.y);
     const raw2 = mix(raw, vec3(0.42, 0.62, 0.27), wet.mul(flatW.oneMinus()));
     c = mix(raw2.pow(2.2).mul(tint).mul(d).mul(variation), vec3(0.82, 0.77, 0.69).mul(rock), steep.mul(0.86));
+    // verderop houdt de grastekening op; daar komen vlekken en percelen in de plaats
+    if (modern)
+      c = mix(c, velden(c, float(0.62)), smoothstep(45, 170, P.distance(cameraPosition)).mul(steep.oneMinus()));
     c = mix(c, vec3(0.032, 0.118, 0.165), wet.mul(flatW));
   } else if (k === 'asfalto' && A.asphalt?.leven) {
     c = wegdek(A, P.xz, uv(), vertexColor().rgb);
@@ -537,6 +735,8 @@ export function surface(m, k, shade, A, eu) {
     // verf slijt: vaal waar gereden wordt en hier en daar een schilfer eraf
     const af = smoothstep(0.6, 0.78, ruis(P.xz.mul(6.5))).mul(smoothstep(0.35, 0.7, ruis(P.xz.mul(0.31))));
     c = mix(c.mul(mix(float(0.7), float(0.98), ruis(P.xz.mul(1.7)))), vec3(0.055, 0.052, 0.05), af.mul(0.85));
+  } else if (k === 'b_glass' && modern) {
+    c = ruit(m);
   } else if (k === 'b_glass') {
     const shine = signal(P.xz.mul(0.34).add(P.y.mul(0.27)));
     c = mix(

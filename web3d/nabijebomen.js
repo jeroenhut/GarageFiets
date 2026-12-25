@@ -27,14 +27,14 @@ class Groep {
   constructor(scene, laag, schaduw) {
     Object.assign(this, { scene, laag, schaduw, pool: new Map(), vorige: [], aantal: 0 });
   }
-  vul(items, kies) {
+  vul(items, kies, stand = b => b.m) {
     if (items.length && items.length === this.vorige.length && items.every((b, i) => b === this.vorige[i])) return;
     this.vorige = items;
     this.aantal = items.length;
     const per = new Map();
     for (const b of items) {
       const v = kies(b);
-      (per.get(v) || per.set(v, []).get(v)).push(b.m);
+      (per.get(v) || per.set(v, []).get(v)).push(stand(b));
     }
     for (const [v, ims] of this.pool) if (!per.has(v)) for (const im of ims) im.visible = false;
     for (const [v, ms] of per) {
@@ -69,6 +69,40 @@ class Groep {
   }
 }
 
+// In een bos groeien de kronen in elkaar. Hier staan ze net los, en door de kieren viel laag zonlicht in lange banen over de
+// weg. Daarom is de schaduw (niet de boom zelf) in een dicht bos wat breder. Hij schuift ook van de zon af, anders zou de
+// zonkant van de boom in zijn eigen schaduw staan.
+const zon = new T.Vector3(0, 1, 0);
+export const zetZon = v => zon.copy(v);
+const VAKJE = 12,
+  groei = new T.Matrix4();
+export function dichtheid(lijst) {
+  const vol = new Map(),
+    sleutel = (i, j) => i * 100003 + j;
+  for (const b of lijst) {
+    if (b.r < 2.2) continue; // struiken tellen niet mee
+    const k = sleutel(Math.floor(b.mid.x / VAKJE), Math.floor(b.mid.z / VAKJE));
+    vol.set(k, (vol.get(k) || 0) + 1);
+  }
+  for (const b of lijst) {
+    b.ms = null;
+    b.bos = 0;
+    if (b.r < 2.2) continue;
+    const i = Math.floor(b.mid.x / VAKJE),
+      j = Math.floor(b.mid.z / VAKJE);
+    let n = 0;
+    for (let p = -1; p < 2; p++) for (let q = -1; q < 2; q++) n += vol.get(sleutel(i + p, j + q)) || 0;
+    b.bos = Math.min(1, Math.max(0, (n - 3) / 5));
+    if (!b.bos) continue;
+    const f = 1 + 0.42 * b.bos,
+      e = b.m.elements;
+    // rond de voet van de boom vergroten, alleen in de breedte
+    groei.makeScale(f, 1, f);
+    b.ms = b.m.clone().multiply(groei);
+    b.ms.elements[12] = e[12] - zon.x * b.r * (f - 1);
+    b.ms.elements[14] = e[14] - zon.z * b.r * (f - 1);
+  }
+}
 export class NabijeBomen {
   // vakken: aantal eigen schaduwvakken (nieuw beeld); 0 = één gewone schaduwkaart, dan werpt het zichtbare model de schaduw
   constructor(scene, vakken) {
@@ -76,7 +110,7 @@ export class NabijeBomen {
     this.beeld = new Groep(scene, 0, !vakken);
     this.vak = Array.from({ length: vakken }, (_, i) => new Groep(scene, VAK + i, true));
   }
-  // lijst = [{ v: variant in beeld, s: lichtere variant, ver: platte variant, m: matrix, x, y, z (voet), schaal }]
+  // lijst = [{ v: variant in beeld, l: middelste variant (schaduw vlakbij), s: lichtste variant (schaduw verderop), ver: platte variant, m: matrix, x, y, z (voet), schaal }]
   zet(lijst) {
     for (const g of [this.beeld, ...this.vak]) g.vorige = [];
     for (const b of lijst) {
@@ -85,6 +119,7 @@ export class NabijeBomen {
       b.mid = q;
       b.r = radius * b.schaal * 1.08; // de wind buigt de takken iets buiten hun maat
     }
+    dichtheid(lijst);
     this.lijst = lijst;
   }
   // welke bomen staan er in beeld? In het klassieke beeld blijft wat vlakbij staat altijd mee: dat werpt schaduw naar voren
@@ -112,8 +147,15 @@ export class NabijeBomen {
       verste = i === this.vak.length - 1;
     this.vak[i].vul(
       this.lijst.filter(b => vak.intersectsSphere(bol.set(b.mid, b.r + 0.6))),
-      b => (verste ? b.ver : i === 0 ? b.v : b.s)
+      b => (verste ? b.ver : i === 0 ? b.l || b.v : b.s),
+      b => b.ms || b.m
     );
+  }
+  /** Hoe diep in het bos is het hier? 0 tot 1, over de bomen binnen 28 m. */
+  bosBij(x, z) {
+    let som = 0;
+    for (const b of this.lijst) if (b.bos && (b.mid.x - x) ** 2 + (b.mid.z - z) ** 2 < 784) som += b.bos;
+    return Math.min(1, Math.max(0, (som - 3) / 9));
   }
   ruim() {
     [this.beeld, ...this.vak].forEach(g => g.ruim());

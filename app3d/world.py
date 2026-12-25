@@ -155,7 +155,7 @@ def _straal(kind, rest):
 
 
 KROON = {
-    "bush": 1.6,
+    "bush": 2.1,
     "eu_hazel": 1.6,
     "conifer": 3.6,
     "eu_spruce": 3.6,
@@ -815,6 +815,7 @@ def build_world(
     reg = buildings.region(F.lat0, F.lon0, float(np.median(rt.ele)))
     bcent = []
     footprints = []
+    verre_huizen = []  # zie verteland.py
     # langs de route op volgorde: de foto's voor de gevels blijven dan in het geheugen (veel sneller)
     blds = sorted(ways["buildings"], key=lambda w: int(tree_r.query(np.asarray(w[0], float).mean(0))[1]))
     # Hoe stedelijk is de omgeving? Aantal gebouwen binnen 100 m: buitengebied, dorp, kleine stad, stad.
@@ -966,6 +967,7 @@ def build_world(
         tile = T(*cen)
         bcent.append(cen)
         footprints.append(P)
+        verre_huizen.append((cen[0], base - 0.4, cen[1], *rect[1], wall_h, -math.radians(rect[2])))
         if t.get('building') == 'greenhouse' and area > 30 and omgeving.kassen(P, kas_neer, h_at):
             CHECK["greenhouses"] = CHECK.get("greenhouses", 0) + 1
             continue
@@ -1405,7 +1407,7 @@ def build_world(
                 hoog = max(0.3, bloot + 0.5)
                 # een lage sokkel is van steen; is hij hoger, dan is het een souterrain in dezelfde muur
                 mat, kl = ("stone", np.full(3, 0.62)) if bloot < 1.1 else (st["wall"], np.asarray(st["tint"]) * 0.88)
-                out.box(mat, m3 + [0, base + 0.02 - hoog, 0] - n3 * 0.1, t3, n3, L + 0.04, hoog, 0.28, kl)
+                out.box(mat, m3 + [0, base + 0.02 - hoog / 2, 0] - n3 * 0.1, t3, n3, L + 0.04, hoog, 0.28, kl)
                 if bloot > 1.7 and L > 3 and detailed and not st["plain"]:
                     for u in np.arange(1.5, L - 1.0, 2.9):
                         w3 = np.array([a[0], base - 0.85, a[1]]) + t3 * u + n3 * 0.05
@@ -1903,12 +1905,20 @@ def build_world(
                 "n": {k: len(v) for k, v in tl["inst"].items()},
             }
         )
-    far = False
+    far, verte_n = False, 0
+    (out_dir / "verte.pts").unlink(missing_ok=True)
     if far_dem is not None:
         prog("bergen in de verte", 0.97)
         try:
             from .far import TONE_VERSION as FAR_TONE, build_far
 
+            from . import verteland
+
+            gebruik, vlak = None, []
+            try:
+                gebruik = verteland.Landgebruik(F, rx, rz, out_dir / "cache") or None
+            except Exception as e:
+                print("Landgebruik in de verte overgeslagen:", e)
             rr, rc = np.nonzero(mask & (dist > CORRIDOR - 8) & (dist <= CORRIDOR + CELL))
             far = build_far(
                 F,
@@ -1921,7 +1931,34 @@ def build_world(
                 inner=CORRIDOR,
                 rand=(xs[rc[::3]], zs[rr[::3]], H[rr, rc][::3]),
                 vloer=(xmin, zmin, CELL, _laagste(H, mask)),
+                land=gebruik,
+                vlak=vlak,
             )
+            if vlak:
+                prog("bomen en dorpen in de verte", 0.985)
+                echte = [
+                    (*p[:4], float(k in ("conifer", "eu_spruce", "eu_pine", "eu_fir", "eu_larch")))
+                    for tl in tiles.values()
+                    for k in woodland.KINDS
+                    for p in tl["inst"].get(k, ())
+                ]
+                streek = kit.zone(n_r // 2)
+                daar = (
+                    verteland.buiten(
+                        gebruik,
+                        vlak[0],
+                        rx,
+                        rz,
+                        streek,
+                        lambda y: (
+                            np.clip((y + Y0 - 300) / 900, 0, 0.85) if streek != "noords" else np.full(len(y), 0.7)
+                        ),
+                        np.random.default_rng(11),
+                    )
+                    if gebruik
+                    else np.zeros((0, 8))
+                )
+                verte_n = verteland.schrijf(out_dir / "verte.pts", daar, verteland.binnen(echte, verre_huizen))
         except Exception as e:
             print("Verre omgeving mislukt:", e)
 
@@ -2007,6 +2044,7 @@ def build_world(
         "profileV2": report(rt.dist, road_y),
         "europa": eu,
         "far": bool(far),
+        "verte": verte_n,  # aantal dingen in verte.pts (verteland.py)
         "far_ortho": far if isinstance(far, list) else False,
         "far_tone": FAR_TONE if isinstance(far, list) else 0,
         "grid": {"x0": float(xmin), "z0": float(zmin), "cell": CELL},

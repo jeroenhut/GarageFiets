@@ -78,11 +78,16 @@ def build_far(
     inner: float = 300.0,
     rand=None,
     vloer=None,
+    land=None,
+    vlak=None,
 ):
     """vloer: (x0, z0, cel, hoogtes) van het gedetailleerde terrein, met de laagste hoogte uit de omgeving per punt (NaN erbuiten).
     Die tegels worden pas dichtbij geladen; tot dan ligt hier dit grove stuk, iets lager. Tot en met 15.3 zat daar een gat:
     vanaf een heuvel zag je dan een witte baan door het land.
     rand: (x, z, hoogte) van punten op de buitenrand van het gedetailleerde terrein. Daar sluit het verre land precies op aan.
+
+    land: verteland.Landgebruik; dan komt bos (kleur en hoogte) daaruit in plaats van uit het satellietbeeld.
+    vlak: lege lijst; daar komt een functie hoogte(x, z) in, om er bomen en huizen op te zetten.
 
     -> False (mislukt), True (gekleurd naar hoogte) of 'ortho' (met satellietbeeld far_ortho.jpg)."""
     xmin, xmax, zmin, zmax = rx.min() - RADIUS, rx.max() + RADIUS, rz.min() - RADIUS, rz.max() + RADIUS
@@ -138,6 +143,15 @@ def build_far(
     col = col * (1 - np.clip(rmix, 0, 1)) + rock * np.clip(rmix, 0, 1)
     smix = (np.clip((Habs - 2500) / 250, 0, 1) * np.clip(1 - (slope - 0.9) / 0.4, 0, 1))[..., None]
     col = col * (1 - smix) + snow * smix
+    klasse = land.op(GX, GZ) if land else np.zeros(GX.shape, np.uint8)
+    for code, kl, deel in (
+        (10, [0.17, 0.29, 0.13], 0.85),  # bos
+        (30, [0.36, 0.52, 0.22], 0.8),  # weide
+        (40, [0.47, 0.5, 0.25], 0.8),  # akker
+        (50, [0.42, 0.47, 0.32], 0.8),  # dorp
+        (80, [0.2, 0.34, 0.42], 1.0),  # water
+    ):
+        col = np.where((klasse == code)[..., None], col * (1 - deel) + np.array(kl) * deel, col)
     col = np.clip(col + noise[..., None] - 0.04, 0, 1)
     ny, nx = GX.shape
     rows = np.linspace(0, ny - 1, nt + 1).round().astype(int)
@@ -175,6 +189,9 @@ def build_far(
             u = np.clip(((GX[ii, jj] - x0) / (x1 - x0) * tex_px).astype(int), 0, tex_px - 1)
             v = np.clip(((GZ[ii, jj] - z0) / (z1 - z0) * tex_px).astype(int), 0, tex_px - 1)
             forest_f[ii, jj] = fm[v, u]
+    if texs or land:
+        if land:
+            forest_f = np.where(klasse > 0, (klasse == 10) * 1.0, forest_f if texs else 0.0)
         lift = np.clip((forest_f - 0.35) / 0.4, 0, 1) * 13.0 * np.clip((d - inner - 50) / 90, 0, 1)
         H = H + lift
         gz2, gx2 = np.gradient(H + Y0, step)
@@ -182,8 +199,10 @@ def build_far(
         nrm /= np.linalg.norm(nrm, axis=-1, keepdims=True)
     # Vlak buiten het gedetailleerde terrein een ring met fijnere vakken; daaronder zakt het grove net weg.
     uit = inner + RING
-    ring = _ring(xs, zs, H, col, lijn, inner, uit, grof, aansluiting, forest_f if texs else None, vloer)
+    ring = _ring(xs, zs, H, col, lijn, inner, uit, grof, aansluiting, forest_f if texs or land else None, vloer)
     H = H - np.clip((uit - 1.2 * step - d) / (1.5 * step), 0, 1) * 25.0
+    if vlak is not None:
+        vlak.append(_oppervlak(xs, zs, H, ring))
     pos = np.stack([GX.ravel(), H.ravel(), GZ.ravel()], 1)
     nrm_f, col_f = nrm.reshape(-1, 3), col.reshape(-1, 3)
     # in nt x nt delen, elk met een eigen satellietbeeld: veel scherper dan één beeld voor 30 km
@@ -235,6 +254,28 @@ def build_far(
                 _beeld(path, name, texs[(ti, tj)][0], names)
     write_glb(path, parts)
     return names if names else True
+
+
+def _oppervlak(xs, zs, H, ring):
+    """hoogte(x, z) van het verre land zoals het getekend wordt: de fijne ring waar die ligt, daarbuiten het grove net."""
+    from scipy.ndimage import map_coordinates
+
+    stap = xs[1] - xs[0]
+    fijn = None
+    if ring is not None:
+        P = ring[0]
+        fijn = np.full((int((zs[-1] - zs[0]) / CEL) + 3, int((xs[-1] - xs[0]) / CEL) + 3), np.nan, np.float32)
+        fijn[np.round((P[:, 2] - zs[0]) / CEL).astype(int), np.round((P[:, 0] - xs[0]) / CEL).astype(int)] = P[:, 1]
+
+    def hoogte(x, z):
+        x, z = np.asarray(x, float), np.asarray(z, float)
+        y = map_coordinates(H, [(z - zs[0]) / stap, (x - xs[0]) / stap], order=1, mode="nearest")
+        if fijn is None:
+            return y
+        f = map_coordinates(fijn, [(z - zs[0]) / CEL, (x - xs[0]) / CEL], order=1, mode="constant", cval=np.nan)
+        return np.where(np.isfinite(f), np.fmax(f, y), y)
+
+    return hoogte
 
 
 def _beeld(path, name, tex, names):

@@ -292,31 +292,35 @@ def venster(v, x, y, b, fh, st, stijl, verdieping, voor, k):
     if stijl == 'erker' and voor and not verdieping and b > 2.05 and k == 0:
         erker(v.deel('erker'), x, y, b, min(fh - 0.2, 2.68), st)
         return
-    # Een diep kozijn en dunne roeden. Vensterglas en roeden zijn vlakken, geen volle dozen.
-    v.blok(x, y0 - 0.075, w + 0.17, h + 0.15, 0.083, trim)
-    v.plaat(x, y0, w, h, 0.092, glas, 'glass')
+    # Slank kozijn (15.9): vier latten met de ruit erin terug, en dunne roeden vlak voor het glas. Tot en met 15.8 lag het
+    # glas vóór het kozijn, als een sticker op de muur.
+    v.plaat(x, y0, w, h, 0.02, glas, 'glass')
+    v.blok(x, y0 - 0.07, w + 0.14, 0.07, 0.1, trim)
+    v.blok(x, y0 + h, w + 0.14, 0.07, 0.1, trim)
+    for s in (-1, 1):
+        v.blok(x + s * (w / 2 + 0.035), y0, 0.07, h, 0.1, trim)
     if voor and (plan.zaad + k * 13 + verdieping * 3) % 5 == 0:
-        v.plaat(x, y0 + h * 0.71, w, h * 0.29, 0.098, trim * 0.58)
+        v.plaat(x, y0 + h * 0.71, w, h * 0.29, 0.03, trim * 0.58)
     verdeling = st.get('afwerking', {}).get('roeden') if voor and not bal else None
     if verdeling == 'zesruit':
         for s in (-1, 1):
-            v.plaat(x + s * w / 6, y0, 0.042, h, 0.105, trim)
-        v.plaat(x, y0 + h * 0.55, w, 0.045, 0.112, trim)
+            v.plaat(x + s * w / 6, y0, 0.042, h, 0.038, trim)
+        v.plaat(x, y0 + h * 0.55, w, 0.045, 0.042, trim)
     elif verdeling == 'boven':
-        v.plaat(x, y0, 0.057, h * 0.71, 0.105, trim)
-        v.plaat(x, y0 + h * 0.71, w, 0.054, 0.112, trim)
+        v.plaat(x, y0, 0.057, h * 0.71, 0.038, trim)
+        v.plaat(x, y0 + h * 0.71, w, 0.054, 0.042, trim)
     elif verdeling == 'asymmetrisch':
-        v.plaat(x - w * 0.204, y0, 0.062, h, 0.105, trim)
-        v.plaat(x - w * 0.352, y0 + h * 0.555, w * 0.296, 0.049, 0.112, trim)
+        v.plaat(x - w * 0.204, y0, 0.062, h, 0.038, trim)
+        v.plaat(x - w * 0.352, y0 + h * 0.555, w * 0.296, 0.049, 0.042, trim)
     elif verdeling == 'panorama' and w > 1.18:
         for i in (-1, 1):
-            v.plaat(x + w * 0.32 * i, y0, 0.046, h, 0.105, trim)
+            v.plaat(x + w * 0.32 * i, y0, 0.046, h, 0.038, trim)
     elif stijl != 'glasband' or w > 1.6:
-        v.plaat(x, y0, 0.056, h, 0.105, trim)
+        v.plaat(x, y0, 0.056, h, 0.038, trim)
     if verdeling not in ('zesruit', 'boven', 'asymmetrisch') and (oud or stijl in ('kruisraam', 'chalet', 'vakwerk')):
-        v.plaat(x, y0 + h * 0.67, w, 0.052, 0.11, trim)
+        v.plaat(x, y0 + h * 0.67, w, 0.052, 0.041, trim)
         if stijl in ('kruisraam', 'zuil', 'lijst', 'vakwerk', 'trap', 'hals'):
-            v.plaat(x, y0 + h * 0.31, w, 0.04, 0.113, trim)
+            v.plaat(x, y0 + h * 0.31, w, 0.04, 0.043, trim)
     if voor:
         if 'streekdetail' in st and not verdieping and plan.jaar < 1960 and not bal:
             raamdetail(v.deel('omlijsting'), x, y0, w, h, st, stijl)

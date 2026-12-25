@@ -49,10 +49,10 @@ function struik([naam, , , , laag, hoog, blad, bloei, maanden], seizoen) {
     SPECIES[k] = {
       ...SPECIES.hazel,
       h,
-      w: Math.min(h * 1.45 + 0.25, 3.4),
-      n: h < 0.7 ? 20 : 34,
+      w: Math.min(h * 1.15 + 0.3, 2.9),
+      n: h < 0.7 ? 24 : 58,
       leaf: fijn ? 'slim' : 'oval',
-      size: fijn ? 0.3 : 0.42,
+      size: fijn ? 0.26 : 0.34,
       green: [hsl.h * 360, hsl.s, Math.min(0.36, hsl.l * 0.85)],
       ever: fijn,
       bloei: ['#' + bloei],
@@ -175,6 +175,12 @@ function kiesStruik(s, q, seizoen) {
   for (const p of s?.struik || []) if (q * 100 < (som += p[1])) return struik(p, seizoen);
   return null;
 }
+/** Een platte boom voor in de verte: dezelfde soorten als dichtbij, per stuk land van 700 m twee of drie door elkaar. */
+export function verreBoom(w, naald, x, z, deel = 0) {
+  const pool = mixFor(w, 0, deel)[naald ? 1 : 0],
+    n = noise(Math.floor(x / 700), Math.floor(z / 700)) + (noise(z, x) < 0.35 ? 0.37 : 0);
+  return trees.get(pool[Math.floor((n % 1) * pool.length)]) || trees.get(pool[0]);
+}
 export function grow(group, inst, w, density, deel = 0, seizoen = 'zomer') {
   const batches = new Map();
   for (const [k, [soort, maat]] of Object.entries(BIJ_NAAM)) {
@@ -207,7 +213,7 @@ export function grow(group, inst, w, density, deel = 0, seizoen = 'zomer') {
     }
     delete inst[k];
   }
-  for (const [{ geo, mat, variants, mids, small }, arr] of batches) {
+  for (const [{ geo, mat, variants, mids, laag, small }, arr] of batches) {
     const im = new T.InstancedMesh(geo, mat, arr.length);
     const mats = arr.map(([x, y, z, s, a], i) => {
       temp.position.set(x, y, z);
@@ -222,6 +228,6 @@ export function grow(group, inst, w, density, deel = 0, seizoen = 'zomer') {
     im.receiveShadow = true;
     im.castShadow = modern;
     group.add(im);
-    (group.userData.veg ||= []).push({ arr, mats, ims: [im], variants, mids, small, hidden: new Set() });
+    (group.userData.veg ||= []).push({ arr, mats, ims: [im], variants, mids, laag, small, hidden: new Set() });
   }
 }

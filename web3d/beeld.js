@@ -156,9 +156,10 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
   let c = color.rgb.mul(mix(mix(vec3(0.34, 0.36, 0.42), vec3(0.3, 0.25, 0.42), u.goud), vec3(1), occ));
   // nevel met zon erin: neemt met de afstand alleen maar toe (tot en met 15.3 was hij rond 1 km dikker dan op 3 km, waardoor
   // het land achter de eerste kilometer weer opklaarde). De rest van de verte komt uit scene.fog; verte.js doet dit in WebGL.
+  // Sinds 15.9 een derde zo dik: heuvels en bergen op 2 tot 8 km houden hun vorm en kleur. In mist blijft hij dik (setSun).
   const air = float(1)
-    .sub(dist.sub(25).max(0).mul(u.haze.mul(2)).negate().exp())
-    .mul(0.36);
+    .sub(dist.sub(25).max(0).mul(u.haze.mul(0.75)).negate().exp())
+    .mul(0.34);
   // lichtbundels (effecten.js) op halve resolutie, met dezelfde kleine vervaging als de hoekschaduw
   const nevel = extra ? bundels(depth, camera, projInv, camWorld, shadows) : null,
     nevelTex = extra ? rtt(nevel.uit, null, null, { depthBuffer: false }).setResolutionScale(0.5) : null;
@@ -180,10 +181,10 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
   // de gloed van de zon in de nevel valt weg waar huizen en bomen ervoor staan
   const airCol = mix(
     mix(vec3(0.62, 0.74, 0.86), u.verte, u.goud),
-    u.glow.mul(1.5),
+    u.glow.mul(1.3),
     toward
-      .pow(2.5)
-      .mul(0.85)
+      .pow(3)
+      .mul(0.75)
       .mul(mix(float(1), deel.mul(0.65).add(0.35), fx.bundels))
   );
   // het palet verderop maakt lichte delen geler; lucht en verte krijgen daarom vooraf het omgekeerde mee (crème, geen citroen)
@@ -250,7 +251,7 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
   let w = mapped.mul(mix(mix(u.donkerte, u.zonkant, smoothstep(0.06, 0.55, l)), vec3(1), lucht));
   w = w.add(vec3(0.02, 0.01, 0.036).mul(smoothstep(0.3, 0.0, l)));
   const groen = clamp(w.g.sub(w.r.max(w.b)).mul(5), 0, 1);
-  w = mix(w, vec3(w.r.add(w.g.mul(0.27)), w.g.mul(0.95), w.b.mul(0.62)), groen);
+  w = mix(w, vec3(w.r.add(w.g.mul(0.16)), w.g.mul(0.94), w.b.mul(0.74)), groen);
   w = max(mix(vec3(luminance(w)), w, u.vol), 0);
   w = mix(w, smoothstep(0, 1, w), u.diep);
   g = mix(g, w, u.goud);

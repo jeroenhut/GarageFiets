@@ -16,13 +16,14 @@ import { addRoadMesh, clearMask, isRoadMesh, onSideRoad } from './wegmasker.js';
 let verge;
 import { deelTexturen } from './delen.js';
 import { Hoogteraster } from './raster.js';
-import { NabijeBomen } from './nabijebomen.js';
+import { NabijeBomen, zetZon } from './nabijebomen.js';
 import { MIDDEN, NABIJ, kijker, opLaag } from './lagen.js';
 import { reflectLake, zoekWater, captures } from './reflection.js';
 import { fx, toon, zonrand } from './effecten.js';
+import { maakVerteland } from './verteland.js';
 import { afwerking } from './afwerking.js';
 import { ambientPass } from './ambient.js';
-import { prepareWoodland, grow } from './woodland.js';
+import { prepareWoodland, grow, verreBoom } from './woodland.js';
 import { grasTint, streekOp } from './biome.js';
 import { solar, seasonSetting } from './daylight.js';
 let season = 'zomer',
@@ -465,7 +466,7 @@ function updateCover(d) {
     });
   });
 }
-const HI_TREES = 54;
+const HI_TREES = 60;
 let vakken4 = null; // de vier schaduwvakken van het nieuwe beeld (beeld.js)
 let bomen = null; // nabijebomen.js: kiest per beeld en per schaduwvak welke bomen getekend worden
 let nearAt = { x: 1e9, z: 1e9, n: -1 };
@@ -525,9 +526,17 @@ function updateNearTrees(x, z) {
       // nieuw beeld: de dichtstbijzijnde bomen in volle uitvoering, daarachter dezelfde bomen lichter
       const p = e.arr[i],
         licht = kies(e.mids || e.variants, p),
-        ver = nr >= HI_TREES * Q.density || d2 > 65 * 65;
+        schaduw = e.laag ? kies(e.laag, p) : licht,
+        ver = nr >= HI_TREES * Q.density || d2 > 72 * 72;
       e.ver ||= { parts: [{ geo: e.ims[0].geometry, mat: e.ims[0].material }] };
-      return { v: e.mids && ver ? licht : kies(e.variants, p), s: licht, ver: e.ver, m: e.mats[i], schaal: p[3] };
+      return {
+        v: e.mids && ver ? licht : kies(e.variants, p),
+        l: licht,
+        s: schaduw,
+        ver: e.ver,
+        m: e.mats[i],
+        schaal: p[3],
+      };
     })
   );
 }
@@ -1401,8 +1410,8 @@ export async function loadWorld(s, canvas, stap = () => {}) {
         far = g.scene;
         far.name = 'verre-bergen';
         const plain = new THREE.MeshLambertMaterial({ vertexColors: true, color: W.lario ? 0x8a9ba8 : 0xffffff });
-        if (W.lario || (W.europa && W.europa.styles.includes('Alpen en hoogland')))
-          (gpu3.active ? gpu3.mountains : distant)(plain, A.rock.map, A.grass.map);
+        const kleurig = W.lario || (W.europa && W.europa.styles.includes('Alpen en hoogland'));
+        if (kleurig) (gpu3.active ? gpu3.mountains : distant)(plain, A.rock.map, A.grass.map);
         const fo = Array.isArray(W.far_ortho) ? W.far_ortho : W.far_ortho ? ['far_ortho'] : [];
         const mats = {};
         far.traverse(o => {
@@ -1426,6 +1435,7 @@ export async function loadWorld(s, canvas, stap = () => {}) {
             }
             o.material = mats[key];
           } else o.material = plain;
+          if (o.material !== plain || !kleurig) o.material = afwerking.land(o.material);
           o.matrixAutoUpdate = false;
           o.updateMatrix();
         });
@@ -1433,6 +1443,25 @@ export async function loadWorld(s, canvas, stap = () => {}) {
         vast(far);
       })
       .catch(() => {});
+  verteland?.weg();
+  verteland = null;
+  if (W.verte)
+    maakVerteland({
+      url: `/worlds/${slug}/verte.pts?v=${encodeURIComponent(W.europa?.revision || '')}`,
+      boom: (naald, x, z) => verreBoom(w, naald, x, z),
+      tegel: W.tile,
+      baksteen: ['nl', 'uk', 'gb'].includes(W.land) || /Britse|Lage Landen|Noordzee/.test(W.europa?.styles?.[0] || ''),
+      ver: Q.modern ? 1e9 : Q.software || Q.integrated ? 1800 : 3000,
+      dicht: Q.modern ? 1 : 0.5,
+    })
+      .then(v => {
+        if (!v) return;
+        if (requested !== W) return v.weg();
+        verteland = v;
+        verteAt = -1e9;
+        scene.add(v.groep);
+      })
+      .catch(err => console.warn('Verre aankleding niet beschikbaar', err));
   if (roadGroup) {
     scene.remove(roadGroup);
     roadGroup.userData.dead = true;
@@ -1542,7 +1571,7 @@ async function init(canvas) {
   if (look === 'test' || (look === 'nieuw' && !Q.software)) Q.software = Q.integrated = false;
   Q.modern = gpu3.active && look !== 'klassiek' && !Q.integrated;
   gpu3.setModern(Q.modern);
-  if (Q.modern) Object.assign(afwerking, { lak: gpu3.lak, lamp: gpu3.lamp });
+  if (Q.modern) Object.assign(afwerking, { lak: gpu3.lak, lamp: gpu3.lamp, land: gpu3.verLand });
   // ingebouwde grafische chip (laptop): meteen in de lichte stand beginnen, anders hapert de eerste minuut
   Q.backend = gpu3.active ? 'WebGPU' : 'WebGL 2';
   inform(
@@ -1709,6 +1738,7 @@ function setSun() {
   const v = new THREE.Vector3(...dir);
   const u = sky.material.uniforms;
   sun.userData.dir = v;
+  zetZon(v);
   sun.userData.elevation = elevation;
   u.sunPosition.value.copy(v);
   const mix = (a, b, f) => new THREE.Color(a).lerp(new THREE.Color(b), f);
@@ -1782,7 +1812,9 @@ function setSun() {
   if (W?.lario) scene.fog.density = 0.000099 * haze;
   else if (W?.europa)
     // heuvels en bergen op 5 tot 12 km blijven te zien, steeds blauwer (tot en met 15.0 was alles na 4,4 km weg)
-    scene.fog.far = (W.europa.styles.includes('Alpen en hoogland') ? 27000 : 17000) / (0.35 + 0.65 * haze ** 2.3);
+    scene.fog.far =
+      (W.europa.styles.includes('Alpen en hoogland') ? 40000 : 26000) /
+      (0.35 + 0.65 * haze ** (skyMode === 'mist' ? 2.3 : 1.2));
   if (clouds) clouds.material.color.copy(mix(0xffffff, 0xefaf87, low)).lerp(new THREE.Color(0x72809b), night);
   if (larioSky) larioSky.material.color.copy(mix(0xc4e4ff, 0xffc897, low));
   if (goud) {
@@ -2639,6 +2671,9 @@ async function adem() {
   await new Promise(r => (document.hidden ? setTimeout(r) : requestAnimationFrame(r)));
   hap = performance.now();
 }
+let verteland = null, // bomen en dorpen tot 4 km (verteland.js)
+  verteAt = 0,
+  bosNu = 0;
 /** Hoeveel stukken landschap in de buurt zijn al binnen? Voor de balk op het startscherm en het logboek. */
 export function landschap() {
   if (!W || !tiles.size) return { klaar: 0, nodig: 1, mislukt: 0 };
@@ -3865,6 +3900,15 @@ function eenBeeld() {
   drawMinimap(now, W, state.d, posAt);
   for (const rec of tiles.values()) updateDetails(rec, p.x, p.z, Q.integrated ? 0.81 : Q.modern ? 1.6 : 1);
   streamTiles(p.x, p.z);
+  if (verteland && now - verteAt > 500) {
+    verteAt = now;
+    verteland.kijk(p.x, p.z, id => tiles.get(id)?.state === 'ready');
+  }
+  if (Q.modern && bomen) {
+    // langzaam, anders zie je de zonnevlekken verspringen aan de bosrand
+    bosNu += (bomen.bosBij(p.x, p.z) - bosNu) * (Q.still ? 1 : Math.min(1, dt * 0.8));
+    gpu3.setBos(bosNu);
+  }
   if (gpu3.active) {
     renderer.info.reset();
     gpu3.tick(now, sd, dusk.value);
@@ -4124,6 +4168,7 @@ export function stats() {
     shadows: Q.shadows,
     grass: grass?.count,
     tiles: tiles.size,
+    verte: verteland?.stand(),
     calls: renderer?.info.render.drawCalls ?? renderer?.info.render.calls,
     tris: renderer?.info.render.triangles,
   };
