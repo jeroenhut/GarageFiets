@@ -377,59 +377,42 @@ const los = (a, b) => fract(sin(a.mul(12.9898).add(float(b).mul(78.233))).mul(43
       s.y
     );
   };
-// Een weg met een verhaal (15.0): reparatievakken met een teernaad, dichtgesmeerde scheuren, haarscheurtjes en vlekken.
-// lat = meters uit het midden, d = meters langs de route
-const gebruikt = (c, lat, d) => {
-  const vak = floor(d.div(13)),
-    aan = los(vak, 3.7).greaterThan(0.56).select(float(1), float(0)),
-    lang = los(vak, 9.1).mul(6.5).add(1.4),
-    breed = los(vak, 5.5).mul(1.6).add(0.8),
-    kant = los(vak, 1.3).lessThan(0.5).select(float(-1), float(1));
-  const dx = abs(lat.mul(kant).sub(los(vak, 6.6).mul(0.8)).sub(breed.mul(0.5))).sub(breed.mul(0.5)),
-    dy = abs(d.sub(vak.mul(13)).sub(los(vak, 2.1).mul(5)).sub(lang.mul(0.5))).sub(lang.mul(0.5)),
-    rand = max(dx, dy).add(ruis(vec2(lat, d).mul(5)).mul(0.03));
-  const vlak = smoothstep(0.02, -0.02, rand).mul(aan),
-    naad = smoothstep(0.06, 0.025, abs(rand)).mul(aan);
-  const nieuw = los(vak, 7.7).lessThan(0.62).select(float(0.64), float(1.25));
-  const vlek = ruis(vec2(lat.mul(0.55), d.mul(0.12)));
-  // scheuren als lijnen van vaste dikte die slingeren: in de lengte (per 37 m) en dwars (per 9 m)
-  const golf = (q, z, a) => ruis(vec2(q, z)).sub(0.5).mul(a);
-  const stuk = floor(d.div(37)),
-    f = fract(d.div(37)),
-    heel = smoothstep(0, 0.03, f).mul(smoothstep(1, 0.97, f)),
-    midden = los(stuk, 8.8)
-      .sub(0.5)
-      .mul(3.4)
-      .add(golf(d.mul(0.28), stuk.mul(7.3), 1.2))
-      .add(golf(d.mul(1.5), stuk.add(3), 0.26)),
-    naast = abs(lat.sub(midden));
-  const rij = floor(d.div(9)),
-    over = abs(
-      d
-        .sub(rij.add(0.2).add(los(rij, 2.7).mul(0.6)).mul(9))
-        .sub(golf(lat.mul(0.9), rij.mul(3.1), 1.1))
-        .sub(golf(lat.mul(5), rij, 0.2))
-    );
-  const lijn = (af, dik) => smoothstep(dik, dik * 0.55, af),
-    kans = (n, z, g) => los(n, z).greaterThan(g).select(float(1), float(0));
-  const teer = max(
-    lijn(naast, 0.05)
-      .mul(kans(stuk, 4.4, 0.6))
-      .mul(heel),
-    lijn(over, 0.045).mul(kans(rij, 6.1, 0.82))
-  ).mul(vlak.oneMinus());
-  const haar = max(
-    lijn(abs(lat.sub(midden.negate().mul(0.8))), 0.016)
-      .mul(kans(stuk, 1.7, 0.45))
-      .mul(heel),
-    lijn(over.add(0.004), 0.018).mul(kans(rij, 9.3, 0.55))
-  );
-  return c
-    .mul(mix(float(0.8), float(1.14), vlek))
-    .mul(mix(float(1), nieuw, vlak))
-    .mul(naad.mul(-0.55).add(1))
-    .mul(haar.mul(-0.42).add(1))
-    .mul(teer.mul(-0.6).add(1));
+// Wegdek (15.5): steentjes van een centimeter (tools/asfalt.py), vlekken en olie, gepolijste rijsporen, haarscheuren op
+// slechte stukken en af en toe een reparatievak. q = meters in de wereld, a = (dwars, langs) in meters of null (zijweg).
+const wegdek = (A, q, a, tint) => {
+  const g = vec2(q.x.mul(0.8).add(q.y.mul(0.6)), q.y.mul(0.8).sub(q.x.mul(0.6))),
+    ver = smoothstep(9, 40, P.distance(cameraPosition));
+  // dichtbij de steentjes zelf; verderop een grotere maat erbij, anders wordt het egaal grijs of zie je tegels
+  const steen = mix(sample(A.asphalt.map, q.mul(0.5)).r, sample(A.asphalt.map, g.mul(0.137)).r, ver.mul(0.6)).mul(8.8),
+    l1 = sample(A.asphalt.leven, (a || q).div(16)),
+    l2 = sample(A.asphalt.leven, g.div(41).add(0.37)),
+    vlek = l1.r.sub(0.5).add(l2.r.sub(0.5).mul(1.3)),
+    slecht = smoothstep(0.5, 0.72, l2.b),
+    scheur = l1.g.mul(slecht);
+  let c = vec3(0.112, 0.109, 0.105)
+    .mul(tint)
+    .mul(mix(float(1), steen, 0.8))
+    .mul(vlek.mul(0.95).add(1).clamp(0.6, 1.4));
+  if (a) {
+    const lat = abs(a.x),
+      spoor = lat.sub(1.05).div(0.42).pow(2).negate().exp(),
+      rand = smoothstep(1.7, 3.6, lat);
+    c = c.mul(spoor.mul(0.1).add(0.97)).mul(mix(vec3(1), vec3(0.93, 0.88, 0.79), rand.mul(l2.b)));
+    // reparatievak: strak gezaagd, donkerder als het nieuw is; een op de zes stukken van 17 m
+    const vak = floor(a.y.div(17)),
+      aan = los(vak, 3.7).greaterThan(0.83).select(float(1), float(0)),
+      lang = los(vak, 9.1).mul(7).add(1.6),
+      breed = los(vak, 5.5).mul(1.4).add(0.9),
+      kant = los(vak, 1.3).lessThan(0.5).select(float(-1), float(1)),
+      dx = abs(a.x.mul(kant).sub(los(vak, 6.6).mul(0.7)).sub(breed.mul(0.5))).sub(breed.mul(0.5)),
+      dy = abs(a.y.sub(vak.mul(17)).sub(los(vak, 2.1).mul(6)).sub(lang.mul(0.5))).sub(lang.mul(0.5)),
+      r = max(dx, dy),
+      vlak = smoothstep(0.015, -0.015, r).mul(aan),
+      naad = smoothstep(0.03, 0.008, abs(r)).mul(aan);
+    c = c.mul(mix(float(1), los(vak, 7.7).mul(0.3).add(0.68), vlak)).mul(naad.mul(-0.3).add(1));
+    c = c.mul(scheur.mul(vlak.oneMinus()).mul(-0.62).add(1));
+  } else c = c.mul(scheur.mul(-0.62).add(1));
+  return c;
 };
 export function surface(m, k, shade, A, eu) {
   if (!active) return;
@@ -474,28 +457,13 @@ export function surface(m, k, shade, A, eu) {
     const raw2 = mix(raw, vec3(0.42, 0.62, 0.27), wet.mul(flatW.oneMinus()));
     c = mix(raw2.pow(2.2).mul(tint).mul(d).mul(variation), vec3(0.82, 0.77, 0.69).mul(rock), steep.mul(0.86));
     c = mix(c, vec3(0.032, 0.118, 0.165), wet.mul(flatW));
-  } else if (k === 'asfalto') {
-    const a = uv(),
-      albedo = c.dot(vec3(0.29, 0.57, 0.14)).clamp(0.02, 0.42);
-    const track = abs(abs(a.x).sub(1.12)).mul(2.7).pow(2).negate().exp();
-    // twee keer dezelfde foto, gedraaid en op een andere maat: anders zie je elke 9 m dezelfde scheur terug
-    const q2 = vec2(P.x.mul(0.8).add(P.z.mul(0.6)), P.z.mul(0.8).sub(P.x.mul(0.6)));
-    const grain = mix(
-      sample(A.asphalt.map, P.xz.mul(0.114).add(0.72)).r,
-      sample(A.asphalt.map, q2.mul(0.067)).r,
-      smoothstep(0.35, 0.65, ruis(P.xz.mul(0.13)))
-    );
-    const edge = smoothstep(1.8, 3.8, abs(a.x));
-    c = (modern ? vec3(0.046, 0.045, 0.043) : vec3(0.039, 0.042, 0.049))
-      .add((modern ? vec3(0.5, 0.485, 0.46) : vec3(0.46, 0.48, 0.5)).mul(albedo))
-      .mul(grain.mul(0.43).add(0.83).add(track.mul(0.065)))
-      .mul(edge.mul(-0.125).add(1));
-    if (A.asphalt.bump) {
-      const chip = sample(A.asphalt.bump, a.mul(0.52)).r.sub(0.5);
-      const patches = signal(a.mul(vec2(0.34, 0.083))).sub(0.5);
-      c = c.mul(chip.mul(0.77).add(patches.mul(0.23)).add(1)).add(vec3(0.017, 0.014, 0.008).mul(edge));
-    }
-    c = gebruikt(c, a.x, a.y);
+  } else if (k === 'asfalto' && A.asphalt?.leven) {
+    c = wegdek(A, P.xz, uv(), vertexColor().rgb);
+    m.vertexColors = false;
+  } else if (k === 'zijweg' && A.asphalt?.leven) {
+    // 0,78 = wat de speler van de tint maakt, zie loadTile
+    c = wegdek(A, P.xz, null, vertexColor().rgb.div(0.78));
+    m.vertexColors = false;
   } else if (k === 'strisce') {
     // verf slijt: vaal waar gereden wordt en hier en daar een schilfer eraf
     const af = smoothstep(0.6, 0.78, ruis(P.xz.mul(6.5))).mul(smoothstep(0.35, 0.7, ruis(P.xz.mul(0.31))));
@@ -526,7 +494,7 @@ export function surface(m, k, shade, A, eu) {
       dak = smoothstep(0.2, 0.4, normalWorld.y);
     c = mix(c.mul(muur), mix(c.mul(pan), vec3(0.075, 0.082, 0.03), mos), dak);
   }
-  if (shade?.texture && ['asfalto', 'terrain', 'pietra', 'roads', 'strisce'].includes(k)) {
+  if (shade?.texture && ['asfalto', 'terrain', 'pietra', 'zijweg', 'strisce'].includes(k)) {
     const b = shade.box;
     const occ = sample(shade.texture, P.xz.sub(vec2(b.x, b.y)).div(vec2(b.z, b.w))).r;
     c = c.mul(mix(vec3(0.115, 0.151, 0.208), vec3(1), occ));

@@ -46,10 +46,6 @@ export function finish(m, kind, eu = null, A = null) {
         return mix(mix(rndL(i),rndL(i+vec2(1,0)),f.x),mix(rndL(i+vec2(0,1)),rndL(i+1.),f.x),f.y);
       }\n` + s.fragmentShader;
     let code = '';
-    if (kind === 'asfalto' && A?.asphalt?.bump) {
-      s.uniforms.granulaat = { value: A.asphalt.bump };
-      s.fragmentShader = 'uniform sampler2D granulaat;\n' + s.fragmentShader;
-    }
     if (['terrain', 'asfalto', 'roads', 'pietra', 'strisce'].includes(kind)) {
       code += `
       vec2 loc=(via.xz-ocRect.xy)/ocRect.zw;
@@ -75,14 +71,6 @@ export function finish(m, kind, eu = null, A = null) {
       float wetTrack=abs(abs(metri.x)-1.12);
       float tire=exp(-wetTrack*wetTrack*7.);
       float joint=nvL(metri*vec2(2.5,.51));
-      ${
-        A?.asphalt?.bump
-          ? `float chip=texture2D(granulaat,metri*.52).r-.5;
-      float patches=nvL(metri*vec2(.34,.083))-.5;
-      diffuseColor.rgb*=1.+chip*.77+patches*.23;
-      diffuseColor.rgb+=vec3(.017,.014,.008)*smoothstep(1.7,3.8,abs(metri.x));`
-          : ''
-      }
       diffuseColor.rgb*=.878+.099*tire+.136*joint+.064*nvL(metri*1.76)-.108*(1.-oc);
     `;
     if (kind === 'strisce')

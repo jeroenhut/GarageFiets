@@ -1,15 +1,4 @@
 {
-  "asphalt": {
-    "id": "asphalt_02",
-    "scale": 3.6,
-    "source": "https://polyhaven.com/a/asphalt_02",
-    "license": "CC0",
-    "files": {
-      "color": "asphalt/color.jpg",
-      "rough": "asphalt/rough.jpg",
-      "normal": "asphalt/normal.jpg"
-    }
-  },
   "plaster": {
     "id": "white_stucco",
     "scale": 3.0,

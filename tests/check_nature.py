@@ -38,7 +38,7 @@ def test_assets():
             count += 1
         assert len(shapes) == row['variants']
     assert count == 60
-    for k in ('soil', 'rock', 'asphalt'):
+    for k in ('soil', 'rock'):
         for m in ('normal', 'rough', 'height'):
             header = (PACK / (k + '-' + m + '.png')).read_bytes()[:24]
             assert struct.unpack_from('>II', header, 16) == (768, 768)

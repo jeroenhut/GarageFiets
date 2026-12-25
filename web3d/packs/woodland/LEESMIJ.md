@@ -17,4 +17,4 @@ De twaalf GLB-bestanden bevatten elk vijf losse varianten. Kies bij import één
 | poplar.glb | Populier |
 | spruce.glb | Fijnspar |
 
-De kaarten met de voorvoegsels asphalt, rock en soil zijn naadloos herhaalbaar en bevatten lineaire gegevens. Normal geeft de oppervlaktestructuur, rough de ruwheid en height de hoogte. Combineer ze met een basiskleur of eigen kleurtextuur. De maten in catalog.json zijn gebaseerd op variant 0. De volledige game bevat de broncode om alle modellen opnieuw te genereren.
+De kaarten met de voorvoegsels rock en soil zijn naadloos herhaalbaar en bevatten lineaire gegevens. Normal geeft de oppervlaktestructuur, rough de ruwheid en height de hoogte. Combineer ze met een basiskleur of eigen kleurtextuur. De maten in catalog.json zijn gebaseerd op variant 0. De volledige game bevat de broncode om alle modellen opnieuw te genereren.

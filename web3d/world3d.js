@@ -164,6 +164,24 @@ async function loadAssets() {
         if (map) A[cat] = { map, normalMap, roughnessMap, alphaMap, scale: m.scale || 2 };
       })
   );
+  // eigen wegdek (tools/asfalt.py) in plaats van het asfalt uit een bibliotheek
+  const weg = await Promise.all(
+    [
+      ['asfalt', true],
+      ['asfalt-relief', false],
+      ['asfalt-ruw', false],
+      ['wegleven', false],
+    ].map(([n, srgb]) =>
+      tl.loadAsync(new URL(`./packs/weg/${n}.jpg`, import.meta.url).href).then(t => {
+        t.wrapS = t.wrapT = THREE.RepeatWrapping;
+        t.anisotropy = 16;
+        if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+        return t;
+      })
+    )
+  ).catch(() => null);
+  if (weg)
+    A.asphalt = { map: weg[0], normalMap: weg[1], roughnessMap: weg[2], leven: weg[3], alphaMap: null, scale: 2 };
   // Streets GL-texturen (MIT, meegeleverd): stenen keermuren altijd (lijken op de echte Italiaanse muren), de rest als aanvulling
   const SG = new URL('./packs/streetsgl/', import.meta.url).href;
   const sgl = (f, srgb) =>
@@ -206,24 +224,9 @@ async function loadAssets() {
     loadCover(),
     loadGrass3D(),
     (async () => {
-      const [normal, rough, stone, relief, soil, asphaltHeight, stoneNormal, soilNormal, soilRough] = await Promise.all(
-        [
-          'asphalt-normal',
-          'asphalt-rough',
-          'rock-rough',
-          'rock-height',
-          'soil-height',
-          'asphalt-height',
-          'rock-normal',
-          'soil-normal',
-          'soil-rough',
-        ].map(detail)
+      const [stone, relief, soil, stoneNormal, soilNormal, soilRough] = await Promise.all(
+        ['rock-rough', 'rock-height', 'soil-height', 'rock-normal', 'soil-normal', 'soil-rough'].map(detail)
       );
-      if (A.asphalt && man.asphalt === extra.asphalt) {
-        A.asphalt.bump = asphaltHeight;
-        A.asphalt.normalMap = normal;
-        A.asphalt.roughnessMap = rough;
-      }
       if (A.rock?.sgl) {
         A.rock.normalMap = stoneNormal;
         A.rock.roughnessMap = stone;
@@ -1950,13 +1953,7 @@ function buildRoad(W) {
     if (TEX.road !== TEX.asphalt) roadMat.color.setScalar(1.45);
   }
   if (W.lario || W.europa) {
-    roadMat.normalScale?.set(0.68, 0.68);
-    for (const m of [roadMat.map, roadMat.normalMap, roadMat.roughnessMap])
-      if (m) {
-        m.repeat.set(0.343, 0.343);
-        m.rotation = 0.496;
-        m.offset.set(0.213, 0.474);
-      }
+    roadMat.normalScale?.set(0.6, 0.6);
   }
   roadWear(roadMat);
   if (W.lario || euLight) finish(roadMat, 'asfalto', euLight, A);
@@ -2789,13 +2786,8 @@ function materialFor(name) {
           polygonOffset: true,
           polygonOffsetFactor: -1,
         });
-    if (A.asphalt && (W.lario || W.europa))
-      for (const m of [MATS.roads.map, MATS.roads.normalMap, MATS.roads.roughnessMap])
-        if (m) {
-          // zelfde schaal en draaiing van het asfalt als op de route (buildRoad)
-          m.repeat.set(0.343, 0.343);
-          m.rotation = 0.496;
-        }
+    if (A.asphalt) MATS.roads.normalScale?.set(0.6, 0.6);
+    if (gpu3.active && A.asphalt?.leven && (W.lario || euLight)) finish(MATS.roads, 'zijweg', euLight, A);
     if (A.asphalt) MATS.roads.color.setScalar(W.europa ? 1.45 : 1.6);
     else if (TEX.road !== TEX.asphalt) MATS.roads.color.setScalar(1.45);
     else {
