@@ -255,6 +255,19 @@ export class Verkeer {
       const gat = (y - x) * w.richting;
       if (o.richting !== w.richting && gat > -6 && gat < nodig + Math.max(o.v, 4) * tijd) return false;
     }
+    // geen plaats om weer in te voegen
+    if (
+      wie.some(
+        o =>
+          o !== w &&
+          o.aan &&
+          o.rol === 'auto' &&
+          o.richting === w.richting &&
+          (this.op(o) - x) * w.richting > 0 &&
+          (this.op(o) - x) * w.richting < 18 + (o.L + w.L) / 2 + w.L
+      )
+    )
+      return false;
     // niet inhalen op een kruispunt waar iemand staat te wachten
     return !wie.some(
       o => o.aan && o.baan && (o.baan.arm.d - x) * w.richting > -4 && (o.baan.arm.d - x) * w.richting < nodig
@@ -411,7 +424,13 @@ export class Verkeer {
         (uit &&
           !tegen &&
           [me, ...wie].some(
-            o => o !== w && o.aan && o.rol === 'fietser' && !o.baan && o.richting === w.richting && naastMij(o)
+            o =>
+              o !== w &&
+              o.aan &&
+              o.rol !== 'loper' &&
+              o.richting === w.richting &&
+              !(o.baan && (o.baan.op || o.at > 6)) &&
+              naastMij(o)
           ))
       )
         doel = links_;
