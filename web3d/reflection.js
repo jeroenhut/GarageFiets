@@ -7,7 +7,8 @@ const plane = new T.Plane(),
   clip = new T.Vector4(),
   q = new T.Vector4();
 export const projection = new T.Matrix4(),
-  weight = { value: 0 };
+  weight = { value: 0 },
+  peil = { value: 0 }; // hoogte van het gespiegelde water
 let target,
   water,
   level,
@@ -16,8 +17,46 @@ let target,
   direction = new T.Vector3();
 export let captures = 0;
 export function lakeTexture() {
-  target ||= new T.RenderTarget(448, 252, { type: T.HalfFloatType, depthBuffer: true });
+  target ||= new T.RenderTarget(960, 540, { type: T.HalfFloatType, depthBuffer: true });
   return target.texture;
+}
+/** Water in tegels: het vlak dat je het best ziet (dichtbij en voor je, binnen 170 m) krijgt de spiegel. */
+let gezocht = -Infinity;
+const plekken = new WeakMap(),
+  hier = new T.Vector3();
+function punten(mesh) {
+  if (plekken.has(mesh)) return plekken.get(mesh);
+  const p = mesh.geometry.attributes.position,
+    stap = Math.max(1, Math.floor(p.count / 400)),
+    uit = [];
+  mesh.updateWorldMatrix(true, false);
+  for (let i = 0; i < p.count; i += stap)
+    uit.push(new T.Vector3().fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld));
+  plekken.set(mesh, uit);
+  return uit;
+}
+export function zoekWater(vlakken, materiaal, camera, tijd, nu = false) {
+  if (!nu && tijd - gezocht < 400) return;
+  gezocht = tijd;
+  camera.getWorldDirection(forward);
+  let best = null,
+    bij = 170;
+  for (const mesh of vlakken.filter(v => v.parent))
+    for (const p of punten(mesh)) {
+      const d = hier.copy(p).sub(camera.position).length();
+      if (d > 170) continue;
+      const s = d * (hier.dot(forward) > 0 ? 1 : 2.5);
+      if (s < bij) ((bij = s), (best = p));
+    }
+  if (!best) {
+    water = null;
+    weight.value = 0;
+    return;
+  }
+  if (!water || Math.abs(level - best.y) > 0.05) last = -Infinity;
+  level = best.y;
+  peil.value = level;
+  water = materiaal; // tijdens de opname is het water zelf even weg
 }
 export function attachLake(mesh) {
   water = mesh;
@@ -27,7 +66,7 @@ export function attachLake(mesh) {
   weight.value = 0;
 }
 export function reflectLake(renderer, scene, camera, quality, time, force = false) {
-  if (!water || !water.visible || !water.parent?.parent) return;
+  if (!water || !water.visible || !(water.isMaterial || water.parent?.parent)) return;
   const height = camera.position.y - level,
     fade = 1 - T.MathUtils.smoothstep(height, 31, 76);
   if (height < 0.1 || fade <= 0 || (quality.software && !quality.photoState && !force)) {

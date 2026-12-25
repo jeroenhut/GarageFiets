@@ -118,9 +118,11 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `rondes.js` | 60 | De rondes over bekende klimmen in de lijst bij Vrij fietsen |
 | `wegmasker.js` | 100 | Masker van zijwegen: houdt live geplaatst gras en struiken van de weg |
 | `minimap.js` | 300 | Ronde minimap (toets K) op een 2D-canvas uit `map2d.json` |
-| `gpu.js` | 250 | WebGPU-materialen in TSL: lucht, water, stam, blad, wind, bergen, oppervlak |
+| `gpu.js` | 572 | WebGPU-materialen in TSL: lucht, water, stam, blad, wind, bergen, oppervlak |
 | `luci.js` | 185 | WebGL-licht: contactschaduw, oppervlaktedetail, nevel in de verte |
-| `beeld.js` | 190 | **Nieuw beeld** (WebGPU, losse kaart): schaduwvakken, omgevingsschaduw, gloed, nevel, kleurpalet |
+| `effecten.js` | 130 | Schuiven per effect, zonrand en lichtbundels. Zie [EFFECTEN.md](EFFECTEN.md) |
+| `afwerking.js` | 3 | Lak en lantaarnglas: alleen ingevuld in het nieuwe beeld |
+| `beeld.js` | 306 | **Nieuw beeld** (WebGPU, losse kaart): schaduwvakken, omgevingsschaduw, gloed, nevel, kleurpalet |
 | `taa.js` | 340 | Vloeiende randen: temporele anti-aliasing met opschaling (nieuw beeld) |
 | `regelaar.js` | 80 | Automatische kwaliteit: tekenschaal op en neer, de rest hooguit één keer omlaag |
 | `bomen.js` | 852 | Bomen en struiken voor het nieuwe beeld: groei, blad per seizoen, drie detailniveaus |
@@ -135,10 +137,10 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `sfeer.js` | 590 | Ballonnen, vogels, kudde, rook, en publiek met hekken, doeken en tekst op de weg bij toppen en de finish |
 | `leven.js` | 600 | Wandelaars, honden, fietsers, auto's en treinen rond de fietser. Alleen beeld, geen invloed op de rit. |
 | `verkeer.js` | 500 | Verkeersregels: afstand houden, inhalen, afslaan, zijstraten, voorrang van rechts en bij haaientanden |
-| `bundel.js` | 230 | Alle voertuigen in één tekenopdracht, met lichte versies voor in de verte; geparkeerde auto's |
+| `bundel.js` | 235 | Alle voertuigen in één tekenopdracht, met lichte versies voor in de verte; geparkeerde auto's |
 | `bouwdoos/` | 2277 | Hekken, borden, lantaarns, kramen, caravans, tuinspullen en tegemoetkomende renners, in de speler gemaakt. Zie [BOUWDOOS.md](BOUWDOOS.md) |
 | `ambient.js` | 45 | Contactschaduw in schermruimte (WebGPU, klassiek beeld) |
-| `reflection.js` | 90 | Waterreflectie met een tweede camera op lage resolutie |
+| `reflection.js` | 132 | Spiegeling in water met een tweede camera op lage resolutie; zoekt zelf het dichtstbijzijnde water |
 | `daylight.js` | 35 | Zonnestand per plek, datum en seizoen |
 | `biome.js` | 115 | Vegetatie per streek en hoogte |
 | `streken.js` | 270 | Planten, struiken en graskleur per streek (gemaakt met `tools/streekdata.py`) |

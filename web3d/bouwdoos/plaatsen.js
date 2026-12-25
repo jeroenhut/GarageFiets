@@ -2,11 +2,35 @@
 // Eerst verdelen, dan Europa.scatter voor de overgebleven voorwerpen. Geen tweede plaatsingslus per beeld.
 import * as T from 'three';
 import { MIDDEN } from '../lagen.js';
+import { afwerking } from '../afwerking.js';
 import { catalogus, maak, recept } from './catalogus.js';
 
 const tint = new T.Color(),
   cache = new Map(),
   mat = new T.MeshLambertMaterial({ vertexColors: true });
+let lampMat = null;
+// Welke kleuren zijn het glas van een lantaarn (straat.js)? Die punten krijgen het kenmerk 'gloei': de kleur van het licht.
+const GLAS = [0xffe6ae, 0xfff1cf, 0xffd69a, 0xfff9ed, 0xece7d7].map(c => new T.Color(c).toArray());
+const LICHT = [
+  [1, 0.62, 0.27],
+  [1, 0.72, 0.42],
+  [1, 0.55, 0.2],
+  [1, 0.84, 0.62],
+  [1, 0.72, 0.42],
+];
+function gloei(g) {
+  if (g.attributes.gloei) return g;
+  const c = g.attributes.color,
+    uit = new Float32Array(c.count * 3);
+  for (let i = 0; i < c.count; i++) {
+    const k = GLAS.findIndex(
+      q => Math.abs(q[0] - c.getX(i)) + Math.abs(q[1] - c.getY(i)) + Math.abs(q[2] - c.getZ(i)) < 0.01
+    );
+    if (k >= 0) uit.set(LICHT[k], i * 3);
+  }
+  g.setAttribute('gloei', new T.BufferAttribute(uit, 3));
+  return g;
+}
 function code(x, z) {
   let k = Math.imul(x, 73856093) ^ Math.imul(z, 19349663);
   k = Math.imul(k ^ (k >>> 16), 0x45d9f3b);
@@ -183,7 +207,10 @@ export function plaats(groep, inst, W, licht = false, seizoen = 'zomer', modelgr
   }
   const volg = (groep.userData.europe ||= []);
   for (const { id, veld, zaad, ms } of batches.values()) {
-    const mesh = new T.InstancedMesh(model(id, licht, seizoen, zaad), mat, ms.length);
+    const lantaarn = recept(id).groep === 'lantaarn',
+      geo = model(id, licht, seizoen, zaad);
+    if (lantaarn) lampMat ||= afwerking.lamp(new T.MeshLambertMaterial({ vertexColors: true }));
+    const mesh = new T.InstancedMesh(lantaarn ? gloei(geo) : geo, lantaarn ? lampMat : mat, ms.length);
     ms.forEach((m, i) => mesh.setMatrixAt(i, m));
     // Verf en hout verschillen per buurtje en een beetje per stuk. Kost geen extra tekenopdracht. Borden houden hun kleur.
     if (!['verkeersbord', 'boom', 'akker'].includes(recept(id).groep))

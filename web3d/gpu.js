@@ -1,4 +1,5 @@
-import { projection, weight, lakeTexture } from './reflection.js';
+import { projection, weight, peil, lakeTexture } from './reflection.js';
+import { fx } from './effecten.js';
 // Three.js r187. Shared meshes, PBR maps and camera, native TSL shading for WebGPU.
 import {
   WebGPURenderer,
@@ -39,6 +40,8 @@ import {
   fract,
   cameraPosition,
   cameraViewMatrix,
+  dFdx,
+  dFdy,
   normalWorld,
   normalViewGeometry,
   vertexColor,
@@ -225,42 +228,86 @@ export async function create(canvas) {
   active = true;
   return renderer;
 }
+// de kleuren van de hemel, ook voor alles wat hem weerspiegelt
+const hemel = { top: uniform(new Color()), mid: uniform(new Color()), hor: uniform(new Color()) };
+const hemelkleur = h => mix(mix(hemel.hor, hemel.mid, smoothstep(0, 0.14, h)), hemel.top, smoothstep(0.13, 0.64, h));
 export function sky() {
   const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
-  const u = (m.uniforms = {
-    top: uniform(new Color()),
-    mid: uniform(new Color()),
-    hor: uniform(new Color()),
+  m.uniforms = {
+    ...hemel,
     sunPosition: solar,
-  });
+  };
   const v = local.normalize(),
     h = v.y,
     sun = v.dot(solar).max(0);
-  const c = mix(mix(u.hor, u.mid, smoothstep(0, 0.14, h)), u.top, smoothstep(0.13, 0.64, h));
+  const c = hemelkleur(h);
   m.colorNode = c.add(vec3(1, 0.74, 0.43).mul(sun.pow(600).mul(2.4).add(sun.pow(14).mul(0.31))));
   return m;
 }
-// Kanalen, plassen en vijvers (13.1): golfjes, spiegeling van de lucht, zonneschittering en donker water recht onder je.
+// Kanalen, plassen en vijvers. Sinds 15.8 spiegelen oever, bomen en huizen erin (reflection.js). De golfjes zijn negen
+// golven in steeds een andere richting; wat kleiner is dan een beeldpunt valt weg, anders flikkert het of zie je een
+// ruitjespatroon. Naar beneden kijk je in donker water, naar de overkant zie je een spiegel (Fresnel).
 export function pond(m) {
   const q = P.xz,
-    wave = (k, a, b, s) => sin(q.x.mul(a).add(q.y.mul(b)).add(t.mul(s))).mul(k);
-  const nx = wave(0.028, 1.9, 0.7, 1.1)
-      .add(wave(0.02, -3.1, 4.3, 1.7))
-      .add(wave(0.014, 7.9, 5.1, 2.6)),
-    nz = wave(0.026, -0.8, 2.3, 0.9)
-      .add(wave(0.02, 4.7, 2.9, 1.5))
-      .add(wave(0.014, -5.3, 8.3, 2.9));
-  // in de verte vlakker, anders gaan de golfjes flikkeren
-  const kalm = clamp(float(26).div(cameraPosition.distance(P).max(1)), 0.06, 1);
-  const n = vec3(nx.mul(kalm), 1, nz.mul(kalm)).normalize(),
+    dx = dFdx(q),
+    dy = dFdy(q),
+    ver = cameraPosition.distance(P),
+    wind_ = smoothstep(0.25, 0.8, signal(q.mul(0.045).add(vec2(t.mul(0.05), 0))))
+      .mul(0.75)
+      .add(0.3); // vlagen
+  let s = vec2(0),
+    amp = 0.075,
+    f = 1.1,
+    hoek = 0.4;
+  for (let i = 0; i < 9; i++) {
+    const d = vec2(Math.cos(hoek), Math.sin(hoek)),
+      grof = abs(d.dot(dx))
+        .add(abs(d.dot(dy)))
+        .mul(f);
+    s = s.add(
+      d
+        .mul(
+          cos(
+            d
+              .dot(q)
+              .mul(f)
+              .add(t.mul(Math.sqrt(f) * 1.5))
+              .add(hoek)
+          )
+        )
+        .mul(smoothstep(2, 0.7, grof))
+        .mul(amp)
+    );
+    amp *= 0.86;
+    f *= 1.55;
+    hoek += 2.4;
+  }
+  s = s.mul(wind_).toVar();
+  const n = vec3(s.x.negate(), 1, s.y.negate()).normalize(),
     view = cameraPosition.sub(P).normalize(),
     ref = reflect(view.negate(), n),
-    fresnel = view.dot(n).max(0).oneMinus().pow(4).mul(0.86).add(0.07);
-  const lucht = mix(vec3(0.36, 0.45, 0.52), vec3(0.12, 0.23, 0.42), smoothstep(0.02, 0.5, ref.y)).mul(
-      mix(vec3(1), vec3(1, 0.72, 0.5), evening.mul(0.7))
-    ),
-    diep = mix(vec3(0.022, 0.05, 0.043), vec3(0.05, 0.085, 0.06), signal(q.mul(0.11)));
-  m.colorNode = mix(diep, lucht, fresnel).add(sunLight.mul(ref.dot(solar).max(0).pow(420)).mul(1.3));
+    vlak = vec3(s.x.mul(-0.4), 1, s.y.mul(-0.4)).normalize(),
+    fresnel = view.dot(vlak).max(0.06).oneMinus().pow(5).mul(0.98).add(0.02);
+  const lucht = hemelkleur(ref.y.abs()),
+    diep = mix(vec3(0.02, 0.034, 0.026), vec3(0.045, 0.058, 0.034), signal(q.mul(0.11))).mul(
+      sunLight.mul(0.5).add(0.45)
+    );
+  const spiegel = uniform(projection).mul(vec4(P, 1)),
+    plek = spiegel.xy
+      .div(spiegel.w.max(0.001))
+      .mul(vec2(0.5, -0.5))
+      .add(0.5)
+      .add(vec2(n.x, abs(n.z).negate()).mul(float(0.32).div(ver.mul(0.03).add(1)))),
+    rand = plek.min(plek.oneMinus()),
+    hoogte = uniform(0).onRenderUpdate(() => peil.value),
+    kracht = uniform(0).onRenderUpdate(() => (weight.value > 0 ? 1 : 0)),
+    hier = kracht
+      .mul(fx.spiegel)
+      .mul(smoothstep(0, 0.04, rand.x.min(rand.y)))
+      .mul(smoothstep(0.6, 0.3, abs(P.y.sub(hoogte))));
+  // golfjes kantelen naar je toe en vangen dan de lucht hoger op: daarom nooit een volmaakte spiegel
+  const beeld = mix(lucht, texture(lakeTexture(), plek).rgb.min(3), hier.mul(0.78));
+  m.colorNode = mix(diep, beeld, fresnel).add(sunLight.mul(ref.dot(solar).max(0).pow(520)).mul(2.2));
   return m;
 }
 export function water(panorama) {
@@ -305,6 +352,28 @@ export function water(panorama) {
     .add(vec3(0.42, 0.93, 1).mul(glint))
     .add(vec3(1, 0.87, 0.61).mul(spec).mul(3))
     .mul(evening.mul(-0.33).add(1));
+  return m;
+}
+/** Autolak: de hemel spiegelt mee aan de randen, het asfalt onderin. */
+export function lak(m) {
+  if (!active || !modern) return m;
+  const kijk = P.sub(cameraPosition).normalize(),
+    ref = reflect(kijk, normalWorld),
+    f = normalWorld.dot(kijk.negate()).max(0).oneMinus().pow(3).mul(0.8).add(0.07);
+  m.emissiveNode = mix(vec3(0.05, 0.05, 0.05), hemelkleur(ref.y.max(0)), smoothstep(-0.08, 0.1, ref.y))
+    .mul(f)
+    .mul(fx.lak)
+    .mul(1.25);
+  return m;
+}
+/** Lantaarns: het glas (kenmerk 'gloei') brandt zodra het schemert. */
+const donker = uniform(0);
+export function setDonker(v) {
+  donker.value = v;
+}
+export function lamp(m) {
+  if (!active || !modern) return m;
+  m.emissiveNode = attribute('gloei', 'vec3').mul(donker).mul(fx.lampen).mul(20);
   return m;
 }
 export function trunk(m, bark) {

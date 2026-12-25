@@ -5,6 +5,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MIDDEN } from './lagen.js';
+import { afwerking } from './afwerking.js';
 
 /** Zelfde soort punten voor alle vormen: losse Float32-lijsten met index. deel: 'lak' of 'rest' kiest vlakken op de lakvlag. */
 function gelijk(geo, metUv, deel) {
@@ -52,7 +53,7 @@ function glans() {
 }
 const stof = {
   figuur: () => new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
-  lak: () => new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.12 }),
+  lak: () => afwerking.lak(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.12 })),
   rest: () =>
     new T.MeshStandardMaterial({
       vertexColors: true,

@@ -18,7 +18,9 @@ import { deelTexturen } from './delen.js';
 import { Hoogteraster } from './raster.js';
 import { NabijeBomen } from './nabijebomen.js';
 import { MIDDEN, NABIJ, kijker, opLaag } from './lagen.js';
-import { reflectLake, captures } from './reflection.js';
+import { reflectLake, zoekWater, captures } from './reflection.js';
+import { fx, toon, zonrand } from './effecten.js';
+import { afwerking } from './afwerking.js';
 import { ambientPass } from './ambient.js';
 import { prepareWoodland, grow } from './woodland.js';
 import { grasTint, streekOp } from './biome.js';
@@ -1531,6 +1533,7 @@ async function init(canvas) {
   if (look === 'test' || (look === 'nieuw' && !Q.software)) Q.software = Q.integrated = false;
   Q.modern = gpu3.active && look !== 'klassiek' && !Q.integrated;
   gpu3.setModern(Q.modern);
+  if (Q.modern) Object.assign(afwerking, { lak: gpu3.lak, lamp: gpu3.lamp });
   // ingebouwde grafische chip (laptop): meteen in de lichte stand beginnen, anders hapert de eerste minuut
   Q.backend = gpu3.active ? 'WebGPU' : 'WebGL 2';
   inform(
@@ -1646,7 +1649,16 @@ async function init(canvas) {
       try {
         const { longShadows, modernPass } = await import('./beeld.js');
         vakken4 = longShadows(sun, camera, renderer);
-        composer = modernPass(renderer, scene, camera, vakken4, localStorage.getItem('gf3d.randen') || 'vloeiend');
+        const extra = localStorage.getItem('gf3d.effecten') !== 'uit';
+        for (const k in fx) fx[k].value = extra ? 1 : 0;
+        composer = modernPass(
+          renderer,
+          scene,
+          camera,
+          vakken4,
+          localStorage.getItem('gf3d.randen') || 'vloeiend',
+          extra
+        );
         Q.pixelRatio = Math.min(1.5, devicePixelRatio);
         Q.drawDist = 1200;
         renderer.setPixelRatio(Q.pixelRatio);
@@ -1702,6 +1714,7 @@ function setSun() {
   hemi.intensity = (1.61 - 0.19 * low) * (1 - night * 0.44);
   renderer.toneMappingExposure = 0.88 + 0.063 * low;
   dusk.value = low * (1 - night);
+  gpu3.setDonker(Math.max(night, Math.min(1, Math.max(0, (low - 0.72) / 0.2))));
   if (Q.modern) {
     // laag licht warm en sterk, de schaduw juist koel en niet te donker: dat geeft het zomerse contrast
     const gold = Math.min(1, low * 1.6) * (1 - night);
@@ -2701,6 +2714,7 @@ async function loadTile(t) {
           if (!rec.own.includes(rec.ortho)) rec.own.push(rec.ortho);
         } else {
           o.material = materialFor(name);
+          if (o.material === MATS.water) (rec.water ||= []).push(o);
           // zijwegen en kruisingsvlakken net zo licht als de hoofdweg (die krijgt een genormaliseerde tint):
           // anders liggen er donkere vlekken en wiggen bij elke aansluiting
           if (
@@ -3634,7 +3648,12 @@ function ensureRider() {
   composer?.volg?.(rider);
   const nieuw = rider;
   opLaag(nieuw, NABIJ);
-  rider.userData.ready.then(() => opLaag(nieuw, NABIJ)).catch(err => console.error('Fietser laden mislukt', err));
+  rider.userData.ready
+    .then(() => {
+      if (Q.modern) zonrand(nieuw);
+      opLaag(nieuw, NABIJ);
+    })
+    .catch(err => console.error('Fietser laden mislukt', err));
   if (riderShadow) return;
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -3839,7 +3858,13 @@ function drawScene(force) {
     bomen.kijk(camera, Q.shadows > 0);
     for (const { i, licht } of vakken) bomen.schaduw(i, licht);
   }
-  if (W?.lario) {
+  const spiegelt = Q.modern && fx.spiegel.value && MATS.water && !W?.lario;
+  if (spiegelt) {
+    const vlakken = [];
+    for (const rec of tiles.values()) if (rec.water) vlakken.push(...rec.water);
+    zoekWater(vlakken, MATS.water, camera, performance.now(), force);
+  }
+  if (W?.lario || spiegelt) {
     reflectLake(renderer, scene, camera, Q, performance.now(), force);
     if (gpu3.active) gpu3.syncReflection();
   }
@@ -4241,6 +4266,8 @@ export function debugTris() {
     .slice(0, 15)
     .map(([k, v]) => k + ' = ' + Math.round(v / 1000) + 'k');
 }
+/** Schuiven van de effecten (effecten.js), voor vergelijkingsfoto's: effecten().bundels.value = 0 zet er een uit. */
+export const effecten = () => ({ ...fx, toon, gloed: composer?.uniforms?.gloed });
 export function setAO(on) {
   Q.ao = !!on && !!composer;
   return Q.ao;

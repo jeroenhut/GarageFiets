@@ -26,6 +26,7 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { schaduwvak } from './lagen.js';
 import { vloeiend, ontdruk } from './taa.js';
+import { fx, toon, bundels } from './effecten.js';
 
 // ------------------------------------------------------------------ schaduw
 // Vier schaduwvakken achter elkaar: scherp bij de fietser, grover tot 420 m. Eén vak van 90 m (het oude beeld) liet
@@ -98,7 +99,7 @@ export function longShadows(sun, camera, renderer) {
 
 // ------------------------------------------------------------------ nabewerking
 // randen: 'vloeiend' = temporele anti-aliasing met schaalbare resolutie (taa.js), 'eenvoudig' = SMAA zoals tot en met 13.3
-export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend') {
+export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend', extra = true) {
   const taa = randen !== 'eenvoudig';
   const beauty = pass(scene, camera, { samples: 0 }),
     color = beauty.getTextureNode('output'),
@@ -121,12 +122,13 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
     zonkant: uniform(new Color().setRGB(1.06, 1.0, 0.82)), // tint van wat in de zon ligt
     vol: uniform(1.15), // verzadiging
     diep: uniform(0.24), // zachte S-curve
+    bundel: uniform(0.8), // sterkte van de lichtbundels
     verte: uniform(new Color().setRGB(0.86, 0.72, 0.62)), // kleur van nevel en horizon
   };
   // omgevingsschaduw op halve resolutie: onder struiken, langs stoepen, in portieken
   const gtao = ao(depth, null, camera);
   gtao.resolutionScale = 0.5;
-  gtao.radius.value = 1.15;
+  gtao.radius.value = 1.6;
   gtao.thickness.value = 1.6;
   gtao.samples.value = taa ? 8 : 12; // de vloeiende randen middelen de ruis van meerdere beelden weg
   gtao.useTemporalFiltering = taa;
@@ -149,14 +151,41 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
     vp = getViewPosition(screenUV, z, projInv),
     dist = vp.length(),
     toward = vp.normalize().dot(u.sunView).max(0);
-  const occ = mix(float(1), shade, smoothstep(70, 220, dist).oneMinus().mul(0.9));
+  // tot en met 15.7 bleef de hoekschaduw bijna wit; nu zie je waar een huis op de grond staat en een wiel op de weg
+  const occ = mix(float(1), shade.pow(fx.hoek.mul(1.3).add(1)), smoothstep(70, 220, dist).oneMinus().mul(0.9));
   let c = color.rgb.mul(mix(mix(vec3(0.34, 0.36, 0.42), vec3(0.3, 0.25, 0.42), u.goud), vec3(1), occ));
   // nevel met zon erin: neemt met de afstand alleen maar toe (tot en met 15.3 was hij rond 1 km dikker dan op 3 km, waardoor
   // het land achter de eerste kilometer weer opklaarde). De rest van de verte komt uit scene.fog; verte.js doet dit in WebGL.
   const air = float(1)
     .sub(dist.sub(25).max(0).mul(u.haze.mul(2)).negate().exp())
     .mul(0.36);
-  const airCol = mix(mix(vec3(0.62, 0.74, 0.86), u.verte, u.goud), u.glow.mul(1.5), toward.pow(2.5).mul(0.85));
+  // lichtbundels (effecten.js) op halve resolutie, met dezelfde kleine vervaging als de hoekschaduw
+  const nevel = extra ? bundels(depth, camera, projInv, camWorld, shadows) : null,
+    nevelTex = extra ? rtt(nevel.uit, null, null, { depthBuffer: false }).setResolutionScale(0.5) : null;
+  let zonnig = vec2(0, 1),
+    deel = float(1); // welk deel van de lucht tot hier staat in de zon?
+  if (extra) {
+    const lp = vec2(1).div(vec2(nevelTex.size()));
+    zonnig = nevelTex.sample(screenUV).rg.mul(2);
+    for (const [x, y] of [
+      [1.5, 0.5],
+      [-0.5, 1.5],
+      [-1.5, -0.5],
+      [0.5, -1.5],
+    ])
+      zonnig = zonnig.add(nevelTex.sample(screenUV.add(lp.mul(vec2(x, y)))).rg);
+    zonnig = zonnig.div(6).toVar();
+    deel = zonnig.x.div(zonnig.y.max(0.01));
+  }
+  // de gloed van de zon in de nevel valt weg waar huizen en bomen ervoor staan
+  const airCol = mix(
+    mix(vec3(0.62, 0.74, 0.86), u.verte, u.goud),
+    u.glow.mul(1.5),
+    toward
+      .pow(2.5)
+      .mul(0.85)
+      .mul(mix(float(1), deel.mul(0.65).add(0.35), fx.bundels))
+  );
   // het palet verderop maakt lichte delen geler; lucht en verte krijgen daarom vooraf het omgekeerde mee (crème, geen citroen)
   const tegen = mix(vec3(1), vec3(0.93, 0.97, 1.75), u.goud);
   // de lucht loopt aan de horizon over in diezelfde nevel, anders steekt het land er hard tegen af
@@ -173,7 +202,19 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
         .r.greaterThanEqual(0.99999)
         .select(float(1 - i / 22), float(0))
     );
-  c = c.add(u.glow.mul(open.div(14)).mul(toward.pow(5)).mul(u.shafts));
+  c = c.add(u.glow.mul(open.div(14)).mul(toward.pow(5)).mul(u.shafts).mul(fx.bundels.mul(-0.55).add(1)));
+  // en de bundels zelf: het helderst als je naar de zon kijkt (Henyey-Greenstein, g = 0,6)
+  const naarZon = vp.normalize().dot(u.sunView),
+    fase = float(0.64).div(float(1.36).sub(naarZon.mul(1.2)).pow(1.5));
+  c = c.add(
+    u.glow
+      .mul(zonnig.x)
+      .mul(fase)
+      .mul(u.haze)
+      .mul(u.bundel)
+      .mul(isSky.select(float(0.35), float(1)))
+      .mul(fx.bundels)
+  );
 
   let hdr = vec4(c, 1),
     glad = null,
@@ -193,6 +234,7 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
     hdr = vec4(ontdruk(m.add(m.sub(gem).mul(u.scherp)).clamp(lo, hi)), 1);
   }
   const glare = bloom(hdr, 0.16, 0.62, 0.92);
+  u.gloed = glare.strength;
   const mapped = renderOutput(hdr.add(glare)).rgb;
   // kleurpalet: schaduw iets blauwgroen, licht warm, groen minder fel en meer één familie
   const l = luminance(mapped);
@@ -216,10 +258,14 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
   const rand = mix(float(0.13), float(0.24), u.goud); // hoeken iets donkerder
   g = g.mul(smoothstep(0.95, 0.42, edge).mul(rand).add(float(1).sub(rand)));
 
+  // los bekijken (alleen bij het afstellen)
+  g = toon.equal(1).select(vec3(occ), toon.equal(2).select(vec3(deel, zonnig.x.div(260), zonnig.y.div(260)), g));
+
   const pipe = new RenderPipeline(renderer);
   pipe.outputColorTransform = false;
   pipe.outputNode = taa ? vec4(g, 1) : smaa(vec4(g, 1));
   const v = new Vector3();
+  let beeld = 0;
   return {
     modern: true,
     uniforms: u,
@@ -230,6 +276,7 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
       beauty.setResolutionScale(f);
       kaart.setResolutionScale(f);
       gtao.resolutionScale = 0.5 * f;
+      nevelTex?.setResolutionScale(0.5 * f);
     },
     /** De fietser beweegt met de camera mee en heeft daarom zijn eigen verplaatsing. */
     volg(groep) {
@@ -248,6 +295,7 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
       u.sunUV.value.set(v.x * 0.5 + 0.5, 0.5 - v.y * 0.5, 0);
       const ahead = -u.sunView.value.z;
       u.shafts.value = Math.max(0, ahead) * 0.55;
+      nevel?.zet(beeld++, camera.position.y - 2.5);
       pipe.render();
     },
     setSize() {

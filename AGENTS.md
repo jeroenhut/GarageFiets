@@ -75,6 +75,7 @@ ruff check .                               # Python-lint
 | Beeld knippert, schaduw of gras springt aan en uit | `web3d/regelaar.js` (`tests/regelaar.mjs`), `maakRegelaar` in `web3d/world3d.js` | `web3d/taa.js` |
 | Randen onrustig, spook achter de fietser, beeld wazig | `web3d/taa.js`; `scherp` in `web3d/beeld.js` | Instellingen, Beeld, Randen op *Eenvoudig* om te vergelijken |
 | Hoofdmenu | `web3d/menu.js`, `web3d/style3d.css` | [docs/STIJL.md](docs/STIJL.md) |
+| Spiegeling in water, lichtbundels, zonrand, lantaarnlicht, hoekschaduw | `web3d/effecten.js`, [docs/EFFECTEN.md](docs/EFFECTEN.md) | `pond`, `lak`, `lamp` in `web3d/gpu.js`; `web3d/reflection.js`; `web3d/beeld.js` |
 | Licht, schaduw, nevel, bomen, gras in het nieuwe beeld | `web3d/beeld.js`, `setSun` in `web3d/world3d.js` | `web3d/bomen.js`, `web3d/gras.js`, `web3d/gpu.js` |
 | Traag, haperingen, geheugen loopt op | `(await import("/static3d/world3d.js")).meting()` in de browserconsole; `drawScene`, `streamTiles`, `disposeTile` in `web3d/world3d.js` | `web3d/nabijebomen.js`, `lagen.js`, `plan()` in `beeld.js` |
 | Zijwegen, kruisingen, stoepen, kades, kier langs de weg | `app3d/straatvlak.py` (vorm), `app3d/grond.py` (terrein), `web3d/wegmasker.js` | `_verge_rows` in `app3d/world.py` (`test_zijwegen`) |

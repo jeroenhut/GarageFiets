@@ -15,6 +15,28 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.8] · Spiegelend water, lichtbundels en brandende lantaarns · 25 december 2026
+Gemaakt door: Claude, met de skill `realistic-game-graphics` als leidraad, op verzoek van de eigenaar.
+
+### Nieuw
+Alleen in het nieuwe beeld (WebGPU). Alle twaalf effecten en waar ze zitten: [docs/EFFECTEN.md](docs/EFFECTEN.md).
+- **Water spiegelt** de oever, bomen en huizen. Tot nu toe was het een egaal blauw vlak met een ruitjespatroon.
+- **Lichtbundels**: de nevel ligt in de schaduw waar een boom of huis voor de zon staat, met banen licht ertussen.
+- **Zonrand** om de renner en de fiets bij tegenlicht.
+- **Lantaarns branden** als het schemert en 's nachts.
+- **Autolak** spiegelt de hemel.
+- Instelling *Extra effecten*, om te vergelijken of om het lichter te maken.
+
+### Veranderd
+- **Donkere hoeken** zijn iets beter te zien: waar een huis op de grond staat, onder auto's en in portieken.
+- De gloed van de zon schijnt niet meer door muren heen.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Steeds dezelfde foto met één effect erbij: Bad Iburg bij de vijver, Bad Iburg in een straat en bij geparkeerde auto's, en een weg met tegenlicht. Extra effecten aan en uit starten zonder fouten. Alle tests. Autolak, lantaarns en lichtbundels zijn daarna nog sterker gezet; die laatste stand is alleen op een heel klein beeld bekeken. Niet getest: lantaarns midden in de nacht, beelden per seconde op een echte videokaart, Windows, en hoe het water beweegt tijdens het rijden.
+
 ## [15.7] · Elke streek zijn eigen berm, bouwjaren en daken · 25 december 2026
 Gemaakt door: ChatGPT (de streekgegevens in één JSON) en Claude (omzetten, koppelen, aanpassen en controle), op verzoek van de eigenaar.
 

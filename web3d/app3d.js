@@ -45,6 +45,12 @@ randenMode.onchange = () => {
   localStorage.setItem('gf3d.randen', randenMode.value);
   location.reload();
 };
+const effectMode = $('#effectMode');
+effectMode.value = localStorage.getItem('gf3d.effecten') || 'aan';
+effectMode.onchange = () => {
+  localStorage.setItem('gf3d.effecten', effectMode.value);
+  location.reload();
+};
 const levenMode = $('#levenMode');
 levenMode.value = localStorage.getItem('gf3d.leven') || 'rustig';
 levenMode.onchange = () => {
