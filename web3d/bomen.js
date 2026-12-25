@@ -258,37 +258,38 @@ function drawTwigs(spec, tone, bare, seed, bloei) {
     c.translate(((cell % 2) + 0.5) * CELL, (Math.floor(cell / 2) + 1) * CELL - 8);
     // twijg met zijtakjes; elk punt draagt blad
     const tips = [];
-    const branch = (x, y, a, len, w, depth) => {
-      const n = 7;
-      let px = x,
-        py = y;
-      for (let i = 1; i <= n; i++) {
-        a += (r() - 0.5) * 0.16;
-        const nx = px + (Math.sin(a) * len) / n,
-          ny = py - (Math.cos(a) * len) / n;
-        c.strokeStyle = wood;
-        c.lineWidth = w * (1 - (0.7 * i) / n);
-        c.lineCap = 'round';
-        c.beginPath();
-        c.moveTo(px, py);
-        c.lineTo(nx, ny);
-        c.stroke();
-        tips.push([nx, ny, a, depth, i / n]);
-        if (depth < 2 && i > 0 && i < n && (depth === 0 || i % 2)) {
-          const s = (i + cell) % 2 ? 1 : -1;
-          branch(
-            nx,
-            ny,
-            a + s * (0.62 + r() * 0.3),
-            len * (depth ? 0.42 : 0.58) * (1.08 - (0.5 * i) / n),
-            w * 0.55,
-            depth + 1
-          );
+    const diep = needles ? 2 : 3,
+      branch = (x, y, a, len, w, depth) => {
+        const n = needles ? 7 : depth > 1 ? 5 : 8;
+        let px = x,
+          py = y;
+        for (let i = 1; i <= n; i++) {
+          a += (r() - 0.5) * 0.16;
+          const nx = px + (Math.sin(a) * len) / n,
+            ny = py - (Math.cos(a) * len) / n;
+          c.strokeStyle = wood;
+          c.lineWidth = w * (1 - (0.7 * i) / n);
+          c.lineCap = 'round';
+          c.beginPath();
+          c.moveTo(px, py);
+          c.lineTo(nx, ny);
+          c.stroke();
+          tips.push([nx, ny, a, depth, i / n]);
+          if (depth < diep && i > 0 && i < n && (depth === 0 || i % 2)) {
+            const s = (i + cell) % 2 ? 1 : -1;
+            branch(
+              nx,
+              ny,
+              a + s * (0.62 + r() * 0.3),
+              len * (depth ? 0.42 : 0.58) * (1.08 - (0.5 * i) / n),
+              w * 0.55,
+              depth + 1
+            );
+          }
+          px = nx;
+          py = ny;
         }
-        px = nx;
-        py = ny;
-      }
-    };
+      };
     branch(0, 0, (r() - 0.5) * 0.12, CELL * 0.86, spec.leaf === 'needle' ? 9 : 7, 0);
     if (!bare) {
       if (needles) {
@@ -312,35 +313,44 @@ function drawTwigs(spec, tone, bare, seed, bloei) {
             }
           }
       } else {
-        // brede vegen in plaats van losse nerfjes: van een paar meter afstand leest het als geschilderd blad
-        const len = { lobe: 104, oval: 90, heart: 88, small: 58, maple: 112, slim: 84 }[spec.leaf],
-          per = { small: 3, slim: 3 }[spec.leaf] || 2;
+        // blaadjes op ware grootte (15.5): een eikenblad is 10 cm, tot en met 15.4 waren het er van 25
+        const len = { lobe: 50, oval: 43, heart: 42, small: 29, maple: 60, slim: 44 }[spec.leaf],
+          per = { small: 5, slim: 5, maple: 3 }[spec.leaf] || 4;
         // eerst de achterste (donkere) laag, dan de voorste
         for (const pass of [0, 1])
           for (const [x, y, a, depth, f] of tips) {
             if (depth === 0 && f < 0.3) continue;
             for (let k = 0; k < per; k++) {
-              if (r() < 0.36) continue;
+              if (r() < 0.3) continue;
+              const q = len * (0.66 + r() * 0.5),
+                dl = pass ? -0.04 + r() * 0.13 : -0.17 + r() * 0.08,
+                dh = r() * 18 - 9;
               c.save();
-              c.translate(x + (r() - 0.5) * 12, y + (r() - 0.5) * 12);
-              c.rotate(a + (k % 2 ? 1 : -1) * (0.35 + r() * 1.15));
-              c.scale(0.62 + r() * 0.38, 1); // blaadjes staan schuin op het beeld
-              const q = len * (0.68 + r() * 0.45),
-                dl = pass ? -0.03 + r() * 0.13 : -0.17 + r() * 0.08,
-                dh = r() * 16 - 8;
+              c.translate(x + (r() - 0.5) * 20, y + (r() - 0.5) * 20);
+              c.rotate(a + (k % 2 ? 1 : -1) * (0.3 + r() * 1.25));
+              c.scale(0.55 + r() * 0.45, 1); // blaadjes staan schuin op het beeld
               if (pass) {
-                c.shadowColor = 'rgba(0,0,0,.42)';
-                c.shadowBlur = 7;
-                c.shadowOffsetY = 4;
+                // slagschaduw op het blad eronder
+                c.save();
+                c.translate(1.5, 3.5);
+                c.fillStyle = 'rgba(8,14,4,.3)';
+                outline(c, spec.leaf, q * 1.04);
+                c.fill();
+                c.restore();
               }
-              const g = c.createLinearGradient(-q * 0.3, 0, q * 0.3, 0);
-              g.addColorStop(0, col(dl - 0.045, dh));
-              g.addColorStop(0.49, col(dl, dh));
-              g.addColorStop(0.51, col(dl + 0.05, dh));
-              g.addColorStop(1, col(dl + 0.02, dh));
-              c.fillStyle = g;
               outline(c, spec.leaf, q);
+              c.fillStyle = col(dl - 0.03, dh);
               c.fill();
+              // de helft aan de lichtkant van de nerf
+              c.clip();
+              c.fillStyle = col(dl + 0.045, dh - 3);
+              c.fillRect(0, -q * 1.1, q, q * 1.2);
+              c.strokeStyle = col(dl + 0.1, dh - 4, -0.05);
+              c.lineWidth = 1.1;
+              c.beginPath();
+              c.moveTo(0, 0);
+              c.lineTo(0, -q * 0.94);
+              c.stroke();
               c.restore();
             }
           }
@@ -348,11 +358,11 @@ function drawTwigs(spec, tone, bare, seed, bloei) {
         if (bloei)
           for (const [x, y, , depth, f] of tips) {
             if (depth === 0 && f < 0.3) continue;
-            for (let k = 0; k < 3; k++) {
-              if (r() < 0.22) continue;
-              const bx = x + (r() - 0.5) * 46,
+            for (let k = 0; k < 2; k++) {
+              if (r() < 0.55) continue;
+              const bx = x + (r() - 0.5) * 40,
                 by = y + (r() - 0.5) * 46,
-                s = 9 + r() * 7;
+                s = 6 + r() * 5;
               c.fillStyle = bloei[Math.floor(r() * bloei.length)];
               for (let j = 0; j < 5; j++) {
                 const a = (j * 6.283) / 5 + k;

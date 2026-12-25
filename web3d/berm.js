@@ -196,13 +196,14 @@ const VLEKKEN = {
     [0.1, 0.8, { aarpaars: 4, margriet: 2 }],
     [0.35, 0.5, { pluim: 5, boterbloem: 1 }],
   ],
+  // vooral gras met margriet, boterbloem en schermbloemen; lupines en wilgenroosjes zijn een uitzondering (15.5)
   zomer: [
-    [0.24, 1, { aarrood: 6, pluim: 2, margriet: 1 }],
-    [0.09, 1, { aarpaars: 6, aarrood: 1, margriet: 2 }],
-    [0.2, 1, { klaproos: 6, margriet: 3, korenbloem: 2, pluim: 1 }],
-    [0.12, 0.9, { margriet: 6, boterbloem: 3, pluim: 1 }],
-    [0.08, 0.8, { scherm: 5, pluim: 3, aarrood: 1 }],
-    [0.27, 0.8, { pluim: 7, klaproos: 1, margriet: 1 }],
+    [0.05, 0.8, { aarrood: 4, pluim: 3 }],
+    [0.03, 0.8, { aarpaars: 4, margriet: 2 }],
+    [0.12, 0.8, { klaproos: 5, margriet: 3, korenbloem: 2, pluim: 2 }],
+    [0.18, 0.8, { margriet: 6, boterbloem: 3, pluim: 2 }],
+    [0.2, 0.8, { scherm: 5, pluim: 3 }],
+    [0.42, 0.6, { pluim: 6, boterbloem: 2, margriet: 1 }],
   ],
   herfst: [
     [0.7, 0.7, { pluim: 1 }],
