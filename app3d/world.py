@@ -684,6 +684,7 @@ def build_world(
             for lijst, v in zip(tl["b"].setdefault("concrete", ([], [], [])), (pos, uv, col)):
                 lijst.append(v)
     road_junc = side_roads.road_junctions(rt.dist)
+    armen = side_roads.verkeer(rt.dist, per_pt(road_hw))
     # --- terrein: één net per tegel, met de verharding eruit gesneden (app3d/grond.py)
     prog("terreintegels", 0.48)
     terrain_parts: dict[tuple[int, int], tuple] = {}
@@ -1765,6 +1766,7 @@ def build_world(
             "crossings": _on_route(nodes["crossings"]),
             "bumps": _on_route(nodes["bumps"]),
             "junctions": road_junc,
+            "armen": armen,  # straten waar verkeer vandaan komt, met de voorrangsregel
             # stukken route zonder eigen strepen: daar kruist of volgt ze een andere weg, en die heeft zijn eigen strepen
             "kruis": [[round(float(rt.dist[a]) - 1, 1), round(float(rt.dist[b]) + 1, 1)] for a, b in side_roads.kruis],
             "places": _place_signs(),

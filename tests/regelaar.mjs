@@ -52,6 +52,11 @@ assert(q.fps > 50, `fps ${q.fps}`);
 q = rit({ vast: 24, pixels: 20 });
 assert.deepEqual(q.gedaan, ['gras', 'zicht']);
 assert(q.log.filter(([t]) => t > 120).length <= 4, 'na twee minuten is het rustig');
+// processor is de rem: minder scherpte helpt niet, dus het beeld blijft scherp en er gaat iets anders omlaag
+q = rit({ vast: 24, pixels: 1.5 });
+assert(q.schaal >= 0.99, `processor als rem: schaal ${q.schaal}`);
+assert.deepEqual(q.gedaan, ['gras', 'zicht']);
+assert(q.log.length <= 16, `processor als rem: ${q.log.length} wissels`);
 // wisselend zwaar (dorp en veld om de minuut): geen heen en weer per minuut
 q = rit({ vast: 6, pixels: 9, druk: t => (Math.floor(t / 60) % 2 ? 1.25 : 0.8) });
 assert(q.log.length <= 14, `dorp en veld: ${q.log.length} wissels`);

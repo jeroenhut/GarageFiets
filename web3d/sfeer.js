@@ -5,6 +5,7 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { levenStand, laadModellen, Soort } from './leven.js';
+import { Bundel } from './bundel.js';
 import { vindKlimmen } from './klim.js';
 import { MIDDEN } from './lagen.js';
 
@@ -157,6 +158,7 @@ let sfeer = null;
 export function ruimSfeer(scene) {
   if (!sfeer) return;
   scene.remove(sfeer.groep);
+  sfeer.bundel?.weg();
   sfeer.groep.traverse(q => {
     if (q.isInstancedMesh) q.dispose();
     else if (q.isMesh) {
@@ -326,7 +328,9 @@ export async function zetSfeer(scene, W, env) {
         'man_donker',
       ].slice(0, env.licht ? 4 : 8),
       per = env.licht ? 3 : 6;
-    mijn.mensen = namen.map((naam, k) => ({ s: new Soort(naam, M[naam], per, groep), per, k }));
+    mijn.bundel = new Bundel(groep);
+    mijn.mensen = namen.map((naam, k) => ({ s: new Soort(naam, M[naam], per, mijn.bundel), per, k }));
+    mijn.bundel.maak();
   }
 }
 /** Ligt dit stuk weg tussen de dranghekken? */
@@ -575,9 +579,7 @@ function publiek(S, d, t, env) {
         mat.copy(o.matrix);
         s.zet(i, mat, t * (5.5 + r() * 2.5) + r() * 9, 0, 0.35 + r() * 0.65);
       }
-      s.toon = true;
-      s.klaar();
-    } else if (s.aan) s.klaar();
+    } else if (s.aan) for (let i = 0; i < per; i++) s.weg(i);
   for (const { s } of S.mensen) s.aan = dichtbij;
 }
 export const sfeerStand = () =>

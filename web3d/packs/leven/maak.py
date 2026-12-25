@@ -328,71 +328,6 @@ def lampen(B, y, voor, achter, h=0.16):
         box('b1201a', s * (B / 2 - 0.13), y + 0.12, achter, 0.14, h * 1.6, 0.03)
 
 
-def bestelbus():
-    B = 1.95
-    profielwagen(
-        'ffffff',
-        [(-2.75, 0.42), (-2.75, 2.3), (-2.6, 2.42), (0.95, 2.42), (1.85, 1.5), (2.6, 1.22), (2.75, 0.95), (2.75, 0.42)],
-        B,
-        [[(0.35, 1.45), (1.6, 1.45), (0.95, 2.15), (0.35, 2.15)]],
-    )
-    quad(RUIT, (-0.86, 1.53, 1.84), (0.86, 1.53, 1.84), (0.8, 2.38, 1.01), (-0.8, 2.38, 1.01))
-    box(ZWART, 0, 0.5, 2.77, B, 0.24, 0.08)
-    box(ZWART, 0, 0.5, -2.77, B, 0.2, 0.08)
-    lampen(B, 0.95, 2.74, -2.77)
-    for s in (-1, 1):
-        box(ZWART, s * 1.1, 1.55, 1.35, 0.2, 0.26, 0.1)
-        box('d5d7d5', s * (B / 2 + 0.006), 1.35, -1.1, 0.012, 0.03, 2.8)
-    wielen(0.82, (1.75, -1.6), 0.36, 0.24)
-    deel('lijf')
-    klaar('bestelbus', 'voertuig', L=5.6, B=B, v=13)
-
-
-def vrachtwagen():
-    B = 2.5
-    profielwagen(
-        'ffffff',
-        [(2.1, 0.6), (2.1, 3.0), (2.3, 3.1), (3.9, 2.95), (4.15, 1.6), (4.15, 0.6)],
-        B,
-        [[(2.75, 1.75), (3.95, 1.75), (3.8, 2.65), (2.75, 2.65)]],
-    )
-    quad(RUIT, (-1.1, 1.72, 4.16), (1.1, 1.72, 4.16), (1.08, 2.85, 3.96), (-1.08, 2.85, 3.96))
-    box('eef0ee', 0, 2.25, -1.15, 2.55, 2.55, 6.0)
-    for s in (-1, 1):
-        box('c9ccca', s * 1.28, 1.02, -1.15, 0.02, 0.07, 6.0)
-        box(ZWART, s * 1.42, 2.3, 3.85, 0.22, 0.5, 0.12)
-    box('3a3f42', 0, 0.78, -0.6, 0.9, 0.24, 7.2)
-    box(ZWART, 0, 0.62, 4.18, B, 0.34, 0.08)
-    lampen(B, 0.98, 4.17, -4.17, 0.2)
-    wielen(1.02, (3.1, -2.4, -3.3), 0.5, 0.32)
-    deel('lijf')
-    klaar('vrachtwagen', 'voertuig', L=8.4, B=B, v=12)
-
-
-def lijnbus():
-    B, L = 2.5, 11.6
-    profielwagen(
-        'ffffff',
-        [(-L / 2, 0.38), (-L / 2, 2.9), (-L / 2 + 0.25, 3.05), (L / 2 - 0.4, 3.05), (L / 2, 2.6), (L / 2, 0.38)],
-        B,
-    )
-    for s in (-1, 1):
-        for i in range(8):
-            box(RUIT, s * (B / 2 + 0.004), 1.95, -5.0 + i * 1.32, 0.02, 1.1, 1.18)
-        box('2f8f56', s * (B / 2 + 0.006), 0.95, 0, 0.012, 0.42, L - 0.3)
-        box('8ec07a', s * (B / 2 + 0.008), 1.22, 0, 0.012, 0.08, L - 0.3)
-    for z in (4.6, 0.2):  # deuren rechts (kijkrichting +z: rechts is -x)
-        box(RUIT, -B / 2 - 0.01, 1.45, z, 0.03, 2.1, 1.2)
-    box(RUIT, 0, 1.85, L / 2 + 0.005, 2.3, 1.45, 0.03)
-    box(RUIT, 0, 2.1, -L / 2 - 0.005, 2.1, 0.9, 0.03)
-    box('e8a21c', 0, 2.72, L / 2 + 0.012, 1.7, 0.24, 0.03)
-    box(ZWART, 0, 0.45, L / 2 + 0.03, B, 0.24, 0.08)
-    lampen(B, 0.8, L / 2 + 0.02, -L / 2 - 0.02, 0.2)
-    wielen(1.0, (3.1, -2.9), 0.48, 0.3)
-    deel('lijf')
-    klaar('lijnbus', 'voertuig', L=L, B=B, v=11)
-
-
 def trekker_kar():
     omgeving.trekker()
     B = 2.2
@@ -530,9 +465,6 @@ def main():
     fietser('bakfiets', 'e2a62c', '3f6f8a', '2d3340', '5a3a22', lang=True, bak=True, vaart=4.0)
     fietser('racer_wit', 'c23a2c', 'f0efe9', '1d2024', '3a2a1c', race=True, helm='f4f3ee', vaart=8.6)
     fietser('racer_oranje', '22272b', 'e8762c', '1d2024', '3a2a1c', huid='c48f6c', race=True, helm='22272b', vaart=9.2)
-    bestelbus()
-    vrachtwagen()
-    lijnbus()
     trekker_kar()
     trein('trein_kop', True)
     trein('trein_rijtuig', False)

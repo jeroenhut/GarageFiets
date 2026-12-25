@@ -587,6 +587,55 @@ class SideRoads:
             out.append([round(float(dist[j]), 1), side, round(w, 1)])
         return out
 
+    def verkeer(self, dist, soort):
+        """Armen waar auto's vandaan kunnen komen of heen kunnen rijden (web3d/verkeer.js). soort: wegsoort per routepunt.
+        [{d, k (1 rechts, -1 links), w, s (wegsoort), v, p: [[x, y, z], ...] van de route af, ongeveer om de 5 m}]
+        v: 'zij' = de arm geeft voorrang aan de route, 'hoofd' = andersom, 'gelijk' = rechts gaat voor."""
+        uit = []
+        for c0, u, r in self.junctions:
+            e, j = self._edge(c0)
+            w, hw, t = r["w"], r["hw"].replace("_link", ""), self.tng[j]
+            if (
+                e > 1.5
+                or w < 3
+                or r["kind"] == "tracks"
+                or hw not in (*STREETS, "service")
+                or r["t"].get("access") in ("no", "private")
+            ):
+                continue
+            if abs(float(t[0] * u[1] - t[1] * u[0])) < 0.35:
+                continue
+            P = r["P"]
+            i = int(np.hypot(*(P - c0).T).argmin())
+            stap = (
+                1 if i + 1 < len(P) and (i == 0 or float((P[i + 1] - P[i]) @ u) > float((P[i - 1] - P[i]) @ u)) else -1
+            )
+            lijn, k, s = [c0], i, 0.0
+            while 0 <= k < len(P) and s < 90:
+                q = P[k]
+                if float((q - c0) @ u) > 1.0 or len(lijn) > 1:
+                    if len(lijn) > 1 and self._edge(q)[0] < 0.5:
+                        break  # de weg komt weer op de route uit
+                    s += float(np.hypot(*(q - lijn[-1])))
+                    lijn.append(q)
+                k += stap
+            if s < 28:
+                continue
+            q = densify(np.array(lijn), 5.0)
+            y = self._y(q, LIFT["roads"])
+            n = np.array([-t[1], t[0]])
+            a, b = rang(soort[j]), rang(hw)
+            regel = (
+                "zij"
+                if hw in ("service", "living_street") or (a > b and a >= 2)
+                else "hoofd"
+                if b > a and b >= 2
+                else "gelijk"
+            )
+            uit.append({"d": round(float(dist[j]), 1), "k": 1 if float(n @ (c0 - self.route[j])) > 0 else -1, "w": round(w, 1), "s": hw, "v": regel,
+                        "p": [[round(float(v), 2) for v in (x, h, z)] for (x, z), h in zip(q, y)]})  # fmt: skip
+        return sorted(uit, key=lambda a: a["d"])
+
     def on_road(self, x, z, margin):
         """Liggen deze punten op een getekende zijweg (plus marge, één getal of per punt)?"""
         if self.drawn is None:

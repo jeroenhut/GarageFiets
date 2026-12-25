@@ -3,12 +3,14 @@
 // Leven op straat (13.1): wandelaars, honden, fietsers, auto's, bussen en treinen rond de fietser.
 // Er hoeft niets voor gebouwd te worden: alles volgt de route (posAt) en werkt dus ook in bestaande werelden. Alleen
 // treinen hebben de spoorlijnen uit een nieuw gebouwde wereld nodig (W.spoor).
-// De modellen bestaan uit delen (packs/leven/maak.py). Per deel is er één InstancedMesh; elk beeld worden de matrices
-// opnieuw gezet. Een deelnemer die uit beeld is, komt verderop terug: het aantal blijft gelijk.
-// Alles rijdt rechts. Voor de rit zelf (weerstand, snelheid) maakt het niets uit.
+// De modellen bestaan uit delen (packs/leven/maak.py), de auto's komen uit tools/voertuigen. Alles zit in één bundel
+// (bundel.js); elk beeld worden de plekken opnieuw gezet. Wie uit beeld is, komt verderop terug: het aantal blijft gelijk.
+// Alles rijdt rechts, en sinds 15.5 volgens de verkeersregels: afstand houden, voorrang en afslaan staan in verkeer.js.
+// Voor de rit zelf (weerstand, snelheid) maakt het niets uit.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MIDDEN } from './lagen.js';
+import { Bundel, Wagens, vorm, laadVoertuigen, zet, verberg, AUTOS, LAK } from './bundel.js';
+import { Verkeer, opBaan } from './verkeer.js';
 
 const base = new URL('./packs/', import.meta.url),
   ACHTER = 45, // m achter de fietser
@@ -83,26 +85,22 @@ function past(w, soort, stads, kom, nl) {
   }
   return 1;
 }
-const AUTOS = ['compact', 'hatchback', 'sedan', 'wagon', 'minivan'],
-  LAK = [0xc4c7c9, 0x23262a, 0xf2f2f2, 0x9c2a26, 0x2b4a72, 0x5b6b78, 0x9aa5b4, 0x2f7f74, 0xd0a13a],
-  ZWAAR = {
-    bestelbus: [0xffffff, 0xe9c23a, 0x8193a0, 0xd9d9d6],
-    vrachtwagen: [0xc23a2c, 0x6d8796, 0xf0efe9],
-    lijnbus: [0xffffff],
-    trekker_kar: [0xffffff],
-  };
+const ZWAAR = {
+  bestelbus: [0xffffff, 0xe9c23a, 0x8193a0, 0xd9d9d6],
+  busje: [0xffffff, 0xd9d9d6, 0x3f5b78, 0xffffff],
+  vrachtwagen: [0xc23a2c, 0x6d8796, 0xf0efe9],
+  lijnbus: [0xe9ecec, 0x2f7f74],
+  trekker_kar: [0xffffff],
+};
 
 let wereld = null; // { groep, soorten, wie, treinen }
 const m0 = new T.Matrix4(),
   m1 = new T.Matrix4(),
   m2 = new T.Matrix4(),
-  NUL = new T.Matrix4().makeScale(0, 0, 0),
   plaats = new T.Vector3(),
   schaal = new T.Vector3(),
   draai = new T.Quaternion(),
-  euler = new T.Euler(0, 0, 0, 'YXZ'),
-  kegel = new T.Frustum(),
-  bol = new T.Sphere();
+  euler = new T.Euler(0, 0, 0, 'YXZ');
 
 // ------------------------------------------------------------------ modellen laden
 let modellen = null;
@@ -110,76 +108,52 @@ export async function laadModellen() {
   if (modellen) return modellen;
   const lader = new GLTFLoader(),
     uit = {},
-    mat = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }),
-    info = await (await fetch(new URL('leven/soorten.json', base))).json();
-  await Promise.all([
-    ...Object.entries(info).map(async ([naam, s]) => {
+    [info, wagens] = await Promise.all([
+      fetch(new URL('leven/soorten.json', base)).then(r => r.json()),
+      laadVoertuigen(),
+    ]);
+  await Promise.all(
+    Object.entries(info).map(async ([naam, s]) => {
       const g = await lader.loadAsync(new URL('leven/' + naam + '.glb', base).href),
         delen = {};
       g.scene.traverse(o => o.isMesh && (delen[o.name || o.parent.name] = o.geometry));
-      uit[naam] = { ...s, delen, mat };
-    }),
-    ...AUTOS.map(async naam => {
-      const g = await lader.loadAsync(new URL('cars/' + naam + '.glb', base).href),
-        vlakken = [];
-      g.scene.updateMatrixWorld(true);
-      g.scene.traverse(o => {
-        if (!o.isMesh) return;
-        const m = o.material.clone();
-        if (m.metalnessMap) {
-          m.metalnessMap = m.roughnessMap = null;
-          m.metalness = 0.1;
-          m.roughness = 0.36;
-        }
-        vlakken.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), mat: m, lak: /body/i.test(m.name) });
-      });
-      uit[naam] = { soort: 'voertuig', L: 4.4, B: 1.8, v: 13.5, vlakken };
-    }),
-  ]);
-  return (modellen = uit);
+      for (const [k, geo] of Object.entries(delen)) if (!geo.index) delen[k] = metIndex(geo);
+      uit[naam] = { ...s, delen };
+    })
+  );
+  return (modellen = { ...uit, ...wagens });
 }
-// één soort op straat: een InstancedMesh per deel, met plek voor `n` stuks
+function metIndex(geo) {
+  const n = geo.attributes.position.count;
+  geo.setIndex(Array.from({ length: n }, (_, i) => i));
+  return geo;
+}
+const PER = { lijf: 1, wiel: 2, crank: 1, poot: 4 }; // hoe vaak een deel in een figuur zit; benen en armen twee keer
+// één soort op straat: per deel plaatsen in de bundel, voor `n` stuks. Na het aanmelden: bundel.maak()
 export class Soort {
-  constructor(naam, model, n, groep) {
+  constructor(naam, model, n, bundel) {
     this.model = model;
     this.n = 0;
     this.naam = naam;
-    this.mesh = [];
-    this.toon = false;
-    const maak = (geo, mat, deel, per, lak) => {
-      const im = new T.InstancedMesh(geo, mat, n * per);
-      im.frustumCulled = false; // de deelnemers bewegen; het omhullende vlak klopt dan nooit (zie 'toon')
-      im.layers.set(MIDDEN);
-      im.castShadow = im.receiveShadow = true;
-      for (let i = 0; i < n * per; i++) im.setMatrixAt(i, NUL);
-      groep.add(im);
-      this.mesh.push({ im, deel, per, lak });
-    };
-    if (model.vlakken) for (const v of model.vlakken) maak(v.geo, v.mat, 'lijf', 1, v.lak);
-    else
-      for (const [deel, geo] of Object.entries(model.delen))
-        maak(
-          geo,
-          model.mat,
-          deel,
-          deel === 'lijf' ? 1 : deel === 'wiel' ? 2 : deel === 'crank' ? 1 : deel === 'poot' ? 4 : 2,
-          model.soort === 'voertuig'
-        );
+    this.wagens = model.vlakken ? new Wagens(bundel, model, n) : null;
+    this.mesh = this.wagens
+      ? []
+      : Object.entries(model.delen).map(([deel, geo]) => {
+          const per = PER[deel] || 2;
+          return { im: bundel.plek('figuur', vorm(geo), n * per), deel, per };
+        });
   }
   kleur(i, hex) {
-    const c = new T.Color(hex);
-    for (const { im, lak } of this.mesh) {
-      if (!lak) continue;
-      im.setColorAt(i, c);
-      im.instanceColor.needsUpdate = true;
-    }
+    this.wagens?.kleur(i, hex);
   }
   weg(i) {
-    for (const { im, per } of this.mesh) for (let k = 0; k < per; k++) im.setMatrixAt(i * per + k, NUL);
+    if (this.wagens) return this.wagens.weg(i);
+    for (const { im, per } of this.mesh) for (let k = 0; k < per; k++) verberg(im, i * per + k);
   }
   // stand van alle delen bij wereldmatrix A en fase f (radialen van de stap of trap)
   // juich 0-1 (publiek, sfeer.js): stil op de plaats, armen omhoog en op en neer
   zet(i, A, f, rol = 0, juich = 0) {
+    if (this.wagens) return this.wagens.zet(i, A, rol, f, juich > 0);
     const s = this.model,
       P = s.plek || {};
     for (const { im, deel, per } of this.mesh)
@@ -251,16 +225,8 @@ export class Soort {
               .multiply(m2.makeRotationX(sch));
           }
         }
-        o.setMatrixAt(at, m1);
+        zet(o, at, m1);
       }
-  }
-  // een soort waarvan niemand in beeld of vlakbij is, wordt helemaal niet getekend (scheelt per soort 3 tot 7 opdrachten)
-  klaar() {
-    for (const { im } of this.mesh) {
-      im.visible = this.toon;
-      if (this.toon) im.instanceMatrix.needsUpdate = true;
-    }
-    this.toon = false;
   }
 }
 
@@ -296,28 +262,40 @@ export async function zetLeven(scene, W, env) {
   for (let i = 0; i < nf; i++) plan.push({ naam: kies(fietsers, i), rol: 'fietser' });
   for (let i = 0; i < na; i++)
     plan.push({
-      naam: i % 4 === 2 ? kies(['bestelbus', 'lijnbus', 'trekker_kar', 'vrachtwagen'], i >> 2) : kies(AUTOS, i),
+      naam:
+        i % 4 === 2 ? kies(['bestelbus', 'lijnbus', 'trekker_kar', 'vrachtwagen', 'busje'], i >> 2) : kies(AUTOS, i),
       rol: 'auto',
     });
   const tel = {};
   for (const p of plan) for (const n of [p.naam, p.hond]) if (n) tel[n] = (tel[n] || 0) + 1;
-  const soorten = {};
-  for (const [naam, n] of Object.entries(tel)) soorten[naam] = new Soort(naam, M[naam], n, groep);
+  const soorten = {},
+    bundel = new Bundel(groep);
+  for (const [naam, n] of Object.entries(tel)) soorten[naam] = new Soort(naam, M[naam], n, bundel);
+  const treinen = maakTreinen(W, M, bundel);
+  bundel.maak();
   const wie = plan.map((p, i) => {
     const s = soorten[p.naam],
       w = { ...p, s, i: s.n++, id: i, f: i * 1.7, rol2: 0, d: -1e9, lat: 0, v: 0, richting: 1, zicht: false };
+    w.L = M[p.naam].L || (p.rol === 'fietser' ? 1.8 : 0.5);
+    w.B = M[p.naam].B || 0.6;
     if (p.hond) w.h = { s: soorten[p.hond], i: soorten[p.hond].n++ };
-    if (p.rol === 'auto') s.kleur(w.i, M[p.naam].vlakken ? kies(LAK, i * 5 + 2) : kies(ZWAAR[p.naam], i));
+    if (p.rol === 'auto') s.kleur(w.i, ZWAAR[p.naam] ? kies(ZWAAR[p.naam], i) : kies(LAK, i * 5 + 2));
     return w;
   });
   scene.add(groep);
   const aantal = { loper: nl, fietser: nf, auto: na };
-  wereld = { groep, soorten, wie, W, sinds: null, stand, aantal, treinen: maakTreinen(W, M, groep) };
+  const verkeer = new Verkeer(
+    W.road.armen,
+    W.length,
+    { posAt: env.posAt, widthAt: d => env.widthAt(W, d) },
+    (w, d) => plekVoor(w, d, env) ?? (env.widthAt(W, d) >= 3.4 ? w.richting * (w.B / 2 + 0.12) : null)
+  );
+  wereld = { groep, bundel, soorten, wie, W, sinds: null, stand, aantal, treinen, verkeer };
 }
 export function ruimLeven(scene) {
   if (!wereld) return;
   scene.remove(wereld.groep);
-  wereld.groep.traverse(o => o.isInstancedMesh && o.dispose());
+  wereld.bundel.weg();
   wereld = null;
 }
 
@@ -336,7 +314,7 @@ function plekVoor(w, d, env) {
     return b < 5 ? null : b / 2 - 0.5;
   }
   if (env.publiek(d)) return null; // tussen de dranghekken rijdt geen verkeer
-  const breed = w.s.model.B;
+  const breed = w.B;
   if (b < (breed > 2 ? 5.9 : 5)) return null;
   return w.richting * Math.max(breed / 2 + 0.12, b / 2 - breed / 2 - 0.5);
 }
@@ -354,6 +332,15 @@ function opnieuw(w, d, eerste, env) {
   w.aan =
     r() < (drukte(w.rol, soort, stads, kom, nl) * druk * stuk * past(w, soort, stads, kom, nl)) / wereld.aantal[w.rol];
   w.tot = d + 35 + r() * 70;
+  if (w.aan && w.rol !== 'loper') {
+    // een deel van de auto's komt uit een zijstraat; de rest alleen als er plaats is
+    const V = wereld.verkeer,
+      me = wereld.ik;
+    if (!(w.rol === 'auto' && r() < 0.5 && V.uitZijstraat(w, d, wereld.wie)) && !V.ruimte(w, w.d, wereld.wie, me)) {
+      w.aan = false;
+      w.tot = d + 8 + r() * 15;
+    }
+  }
   if (!w.aan) {
     w.zicht = false;
     w.s.weg(w.i);
@@ -373,61 +360,40 @@ function plaatsen(w, d, eerste, env) {
   w.v = w.basis;
   w.lat = plekVoor(w, w.d, env) ?? 0;
   w.wacht = 0;
+  w.baan = w.gaat = w.haalt = w.geloot = null;
+  w.klaar = false;
 }
+const A0 = new T.Matrix4(),
+  ver = (x, z, cam) => (x - cam.position.x) ** 2 + (z - cam.position.z) ** 2 > 70 * 70;
 /** Elk beeld: dt in seconden, d = afstand van de fietser (m), v = snelheid (m/s). */
 export function beweegLeven(dt, d, v, env) {
   if (!wereld) return;
-  const { wie, soorten } = wereld,
+  const { wie, verkeer } = wereld,
     sprong = wereld.sinds === null || Math.abs(d - wereld.sinds) > 60;
   wereld.sinds = d;
   const cam = env.camera,
-    hier = env.posAt(d);
-  kegel.setFromProjectionMatrix(
-    m2.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse),
-    cam.coordinateSystem
-  );
-  // ruim genomen: de camera schuift dit beeld nog iets op, en wie vlak achter je zit kan zijn schaduw naar voren werpen
-  const teZien = (x, y, z, r) =>
-    (x - hier.x) ** 2 + (z - hier.z) ** 2 < 26 * 26 || kegel.intersectsSphere(bol.set(plaats.set(x, y + 1, z), r + 4));
+    b = env.widthAt(wereld.W, d),
+    me = (wereld.ik = { d, v, L: 1.8, B: 0.6, lat: Math.min(1.2, b / 4), richting: 1, rol: 'fietser', aan: true });
+  if (sprong) for (const w of wie) w.aan = false;
   for (const w of wie) {
     if (sprong) opnieuw(w, d, true, env);
-    else if (w.aan ? w.d < d - ACHTER || w.d > d + bereik(w) + 4 : d > w.tot) opnieuw(w, d, false, env);
+    else if (w.aan ? w.klaar || w.d < d - ACHTER || w.d > d + bereik(w) + 4 : d > w.tot) opnieuw(w, d, false, env);
     if (!w.aan) continue;
-    // --- snelheid: in de bocht, achter een ander, of achter de fietser
-    let wil = w.basis;
-    if (w.rol !== 'loper') {
+    // --- snelheid en plek
+    if (w.rol === 'loper') {
+      w.v += (w.basis - w.v) * Math.min(1, dt * 1.6);
+      w.d += w.v * w.richting * dt;
+    } else {
+      let wil = w.basis;
       if (w.rol === 'auto' && env.urban(w.d)) wil = Math.min(wil, 8.6);
       const p0 = env.posAt(w.d - 7),
         p1 = env.posAt(w.d + 7),
         bocht = Math.abs(((p1.h - p0.h + 3 * Math.PI) % (2 * Math.PI)) - Math.PI);
       if (bocht > 0.04) wil = Math.min(wil, Math.sqrt((2.6 * 14) / bocht));
-      for (const o of wie) {
-        if (o === w || o.richting !== w.richting || !o.zicht || o.rol === 'loper') continue;
-        const gat = (o.d - w.d) * w.richting;
-        if (gat > 0 && gat < 9 + w.v * 1.1 + (w.s.model.L || 2) / 2 && (w.rol === 'auto' || o.rol === 'fietser'))
-          wil = Math.min(wil, o.v * (gat < 8 ? 0.6 : 0.95));
-      }
+      verkeer.stap(w, dt, me, wie, wil);
+      if (w.klaar) continue;
     }
-    let plek = plekVoor(w, w.d, env);
-    if (w.rol === 'auto' && w.richting > 0) {
-      // achter de fietser blijven tot de andere helft vrij is, dan ruim erlangs
-      const gat = w.d - d,
-        L = w.s.model.L / 2;
-      // alleen inhalen als er naast de fietser en de camera een hele rijstrook is
-      const ruim = env.widthAt(wereld.W, w.d) > 2 * w.s.model.B + 1.7;
-      const vrij =
-        ruim && !wie.some(o => o.richting < 0 && o.zicht && o.rol !== 'loper' && o.d > d - 8 && o.d < d + 95);
-      if (gat < -4 && gat > -16 - L && !vrij && !w.haalt) wil = Math.min(wil, v * (gat > -9 - L ? 0.8 : 1));
-      else if (gat > -24 && gat < 14 + L) w.haalt = true;
-      else w.haalt = false;
-      if (w.haalt && plek !== null) {
-        plek = -Math.max(w.s.model.B / 2 + 0.45, env.widthAt(wereld.W, w.d) / 2 - w.s.model.B / 2 - 0.35);
-        wil = Math.max(wil, v + 4.5);
-      }
-    }
-    // --- een fietser die je inhaalt gaat niet langzamer rijden dan jij als je vlak achter hem hangt
-    w.v += (wil - w.v) * Math.min(1, dt * 1.6);
-    w.d += w.v * w.richting * dt;
+    const plek = plekVoor(w, w.d, env);
     w.f +=
       w.rol === 'loper'
         ? (w.v * dt * 2 * Math.PI) / (1.38 * (w.s.model.schaal || 1))
@@ -435,14 +401,42 @@ export function beweegLeven(dt, d, v, env) {
           ? dt * 2 * Math.PI * (w.basis > 7 ? 1.45 : 1.05)
           : 0;
     w.rol2 += (w.v * dt) / (w.s.model.r || 0.34);
-    if (plek !== null) w.lat = sprong ? plek : w.lat + (plek - w.lat) * Math.min(1, dt * 1.3);
+    if (plek !== null && (sprong || w.rol === 'loper'))
+      w.lat = sprong ? plek : w.lat + (plek - w.lat) * Math.min(1, dt * 1.3);
     // --- neerzetten
+    if (w.baan) {
+      const as_ = w.L > 7 ? 2.6 : 1.3,
+        a = opBaan(w.baan, w.at + as_),
+        c = opBaan(w.baan, w.at - as_),
+        dx = a[0] - c[0],
+        dz = a[2] - c[2],
+        x = (a[0] + c[0]) / 2,
+        z = (a[2] + c[2]) / 2,
+        kijk = Math.atan2(dx, dz);
+      w.zicht = !env.opAnder(x, z, w.d) && Math.hypot(x - cam.position.x, z - cam.position.z) > w.L / 2 + 1.2;
+      if (!w.zicht) {
+        w.s.weg(w.i);
+        continue;
+      }
+      euler.set(-Math.atan2(a[1] - c[1], Math.hypot(dx, dz) || 1), kijk, 0);
+      const voor = opBaan(w.baan, w.at + as_ + 2),
+        stuur = Math.atan2(voor[0] - a[0], voor[2] - a[2]) - kijk;
+      A0.compose(plaats.set(x, (a[1] + c[1]) / 2, z), draai.setFromEuler(euler), schaal.set(1, 1, 1));
+      w.s.zet(
+        w.i,
+        A0,
+        Math.max(-0.6, Math.min(0.6, Math.atan2(Math.sin(stuur), Math.cos(stuur)) * 1.4)),
+        w.rol2,
+        ver(x, z, cam) ? 1 : 0
+      );
+      continue;
+    }
     const p = env.posAt(w.d),
       x = p.x + Math.cos(p.h) * w.lat,
       z = p.z + Math.sin(p.h) * w.lat;
     w.zicht = plek !== null && !env.opAnder(x, z, w.d);
     // nooit door de camera heen: vlak ernaast valt een voertuig even weg
-    if (w.rol === 'auto' && Math.hypot(x - cam.position.x, z - cam.position.z) < w.s.model.L / 2 + 1.4) w.zicht = false;
+    if (w.rol === 'auto' && Math.hypot(x - cam.position.x, z - cam.position.z) < w.L / 2 + 1.4) w.zicht = false;
     if (!w.zicht) {
       w.s.weg(w.i);
       w.h?.s.weg(w.h.i);
@@ -456,16 +450,18 @@ export function beweegLeven(dt, d, v, env) {
         b = env.posAt(w.d - 1.5);
       hel = Math.atan2(a.y - b.y, 3) * w.richting;
     }
-    const kijk = w.richting > 0 ? Math.PI - p.h : -p.h;
+    // bij het inhalen draait de auto een beetje mee met zijn zijwaartse beweging
+    const opzij =
+      w.latVorig === undefined || sprong ? 0 : (w.lat - w.latVorig) / Math.max(0.001, dt * Math.max(2, w.v));
+    w.latVorig = w.lat;
+    w.schuin = (w.schuin || 0) + (Math.max(-0.2, Math.min(0.2, opzij)) - (w.schuin || 0)) * Math.min(1, dt * 5);
+    const kijk = (w.richting > 0 ? Math.PI - p.h : -p.h) - w.schuin;
     euler.set(-hel, kijk, 0);
     draai.setFromEuler(euler);
     const s = w.s.model.schaal || 1;
     const A = (w.A ||= new T.Matrix4()).compose(plaats.set(x, y, z), draai, schaal.set(s, s, s));
-    w.s.zet(w.i, A, w.f, w.rol2);
-    if (teZien(x, y, z, (w.s.model.L || 2) / 2)) {
-      w.s.toon = true;
-      if (w.h) w.h.s.toon = true;
-    }
+    if (w.s.wagens) w.s.zet(w.i, A, 0, w.rol2, ver(x, z, cam) ? 1 : 0);
+    else w.s.zet(w.i, A, w.f, w.rol2);
     if (w.h) {
       const q = w.h.s.model.schaal,
         ox = 0.55 * w.richting * (w.kant || 1);
@@ -481,14 +477,13 @@ export function beweegLeven(dt, d, v, env) {
       w.h.s.zet(w.h.i, w.h.A, w.f);
     }
   }
-  for (const s of Object.values(soorten)) s.klaar();
   beweegTreinen(dt, d, env);
 }
 
 // ------------------------------------------------------------------ treinen
 // W.spoor: [[[x, y, z], ...], ...]. Een trein rijdt een lijn in één keer af en is dan even weg. Kruist de lijn de route,
 // dan rijdt hij alleen als de fietser ver genoeg van de overweg is (de slagbomen staan open).
-function maakTreinen(W, M, groep) {
+function maakTreinen(W, M, bundel) {
   const lijnen = (W.spoor || [])
     .map(l => {
       const s = [0];
@@ -498,8 +493,8 @@ function maakTreinen(W, M, groep) {
     })
     .filter(l => l.L > 90);
   if (!lijnen.length) return null;
-  const kop = new Soort('trein_kop', M.trein_kop, 2, groep),
-    wagen = new Soort('trein_rijtuig', M.trein_rijtuig, 2, groep);
+  const kop = new Soort('trein_kop', M.trein_kop, 2, bundel),
+    wagen = new Soort('trein_rijtuig', M.trein_rijtuig, 2, bundel);
   return { lijnen, kop, wagen };
 }
 function opLijn(l, s) {
@@ -542,14 +537,11 @@ function beweegTreinen(dt, d, env) {
     draai.setFromEuler(euler);
     m1.compose(plaats.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 0.43, (a[2] + b[2]) / 2), draai, schaal.set(1, 1, 1));
     s.zet(nr, m1.clone(), 0);
-    s.toon = true;
   });
   if (actief && !k && actief.at > LEN * 4) {
     actief.at = null;
     actief.wacht = 45 + Math.random() * 60;
   }
-  t.kop.klaar();
-  t.wagen.klaar();
 }
 /** Test: laat de trein nu rijden, vanaf `deel` (0-1) van de lijn. */
 export function treinNu(deel = 0.5) {
@@ -571,8 +563,10 @@ export function levenStats() {
 export async function pose(naam, f = 0.9) {
   const M = await laadModellen(),
     g = new T.Group(),
-    s = new Soort(naam, M[naam], 1, g);
+    b = new Bundel(g),
+    s = new Soort(naam, M[naam], 1, b);
+  b.maak();
   if (M[naam].soort === 'voertuig') s.kleur(0, 0xd9d9d6);
-  s.zet(0, new T.Matrix4(), f, 0);
+  s.zet(0, new T.Matrix4(), s.wagens ? 0 : f, 0);
   return g;
 }

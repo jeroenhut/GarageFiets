@@ -88,15 +88,20 @@ def test_modellen_bestaan():
         'loper': {'lijf', 'dij', 'scheen', 'arm'},
         'hond': {'lijf', 'poot'},
         'fietser': {'lijf', 'dij', 'scheen', 'crank', 'wiel'},
-        'voertuig': {'lijf'},
+        'voertuig': {'lijf'},  # alleen de trekker; de andere voertuigen staan in voertuigen.json
         'trein': {'lijf'},
     }
     soorten = json.loads((pak / 'soorten.json').read_text('utf-8'))
     for naam, s in soorten.items():
         assert set(read_glb(pak / f'{naam}.glb')) == delen[s['soort']], naam
+    wagens = json.loads((pak / 'voertuigen.json').read_text('utf-8'))
     js = (ROOT / 'web3d/leven.js').read_text('utf-8')
     for naam in re.findall(r"'((?:fiets|racer|hond|trein|bak|lijn|vracht|bestel|trekker)_?\w+)'", js):
-        assert naam in soorten or naam in ('fietser', 'hond'), naam
+        assert naam in {**soorten, **wagens} or naam in ('fietser', 'hond'), naam
+    vormen = set(read_glb(pak / 'voertuigen.glb'))
+    assert not {k + v for k in wagens for v in ('', '_ver')} - vormen
+    for s in wagens.values():
+        assert len(s['wiel']) == 4 and max(abs(x) for x, _, _ in s['wiel']) < s['B'] / 2
 
 
 def test_wereld():

@@ -2234,7 +2234,6 @@ function roadCaps(W, mat, colorFn) {
   return m;
 }
 // ---- wegdetails (naar het voorbeeld van REZVIVO): putdeksels, zebrapaden, drempels, geparkeerde auto's
-let CARS = null;
 // Gietijzeren putdeksel met ruitpatroon, getekend: rond, dus zonder zichtbare tegel eromheen
 function putdeksel() {
   const c = document.createElement('canvas');
@@ -2401,60 +2400,32 @@ function placeSigns(W, g) {
     g.add(grp);
   }
 }
-// geparkeerde auto's (Comrade1280, CC BY 4.0): in de kom op brede straten, aan de overkant
+// geparkeerde auto's: in de kom op brede straten, aan de overkant
 async function placeCars(W, g, urban, rnd) {
-  if (!CARS) {
-    const base = new URL('./packs/cars/', import.meta.url).href,
-      gl = new GLTFLoader();
-    CARS = (
-      await Promise.all(
-        ['compact', 'hatchback', 'sedan', 'wagon', 'minivan'].map(n =>
-          gl
-            .loadAsync(base + n + '.glb')
-            .then(x => x.scene)
-            .catch(() => null)
-        )
-      )
-    ).filter(Boolean);
-  }
-  if (!CARS.length || (!g.parent && g.userData.dead)) return;
-  const want = [];
+  const want = [],
+    plekken = [];
   for (let d = 40; d < W.length - 30; d += 18 + rnd() * 40) {
     if (!urban(d) || widthAt(W, d) < 5.5 || W.omit?.[Math.round(d / 2)]) continue;
     if (rnd() < 0.35) continue;
     const n = 1 + Math.floor(rnd() * 3);
     for (let k = 0; k < n; k++) want.push(d + k * 5.4);
   }
-  const palette = [0xb8b8b8, 0x222222, 0xf2f2f2, 0x8a1c1c, 0x1d3557, 0x52606d, 0x8d99ae, 0x2a9d8f];
-  for (const d of want.slice(0, 120)) {
+  const armen = W.road.junctions || [];
+  for (const d of want.slice(0, 160)) {
+    if (armen.some(a => a[1] < 0 && Math.abs(a[0] - d) < a[2] / 2 + 7)) continue; // een inrit of zijstraat blijft vrij
     const p = posAt(d),
-      w = widthAt(W, d),
-      car = CARS[Math.floor(rnd() * CARS.length)].clone(true);
-    const col = new THREE.Color(palette[Math.floor(rnd() * palette.length)]);
-    car.traverse(o => {
-      if (o.isMesh) {
-        o.castShadow = true;
-        o.receiveShadow = true;
-        // de modellen zijn van spiegelend metaal; zonder omgeving om te spiegelen worden ze bijna zwart
-        if (o.material.metalnessMap) {
-          o.material.metalnessMap = o.material.roughnessMap = null;
-          o.material.metalness = 0.1;
-          o.material.roughness = 0.36;
-        }
-        if (/body/i.test(o.material?.name || '')) {
-          o.material = o.material.clone();
-          o.material.color = col;
-        }
-      }
-    });
-    const lat = -(w / 2 + 0.45); // links, half op de stoep: dan kan het verkeer erlangs (leven.js)
-    if (onOtherPass(p.x + Math.cos(p.h) * lat, p.z + Math.sin(p.h) * lat, d, 2.0)) continue;
-    car.position.set(p.x + Math.cos(p.h) * lat, p.y + 0.1, p.z + Math.sin(p.h) * lat);
-    car.rotation.y = Math.PI - p.h + (rnd() - 0.5) * 0.04; // neus met de rijrichting mee (model kijkt langs +z)
-    opLaag(car, MIDDEN);
-    g.add(car);
-    vast(car);
+      lat = -(widthAt(W, d) / 2 + 0.55), // links, half op de stoep: dan kan het verkeer erlangs (leven.js)
+      x = p.x + Math.cos(p.h) * lat,
+      z = p.z + Math.sin(p.h) * lat;
+    if (onOtherPass(x, z, d, 2.0)) continue;
+    const hel = Math.atan2(posAt(d + 1.5).y - posAt(d - 1.5).y, 3);
+    // tegen de rijrichting in: aan de linkerkant staat de neus naar je toe; half op de stoep, dus een tikje scheef
+    plekken.push({ x, y: p.y + 0.1, z, h: -p.h + (rnd() - 0.5) * 0.04, hel, scheef: 0.03 });
   }
+  if (!plekken.length) return;
+  const { geparkeerd } = await import('./bundel.js');
+  if (!g.parent && g.userData.dead) return;
+  await geparkeerd(g, plekken, rnd);
 }
 
 function widthAt(W, d) {
@@ -3809,7 +3780,8 @@ function drawScene(force) {
 
 // ------------------------------------------------------------------ automatische kwaliteit: 60 fps vasthouden
 let regelaar = null;
-const SCHAAL = 'gf3d.schaal';
+// nieuwe naam sinds 15.5: wie op de processor wachtte, stond in de oude waarde ten onrechte vast op 55%
+const SCHAAL = 'gf3d.scherpte';
 // Verversing van het scherm, gemeten in het menu. Op een scherm van 50 Hz is 50 beelden per seconde het hoogst haalbare.
 let schermHz = 60;
 (function meetScherm(vorige, tijden) {
@@ -3826,11 +3798,11 @@ function maakRegelaar() {
     // nieuw beeld: alleen de tekenschaal beweegt mee, het venster blijft op volle scherpte (taa.js)
     let nu = 1;
     try {
-      nu = Math.min(1, Math.max(0.6, +localStorage.getItem(SCHAAL) || 1));
+      nu = Math.min(1, Math.max(0.67, +localStorage.getItem(SCHAAL) || 1));
     } catch {}
     return new Regelaar({
       doel,
-      schaal: { min: 0.55, max: 1, nu },
+      schaal: { min: 0.67, max: 1, nu },
       trappen: [
         eens('gras', () => (Q.grass = 0.6)),
         eens('zicht', () => (Q.drawDist = 900)),

@@ -665,27 +665,6 @@
    ]
   }
  },
- "bestelbus": {
-  "soort": "voertuig",
-  "driehoeken": 574,
-  "L": 5.6,
-  "B": 1.95,
-  "v": 13
- },
- "vrachtwagen": {
-  "soort": "voertuig",
-  "driehoeken": 786,
-  "L": 8.4,
-  "B": 2.5,
-  "v": 12
- },
- "lijnbus": {
-  "soort": "voertuig",
-  "driehoeken": 800,
-  "L": 11.6,
-  "B": 2.5,
-  "v": 11
- },
  "trekker_kar": {
   "soort": "voertuig",
   "driehoeken": 2966,

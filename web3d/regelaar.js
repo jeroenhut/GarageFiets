@@ -2,6 +2,8 @@
 // soepel liep, weer aan: dat bleef knipperen. Nu gelden twee regels:
 //   1. Alleen de scherpte (renderschaal) mag op en neer. Dat zie je nauwelijks, en het helpt het meest.
 //   2. Al het andere gaat hooguit één keer omlaag en komt deze rit niet terug. In het nieuwe beeld blijft schaduw altijd aan.
+//   3. Levert minder scherpte niets op, dan is niet de videokaart maar de processor de rem. De scherpte gaat dan meteen
+//      terug (tot 15.4 bleef het beeld in dat geval de hele rit onscherp zonder dat het sneller ging).
 // Lukt een stap omhoog niet, dan onthoudt de regelaar dat en wacht hij steeds langer voor hij het nog eens probeert.
 export class Regelaar {
   // schaal: { min, max, nu }; trappen: [{ naam, doe }] van minst naar meest zichtbaar
@@ -14,6 +16,8 @@ export class Regelaar {
     this.wachtTot = 6; // eerst laten laden en inrijden
     this.straf = 30;
     this.proef = null; // laatste stap omhoog: { van, tot }
+    this.meting = null; // laatste stap omlaag: { van, snel }, om te zien of hij hielp
+    this.processor = 0; // tot deze tijd heeft minder scherpte geen zin
     this.gedaan = [];
     this.fps = null;
   }
@@ -31,6 +35,18 @@ export class Regelaar {
     this.som = 0;
     if (this.klok < this.wachtTot || bezig) return false;
     const snel = 1 / midden;
+    if (this.meting) {
+      const { van, snel: eerst } = this.meting;
+      this.meting = null;
+      // verwachte winst als de videokaart de rem is: beeldpunten in het kwadraat. Een vijfde daarvan is het minste.
+      const kans = Math.min(this.doel / eerst, (van / this.schaal.nu) ** 2);
+      if (snel < this.doel * 0.94 && snel / eerst < 1 + 0.2 * (kans - 1)) {
+        this.schaal.nu = van;
+        this.processor = this.klok + 240;
+        this.laag = this.hoog = 0;
+        return this.zet();
+      }
+    }
     this.laag = snel < this.doel * 0.86 ? this.laag + 1 : 0;
     this.hoog = snel > this.doel * 0.96 ? this.hoog + 1 : 0;
     if (this.laag >= 2) return this.omlaag(snel);
@@ -48,7 +64,8 @@ export class Regelaar {
       this.straf = Math.min(600, this.straf * 4);
       return this.zet();
     }
-    if (s.nu > s.min + 0.001) {
+    if (s.nu > s.min + 0.001 && this.klok >= this.processor) {
+      this.meting = { van: s.nu, snel };
       // tekenwerk loopt mee met het aantal beeldpunten (schaal in het kwadraat); in één of twee stappen raak
       s.nu = Math.max(s.min, Math.min(s.nu - 0.05, s.nu * Math.max(0.8, Math.sqrt(snel / this.doel))));
       this.rust = this.klok + this.straf;

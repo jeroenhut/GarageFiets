@@ -22,7 +22,6 @@ Python-pakketten worden bij de installatie uit PyPI gehaald en niet meegeleverd 
 | `rider/` | Renners `man`, `vrouw` | Lichaam: MakeHuman (makehumancommunity.org), CC0. Schoenen, handen en handschoenen: REZVIVO (github.com/thpg/rezvivo), **GPL-3.0-or-later** (`GPL-3.txt`), aangepast. Kleding, helm, bril en platen: eigen werk (`tools/mensen`); opdruk gezet in Inter (OFL). |
 | `rider/Cube_Ride.glb` | CUBE Attain-fiets | Gemaakt in dit project naar beeldmateriaal van de eigenaar. Geen fabrieksmodel. GPL-3.0-or-later. |
 | `rezvivo/` | Putdeksels | REZVIVO, GPL-3.0-or-later (`LICENSE.txt`) |
-| `cars/` | Geparkeerde auto's | "Generic passenger car pack" door Comrade1280 (Sketchfab), **CC BY 4.0**, bewerkt door REZVIVO (`ATTRIBUTION_CC-BY-4.0.txt`) |
 | `megakit/` | Gras, bloemen, struiken, bomen | Stylized Nature MegaKit door Quaternius, CC0 1.0 (`LICENSE_Quaternius_CC0.txt`) |
 | `streetsgl/` | Keien, grind, stoep, rots, muren | Streets GL door StrandedKitty, MIT (`LICENSE_StreetsGL_MIT.txt`) |
 | `lario/` | 27 modellen voor Domaso | Gemaakt in dit project (scripts in de map). Materialen en lucht van Poly Haven (CC0). Meercontour afgeleid van ESA WorldCover (CC BY 4.0). |

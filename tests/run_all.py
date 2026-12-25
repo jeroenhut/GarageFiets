@@ -38,6 +38,7 @@ PY = [  # (module, langzaam?)
 NODE = [
     "tests/biome.mjs",
     "tests/daylight.mjs",
+    "tests/verkeer.mjs",
     "tests/raster.mjs",
     "tests/regelaar.mjs",
     "tests/klim.mjs",
