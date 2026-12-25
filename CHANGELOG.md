@@ -23,7 +23,7 @@ Gemaakt door: Codex (de bouwdoos, voor 15.4) en Claude (overzetten naar 15.5, ke
 - **Binnenplaatsen blijven open** en vleugels of torens met een eigen hoogte krijgen die ook.
 - **Meer langs de weg**: verkeersborden op hun plek uit de kaart, lantaarns per straat, elf soorten hekken en muren, poortjes, schakelkasten, watertappunten, fietspompen, zonneparken, marktkramen, caravans met luifel, landbouwmachines en tuininrichting.
 - **Knotwilgen, leilindes en treurwilgen**, gegroeid op dezelfde manier als de andere bomen.
-- **Tegemoetkomende renners** met een beter lichaam, twaalf tenues en verschillende fietsen.
+- **Tegemoetkomende renners** met een beter lichaam, negen tenues en verschillende fietsen.
 - Route-bruggen krijgen een dek met liggers, en leuningen van staal, hout, steen of beton als de kaart dat zegt.
 
 ### Opgelost
