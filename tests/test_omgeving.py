@@ -10,7 +10,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
 
-from app3d import omgeving
+from app3d import omgeving, woodland
 from app3d.kaart import read_glb
 from europa import marktdorp
 
@@ -60,7 +60,8 @@ def test_waterpeil():
         op_brug = np.full(91, brug)
         nat = om.water(H, C, xs, zs, route, np.full(91, 3.0), op_brug)
         assert om.peilen and all(abs(p + 0.55) < 0.01 for _, p in om.peilen)
-        assert nat[midden] == brug  # zonder brug blijft er een dam onder de weg, met brug loopt het water door
+        # ook als de kaart geen brug noemt, loopt het water onder de weg door (tot en met 15.4 lag er een dam)
+        assert nat[midden] and op_brug[45] and (brug or not op_brug[30])
         assert H[20, 5] < -1 and H[0, 5] == 0 and not om.kades
     # huizen aan het water: dan komt er een kademuur, en blijft de grond op hoogte
     om = omgeving.Omgeving(els, lambda la, lo: (np.asarray(lo, float), np.asarray(la, float)))
@@ -75,12 +76,54 @@ def test_waterpeil():
     assert not om.peilen
 
 
+def test_bruggen():
+    """Elke weg die een kanaal kruist, krijgt een brug; een duiker of een weg langs het water niet."""
+    xs, zs = np.arange(-100, 101, 5.0), np.arange(-100, 101, 5.0)
+    kanaal = {
+        'type': 'way',
+        'id': 1,
+        'tags': {'waterway': 'canal', 'width': '14'},
+        'geometry': geo([(-90, 0), (90, 0)]),
+    }
+    route = np.stack([np.zeros(91), np.arange(-90, 91, 2.0)], 1)
+    zij = np.array([[50.0, -60], [50, 60]])
+    langs = np.array([[-80.0, 9], [-20, 9]])  # kade vlak naast het water
+    xz = lambda la, lo: (np.asarray(lo, float), np.asarray(la, float))
+
+    def water(tags=None):
+        om = omgeving.Omgeving([kanaal | {'tags': kanaal['tags'] | (tags or {})}], xz)
+        H, brug = np.zeros((41, 41), np.float32), np.zeros(91, bool)
+        nat = om.water(H, np.zeros((41, 41, 3)), xs, zs, route, np.full(91, 3.0), brug, [zij, langs], (), [5.0, 4.0])
+        return om, nat, brug
+
+    om, nat, brug = water()
+    assert nat[20, 30] and nat[20, 20], 'het water moet onder de bruggen door lopen'
+    assert len(om.routebruggen) == 1 and brug[45] and not brug[38]
+    assert len(om.bruggen.lijst) == 1  # de kade is geen brug
+    om.bruggen.vast(lambda P: np.zeros(len(P)))
+    dek = om.bruggen.dek(np.array([[50.0, 0], [50, 30], [70, 0]]), np.full(3, -9.0))
+    assert 0 < dek[0] < 0.4 and dek[1] == dek[2] == -9, dek
+    delen = []
+
+    class Lijn:
+        def leuning(self, L, buiten, kleur):
+            delen.append(L)
+
+    blokken = []
+    om.bruggen.bouw(Lijn(), lambda *a: blokken.append(a), om.peil, np.ones(3))
+    assert len(delen) == 2 and all(np.isfinite(L).all() and np.ptp(L[:, 2]) > 14 for L in delen)
+    assert len(blokken) >= 3 and all(b[5] > 0.3 for b in blokken)  # twee landhoofden en liggers
+    om, nat, brug = water({'tunnel': 'culvert'})
+    assert not nat.any() and not brug.any() and not om.bruggen.lijst
+
+
 def test_modellen_bestaan():
     cat = {a['id'] for a in json.loads((ROOT / 'web3d/packs/europa/catalog.json').read_bytes())['assets']}
     bron = (ROOT / 'app3d/omgeving.py').read_text('utf-8')
     nodig = set(omgeving.VOORWERP.values()) | set(omgeving.TUIN) | {'tent', 'caravan', 'camper', 'sloep', 'roeiboot'}
     nodig |= {'uitkijktoren', 'hunebed', 'bushokje', 'wegwijzer', 'terras_bezet', 'terras_parasol_bezet', 'kas'}
     nodig |= set(re.findall(r"(?:direct|zet)\(\s*'(\w+)'", bron))
+    nodig -= {k.removeprefix('eu_') for k in woodland.KINDS}  # bomen komen uit bomen.js
     assert not nodig - cat, nodig - cat
     # figuren: elk deel dat leven.js wil bewegen zit in het model
     pak = ROOT / 'web3d/packs/leven'

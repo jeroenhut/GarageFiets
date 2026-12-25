@@ -12,6 +12,8 @@ import math
 import numpy as np
 from scipy.spatial import cKDTree
 
+from .bruggen import Bruggen, kruisingen
+
 # (sleutel, waarde) -> model; punten en middens van terreinen
 VOORWERP = {
     ('historic', 'memorial'): 'standbeeld',
@@ -90,6 +92,8 @@ class Omgeving:
         self.spoor, self.overwegen, self.steigers, self.bos, self.nat = [], [], [], [], []
         self.peilen = []  # [(veelhoek, waterpeil)], gevuld door water()
         self.kades = []  # nummers in peilen: water met een rechte kademuur
+        self.bruggen = Bruggen()  # van zijwegen
+        self.routebruggen = []  # [(d0, d1)] stukken route boven water
         gezien = set()
         for el in elements:
             t = el.get('tags') or {}
@@ -121,6 +125,8 @@ class Omgeving:
             if t.get('tunnel') in (None, 'no') and t.get('bridge') in (None, 'no'):
                 self.spoor.append((P, t))
         elif t.get('waterway') in ('river', 'canal') and not dicht:
+            if t.get('tunnel') not in (None, 'no'):
+                return  # een duiker: de weg ligt gewoon op de grond
             try:
                 breed = float(str(t.get('width', '')).split()[0].replace(',', '.'))
             except (ValueError, IndexError):
@@ -151,8 +157,15 @@ class Omgeving:
             if m:
                 self.punten.append((m, P.mean(0), oid))
 
+    def peil(self, p, rand=8.0):
+        """Waterpeil op of vlak bij dit punt, of None als er geen water is."""
+        from shapely import Point
+
+        q = Point(*p)
+        return next((float(h) for v, h in self.peilen if v.distance(q) < rand), None)
+
     # ---------------------------------------------------------------- water
-    def water(self, H, C, xs, zs, route, half, brug, zijwegen=(), huizen=()):
+    def water(self, H, C, xs, zs, route, half, brug, zijwegen=(), huizen=(), breedten=()):
         """Eén peil per plas, vijver of gracht. Alleen water dat (bijna) vlak ligt: een bergrivier houdt de oude weergave.
         Geeft de rastercellen in het water terug.
 
@@ -178,6 +191,30 @@ class Omgeving:
             return nat
         lijn = LineString(route)
         geheel = unary_union(delen).intersection(lijn.buffer(285))
+        # Elke weg die het water kruist, krijgt een brug (bruggen.py). Eerst de route zelf, dan de zijwegen.
+        d = np.r_[0, np.cumsum(np.hypot(*np.diff(np.asarray(route, float), axis=0).T))]
+        for a, b in kruisingen(np.asarray(route, float), geheel):
+            i, j = np.searchsorted(d, [a, b])
+            brug[max(0, i - 1) : j + 1] = True
+            self.routebruggen.append((float(d[max(0, i - 1)]), float(d[min(len(d) - 1, j)])))
+        bij_route = cKDTree(np.asarray(route, float))
+        over = set()
+        for nr, p in enumerate(zijwegen):
+            for a, b in kruisingen(np.asarray(p, float), geheel):
+                over.add(nr)
+                s = np.r_[0, np.cumsum(np.hypot(*np.diff(np.asarray(p, float), axis=0).T))]
+                q = np.linspace(a, b, 7)
+                if (
+                    float(
+                        np.median(
+                            bij_route.query(np.stack([np.interp(q, s, np.asarray(p, float)[:, k]) for k in (0, 1)], 1))[
+                                0
+                            ]
+                        )
+                    )
+                    > 3.0
+                ):
+                    self.bruggen.erbij(np.asarray(p, float), breedten[nr] if breedten else 3.0, a, b)
         # de weg zelf blijft droog, behalve op een brug: daar loopt het water eronderdoor
         droog, i = [], 0
         while i < len(route):
@@ -187,7 +224,8 @@ class Omgeving:
             if not brug[i] and j > i:
                 droog.append(LineString(route[i : j + 1]).buffer(float(half[i : j + 1].max()) + 2.2, cap_style='flat'))
             i = j + 1
-        dicht = [LineString(p).buffer(4.0) for p in zijwegen if len(p) > 1]  # zijwegen: dam in plaats van brug
+        # wegen die niet kruisen maar wel in het water steken (een kade, een getekende oprit): daar blijft het droog
+        dicht = [LineString(p).buffer(4.0) for nr, p in enumerate(zijwegen) if len(p) > 1 and nr not in over]
         droog += [v for v in dicht if v.intersects(geheel)]
         if droog:
             geheel = geheel.difference(unary_union(droog))
@@ -448,10 +486,17 @@ class Omgeving:
             uit.sort(key=lambda k: k[0])
             return [q for _, q in uit[:maximaal]], math.atan2(-u[1], u[0])
 
-        for P, _ in self.graven:
-            vakken, hoek = raster(P, 9.5, 8.5, 4.2, 130, 40)
-            for q in vakken:
-                zet('grafstenen', q, 3.8, hoek)
+        for P, oid in self.graven:
+            rng = np.random.default_rng(key('graf', oid))
+            vakken, hoek = raster(P, 9.5, 8.5, 4.2, 130, 60)
+            for k, q in enumerate(vakken):
+                # vakken met liggende stenen, een ouder deel met kruisen, en om de vijf vakken een zuil van taxus
+                if k % 6 == 4:
+                    for s in (-2.4, 2.4):
+                        zet('cypress', q + np.array([math.cos(hoek), -math.sin(hoek)]) * s, 1.6, rng.uniform(0, 6.28))
+                else:
+                    zet('grafkruisen' if (k // 4) % 3 == 1 else 'grafstenen', q, 3.8, hoek)
+            self._haag(P, zet, tree_r, naar_weg)
         for P, oid in self.camping:
             rng = np.random.default_rng(key('camping', oid))
             vakken, hoek = raster(P, 11, 11, 4.5, 150, 36)
@@ -504,6 +549,24 @@ class Omgeving:
                         zet('ree', q + rng.uniform(-4, 4, 2), 0.8, rng.uniform(0, 6.28))
                     break
         return teller[0], lijnen
+
+    def _haag(self, P, zet, tree_r, naar_weg, ver=85.0):
+        """Een haag rond het terrein, met een poort waar het terrein het dichtst bij de route ligt."""
+        P = np.vstack([P, P[:1]]) if not np.allclose(P[0], P[-1]) else P
+        s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+        q = np.linspace(0, s[-1], max(4, int(s[-1] / 2.0)) + 1)
+        R = np.stack([np.interp(q, s, P[:, k]) for k in (0, 1)], 1)
+        m = (R[:-1] + R[1:]) / 2
+        af = tree_r.query(m)[0]
+        poort = int(af.argmin())
+        for k, (p, r) in enumerate(zip(m, np.diff(R, axis=0))):
+            if af[k] > ver:
+                continue
+            hoek = -math.atan2(r[1], r[0])
+            if k == poort:
+                zet('poort', p, 0.6, hoek)
+            elif abs(k - poort) > 1 and abs(k - poort) < len(m) - 1:
+                zet('haag', p, 0.4, hoek)
 
     def _spoor(self, direct, h_at, tree_r, weg):
         """Ballast en rails in stukken van 5 m, overwegen op de route, en de doorgaande lijnen voor de treinen."""

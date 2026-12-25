@@ -506,17 +506,36 @@ def terrein(werk, inst, vrij, h_at, T, tree_r, footprints, weiden, weg) -> int:
             if inst('eu_' + model, float(p[0]), float(p[1]), 1.0, hoek):
                 n += 1
 
-    # hoogspanning: masten op de knikpunten, geleiders ertussen
+    # hoogspanning: masten op de knikpunten, geleiders ertussen. Een mast mag nooit wegvallen, want dan hangen de draden in
+    # de lucht (tot 15.4 gebeurde dat bij water en vlak langs de weg): te dicht bij de route schuift hij opzij, draden mee.
     for P in werk.lijnen:
-        d = tree_r.query(P)[0]
-        for k in range(len(P)):
-            if d[k] > MASTEN or d[k] < 9:
-                continue
+        P = np.asarray(P, float).copy()
+        d, i = tree_r.query(P)
+        for k in np.flatnonzero(d < weg[2][i] / 2 + 5.5):
+            r = np.array([rx[i[k]], rz[i[k]]])
+            v = (
+                P[k] - r
+                if d[k] > 0.5
+                else np.array([math.cos(math.radians(heading[i[k]])), math.sin(math.radians(heading[i[k]]))])
+            )
+            P[k] = r + v / np.hypot(*v) * (weg[2][i[k]] / 2 + 5.5)
+        dicht = d < MASTEN
+        doen = dicht | np.r_[False, dicht[:-1]] | np.r_[dicht[1:], False]
+        doen &= d < MASTEN * 1.6
+        for k in np.flatnonzero(doen):
             r = P[min(len(P) - 1, k + 1)] - P[max(0, k - 1)]
-            if inst('eu_hoogspanningsmast', float(P[k, 0]), float(P[k, 1]), 1.0, -math.atan2(r[1], r[0])):
-                n += 1
-        for a, b, da, db in zip(P[:-1], P[1:], d[:-1], d[1:]):
-            if max(da, db) < MASTEN and np.hypot(*(b - a)) < 700:
+            T(*P[k])['inst'].setdefault('eu_hoogspanningsmast', []).append(
+                [
+                    round(float(P[k, 0]), 2),
+                    round(float(h_at(*P[k])), 2),
+                    round(float(P[k, 1]), 2),
+                    1.0,
+                    round(-math.atan2(r[1], r[0]), 3),
+                ]
+            )
+            n += 1
+        for a, b, da, db in zip(P[:-1], P[1:], doen[:-1], doen[1:]):
+            if da and db and np.hypot(*(b - a)) < 700:
                 y0, y1 = float(h_at(*a)), float(h_at(*b))
                 T(*((a + b) / 2))['inst'].setdefault('kabel', []).append(
                     [round(float(v), 2) for v in (a[0], y0, a[1], b[0], y1, b[1])]

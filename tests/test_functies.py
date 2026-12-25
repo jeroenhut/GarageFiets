@@ -181,6 +181,58 @@ def test_marktdorp():
     assert set(lane[:35]) == {0} and set(lane[42:]) == {3} and w['road']['lane_red'] is True
 
 
+def test_masten():
+    """Aan elke hoogspanningskabel hangt aan beide kanten een mast (tot en met 15.4 ontbrak er soms een)."""
+    with tempfile.TemporaryDirectory() as tmp:
+        marktdorp.bouw(Path(tmp))
+        inst = {}
+        for f in Path(tmp).glob('world/tiles/*.json'):
+            for k, v in json.loads(f.read_text('utf-8')).items():
+                inst.setdefault(k, []).extend(v)
+    masten = np.array([[r[0], r[2]] for r in inst['eu_hoogspanningsmast']])
+    for x0, _, z0, x1, _, z1 in inst['kabel']:
+        for p in ((x0, z0), (x1, z1)):
+            assert np.hypot(*(masten - p).T).min() < 0.05, p
+
+
+def test_bijzondere_gebouwen():
+    """Elke eigen vorm uit bijzonder.py: driehoeken zonder gaten in de getallen, op de grond en niet belachelijk hoog."""
+    import cv2
+
+    from app3d import bijzonder, buildings
+
+    rh = lambda b, d: np.array([[0, 0], [b, 0], [b, d], [0, d]], float)
+    rond = lambda r: np.stack([r * np.cos(np.arange(20) * 0.3142), r * np.sin(np.arange(20) * 0.3142)], 1)
+    for vorm, P, t in (
+        ('overkapping', rh(6, 3), {'building': 'carport'}),
+        ('overkapping', rh(16, 9), {'building': 'roof', 'amenity': 'fuel'}),
+        ('tank', rond(8), {'building': 'silo'}),
+        ('trafo', rh(3, 2.6), {'building': 'service'}),
+        ('stacaravan', rh(10, 3.6), {'building': 'static_caravan'}),
+        ('woonboot', rh(16, 5), {'building': 'houseboat'}),
+        ('garagebox', rh(17, 6), {'building': 'garages'}),
+        ('blokhut', rh(6, 5), {'building': 'cabin'}),
+        ('bunker', rh(8, 6), {'building': 'bunker'}),
+        ('tribune', rh(24, 7), {'building': 'grandstand'}),
+        ('hooiberg', rh(6, 6), {'building': 'hay_barn'}),
+        ('parkeergarage', rh(32, 18), {'building': 'parking'}),
+        ('aanbouw', rh(16, 10), {'building': 'construction', 'building:levels': '3'}),
+        ('moskee', rh(18, 14), {'building': 'mosque'}),
+        ('schoorsteen', rond(1.6), {'building': 'chimney'}),
+    ):
+        area = 0.5 * abs(np.dot(P[:, 0], np.roll(P[:, 1], 1)) - np.dot(P[:, 1], np.roll(P[:, 0], 1)))
+        assert bijzonder.soort(t, P, area, 5) == vorm, (t, bijzonder.soort(t, P, area, 5))
+        o = buildings.Out()
+        bijzonder.maak(vorm, o, t, P, 10.0, area, cv2.minAreaRect(P.astype(np.float32)), np.random.default_rng(1))
+        V = np.concatenate([np.array(d[0]) for d in o.d.values() if len(d[0])])
+        assert len(V) % 3 == 0 and len(V) >= 60 and np.isfinite(V).all(), vorm
+        assert 8.9 < V[:, 1].min() < 10.6 and 12 < V[:, 1].max() < 70, (vorm, V[:, 1].min(), V[:, 1].max())
+        uit = (V[:, [0, 2]] - P.mean(0)) / (np.ptp(P, 0) / 2 + 2.6)
+        assert np.abs(uit).max() < 1.2, (vorm, 'steekt te ver uit')
+    assert bijzonder.soort({'building': 'house'}, rh(9, 8), 72, 20) is None
+    assert bijzonder.model({'building': 'windmill'}) and bijzonder.model({'building': 'house'}) is None
+
+
 def test_weg_loopt_door_bij_start():
     """Achter het startpunt lag een gat van een paar meter gras in het asfalt (tot 12.14)."""
     from app3d.kaart import _tris, read_glb

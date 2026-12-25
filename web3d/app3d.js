@@ -212,9 +212,7 @@ async function openRide(slug, naam) {
   }
   const det = await api(`/api3d/routes/${slug}`);
   Object.assign(R, { slug, W, prof: det.profile, state: 'idle', pw: [], last: null });
-  let acc = 0;
-  R.cum = det.profile.ele.map((e, i) => (acc += i ? Math.max(0, e - det.profile.ele[i - 1]) : 0));
-  R.klimmen = vindKlimmen(det.profile, W);
+  hoogtes();
   $('#rname').textContent = R.naam = det.name;
   $('#stTitle').textContent = det.name;
   $('#dT').textContent = km2(W.length) + ' km';
@@ -238,7 +236,8 @@ async function openRide(slug, naam) {
         .join('');
   } catch {}
   $('#woRij').hidden = !!W.rit;
-  $('#sturingRij').hidden = !W.rit;
+  $('#sturingRij').hidden = $('#bijsturenRij').hidden = !W.rit;
+  $('#bijsturen').value = localStorage.getItem('gf3d.bijsturen') === 'uit' ? 'uit' : 'aan';
   $('#sturing').value = localStorage.getItem('gf3d.sturing') === 'helling' ? 'helling' : 'vermogen';
   R.klim = [];
   R.lastLap = null;
@@ -253,13 +252,32 @@ async function openRide(slug, naam) {
   setLight(savedLight, true);
   if (!Menu.heeftFoto(slug)) eersteOmslag(slug);
 }
+/** Alles wat uit het hoogteprofiel volgt. */
+function hoogtes() {
+  let acc = 0;
+  const e = R.prof.ele;
+  R.cum = e.map((h, i) => (acc += i ? Math.max(0, h - e[i - 1]) : 0));
+  R.klimmen = vindKlimmen(R.prof, R.W);
+}
+/** De route is onderweg aangepast (app/bijsturen.py): zelfde training, andere weg naar de volgende klim. */
+function nieuweRit({ rit, profile, tekst, vanaf }) {
+  R.prof = profile;
+  World.anderePlannen(rit, vanaf);
+  hoogtes();
+  $('#dT').textContent = km2(R.W.length) + ' km';
+  $('#cT').textContent = Math.round(R.cum.at(-1)) + ' m';
+  World.zetTraining(Training.bijgewerkt({ rit, lengte: R.W.length }));
+  toast(tekst);
+}
 function connect(slug) {
   ws = new WebSocket(`ws://${location.host}/gf/ws/ride/${slug}`);
   ws.onopen = () => {
     send({ cmd: 'wind', value: $('#windOn').checked });
     send({ cmd: 'bike', id: $('#bike').value });
-    if (R.W?.rit) send({ cmd: 'sturing', value: $('#sturing').value });
-    else if (R.wo) send({ cmd: 'workout', ref: R.wo });
+    if (R.W?.rit) {
+      send({ cmd: 'sturing', value: $('#sturing').value });
+      send({ cmd: 'bijsturen', value: $('#bijsturen').value === 'aan' });
+    } else if (R.wo) send({ cmd: 'workout', ref: R.wo });
   };
   ws.onmessage = e => onState(JSON.parse(e.data));
   ws.onclose = () => {
@@ -397,6 +415,10 @@ $('#woSel').onchange = () => {
   R.wo = v ? { source: v.split('|')[0], id: v.split('|').slice(1).join('|') } : null;
   send({ cmd: 'workout', ref: R.wo });
 };
+$('#bijsturen').onchange = () => {
+  localStorage.setItem('gf3d.bijsturen', $('#bijsturen').value);
+  send({ cmd: 'bijsturen', value: $('#bijsturen').value === 'aan' });
+};
 $('#sturing').onchange = () => {
   localStorage.setItem('gf3d.sturing', $('#sturing').value);
   send({ cmd: 'sturing', value: $('#sturing').value });
@@ -453,6 +475,7 @@ function zoneOf(v, ref, bounds) {
   return i < 0 ? bounds.length : i;
 }
 function onState(s) {
+  if (s.nieuwe_rit) nieuweRit(s.nieuwe_rit);
   R.last = s;
   R.lastT = performance.now();
   const a = CFG.shared.athlete;

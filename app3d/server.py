@@ -44,8 +44,9 @@ from . import controle  # noqa: E402
 
 app.include_router(controle.router)  # controleronde: screenshots + logboek (web3d/controle.js)
 
-from . import gebied, trainen  # noqa: E402
+from . import gebied, rondes, trainen  # noqa: E402
 
+app.include_router(rondes.router)  # Vrij fietsen: rondes over bekende klimmen
 app.include_router(trainen.router)  # tabblad Trainen: gebieden, advies en ritten bij een workout
 app.mount("/gf", gf.app)
 

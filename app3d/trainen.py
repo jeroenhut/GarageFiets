@@ -410,17 +410,6 @@ def rit(body: dict):
 def wereld_json(slug: str) -> bytes:
     """world.json van het gebied, met de lijn van deze rit erin geplakt."""
     rit, _, lijn, blokken = gebied.rit_data(slug)
-    extra = dict(
-        naam=rit["naam"],
-        step=lijn["step"],
-        length=lijn["length"],
-        x=[round(float(q), 2) for q in lijn["x"]],
-        y=[round(float(q), 4) for q in lijn["y"]],
-        z=[round(float(q), 2) for q in lijn["z"]],
-        b=[round(float(q), 1) for q in lijn["b"]],
-        blokken=[
-            {k: b.get(k) for k in ("soort", "naam", "van", "tot", "doel", "duur", "watt", "kracht")} for b in blokken
-        ],
-    )
+    extra = gebied.voor_speler(rit, lijn, blokken)
     ruw = (pipeline.worlds_dir() / rit["gebied"] / "world.json").read_bytes().rstrip()
     return ruw[:-1] + b',"rit":' + json.dumps(extra, separators=(",", ":"), ensure_ascii=False).encode() + b"}"

@@ -284,13 +284,26 @@ export async function zetLeven(scene, W, env) {
   });
   scene.add(groep);
   const aantal = { loper: nl, fietser: nf, auto: na };
-  const verkeer = new Verkeer(
+  wereld = { groep, bundel, soorten, wie, W, sinds: null, stand, aantal, treinen, verkeer: regels(W, env) };
+}
+const regels = (W, env) =>
+  new Verkeer(
     W.road.armen,
     W.length,
     { posAt: env.posAt, widthAt: d => env.widthAt(W, d) },
     (w, d) => plekVoor(w, d, env) ?? (env.widthAt(W, d) >= 3.4 ? w.richting * (w.B / 2 + 0.12) : null)
   );
-  wereld = { groep, bundel, soorten, wie, W, sinds: null, stand, aantal, treinen, verkeer };
+/** De route loopt vanaf d anders (app/bijsturen.py): wie daar reed, komt straks ergens anders terug. */
+export function levenOpnieuw(W, env, d) {
+  if (!wereld) return;
+  wereld.verkeer = regels(W, env);
+  for (const w of wereld.wie)
+    if (w.aan && (w.baan || w.gaat || w.d > d - 20)) {
+      w.aan = w.zicht = false;
+      w.tot = (wereld.sinds || 0) + 5 + Math.random() * 40;
+      w.s.weg(w.i);
+      w.h?.s.weg(w.h.i);
+    }
 }
 export function ruimLeven(scene) {
   if (!wereld) return;

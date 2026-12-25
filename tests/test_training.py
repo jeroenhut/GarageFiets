@@ -107,6 +107,12 @@ for r in ritten:
     assert all(k["stijging"] > 25 for k in r["intervallen"])
     for (a, _, z, _), (b, s, _, _) in zip(r["stukken"], r["stukken"][1:]):  # alles sluit op elkaar aan
         assert (a == b and abs(z - s) < 0.02) or (W.eind(a) == W.kop(b) and s == 0), "gat in de rit"
+    assert r["open"] < 40, "de rit moet eindigen waar hij begint"
+# rondes: weinig weg dubbel en weinig omkeren (tot en met 15.4 was ongeveer de helft van een rit dubbel)
+assert max(r["nieuw"] for r in ritten) >= 55 and min(r["keren"] for r in ritten) <= 3, [
+    (r["nieuw"], r["keren"]) for r in ritten
+]
+print("rondes ok", [(r["nieuw"], r["keren"], r["open"]) for r in ritten])
 assert all(r["glooiend"] for r in T.ontwerp(W, b20, 285, bike)), "geen klim van 20 minuten: dan over glooiende weg"
 print("ontwerp ok", [(r["score"], r["klimmen"], [k["duur"] for k in r["intervallen"]]) for r in ritten])
 
@@ -255,6 +261,7 @@ gf.step = lambda *q, **k: (tik(), stap0(*q, **k))[1]
 rondes, toppen, doel = {}, [], []
 with c.websocket_connect(f"/gf/ws/ride/{j['slug']}") as ws:
     ws.send_text(json.dumps({"cmd": "wind", "value": False}))
+    ws.send_text(json.dumps({"cmd": "bijsturen", "value": False}))  # eerst zoals gepland
     ws.send_text(json.dumps({"cmd": "workout", "ref": None}))  # mag de training niet uitzetten
     ws.send_text(json.dumps({"cmd": "start"}))
     vorig = None
@@ -270,7 +277,6 @@ with c.websocket_connect(f"/gf/ws/ride/{j['slug']}") as ws:
             rondes[s["last_lap"]["n"]] = s["last_lap"]
         if s["finished"]:
             break
-gf.asyncio.sleep = echt_slapen
 assert s["finished"], "rit niet uitgereden"
 blok = [b for b in rw["rit"]["blokken"] if b["soort"] == "interval"]
 assert len(rondes) == 4 and len(toppen) == 4, (rondes, toppen)
@@ -288,6 +294,58 @@ print(
     s["elapsed"],
     v["ritten"][0]["duur"],
 )
+
+# bijsturen: wie in de rust veel harder rijdt dan gepland, krijgt een langere weg naar de volgende klim
+echte_draad = asyncio.to_thread
+
+
+async def meteen(f, *q, **k):  # de klok loopt hier honderd keer te snel om op een andere draad te wachten
+    return f(*q, **k)
+
+
+def rijd_mee(sturen):
+    af, nieuw, vorig = [], [], None
+    with c.websocket_connect(f"/gf/ws/ride/{j['slug']}") as ws:
+        for q in (
+            {"cmd": "wind", "value": False},
+            {"cmd": "sturing", "value": "helling"},
+            {"cmd": "bijsturen", "value": sturen},
+            {"cmd": "power", "delta": 110},
+            {"cmd": "start"},
+        ):
+            ws.send_text(json.dumps(q))
+        for _ in range(20000):
+            s = json.loads(ws.receive_text())
+            P = (s["workout"] or {}).get("plan")
+            if s.get("nieuwe_rit"):
+                R = s["nieuwe_rit"]
+                i = int(s["d"] / 2)
+                nieuw.append(R["tekst"])
+                oud = lijn_nu["x"][i : i + 40], lijn_nu["z"][i : i + 40]
+                assert np.abs(np.array(oud) - [R["rit"][k][i : i + 40] for k in "xz"]).max() < 0.6, (
+                    "weg voor je wiel weg"
+                )
+                assert R["vanaf"] > s["d"] + 60 and [b["soort"] for b in R["rit"]["blokken"]] == soorten
+                lijn_nu.update(R["rit"])
+            if vorig and P and vorig["soort"] == "rust" and P["soort"] == "interval":
+                af.append(vorig["bezig"] - rust)
+            vorig = P
+            if s["finished"]:
+                break
+    assert s["finished"]
+    return af, nieuw
+
+
+gf.asyncio.to_thread = meteen
+soorten = [b["soort"] for b in rw["rit"]["blokken"]]
+rust = next(b["doel"] for b in rw["rit"]["blokken"] if b["soort"] == "rust")
+lijn_nu = dict(rw["rit"])
+zonder, geen = rijd_mee(False)
+met, wat = rijd_mee(True)
+assert not geen and wat, "er is niet bijgestuurd"
+assert np.abs(met).mean() < np.abs(zonder).mean(), (zonder, met)
+print("bijsturen ok", zonder, met, wat)
+gf.asyncio.to_thread, gf.asyncio.sleep = echte_draad, echt_slapen
 
 # opnieuw bouwen, wissen
 trainen.weg("klein")

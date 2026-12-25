@@ -405,6 +405,9 @@ export function wildeBerm(scene, buigzaam) {
   }
   return {
     groep,
+    vergeet(d) {
+      for (let i = 0; i < N; i++) if ((slots[i] + 1) * STROOK > d) slots[i] = -1e9;
+    },
     update(d, env) {
       const nu = Math.floor(d / STROOK);
       if (wereld !== env.W || hoeveel !== env.amount) {

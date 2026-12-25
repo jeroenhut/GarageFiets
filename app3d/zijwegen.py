@@ -14,6 +14,7 @@ from scipy.ndimage import gaussian_filter1d, map_coordinates
 from scipy.spatial import cKDTree
 
 from . import osm3d, straatvlak, vloeiend
+from .bruggen import Bruggen
 
 # meshnamen; 'marks' = belijning, 'shoulders' = grindberm (geen rijvlak)
 SURFACES = ("roads", "tracks", "setts", "pavement", "shoulders", "marks")
@@ -124,6 +125,7 @@ class SideRoads:
         self.kruis = []  # stukken route [van, tot] (punten) waar de strepen van de kruisende weg liggen, niet die van de route
         self.geregeld = []  # kruispunten waar _kruispunt de strepen al heeft gezet
         self.haaientanden = True
+        self.bruggen = Bruggen()  # zie bruggen.py; world.py zet hier die van de kaart
         self.grond, weg = grond, grond.weg
         self.route, self.rw, self.tree, self.tng = weg.P, weg.rw, weg.tree, weg.tng
         self.roads = []
@@ -181,7 +183,7 @@ class SideRoads:
 
     def _y(self, p, lift):
         """Hoogte: op het terrein, en vlak bij de route vloeiend naar het wegdek van de route."""
-        return self.grond.y(p, lift)
+        return self.bruggen.dek(p, self.grond.y(p, lift), lift)
 
     def _visible(self, r):
         """-> (dezelfde weg als de route, op de route, te ver weg) per punt. De OSM-as wijkt een paar meter af van een
@@ -420,6 +422,7 @@ class SideRoads:
         """Alle zijwegen in de tegels zetten. T(x, z) geeft de tegel; buildings: middelpunten (N x 2).
         route: dict(kleur=(n x 3), stoep=[bool per punt], berm=[bool per punt], raster=(x0, z0, cel), tegel=m)."""
         self.T = T
+        self.bruggen.vast(lambda P: self.grond.y(P, 0.0))
         runs = [(k, run) for k, r in enumerate(self.roads) for run in self._runs(r)]
         town = cKDTree(np.asarray(buildings)) if len(buildings) else None
         kom = []
@@ -531,7 +534,7 @@ class SideRoads:
     def dek(self, tegel):
         """Alles wat op deze tegel verhard is, als losse stukken, en hoe hoog het gras op de rand daarvan ligt."""
         stukken, vlakken = self.vlak.dekken.get(tegel, ([], {}))
-        return stukken, lambda P: self._y(P, 0.0) + self.vlak.randlift(P, vlakken)
+        return stukken, lambda P: self.grond.y(P, 0.0) + self.vlak.randlift(P, vlakken)
 
     def _strepen(self, r, k, P, d, own, dirs, hw):
         """Belijning van een zijweg: middenstreep (3 m om 3 m) en kantstrepen op doorgaande wegen."""

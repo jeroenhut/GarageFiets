@@ -8,8 +8,9 @@ import { bosrand } from './verte.js';
 import { baan, DUUR } from './vlucht.js';
 import { zetPoorten } from './poorten.js';
 import { puien } from './puien.js';
-import { zetLeven, beweegLeven, ruimLeven, levenStats } from './leven.js';
-import { zetSfeer, beweegSfeer, bijPubliek, rookBij, sfeerStand } from './sfeer.js';
+import { zetLeven, beweegLeven, ruimLeven, levenStats, levenOpnieuw } from './leven.js';
+import { armenOpRit } from './verkeer.js';
+import { zetSfeer, beweegSfeer, bijPubliek, rookBij, sfeerStand, sfeerOpnieuw } from './sfeer.js';
 import { addRoadMesh, clearMask, isRoadMesh, onSideRoad } from './wegmasker.js';
 let verge;
 import { deelTexturen } from './delen.js';
@@ -1841,6 +1842,34 @@ function volgRit(W) {
   W.road = { ...oud, crossings: [], bumps: [], junctions: [], places: [] };
   for (const k of ['width', 'color', 'marking', 'urban', 'lane', 'soort', 'dicht']) W.road[k] = langs(oud[k]);
   if (oud.w2) W.road.w2 = r.b.map(b => oud.w2[Math.min(oud.w2.length - 1, Math.round(b / 2))]);
+  W.road.armen = armenOpRit(oud.armen, r);
+}
+/** Tijdens de rit een andere lijn door het gebied (app/bijsturen.py). Tot `vanaf` meter is hij gelijk aan de oude. */
+export function anderePlannen(rit, vanaf) {
+  if (!W?.rit) return;
+  const oud = d => posAt(d),
+    plek = new Map();
+  sfeerOpnieuw(d => (plek.set(d, oud(d)), d));
+  W.rit = rit;
+  volgRit(W);
+  // dezelfde plek op de nieuwe lijn, voor wat al in de wereld staat
+  const waar = p => {
+    let beste = 25 * 25,
+      uit = null;
+    for (let i = 0; i < rit.x.length; i += 2) {
+      const q = (rit.x[i] - p.x) ** 2 + (rit.z[i] - p.z) ** 2;
+      if (q < beste) [beste, uit] = [q, i * rit.step];
+    }
+    return uit;
+  };
+  sfeerOpnieuw(d => waar(plek.get(d)));
+  lawn?.vergeet(vanaf);
+  berm?.vergeet(vanaf);
+  grassAt = -1e9;
+  levenOpnieuw(W, levenEnv, vanaf);
+  for (const m of [finishLine, ...klimLijnen]) m && scene.remove(m);
+  finishLine = groundBanner('finish', W.length - 1);
+  klimLijnen = zetKlimLijnen();
 }
 /** Plek op het wegennet (m langs de bouwroute) die hoort bij een afstand in de rit. */
 const netAfstand = d =>

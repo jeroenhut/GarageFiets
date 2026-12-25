@@ -334,6 +334,10 @@ export async function zetSfeer(scene, W, env) {
   }
 }
 /** Ligt dit stuk weg tussen de dranghekken? */
+/** Na een andere route: het publiek staat op dezelfde plek in de wereld, maar op een andere afstand. waar: d -> d of null. */
+export function sfeerOpnieuw(waar) {
+  for (const p of sfeer?.plek || []) p.d = waar(p.d) ?? 1e9;
+}
 export const bijPubliek = d => !!sfeer?.plek?.some(p => d > p.d - 75 && d < p.d + 40);
 /** Schoorstenen van een geladen tegel erbij; zie loadTile. */
 export function rookBij(lijst) {

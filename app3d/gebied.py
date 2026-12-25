@@ -29,7 +29,7 @@ from . import vloeiend
 VERSIE = 1
 # Hoe er naar klimmen wordt gezocht. 2 = ook toppen midden op een weg (15.2), maar toen liepen sommige wegen als een
 # kilometerslange rechte lijn door het land; 3 = dat hersteld (15.4).
-REGELS = 3
+REGELS = 4
 STAP = 10.0  # m tussen hoogtepunten
 WEGEN = "trunk primary secondary tertiary unclassified residential living_street road cycleway service track path pedestrian"
 LINKS = "primary_link secondary_link tertiary_link"
@@ -360,11 +360,12 @@ def _pad(terug, k):
 VLAK = 0.02  # tot 2% telt een weg niet als klim
 
 
-def zoek_klimmen(G: Graaf, min_hoogte: float = 14.0, min_pct: float = 2.8) -> list[dict]:
+def zoek_klimmen(G: Graaf, min_hoogte: float = 14.0, min_pct: float = 2.8, toppen=None) -> list[dict]:
     """Alle klimmen: van een top terug naar beneden, zo ver als het de moeite waard blijft.
 
     Een pad van voet x naar top T is h(T) - h(x) - 2% van de lengte - 2 x elke meter die je onderweg weer daalt waard. Omdat
-    het hoogteverschil alleen van begin en eind afhangt, vindt één Dijkstra per top alle beste voetpunten."""
+    het hoogteverschil alleen van begin en eind afhangt, vindt één Dijkstra per top alle beste voetpunten.
+    toppen: alleen klimmen die op één van deze knooppunten eindigen (rondes.py)."""
     n = len(G.randen)
     if not n:
         return []
@@ -378,7 +379,7 @@ def zoek_klimmen(G: Graaf, min_hoogte: float = 14.0, min_pct: float = 2.8) -> li
     laag = min(G.h.values())
     kandidaten = []
     for T, hT in G.h.items():
-        if hT - laag < min_hoogte:
+        if hT - laag < min_hoogte or (toppen is not None and T not in toppen):
             continue
         # gaat het vanaf hier nog lonend verder omhoog, dan is dit geen top
         if any(G.h[m] - hT - kost[e, om] > 0.8 for m, e, om in N.get(T, [])):
@@ -573,8 +574,44 @@ def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
             break
         voeg(beste[1])
     _vlakke_lus(G, net, basis, L, budget)
+    _ringen(G, net, gekozen, basis, L, budget)
     K = G.deel(net, houd)
     return K, dict(regels=REGELS, gevonden=len(klim), gekozen=len(gekozen), watt=round(watt))
+
+
+def _ringen(G, net, gekozen, basis, L, budget):
+    """Doodlopende stukken wegwerken (15.5): vanaf het losse eind een andere weg terug naar het net, zodat je een ronde kunt
+    rijden in plaats van om te keren. Kan dat niet en ligt er geen klim, dan vervalt het stuk."""
+    klim = {b // 2 for k in gekozen for b in k["bogen"]}
+    klaar: set = set()
+    for _ in range(80):
+        aan: dict = {}
+        for e in net:
+            for q in {G.randen[e]["a"], G.randen[e]["b"]}:
+                aan.setdefault(q, []).append(e)
+        los = next((q for q, r in aan.items() if len(r) == 1 and q not in klaar), None)
+        if los is None:
+            return
+        klaar.add(los)
+        tak, k = [], los  # de hele doodlopende tak, tot de eerste splitsing
+        while len(vrij := [e for e in aan[k] if e not in tak]) == 1 and (k == los or len(aan[k]) == 2):
+            tak.append(vrij[0])
+            r = G.randen[vrij[0]]
+            k = r["b"] if r["a"] == k else r["a"]
+        lang = float(L[tak].sum())
+        kosten = basis.copy()
+        kosten[list(net)] *= 0.3
+        kosten[tak] = 1e7
+        dist, terug = G.kortste([los], kosten)
+        doel = [q for q in aan if q in dist and q != los and not all(e in tak for e in aan[q])]
+        if doel:
+            weg = set(_pad(terug, min(doel, key=dist.get))) - net
+            erbij = float(L[list(weg)].sum())
+            if weg and erbij < 900 + 1.6 * lang and L[list(net)].sum() + erbij < 1.5 * budget:
+                net |= weg
+                continue
+        if not klim & set(tak):
+            net -= set(tak)
 
 
 def _vlakke_lus(G, net, basis, L, budget):
@@ -921,21 +958,48 @@ def rit_bewaren(basis: str, rit: dict) -> str:
     return slug
 
 
-@lru_cache(maxsize=3)
-def _rit(slug: str, stempel):
-    d = _map(slug)
-    rit = json.loads((d / "rit.json").read_text("utf-8"))
+@lru_cache(maxsize=2)
+def _weglijn(gebied: str, stempel):
+    """Wat een rit van de gebouwde wereld nodig heeft: de lijn van de bouwroute, de lengte en waar het ligt."""
+    w = json.loads((config.library() / "worlds" / gebied / "world.json").read_text("utf-8"))
+    R = w["route"]
+    return dict(origin=w["origin"], length=w["length"], route={k: R[k] for k in ("x", "y", "z", "step")})
+
+
+def uitlijnen(rit: dict, net: dict | None = None) -> tuple[dict, dict, list[dict]]:
+    """(wereld, lijn, blokken) van een rit: waar hij in de gebouwde wereld ligt, en per blok van en tot in meters."""
     ws = config.library() / "worlds" / rit["gebied"] / "world.json"
-    wereld = json.loads(ws.read_text("utf-8"))
-    net = json.loads((_map(rit["gebied"]) / "net.json").read_text("utf-8"))
+    wereld = _weglijn(rit["gebied"], ws.stat().st_mtime_ns)
+    net = net or json.loads((_map(rit["gebied"]) / "net.json").read_text("utf-8"))
     lijn = rit_lijn(net, wereld, rit["stukken"])
-    wereld = dict(origin=wereld["origin"], length=wereld["length"])  # de rest is groot en niet meer nodig
     blokken = []
     g = {b: s for b, s in lijn["grens"]}
     volg = [*sorted(g.values()), lijn["length"]]
     for deel, (b, s) in zip(rit["delen"], sorted(g.items(), key=lambda q: q[1])):
         blokken.append({**deel, "van": s, "tot": round(volg[volg.index(s) + 1], 1)})
-    return rit, wereld, lijn, blokken
+    return wereld, lijn, blokken
+
+
+@lru_cache(maxsize=3)
+def _rit(slug: str, stempel):
+    rit = json.loads((_map(slug) / "rit.json").read_text("utf-8"))
+    return rit, *uitlijnen(rit)
+
+
+def voor_speler(rit: dict, lijn: dict, blokken: list[dict]) -> dict:
+    """De rit zoals de browser hem nodig heeft (W.rit)."""
+    return dict(
+        naam=rit["naam"],
+        step=lijn["step"],
+        length=lijn["length"],
+        x=[round(float(q), 2) for q in lijn["x"]],
+        y=[round(float(q), 4) for q in lijn["y"]],
+        z=[round(float(q), 2) for q in lijn["z"]],
+        b=[round(float(q), 1) for q in lijn["b"]],
+        blokken=[
+            {k: b.get(k) for k in ("soort", "naam", "van", "tot", "doel", "duur", "watt", "kracht")} for b in blokken
+        ],
+    )
 
 
 def is_rit(slug: str) -> bool:
@@ -958,6 +1022,10 @@ def rit_data(slug: str):
 def rit_route(slug: str) -> Route:
     """De rit als route met exact de weghoogte uit de wereld, voor trainer, dashboard en FIT-bestand."""
     rit, wereld, lijn, _ = rit_data(slug)
+    return lijn_als_route(rit, wereld, lijn)
+
+
+def lijn_als_route(rit: dict, wereld: dict, lijn: dict) -> Route:
     o = wereld["origin"]
     k = math.radians(1) * R_EARTH
     d = np.minimum(np.arange(len(lijn["x"])) * 2.0, lijn["length"])

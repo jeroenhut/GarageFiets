@@ -2,6 +2,7 @@
 // weg, de kleur is de helling. Erachter staat een foto uit de wereld zelf (omslag); is die er nog niet, dan tekent decor()
 // een avondlandschap met de heuvels van deze route. De rit zelf begint in app3d.js (openRide).
 import { hellingKleur } from './klim.js';
+import { STREKEN, erbij, stand as rondeStand, schets } from './rondes.js';
 const $ = s => document.querySelector(s);
 const nl = (x, n = 1) => (+x || 0).toLocaleString('nl-NL', { minimumFractionDigits: n, maximumFractionDigits: n });
 const esc = s =>
@@ -42,13 +43,17 @@ export function begin(functies) {
 /** Lijst en gegevens ophalen. Zolang er ergens gebouwd wordt, elke paar seconden opnieuw. */
 export async function laad() {
   clearTimeout(poll);
-  const alles = await doe.api('/api3d/worlds');
+  const [alles, rondes] = await Promise.all([doe.api('/api3d/worlds'), doe.api('/api3d/rondes').catch(() => [])]);
   let onthouden = null;
   try {
     onthouden = localStorage.getItem('gf3d.route');
   } catch {}
-  routes = alles.filter(r => !r.gebied && !r.rit); // gebieden en trainingsritten staan bij Training
-  const eigen = routes.filter(r => !r.builtin);
+  // gebieden en trainingsritten staan bij Training
+  routes = erbij(
+    alles.filter(r => !r.gebied && !r.rit),
+    rondes
+  );
+  const eigen = routes.filter(r => !r.builtin && !r.nieuw);
   const wie =
     routes.find(r => r.slug === (gekozen?.slug || onthouden)) || eigen.find(r => r.ready) || eigen[0] || routes[0];
   lijst();
@@ -85,12 +90,14 @@ export const heeftFoto = slug => {
   return !r || !!r.omslag || !!r.builtin;
 };
 const bezig = r => {
+  if (r?.nieuw) return r.ronde.stand === 'bezig';
   const w = r?.world || {};
   return w.state === 'queued' || (w.state === 'building' && Date.now() / 1000 - (w.updated || 0) < 120);
 };
 const naam = r => r.name;
 
 function stand(r) {
+  if (r.nieuw) return rondeStand(r.ronde);
   const w = r.world || {};
   if (w.state === 'queued') return 'Wacht op de pc';
   if (bezig(r)) return `Bouwt: ${w.stage || 'bezig'}, ${w.pct ?? 0}%`;
@@ -103,17 +110,23 @@ function lijst() {
       ? `<h2>${kop}</h2><ul>${rij
           .map(
             r =>
-              `<li><button data-slug="${esc(r.slug)}"><span class="n">${esc(naam(r))}</span><span class="k">${nl((r.length || 0) / 1000)} km</span>${
+              `<li><button data-slug="${esc(r.slug)}"><span class="n">${esc(naam(r))}</span><span class="k">${r.nieuw ? nl(r.length / 1000, 0) : nl((r.length || 0) / 1000)} km</span>${
                 stand(r) ? `<span class="s">${esc(stand(r))}</span>` : ''
               }</button></li>`
           )
           .join('')}</ul>`
       : '';
-  const eigen = routes.filter(r => !r.builtin);
+  const eigen = routes.filter(r => !r.builtin && !r.ronde);
   $('#mLijst').innerHTML =
     (eigen.length
       ? groep('Mijn routes', eigen)
       : '<h2>Mijn routes</h2><p>Nog geen eigen route. Voeg een GPX-bestand toe, of teken er een bij Route maken.</p>') +
+    STREKEN.map(s =>
+      groep(
+        `Klimmen in ${s === 'Ardennen' ? 'de Ardennen' : s}`,
+        routes.filter(r => r.ronde?.streek === s)
+      )
+    ).join('') +
     groep(
       'Proefritten',
       routes.filter(r => r.builtin)
@@ -126,7 +139,7 @@ function lijst() {
 
 function kies(r, scroll = true) {
   if (!r) return;
-  const anders = gekozen?.slug !== r.slug;
+  const anders = gekozen?.slug !== r.slug || !!gekozen.nieuw !== !!r.nieuw;
   gekozen = r;
   try {
     localStorage.setItem('gf3d.route', r.slug);
@@ -140,11 +153,18 @@ function kies(r, scroll = true) {
   $('#mKeuze').classList.toggle('lang', naam(r).length > 14);
   $('#mFiets').hidden = !r.ready;
   $('#mBouw').hidden = bezig(r) || (r.ready && !r.builtin) || r.builtin;
+  $('#mBouw').textContent = r.nieuw ? 'Ronde maken en bouwen' : 'Wereld bouwen';
   $('#mOver').hidden = !r.ready && r.world?.state !== 'error';
   if ($('#mOver').hidden) blad(false);
   const s = stand(r);
   $('#mStand').textContent =
-    r.world?.state === 'error' ? 'Bouwen is mislukt: ' + r.world.error : s && !r.ready ? s : '';
+    r.nieuw && !s
+      ? 'Eerst zoekt de app de route op de kaart, daarna bouwt de pc de wereld.'
+      : r.world?.state === 'error'
+        ? 'Bouwen is mislukt: ' + r.world.error
+        : s && !r.ready
+          ? s
+          : '';
   cijfers();
   if (anders) {
     foto(r);
@@ -164,7 +184,7 @@ function cijfers() {
   const r = gekozen;
   if (!r) return;
   $('#mCijfers').textContent =
-    `${nl((r.length || 0) / 1000)} kilometer${r.climb != null ? `, ${nl(r.climb, 0)} meter klimmen` : ''}`;
+    `${r.nieuw ? 'Ongeveer ' : ''}${nl((r.length || 0) / 1000, r.nieuw ? 0 : 1)} kilometer${r.climb != null ? `, ${nl(r.climb, 0)} meter klimmen` : ''}`;
   const rit = ritten.find(q => String(q.id || '').endsWith('_' + r.slug) || q.slug === r.slug);
   const tekst = r.description || '';
   $('#mTekst').textContent = rit
@@ -180,7 +200,9 @@ function fiets() {
 }
 async function bouw() {
   try {
-    await doe.api(`/api3d/worlds/${gekozen.slug}/build`, { method: 'POST' });
+    await doe.api(gekozen.nieuw ? `/api3d/rondes/${gekozen.ronde.id}` : `/api3d/worlds/${gekozen.slug}/build`, {
+      method: 'POST',
+    });
     await laad();
   } catch (e) {
     doe.toast('Bouwen lukt niet: ' + e.message);
@@ -263,8 +285,9 @@ function foto(r) {
 
 // ------------------------------------------------------------------ profiel als landschap
 async function profiel(r) {
-  if (profielen.has(r.slug)) return profielen.get(r.slug);
-  const { profile: p } = await doe.api(`/api3d/routes/${r.slug}`);
+  const sleutel = r.nieuw ? r.slug + '?' : r.slug;
+  if (profielen.has(sleutel)) return profielen.get(sleutel);
+  const p = r.nieuw ? schets(r.ronde) : (await doe.api(`/api3d/routes/${r.slug}`)).profile;
   const n = 640,
     L = p.dist.at(-1),
     h = new Float32Array(n + 1);
@@ -288,7 +311,7 @@ async function profiel(r) {
     hoog = Math.max(hoog, v);
   }
   const uit = { L, h, g, n, laag, hoog, top: h.indexOf(hoog) };
-  profielen.set(r.slug, uit);
+  profielen.set(sleutel, uit);
   return uit;
 }
 /** Bij een andere route trekt het landschap in een halve seconde op tot de juiste hoogte. */
@@ -318,7 +341,7 @@ function doek(c) {
 }
 function teken(ook, groei = 1) {
   const r = gekozen,
-    p = r && profielen.get(r.slug);
+    p = r && profielen.get(r.nieuw ? r.slug + '?' : r.slug);
   if (!p || !$('#lib').classList.contains('on')) return;
   if (ook) decor(p, groei);
   const [x, W, H] = doek($('#mProfiel'));

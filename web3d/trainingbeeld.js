@@ -35,7 +35,10 @@ export function begin({ rit, lengte, atleet, zonekleuren }) {
   telling = null;
   el('rondes').replaceChildren();
   el('blokMeld').className = '';
-  if (!rit) return [];
+  return rit ? bijgewerkt({ rit, lengte }) : [];
+}
+/** De blokken van een trainingsrit, bij het openen en als de route onderweg verandert. */
+export function bijgewerkt({ rit, lengte }) {
   balk = rit.blokken.map(b => ({ a: b.van / lengte, b: b.tot / lengte, deel: b.watt / ftp, soort: b.soort }));
   const blok = rit.blokken.filter(b => b.soort === 'interval');
   return blok.map((b, i) => ({

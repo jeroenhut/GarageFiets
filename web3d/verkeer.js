@@ -40,6 +40,40 @@ export function opBaan(b, s) {
   return [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
 }
 
+/** Zijstraten van een gebied op een trainingsrit zetten. `armen` hoort bij de bouwroute (rit.b), de rit rijdt daar kriskras door:
+ *  een kruispunt kan vaker langskomen, andersom, of juist de weg zijn die je inslaat. */
+export function armenOpRit(armen, rit) {
+  const uit = [],
+    n = rit.b.length,
+    bij = new Map();
+  for (let i = 0; i < n; i++) {
+    const k = Math.round(rit.b[i] / 4);
+    bij.has(k) ? bij.get(k).push(i) : bij.set(k, [i]);
+  }
+  const ver = (p, i) => Math.hypot(rit.x[i] - p[0], rit.z[i] - p[2]);
+  for (const a of armen || []) {
+    const k = Math.round(a.d / 4),
+      keer = [k - 1, k, k + 1].flatMap(q => bij.get(q) || []).sort((p, q) => p - q);
+    let vorig = -1e9;
+    for (let q = 0; q < keer.length;) {
+      // punten vlak achter elkaar zijn dezelfde keer
+      let i = keer[q++];
+      while (q < keer.length && keer[q] - keer[q - 1] < 8) {
+        if (ver(a.p[0], keer[q]) < ver(a.p[0], i)) i = keer[q];
+        q++;
+      }
+      if (i - vorig < 15) continue;
+      const mee = Math.sign(rit.b[Math.min(n - 1, i + 3)] - rit.b[Math.max(0, i - 3)]) || 1,
+        proef = [a.p[Math.min(a.p.length - 1, 4)], a.p[a.p.length - 1]];
+      let zelf = false; // sla je hier zelf af, dan komt er geen auto uit
+      for (let j = Math.max(0, i - 50); j < Math.min(n, i + 50) && !zelf; j++) zelf = proef.some(p => ver(p, j) < 4);
+      vorig = i;
+      if (!zelf) uit.push({ ...a, d: i * rit.step, k: a.k * mee });
+    }
+  }
+  return uit.sort((a, b) => a.d - b.d);
+}
+
 export class Verkeer {
   /** env: posAt(d) -> {x, y, z, h}, widthAt(d); lat(w, d) -> zijafstand van de eigen rijstrook of null */
   constructor(armen, L, env, lat, kans = Math.random) {

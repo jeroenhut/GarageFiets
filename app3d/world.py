@@ -25,6 +25,7 @@ from app.route import R_EARTH, Route, to_local_xy
 
 from . import (
     osm3d,
+    bijzonder,
     bouwstijl,
     europa,
     functies,
@@ -153,6 +154,14 @@ def _dichtheid(rx, rz, n, huizen) -> list[float]:
     p = np.minimum(len(rx) - 1, np.arange(n) * 10)
     k = np.array([len(q) for q in b.query_ball_point(np.stack([rx[p], rz[p]], 1), 90.0)], float)
     return np.round(np.clip(gaussian_filter1d(k, 2.0, mode="nearest") / 70, 0, 1), 2).tolist()
+
+
+def _bij(tegel, uit):
+    """Driehoeken van een buildings.Out bij een tegel zetten."""
+    for mat, delen in uit.d.items():
+        if len(delen[0]):
+            for lijst, v in zip(tegel["b"].setdefault(mat, ([], [], [])), delen):
+                lijst.append(np.array(v))
 
 
 def build_world(
@@ -500,7 +509,14 @@ def build_world(
         brug,
         [p for p, t in ways["roads"] if not t.get("tunnel")],
         [p for p, _, _ in ways["buildings"] if len(p) >= 4],
+        [osm3d.road_style(t)[0] for _, t in ways["roads"] if not t.get("tunnel")],
     )
+    for a, b in om.routebruggen:  # kruisingen met water die in de kaart geen brug heten
+        i, j = int(a / STEP), min(n_r - 1, int(math.ceil(b / STEP)))
+        recht = np.linspace(road_y[i], road_y[j], j - i + 1)
+        road_y[i : j + 1] = np.maximum(road_y[i : j + 1], recht)  # het dek zakt niet mee met de oever
+        if not any(x <= b and y >= a for x, y in bruggen):
+            bruggen.append((a, b))
     # Wat overblijft (WorldCover, bergrivieren): per watervlak één waterpeil (laag in het dal), oevers lopen ernaar af.
     # Smalle of hellende 'water'-vlekken (sloot op een talud, WorldCover-ruis) worden weide: geen blauwe ondergrond.
     rest = water & ~nat & ~om.oever if om.peilen else water
@@ -531,6 +547,7 @@ def build_world(
     if om.peilen:
         bodem.zet_water(om.natuurlijk(), cv2.dilate((nat | om.oever).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
     side_roads = SideRoads(ways["roads"], bodem, CORRIDOR)
+    side_roads.bruggen = om.bruggen
     CHECK_LEVEL = side_roads.level_terrain(H, xs, zs, CELL, np.where(mask, dist, np.inf), half, water)
 
     def h_at(x, z):
@@ -702,6 +719,7 @@ def build_world(
         terrain_parts[k_] = grond_tegel(bodem, np.stack([ci[sel], cj[sel]], 1), fijn[sel], C, dek, randhoogte)
         T((k_[0] + 0.5) * TILE, (k_[1] + 0.5) * TILE)
     CHECK["junctions"] = len(road_junc)
+    CHECK["bruggen"] = len(bruggen) + len(om.bruggen.lijst)
     CHECK["terrain_levelled"] = CHECK_LEVEL
     CHECK["terrassen"] = terras
 
@@ -877,6 +895,22 @@ def build_world(
         footprints.append(P)
         if t.get('building') == 'greenhouse' and area > 30 and omgeving.kassen(P, kas_neer, h_at):
             CHECK["greenhouses"] = CHECK.get("greenhouses", 0) + 1
+            continue
+        kant = bijzonder.model(t)
+        if kant and inst('eu_' + kant, float(cen[0]), float(cen[1]), 1.0, math.atan2(rx[ir] - cen[0], rz[ir] - cen[1])):
+            CHECK["bijzonder"] = CHECK.get("bijzonder", 0) + 1
+            continue
+        eigen = bijzonder.soort(t, P, area, buurt.dichtheid(cen))
+        if eigen:
+            out = buildings.Out()
+            hoogte = laagste
+            if eigen == 'woonboot':  # drijft op het water, niet op de bodem
+                hoogte = laagste if om.peil(cen) is None else om.peil(cen) + 0.1
+            bijzonder.maak(eigen, out, t, P, hoogte, area, rect, brng)
+            _bij(tile, out)
+            typen[eigen] = typen.get(eigen, 0) + 1
+            CHECK["bijzonder"] = CHECK.get("bijzonder", 0) + 1
+            nb += 1
             continue
         st = kit.choose(kit.zone(ir), t, oid, cen, area, min(rw_, rh_), int(ir) * STEP, side, dr, med)
         # bouwjaar en plek bepalen de stijl (bouwstijl.py)
@@ -1500,6 +1534,13 @@ def build_world(
         if b - a >= 3 and not omit[a:b].all():
             for sgn in (-1, 1):
                 lijnen.leuning(*reling.langs_route(weg_, a, b, sgn, 0.12, lambda q, i: road_y[i]), groen)
+
+    def _doos(mat, m, langs_, dwars, l, h, b, kleur):
+        o = buildings.Out()
+        o.box(mat, m, langs_, dwars, l, h, b, kleur, True)
+        _bij(T(m[0], m[2]), o)
+
+    om.bruggen.bouw(lijnen, _doos, om.peil, groen)
     n_rail = int(lijnen.meters)
     for i in range(0, n_r, 2):  # elke 4 m
         if kom_[i] or omit[i]:

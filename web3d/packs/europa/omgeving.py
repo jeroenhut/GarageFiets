@@ -401,6 +401,50 @@ def hunebed():
         kei((math.cos(a) * 3.0, 0.1, math.sin(a) * 4.6), (0.35, 0.3, 0.4), GRANIET[int(rng.integers(4))])
 
 
+def grafkruisen():
+    """Het oude deel van de begraafplaats: stenen kruisen, een zuil en een smeedijzeren hekje, twee rijen van vier."""
+    for j, z in enumerate((-1.6, 1.4)):
+        for i in range(4):
+            x = -2.7 + i * 1.8
+            c = GRANIET[(i * 2 + j) % 4]
+            soort = (i + 2 * j) % 4
+            box(c, x, 0.15, z - 0.8, 0.8, 0.3, 0.45)
+            if soort == 0:  # latijns kruis
+                box(c, x, 0.85, z - 0.8, 0.17, 1.1, 0.13)
+                box(c, x, 1.08, z - 0.8, 0.62, 0.17, 0.13)
+            elif soort == 1:  # afgebroken zuil
+                buis(c, (x, 0.3, z - 0.8), (x, 1.35, z - 0.8), 0.17, 10, 0.14)
+                buis(c, (x, 0.3, z - 0.8), (x, 0.42, z - 0.8), 0.24, 10)
+            elif soort == 2:  # spitse steen
+                box(c, x, 0.75, z - 0.8, 0.62, 0.9, 0.14)
+                cone(c, x, 1.2, z - 0.8, 0.42, 0.0, 0.34, 4)
+            else:  # keltisch kruis
+                box(c, x, 0.85, z - 0.8, 0.16, 1.1, 0.12)
+                box(c, x, 1.12, z - 0.8, 0.56, 0.16, 0.12)
+                ring(c, (x, 1.12, z - 0.8), 0.22, 0.04, 'z')
+            box('6d6456', x, 0.05, z + 0.2, 0.8, 0.1, 1.5)
+            if i % 2:
+                for sx in (-0.45, 0.45):
+                    for q in range(5):
+                        buis(IJZER, (x + sx, 0, z - 0.5 + q * 0.36), (x + sx, 0.42, z - 0.5 + q * 0.36), 0.012, 4)
+                    buis(IJZER, (x + sx, 0.34, z - 0.5), (x + sx, 0.34, z + 0.94), 0.012, 4)
+
+
+def poort():
+    """Toegangspoort: twee gemetselde zuilen met een smeedijzeren hek dat openstaat."""
+    for s in (-1, 1):
+        x = s * 1.75
+        box('8a4a36', x, 1.05, 0, 0.55, 2.1, 0.55)
+        box('cfcabd', x, 2.16, 0, 0.72, 0.14, 0.72)
+        cone("cfcabd", x, 2.23, 0, 0.5, 0.0, 0.35, 4)
+        for k in range(6):
+            q = 0.18 + k * 0.24
+            p = (x - s * (0.3 + q * 0.35), 0, 0.28 + q)
+            buis(IJZER, (p[0], 0.12, p[2]), (p[0], 1.5 + 0.25 * math.sin(k / 5 * math.pi), p[2]), 0.016, 5)
+        for y in (0.2, 1.35):
+            buis(IJZER, (x - s * 0.3, y, 0.28), (x - s * 0.86, y, 1.72), 0.02, 5)
+
+
 def grafstenen():
     """Twee rijen van vier graven."""
     for j, z in enumerate((-1.6, 1.4)):
@@ -836,6 +880,8 @@ MODELLEN = {
     'overweg': 'Spoorwegovergang',
     'overwegvloer': 'Vloer van een overweg', 'bushokje': 'Bushokje', 'marktkraam': 'Marktkraam', 'fontein': 'Fontein',
     'standbeeld': 'Standbeeld', 'wegkruis': 'Wegkruis', 'kapelletje': 'Kapelletje', 'hunebed': 'Hunebed',
+    'grafkruisen': 'Graven (oud deel)',
+    'poort': 'Poort',
     'grafstenen': 'Graven', 'uitkijktoren': 'Uitkijktoren', 'zendmast': 'Zendmast', 'hoogzit': 'Jachthut op palen',
     'wegwijzer': 'Fietswegwijzer', 'paaltje': 'Paaltje', 'weidehek': 'Weidehek', 'waterpomp': 'Dorpspomp',
     'bijenkasten': 'Bijenkasten', 'voetbaldoel': 'Voetbaldoel', 'tennisnet': 'Tennisnet', 'basket': 'Basketbalpaal',

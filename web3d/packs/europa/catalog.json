@@ -96,6 +96,8 @@
   {"id":"wasmolen","label":"Droogmolen met was","placement":"functie","weight":1,"doubleSided":true},
   {"id":"tuinset","label":"Tuintafel met stoelen","placement":"garden","weight":0.5,"doubleSided":true},
   {"id":"terras_bezet","label":"Terras met gasten","placement":"functie","weight":1,"doubleSided":true},
-  {"id":"terras_parasol_bezet","label":"Terras met parasol en gasten","placement":"functie","weight":1,"doubleSided":true}
+  {"id":"terras_parasol_bezet","label":"Terras met parasol en gasten","placement":"functie","weight":1,"doubleSided":true},
+  {"id":"grafkruisen","label":"Graven (oud deel)","placement":"functie","weight":1,"doubleSided":true},
+  {"id":"poort","label":"Poort","placement":"functie","weight":1,"doubleSided":true}
  ]
 }

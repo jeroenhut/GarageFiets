@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
 from . import config, strava, system, training
+from .bijsturen import Bijsturen
 from . import standaard
 from . import workout as wo
 from . import generator as gen
@@ -801,6 +802,8 @@ async def ride(ws: WebSocket, slug: str):
     }
     auto_lap = float(sh.get("auto_lap_km", 0) or 0) * 1000
     W = {"wk": None, "t": 0.0, "i": -1, "int": 1.0, "done": False, "err": None, "sent_profile": False, "plan": None}
+    W |= {"bij": None, "watt": [], "keek": 0.0, "kijkt": None, "nieuw": None}
+    opt["bijsturen"] = True  # de route past zich aan je tempo aan (app/bijsturen.py)
     opt["helling"] = False  # True: de trainer volgt de echte helling, ook tijdens een workout
 
     from app3d import gebied
@@ -810,6 +813,8 @@ async def ride(ws: WebSocket, slug: str):
             rit, _, _, delen = gebied.rit_data(slug)
             W["wk"] = wo.Workout.from_dict(rit["workout"])
             W["plan"] = training.Plan(W["wk"], delen)
+            stuur = Bijsturen(training.Net(gebied.net_van(rit["gebied"])), rit, float(ath["ftp"]), Bike(**vars(bike)))
+            W["bij"] = stuur if stuur.kan else None
             opt["helling"] = rit.get("sturing") == "helling"
         except (OSError, ValueError, KeyError) as e:
             W["err"] = f"Training laden mislukt: {e}"
@@ -887,6 +892,8 @@ async def ride(ws: WebSocket, slug: str):
                 new_lap("manual")
             elif cmd == "sturing":
                 opt["helling"] = msg.get("value") == "helling"
+            elif cmd == "bijsturen":
+                opt["bijsturen"] = bool(msg.get("value"))
             elif cmd == "workout" and W["plan"]:
                 pass  # een trainingsrit heeft zijn eigen workout
             elif cmd == "workout":
@@ -919,6 +926,28 @@ async def ride(ws: WebSocket, slug: str):
             "ftp": ath["ftp"],
             "max_hr": ath["max_hr"],
         }
+
+    async def stuur_bij():
+        """Kom je te vroeg of te laat bij het volgende blok, dan krijgt de rest van de route een andere lijn."""
+        nonlocal rt, end, cd, cv, prof_d
+        voorstel = await asyncio.to_thread(
+            W["bij"].kijk, W["plan"], st["d"], st["v"], float(np.mean(W["watt"] or [0])), st["elapsed"]
+        )
+        if not voorstel:
+            return
+        rit2 = voorstel["rit"]
+        wereld, lijn, delen = await asyncio.to_thread(gebied.uitlijnen, rit2, W["bij"].net.data)
+        rt = gebied.lijn_als_route(rit2, wereld, lijn)
+        end = rt.length
+        wind.route, wind.end = rt, end
+        if cd is not None:
+            cd, cv = corner_profile(rt)
+        W["plan"].ander(delen)
+        prof = rt.to_dict(step=10)
+        prof_d = prof["dist"]
+        W["nieuw"] = dict(
+            rit=gebied.voor_speler(rit2, lijn, delen), profile=prof, tekst=voorstel["tekst"], vanaf=round(st["d"] + voorstel["over"] * 0.95 - 25)
+        )
 
     recv = asyncio.create_task(receiver())
     last = time.perf_counter()
@@ -956,6 +985,7 @@ async def ride(ws: WebSocket, slug: str):
                 st["d"] = min(end, st["d"] + st["v"] * dt)
                 st["elapsed"] += dt
                 st["kj"] += power * dt / 1000
+                W["watt"] = (W["watt"] + [power])[-300:]  # halve minuut
                 if st["prev_ele"] is not None and ele > st["prev_ele"]:
                     st["asc"] += ele - st["prev_ele"]
                 st["prev_ele"] = ele
@@ -985,6 +1015,10 @@ async def ride(ws: WebSocket, slug: str):
                         if sh.get("workout_laps", True):
                             new_lap("workout", vorig.get("naam"))
                     W["t"] = W["plan"].tijd(st["d"])
+                    if W.get("bij") and opt["bijsturen"] and st["running"] and time.time() - W["keek"] > 3:
+                        W["keek"] = time.time()
+                        if W["kijkt"] is None or W["kijkt"].done():
+                            W["kijkt"] = asyncio.create_task(stuur_bij())
                 elif st["running"]:
                     W["t"] += dt
                 i, x, frac = wk.at(W["t"])
@@ -1076,6 +1110,8 @@ async def ride(ws: WebSocket, slug: str):
             if opt["wind"] and wind.version != sent_version and wind.points:
                 sent_version = wind.version
                 msg["wind_profile"] = wind.profile(prof_d)
+            if W["nieuw"]:
+                msg["nieuwe_rit"], W["nieuw"] = W["nieuw"], None
             await ws.send_text(json.dumps(msg))
             st["saved"] = None  # eenmalig meegestuurd
     except (WebSocketDisconnect, RuntimeError):

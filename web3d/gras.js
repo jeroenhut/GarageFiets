@@ -153,6 +153,11 @@ export function meadow(scene) {
   let job = null; // strook die nog niet af is: { slot, s, i }
   return {
     mesh: groep,
+    /** De route loopt vanaf d anders: die stroken opnieuw vullen. */
+    vergeet(d) {
+      for (let i = 0; i < n; i++) if ((slots[i] + 1) * STRIP > d) slots[i] = -1e9;
+      job = null;
+    },
     update(d, env) {
       const now = Math.floor(d / STRIP);
       if (world !== env.W || amountSeen !== env.amount) {
