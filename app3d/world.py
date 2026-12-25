@@ -124,6 +124,13 @@ def _bebouwde_kom(rx, rz, n, huizen) -> list[int]:
     return [1 if u[k] or (0 < k < n - 1 and u[k - 1] and u[k + 1]) else 0 for k in range(n)]
 
 
+def gewoon(v):
+    """Voor json: een getal of rij uit numpy als gewoon getal. Eén vergeten int() hoort geen bouw van minuten te kosten."""
+    if isinstance(v, (np.generic, np.ndarray)):
+        return v.tolist()
+    raise TypeError(f"{type(v).__name__} kan niet in json")
+
+
 def _laagste(H, mask):
     """Laagste hoogte binnen 20 m per rasterpunt; NaN waar geen gedetailleerd terrein is."""
     from scipy.ndimage import minimum_filter
@@ -1477,7 +1484,7 @@ def build_world(
         for a, b in reling.stukken(muur & (not nederland), 8, 4):
             hoog = np.clip(0.55 + gaussian_filter1d(rise[a:b], 4.0, mode="nearest") * 0.32, 0.8, 2.6)
             lijnen.muur(*reling.langs_route(weg_, a, b, sgn, 0.9, lambda q, i: road_y[i]), hoog)
-            n_wall += b - a
+            n_wall += int(b - a)
         langs[sgn] = rail | (muur & (not nederland))
     for P, n2 in osm_rail:
         e = weg_.rand(P)[0]
@@ -1608,7 +1615,7 @@ def build_world(
         tid = f"{key[0]}_{key[1]}"
         if meshes:
             write_glb(out_dir / "tiles" / f"{tid}.glb", optimize_meshes(meshes))
-        (out_dir / "tiles" / f"{tid}.json").write_text(json.dumps(tl["inst"], separators=(",", ":")), "utf-8")
+        (out_dir / "tiles" / f"{tid}.json").write_text(json.dumps(tl["inst"], separators=(",", ":"), default=gewoon), "utf-8")
         index.append(
             {
                 "id": tid,
@@ -1700,7 +1707,7 @@ def build_world(
             for k, oid, a, rate, source, seed, f in parcels.items[1:]
         ],
     )
-    (out_dir / "keuzes.json").write_text(json.dumps(audit, separators=(",", ":")), "utf-8")
+    (out_dir / "keuzes.json").write_text(json.dumps(audit, separators=(",", ":"), default=gewoon), "utf-8")
     ao = velden.ambient(out_dir / "contact.png", xmin, zmin, xmax, zmax, footprints, tiles)
     materials = sorted({m for tl in tiles.values() for m in tl["b"] if m.startswith("eu_")})
     revision = str((out_dir / "contact.png").stat().st_mtime_ns)
@@ -1778,6 +1785,6 @@ def build_world(
             "ortho_tiles": len(ortho_ok),
         },
     }
-    (out_dir / "world.json").write_text(json.dumps(world, separators=(",", ":")), "utf-8")
+    (out_dir / "world.json").write_text(json.dumps(world, separators=(",", ":"), default=gewoon), "utf-8")
     prog("klaar", 1.0)
     return world["stats"]
