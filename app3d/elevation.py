@@ -22,7 +22,7 @@ import numpy as np
 
 from app.route import Route, haversine
 
-VERSION = 3  # 3: AHN komt nu echt binnen, en minder gladstrijken bij een precieze bron; bij opnieuw bouwen wordt het profiel van een route vernieuwd
+VERSION = 4  # 4: langs de grens valt het AHN niet meer weg; 3: AHN komt nu echt binnen, en minder gladstrijken bij een precieze bron; bij opnieuw bouwen wordt het profiel van een route vernieuwd
 STEP = 10.0
 MAX_GRADE = 0.22  # steiler dan 22% over 10 m is op een verharde weg vrijwel altijd een fout in het model
 

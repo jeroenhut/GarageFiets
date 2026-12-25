@@ -2,7 +2,7 @@
 
 Korte overdracht. **Overschrijf** dit bestand bij elke wissel of onafgemaakte taak. Houd het onder de 15 regels.
 
-**Bijgewerkt:** 25 dec 2026 · door Claude · code 15.8
+**Bijgewerkt:** 25 dec 2026 · door Claude · code 15.8.1
 
 **Klaar:** 15.8: spiegelend water, lichtbundels, zonrand, lantaarns en betere hoekschaduw ([EFFECTEN.md](EFFECTEN.md)); beelden per seconde op de pc nog meten. 15.7: streekgegevens voor berm, bouwjaar, dak, muur, rijen, lantaarns en borden ([STREKEN.md](STREKEN.md)). 15.6: de bouwdoos van Codex overgezet (gebouwen, borden, hekken, voorwerpen; [BOUWDOOS.md](BOUWDOOS.md)) en losse handen van de renner gerepareerd. 15.5: nieuwe renner, auto's en verkeersregels, rondes over bekende klimmen, route die zich aanpast tijdens een training, bijzondere gebouwen, bruggen, opmerkingen met toets O ([CHANGELOG](../CHANGELOG.md)).
 **Wacht op:** de eigenaar bouwt een ronde in Vlaanderen of de Ardennen (nog nooit met echte kaartgegevens gedaan), bouwt een gebied opnieuw (ook nodig voor 15.7) en rijdt een training met de KICKR. Daarna een Controleronde.

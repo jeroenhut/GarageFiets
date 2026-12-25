@@ -15,6 +15,18 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.8.1] · Precieze hoogte langs de grens · 25 december 2026
+Gemaakt door: Claude, naar aanleiding van een serverlog van de eigenaar (ronde Camerig en Vaalserberg).
+
+### Opgelost
+- **Het AHN viel uit bij een route langs de grens.** De app vroeg ook Belgische vakken op. Na drie keer 'nee' dacht hij dat de dienst stuk was en gebruikte hij voor alle nieuwe vakken de grove hoogte, ook in Nederland. Vakken over de grens worden nu overgeslagen.
+
+### Opnieuw bouwen nodig?
+Alleen voor routes en gebieden in Nederland vlak bij de grens, zoals Zuid-Limburg. Bij opnieuw bouwen meet de app ook het hoogteprofiel van de route opnieuw.
+
+### Getest
+Nagebootste hoogtedienst met vakken aan beide kanten van de grens. Niet met de echte dienst van PDOK.
+
 ## [15.8] · Spiegelend water, lichtbundels en brandende lantaarns · 25 december 2026
 Gemaakt door: Claude, met de skill `realistic-game-graphics` als leidraad, op verzoek van de eigenaar.
 

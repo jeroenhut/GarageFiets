@@ -156,6 +156,31 @@ h = H.sample(lat, lon)
 assert abs(h[0] - 10) < 0.01 and abs(h[1] - 10) < 0.01 and h[2] == 12, h
 assert "AHN" in H.bron and H.sample(np.array([47.0]), np.array([9.0]))[0] == 12
 
+# een route die eerst door België gaat, mag het AHN niet uitschakelen (tot en met 15.8 na drie vakken over de grens)
+gevraagd = []
+
+
+def ahn_grens(x0, y0):
+    gevraagd.append((x0, y0))
+    return np.full((400, 400), 150, np.float32)
+
+
+G = dem_mod.Hoogtemodel(fetch=lambda x, y: np.full((256, 256), 12.0, np.float32), ahn=dem_mod.AHN(fetch=ahn_grens))
+lon, lat = omreken(28992, 4326, [188500, 188500, 188500, 188500, 192500], [302500, 303500, 304500, 305500, 309500])
+h = G.sample(lat, lon)
+assert (h[:4] == 12).all() and h[4] == 150 and gevraagd == [(192000, 309000)], (h, gevraagd)
+
+
+# zegt de dienst nee op een vak, dan telt dat na een eerste goed antwoord niet als storing
+class Dienst:
+    def get(self, url, params):
+        return type("R", (), dict(status_code=400, content=b"<ExceptionReport/>"))()
+
+
+A = dem_mod.AHN()
+A.client, A.werkt = Dienst(), 0
+assert all(A.cel(190, y) is None for y in range(310, 316)) and A.fouten == 0
+
 # ---- 7. de hele keten: klein gebied bouwen, advies vragen, rit bewaren en uitrijden
 from app import server as gf  # noqa: E402
 from app3d import pipeline, trainen  # noqa: E402

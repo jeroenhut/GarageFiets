@@ -71,6 +71,10 @@ class DEM:
         return out
 
 
+class Geweigerd(RuntimeError):
+    """De hoogtedienst antwoordt wel, maar heeft dit vak niet."""
+
+
 class AHN:
     """Actueel Hoogtebestand Nederland (maaiveld, PDOK, CC-0): vakken van 1 km, elke 2,5 m een hoogte.
 
@@ -78,6 +82,7 @@ class AHN:
 
     URL = "https://service.pdok.nl/rws/actueel-hoogtebestand-nederland/wcs/v1_0"
     KADER = (50.7, 3.2, 53.7, 7.35)  # zuid, west, noord, oost
+    VAKKEN = (10, 307, 280, 619)  # km in het Rijksdriehoekstelsel: west, zuid, oost, noord. Daarbuiten ligt er niets
     M, N = 1000, 400
 
     def __init__(self, cache: Path | None = None, fetch=None):
@@ -131,15 +136,16 @@ class AHN:
 
     def _fetch(self, x: int, y: int) -> np.ndarray:
         self.client = self.client or httpx.Client(timeout=60, follow_redirects=True)
-        fout = None
+        fout, nee = None, True
         for i, vraag in enumerate(self._vragen(x, y)):
             if getattr(self, "werkt", i) != i:  # wat eerder werkte, direct weer gebruiken
                 continue
             try:
                 r = self.client.get(self.URL, params=vraag)
             except httpx.HTTPError as e:
-                fout = str(e)
+                fout, nee = str(e), False
                 continue
+            nee = nee and 400 <= r.status_code < 500 and r.status_code != 429
             d = r.content
             k = min((q for q in (d.find(b"II*\0"), d.find(b"MM\0*")) if q >= 0), default=-1)
             if r.status_code == 200 and k >= 0:
@@ -158,13 +164,17 @@ class AHN:
                         else cv2.resize(a, (self.N, self.N), interpolation=cv2.INTER_NEAREST)
                     )
             fout = f"{r.status_code} {d[:160]!r}"
-        raise RuntimeError(fout)
+        raise (Geweigerd if nee and hasattr(self, "werkt") else RuntimeError)(fout)
 
     def cel(self, cx: int, cy: int):
         """Hoogtes van één vak, rij 0 = noord, nan = onbekend. None als er niets is."""
         k = (cx, cy)
         if k in self.cellen:
             return self.cellen[k]
+        w, z, o, n = self.VAKKEN
+        if not (w <= cx < o and z <= cy < n):  # over de grens: niet vragen, en vooral niet als storing tellen
+            self.cellen[k] = None
+            return None
         p = self.cache / f"ahn_{cx}_{cy}.npz" if self.cache else None
         a = None
         if p is not None and p.exists():
@@ -177,6 +187,8 @@ class AHN:
                 try:
                     a = self.fetch(cx * self.M, cy * self.M)
                     self.fouten = 0
+                    break
+                except Geweigerd:
                     break
                 except Exception as e:
                     if poging:
@@ -261,7 +273,8 @@ class Hoogtemodel(DEM):
         cx, cy = np.full(lat.shape, -1), np.full(lat.shape, -1)
         cx[nl], cy[nl] = np.floor(x[nl] / M).astype(int), np.floor(y[nl] / M).astype(int)
         vakken = sorted(set(zip(cx[nl].tolist(), cy[nl].tolist())))
-        nieuw = [k for k in vakken if k not in self.ahn.cellen]
+        w, z, o, n = AHN.VAKKEN
+        nieuw = [k for k in vakken if k not in self.ahn.cellen and w <= k[0] < o and z <= k[1] < n]
         if len(nieuw) > 2:  # eerst één (welke aanvraagvorm werkt?), dan vier tegelijk
             from concurrent.futures import ThreadPoolExecutor
 
