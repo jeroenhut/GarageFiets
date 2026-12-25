@@ -23,6 +23,8 @@ def _query(kader: str) -> str:
 (
  way["building"];
  relation["building"];
+ way["building:part"];
+ relation["building:part"];
  way["landuse"];
  relation["landuse"];
  way["natural"~"^(wood|scrub|water|heath|grassland|sand|beach|wetland|tree_row)$"];
@@ -33,10 +35,14 @@ def _query(kader: str) -> str:
  way["barrier"~"^(hedge|fence|wall|guard_rail|retaining_wall)$"];
  way["railway"="rail"];
  node["natural"="tree"];
- node["highway"~"^(street_lamp|traffic_signals|crossing|bus_stop)$"];
+ node["highway"~"^(street_lamp|traffic_signals|crossing|bus_stop|give_way|stop)$"];
+ node["traffic_sign"];
+ way["power"="plant"]["plant:source"="solar"];
+ node["man_made"~"^(street_cabinet|pumping_station)$"];
+ node["vending"="parking_tickets"];
  node["traffic_calming"~"^(bump|hump|table|cushion)$"];
  node["place"~"^(city|town|village|hamlet|suburb|neighbourhood)$"];
- node["amenity"~"^(bench|waste_basket|post_box|bicycle_parking)$"];
+ node["amenity"~"^(bench|waste_basket|post_box|bicycle_parking|drinking_water|bicycle_repair_station|compressed_air|parking_ticket_machine)$"];
  node["leisure"="picnic_table"];
 {extra});
 out geom;"""
@@ -104,13 +110,13 @@ def fetch_corridor(
     r = route.resample(120)
     # sleutel: grof (lengte, begin, eind, middenpunt) zodat een fijner hoogteprofiel de cache niet ongeldig maakt
     mid = len(r.lat) // 2
-    # "eu4" = wat _query ophaalt; ophogen als daar iets bij komt, dan haalt opnieuw bouwen de kaart vers op
+    # eu5 haalt ook afzonderlijke bouwdelen op. Oudere versies blijven bruikbaar als Overpass uitvalt.
     key, *vorige = (
         hashlib.sha1(
             f"{v}|{radius}|{round(route.length, -1)}|{r.lat[0]:.4f},{r.lon[0]:.4f}|{r.lat[-1]:.4f},{r.lon[-1]:.4f}|"
             f"{r.lat[mid]:.3f},{r.lon[mid]:.3f}".encode()
         ).hexdigest()[:16]
-        for v in ("eu4", "eu3", "eu2")
+        for v in ("eu5", "eu4", "eu3", "eu2")
     )
     oud = None
     if cache is not None and cache.exists():

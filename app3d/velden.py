@@ -304,8 +304,36 @@ class Parcels:
                     for q in (-1.25, 1.25):
                         u, v = q * math.sin(a), q * math.cos(a)
                         height = y - (u * n[0] + v * n[2]) / max(0.5, n[1])
+                        if d < 30 and n[1] > 0.99 and d > half[i, j] + 6:
+                            # Staanders en blad samen. Vervang hier óók de standaarddraden.
+                            c, s = math.cos(a), math.sin(a)
+                            for dx in (-1.25, 1.25):
+                                du, dv = dx * c, -dx * s
+                                hi = height - (du * n[0] + dv * n[2]) / n[1]
+                                waarden = (
+                                    x + u + du,
+                                    hi,
+                                    z + v + dv,
+                                    0.922,
+                                    a,
+                                    (-n[0] * c + n[2] * s) / n[1],
+                                    (-n[0] * s - n[2] * c) / n[1],
+                                )
+                                T(x + u + du, z + v + dv)['inst'].setdefault('bd_druiven', []).append(
+                                    [round(float(t), 3) for t in waarden]
+                                )
+                                types['bd_druiven'] += 1
+                            continue
                         for name in ('vine', 'trellis'):
                             put(name, x + u, z + v, height, 1, a, n, True)
+            elif k in ('fallow', 'roots') and d < 45 and d > half[i, j] + 5 and n[1] > 0.98:
+                # Projecteer de twee lokale assen op het perceel. De hoeken blijven binnen een rastercel.
+                c, s = math.cos(a), math.sin(a)
+                maat = 1 / (abs(c) + abs(s))
+                tx, tz = (-n[0] * c + n[2] * s) / n[1], (-n[0] * s - n[2] * c) / n[1]
+                model = 'bd_voren' if k == 'fallow' else 'bd_aardappels'
+                T(x, z)['inst'].setdefault(model, []).append([round(float(v), 3) for v in (x, y, z, maat, a, tx, tz)])
+                types[model] += 1
             elif k != 'fallow' and d < 68:
                 add(k, 1.01, a, True)
                 if k in ('sunflower', 'maize') and d < 22 and rng.random() < 0.53:

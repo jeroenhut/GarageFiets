@@ -49,7 +49,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `controle.py` | 220 | Bewaart een controleronde (screenshots, `logboek.json`, `LEESMIJ.md`) en opmerkingen van onderweg in `<bibliotheek>/controle/`, en maakt er een zip van |
 | `functies.py` | 560 | Wat voor gebouw is het? OSM-punten en -terreinen aan gebouwen koppelen, puien over gevels verdelen, spullen op straat, speeltuinen, vee, masten, knooppunten, fietsstroken |
 | `tuinen.py` | 100 | Voortuinen: muurtje, haag of hekje, tegelpad naar de voordeur, planten, soms een terras |
-| `omgeving.py` | 770 | Water op peil, spoor en losse voorwerpen (monumenten, sport, camping, begraafplaats, tuin, dieren) uit OpenStreetMap |
+| `omgeving.py` | 851 | Water op peil, spoor en losse voorwerpen (monumenten, sport, camping, begraafplaats, tuin, dieren) uit OpenStreetMap |
 | `bruggen.py` | 120 | Waar een weg water kruist: hoogte van het dek, landhoofden, pijlers en leuningen |
 | `bijzonder.py` | 540 | Eigen vormen voor gebouwen die geen huis zijn: garageboxen, bouwplaatsen, stacaravans, tanks, tankstations, woonboten enz. |
 | `gebouwdata.py` | 1132 | Echte gebouwen ophalen: 3DBAG, 3D Tiles (Duitsland, Zwitserland), BD TOPO, EUBUCCO en eigen CityGML/CityJSON. Alles naar één vorm, met cache per vakje |
@@ -58,13 +58,23 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `straatvlak.py` | 366 | Alle verharding van een tegel als één vlak: wegen, paden, stoepranden, stoepen, berm en kade, met ronde hoeken en zonder overlap |
 | `grond.py` | 278 | Eén doorlopende grond: aansluiting op de route, terrassen onder huizen, oevers, en het terrein met de verharding eruit gesneden |
 | `vloeiend.py` | 108 | Hoekige kaartlijnen omzetten in vloeiende bochten (route en zijwegen) |
-| `reling.py` | 174 | Doorlopende vangrails, keermuren en brugleuningen |
+| `reling.py` | 304 | Doorlopende vangrails, keermuren en brugleuningen |
 | `bouwstijl.py` | 599 | Hoe ziet dit gebouw eruit? Type en stijl uit bouwjaar, plek, vorm en land; zelfde straat en jaar is zelfde stijl |
+| `bouwboek.py` | 893 | Europese ontwerpen, keuze uit functie, ligging, jaar, buren en maat. Bron voor de wereld en de losse GLB's |
+| `pandvorm.py` | 362 | Kaartomtrek, binnenplaatsen, bouwdelen, hoogte en koppeling van kaart en meting |
+| `streekboek.py` | 354 | Regionale profielen en families per gebruik. De wereldbouwer en GLB-export delen deze bron |
+| `bouwdelen.py`, `straatdelen.py` | 255 | Uitwisseling van deuren, ramen en dakdetails, koppeling met OSM voor borden, erfafscheiding, bomen en straatmeubilair |
+| `gevels.py` | 668 | Straatgevels uit het bouwboek met ruimte voor puien en een deur op het tuinpad |
+| `kappen.py` | 483 | Dakvlakken op de kaartomtrek, dakkapellen, zonnepanelen en kerktorens. Gemeten vlakken blijven bij dakvorm.py |
+| `../tools/bouwboek.py` | 266 | Optioneel losse modellen plus catalogus exporteren met `python -m tools.bouwboek doelmap --delen` |
+| `../tests/test_pandvorm.py` | 187 | Proeven met kaartvorm, bronkeuze, hoogte, stapeling en open binnenhoven |
+| `../tests/test_streekboek.py` | 108 | Controle over alle streken en typen, keuze in de praktijk en koppeling met voorbeelden |
+| `../tests/test_bouwboek.py` | 182 | Modelkeuze, maatwerk, dakbedekking op gedraaide L-vormen, pui, tuinpad, detail en GLB |
 | `builder.py` | 65 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim + hartslag in `status.json`. |
 | `pipeline.py` | 155 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
-| `world.py` | 1880 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
+| `world.py` | 2041 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
 | `overpass.py` | 90 | Een vraag stellen aan OpenStreetMap: welke server, wachten bij drukte |
-| `osm3d.py` | 290 | Wat we van OpenStreetMap vragen (in vakken van 6 km, met cache), plaatsnamen, landgebruikklassen, wegstijl, gebouwparameters |
+| `osm3d.py` | 346 | Wat we van OpenStreetMap vragen (in vakken van 6 km, met cache), plaatsnamen, landgebruikklassen, wegstijl, gebouwparameters |
 | `dem.py` | 245 | Hoogte: `Hoogtemodel` gebruikt het AHN (PDOK) in Nederland en Terrarium-tegels (AWS Open Data) daarbuiten |
 | `elevation.py` | 260 | Hoogteprofiel verbeteren: eigen GeoTIFF's, IGN Frankrijk, bruggen en tunnels, uitschieters, gladmaken |
 | `landcover.py` | 105 | ESA WorldCover (10 m) per stukje lezen via HTTP-range-requests |
@@ -110,7 +120,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `beeld.js` | 190 | **Nieuw beeld** (WebGPU, losse kaart): schaduwvakken, omgevingsschaduw, gloed, nevel, kleurpalet |
 | `taa.js` | 340 | Vloeiende randen: temporele anti-aliasing met opschaling (nieuw beeld) |
 | `regelaar.js` | 80 | Automatische kwaliteit: tekenschaal op en neer, de rest hooguit één keer omlaag |
-| `bomen.js` | 690 | Bomen en struiken voor het nieuwe beeld: groei, blad per seizoen, drie detailniveaus |
+| `bomen.js` | 852 | Bomen en struiken voor het nieuwe beeld: groei, blad per seizoen, drie detailniveaus |
 | `gras.js` | 200 | Dicht gras langs de weg voor het nieuwe beeld |
 | `puien.js` | 1400 | Winkelpuien en ingangen: etalages, opschriften, uithangborden, pictogrammen, knooppuntborden, hoogspanningslijnen |
 | `nabijebomen.js` | 125 | Kiest per beeld en per schaduwvak welke bomen dichtbij getekend worden |
@@ -123,11 +133,12 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `leven.js` | 600 | Wandelaars, honden, fietsers, auto's en treinen rond de fietser. Alleen beeld, geen invloed op de rit. |
 | `verkeer.js` | 500 | Verkeersregels: afstand houden, inhalen, afslaan, zijstraten, voorrang van rechts en bij haaientanden |
 | `bundel.js` | 230 | Alle voertuigen in één tekenopdracht, met lichte versies voor in de verte; geparkeerde auto's |
+| `bouwdoos/` | 2277 | Hekken, borden, lantaarns, kramen, caravans, tuinspullen en tegemoetkomende renners, in de speler gemaakt. Zie [BOUWDOOS.md](BOUWDOOS.md) |
 | `ambient.js` | 45 | Contactschaduw in schermruimte (WebGPU, klassiek beeld) |
 | `reflection.js` | 90 | Waterreflectie met een tweede camera op lage resolutie |
 | `daylight.js` | 35 | Zonnestand per plek, datum en seizoen |
 | `biome.js` | 40 | Vegetatie per streek en hoogte |
-| `woodland.js` | 150 | Bomen: soortkeuze, dichtbij 3D, verderop kruisvlakken |
+| `woodland.js` | 188 | Bomen: soortkeuze, dichtbij 3D, verderop kruisvlakken |
 | `undergrowth.js` | 245 | Gras, bloemen, graan en bosbodem rond de fietser, live geplaatst |
 | `europa.js` | 160 | Europese planten, veldmodules en strooiobjecten |
 | `lod.js` | 55 | Detail per afstand (gedeelde indexbuffers) |

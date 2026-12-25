@@ -119,6 +119,43 @@ export const SPECIES = {
     green: [78, 0.17, 0.44],
     ever: true,
   },
+  // knot: dikte van de stam, die ophoudt waar de takken beginnen; plat: diepte van een geleide kroon
+  knotwilg: {
+    h: 5.4,
+    w: 4.6,
+    clear: 0.38,
+    shape: round,
+    n: 58,
+    leaf: 'slim',
+    size: 0.8,
+    bark: 0x6b5b4b,
+    green: [80, 0.26, 0.4],
+    knot: 0.31,
+  },
+  leilinde: {
+    h: 4.7,
+    w: 4.4,
+    clear: 0.46,
+    shape: () => 1,
+    n: 52,
+    leaf: 'heart',
+    size: 0.6,
+    bark: 0x6f6252,
+    green: [82, 0.42, 0.36],
+    plat: 0.16,
+  },
+  treurwilg: {
+    h: 10.4,
+    w: 11.2,
+    clear: 0.12,
+    shape: egg,
+    n: 104,
+    leaf: 'slim',
+    size: 1.15,
+    bark: 0x6f6350,
+    green: [76, 0.36, 0.42],
+    droop: 0.85,
+  },
   spruce: {
     h: 14.5,
     w: 7.2,
@@ -574,6 +611,7 @@ function grow(spec, seed, bare) {
     const k = r() < 0.72 ? 0.8 + r() * 0.2 : Math.sqrt(r()) * 0.8,
       p = new T.Vector3(Math.cos(a) * edge * k * 0.9, y0 + t * ch * 0.94 + 0.02 * ch, Math.sin(a) * edge * k * 0.9);
     if (spec.whorl) p.y -= Math.hypot(p.x, p.z) * spec.droop;
+    if (spec.plat) p.z *= spec.plat;
     if (at.some(o => o.distanceTo(p) < gap)) continue;
     p.edge = k;
     at.push(p);
@@ -581,16 +619,19 @@ function grow(spec, seed, bare) {
   // --- hout
   const wood = new Mesh(),
     woodMid = new Mesh(),
-    thick = spec.stems ? h * 0.012 : 0.017 * h + 0.008 * w + 0.04,
+    thick = spec.knot || (spec.stems ? h * 0.012 : 0.017 * h + 0.008 * w + 0.04),
     lean = new T.Vector3((r() - 0.5) * 0.06 * h, 0, (r() - 0.5) * 0.06 * h),
-    top = spec.whorl || spec.rise ? 0.97 : 0.78,
+    top = spec.knot ? clear + 0.03 : spec.whorl || spec.rise ? 0.97 : 0.78,
     stem = t =>
       new T.Vector3(
         lean.x * t * t + Math.sin(t * 5 + lump[0]) * 0.012 * h * t,
         t * h * top,
         lean.z * t * t + Math.cos(t * 4 + lump[1]) * 0.012 * h * t
       ),
-    girth = t => thick * (t < 0.03 ? 1.55 : t < 0.08 ? 1.18 : 1) * Math.pow(1 - t * 0.93, 0.85);
+    girth = t =>
+      thick *
+      (t < 0.03 ? 1.55 : t < 0.08 ? 1.18 : 1) *
+      (spec.knot ? (t > 0.95 ? 0.7 : 0.86 + 0.42 * t * t) : Math.pow(1 - t * 0.93, 0.85));
   const levels = [-0.012, 0.03, 0.08, 0.18, 0.32, 0.48, 0.64, 0.82, 1];
   for (let s = 0; s < (spec.stems || 1); s++) {
     const a = (s / (spec.stems || 1)) * 6.28,
@@ -610,14 +651,16 @@ function grow(spec, seed, bare) {
   if (!spec.stems)
     for (const p of at) {
       const out = Math.hypot(p.x, p.z),
-        from = Math.max(
-          clear * 0.75,
-          Math.min(0.96, (p.y - out * (spec.whorl ? -spec.droop * 0.6 : spec.rise || 0.72)) / (h * top))
-        ),
+        from = spec.knot
+          ? 0.97
+          : Math.max(
+              clear * 0.75,
+              Math.min(0.96, (p.y - out * (spec.whorl ? -spec.droop * 0.6 : spec.rise || 0.72)) / (h * top))
+            ),
         a = stem(from),
         m = new T.Vector3().lerpVectors(a, p, 0.5);
       m.y += spec.whorl ? out * 0.05 : out * 0.1;
-      const rad = Math.min(girth(from) * 0.62, 0.018 + 0.011 * a.distanceTo(p));
+      const rad = Math.min(girth(from) * (spec.knot ? 0.3 : 0.62), 0.018 + 0.011 * a.distanceTo(p));
       wood.tube(
         curve(a, m, p, 4),
         [1, 0.8, 0.6, 0.4, 0.18].map(k => k * rad),
@@ -658,7 +701,7 @@ function grow(spec, seed, bare) {
           c0.copy(p).addScaledVector(d, -s * 0.25);
           c0.x += (q() - 0.5) * spread;
           c0.y += (q() - 0.5) * spread * 0.85;
-          c0.z += (q() - 0.5) * spread;
+          c0.z += (q() - 0.5) * spread * (spec.plat ? 0.5 : 1);
           u.set(q() - 0.5, spec.whorl ? 0.12 * (q() - 0.5) : q() - 0.5, q() - 0.5)
             .cross(d)
             .normalize();
@@ -741,15 +784,16 @@ function cross(spec) {
     p = new T.Vector3(),
     n = new T.Vector3(),
     { w, lo, hi } = kader(spec);
-  for (const a of [0.2, 0.2 + Math.PI / 2]) {
-    const id = [];
+  for (const a of spec.plat ? [0, Math.PI / 2] : [0.2, 0.2 + Math.PI / 2]) {
+    const id = [],
+      smal = spec.plat && a ? 0.3 : 1;
     for (const [x, y] of [
       [-1, 0],
       [1, 0],
       [1, 1],
       [-1, 1],
     ]) {
-      p.set(Math.cos(a) * x * w, lo + y * (hi - lo), Math.sin(a) * x * w);
+      p.set(Math.cos(a) * x * w * smal, lo + y * (hi - lo), Math.sin(a) * x * w * smal);
       n.set(p.x / w, y ? 0.9 : -0.1, p.z / w).normalize();
       id.push(g.vert(p, n, (x + 1) / 2, 1 - y, 1, 1, 1));
     }

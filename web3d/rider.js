@@ -45,7 +45,8 @@ export function buildRider(c = {}) {
     u.model = renner;
     // waar de handen het stuur vasthouden en de schoenplaatjes het pedaal, in de bindstand
     g.updateMatrixWorld(true);
-    u.stuur0 = u.controls.matrixWorld.clone().invert();
+    // (gemeten vanuit de fiets zelf: die kan al op de weg staan als het model binnenkomt)
+    u.stuur0 = g.matrixWorld.clone().invert().multiply(u.controls.matrixWorld).invert();
     u.plaatje = plaatje(u, pi / 2, 1);
     g.traverse(o => {
       if (o.isMesh) o.castShadow = o.receiveShadow = true;

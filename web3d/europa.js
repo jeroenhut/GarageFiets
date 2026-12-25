@@ -130,8 +130,16 @@ function pol(bron) {
 const yAxis = new T.Vector3(0, 1, 0),
   rot = new T.Quaternion(),
   d = new T.Object3D();
+// Gebruik de lokale grenzen van het al geladen model. Het plaatsen van varianten
+// vraagt zo geen extra GLB of tweede kopie van de oorspronkelijke geometrie.
+export function modelgrens(naam) {
+  const geo = plants[naam]?.geo;
+  if (!geo) return;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  return geo.boundingBox;
+}
 export function scatter(group, inst, season, modern) {
-  const tracking = (group.userData.europe = []);
+  const tracking = (group.userData.europe ||= []);
   for (const [key, items] of Object.entries(inst)) {
     if (!key.startsWith('eu_')) continue;
     delete inst[key];

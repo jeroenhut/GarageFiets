@@ -23,6 +23,20 @@ const names = [
   'plane',
   'hazel',
 ];
+// bomen die de bouwdoos bij naam kent, getekend zoals de andere: [soort, maat]. Knotwilg, leilinde en treurwilg
+// bestaan alleen in het nieuwe beeld (bomen.js).
+const BIJ_NAAM = {
+  bd_knotwilg: ['knotwilg', 1],
+  bd_knotpopulier: ['knotwilg', 1.3],
+  bd_leilinde: ['leilinde', 1],
+  bd_treurwilg: ['treurwilg', 0.85],
+  bd_els: ['birch', 0.85],
+  bd_kastanje: ['beech', 0.8],
+  bd_walnoot: ['oak', 0.75],
+  bd_sierkers: ['apple', 1],
+  bd_peer: ['apple', 0.85],
+  bd_pruim: ['apple', 0.7],
+};
 export const isTree = k => names.includes(k);
 const colors = {
   zomer: [1, 1, 1],
@@ -65,7 +79,9 @@ export async function prepareWoodland(w, season, plantLit, windify, renderer) {
   library ||= await (await fetch(new URL('catalog.json', pack))).json();
   const active = new Set([...mixFor(w).flat(), ...mixFor(w, 2000).flat(), ...mixFor(w, -2000).flat(), 'hazel']);
   for (const tile of w.tiles)
-    for (const k of Object.keys(tile.n || {})) if (k.startsWith('eu_') && isTree(k.slice(3))) active.add(k.slice(3));
+    for (const k of Object.keys(tile.n || {}))
+      if (k.startsWith('eu_') && isTree(k.slice(3))) active.add(k.slice(3));
+      else if (BIJ_NAAM[k] && (modern || library[BIJ_NAAM[k][0]])) active.add(BIJ_NAAM[k][0]);
   if (modern) {
     // nieuw beeld: bomen groeien in de speler (bomen.js); steeds even ademhalen zodat het laadscherm blijft lopen
     for (const name of active) {
@@ -127,6 +143,13 @@ function noise(x, z) {
 }
 export function grow(group, inst, w, density) {
   const batches = new Map();
+  for (const [k, [soort, maat]] of Object.entries(BIJ_NAAM)) {
+    const profiel = trees.get(soort); // geen eigen soort in deze weergave: dan tekent bouwdoos/plaatsen.js de boom
+    if (!inst[k] || !profiel) continue;
+    if (!batches.has(profiel)) batches.set(profiel, []);
+    batches.get(profiel).push(...inst[k].map(([x, y, z, s, a]) => [x, y, z, s * maat, a]));
+    delete inst[k];
+  }
   for (const k of Object.keys(inst)) {
     const species = k.startsWith('eu_') ? k.slice(3) : null;
     if (!['tree', 'conifer', 'bush'].includes(k) && !isTree(species)) continue;

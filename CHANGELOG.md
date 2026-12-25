@@ -15,6 +15,35 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.6] · Huizen uit de bouwdoos, en de handen weer aan het stuur · 25 december 2026
+Gemaakt door: Codex (de bouwdoos, voor 15.4) en Claude (overzetten naar 15.5, keuzes, aanpassingen en controle), op verzoek van de eigenaar.
+
+### Nieuw
+- **474 ontwerpen voor gebouwen** (258 plus 216 families voor 14 streken): woningen, rijen, flats, boerderijen, winkels, kerken, scholen, hallen. De keuze volgt functie, streek, bouwjaar, buurt en maat. Omtrek, gemeten daken en hoogtes uit de kaart blijven leidend. Met dakkapellen, erkers, balkons, luiken, dakgoten en staldeuren.
+- **Binnenplaatsen blijven open** en vleugels of torens met een eigen hoogte krijgen die ook.
+- **Meer langs de weg**: verkeersborden op hun plek uit de kaart, lantaarns per straat, elf soorten hekken en muren, poortjes, schakelkasten, watertappunten, fietspompen, zonneparken, marktkramen, caravans met luifel, landbouwmachines en tuininrichting.
+- **Knotwilgen, leilindes en treurwilgen**, gegroeid op dezelfde manier als de andere bomen.
+- **Tegemoetkomende renners** met een beter lichaam, twaalf tenues en verschillende fietsen.
+- Route-bruggen krijgen een dek met liggers, en leuningen van staal, hout, steen of beton als de kaart dat zegt.
+
+### Opgelost
+- **Losse handen en uitgerekte armen bij de renner** (fout in 15.5). Was het model pas klaar met laden als de fiets al op de weg stond, dan bleven de handen naast de fiets hangen. Het hing dus af van de snelheid van de computer.
+
+### Niet overgenomen uit de bouwdoos
+- De auto's en het bijbehorende verkeersplan: die van 15.5 zijn nauwkeuriger en houden zich aan de voorrangsregels.
+- De boommodellen, behalve in de klassieke weergave voor de drie soorten die daar anders ontbreken.
+- De 5.384 losse voorbeeldmodellen. De app maakt alles zelf; ze zouden alleen de map groter maken.
+
+### Veranderd
+- De vorm van een huis komt uit de bouwdoos, de steen of het pleisterwerk per streek, bouwjaar en straatje blijft in Nederland, Duitsland en omgeving zoals in 15.5. Anders werd driekwart van Bad Iburg rode baksteen.
+- Losse voorwerpen uit de bouwdoos volgen met hun voet een lichte helling (tot 10%). In het pakket vielen ze daar weg.
+
+### Opnieuw bouwen nodig?
+Ja, voor gebouwen, borden, hekken en bruggen. De kaart wordt daarbij één keer opnieuw opgehaald. De reparatie van de renner, de nieuwe renners in het verkeer en de andere hekken en lantaarns werken meteen, ook in oude werelden.
+
+### Getest
+Alle tests. Twee echte stukken (Nijmegen 3,5 km, Bad Iburg 4 km) met 15.5 en 15.6 gebouwd en vergeleken: even snel klaar, wereldbestanden 14 en 23% kleiner, en op twee plekken 2 tot 3% minder tekenopdrachten. Een proefwereld met alle nieuwe voorwerpen, het klassieke beeld en een wereld van 15.5 in de nieuwe speler. Niet getest: Windows, een echte videokaart, en borden en bouwdelen met vers opgehaalde kaartgegevens.
+
 ## [15.5] · Een echte renner, rondes over bekende klimmen en een route die meedenkt · 25 december 2026
 Gemaakt door: Claude, op verzoek van de eigenaar, naar vijf Controlerondes, twintig voorbeeldbeelden en twaalf punten.
 

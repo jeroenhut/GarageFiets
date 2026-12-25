@@ -11,6 +11,7 @@ import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Bundel, Wagens, vorm, laadVoertuigen, zet, verberg, AUTOS, LAK } from './bundel.js';
 import { Verkeer, opBaan } from './verkeer.js';
+import { figuur, rijders } from './bouwdoos/plaatsen.js';
 
 const base = new URL('./packs/', import.meta.url),
   ACHTER = 45, // m achter de fietser
@@ -65,6 +66,7 @@ export function drukte(rol, soort, stads, kom, nl) {
 function past(w, soort, stads, kom, nl) {
   const s = soort || 'unclassified',
     door = ['primary', 'secondary', 'tertiary', 'trunk'].includes(s);
+  if (w.naam.startsWith('rijder_')) return kom ? 0.3 : 1; // zoals de racers
   switch (w.naam) {
     case 'vrachtwagen':
       return door ? 1 : 0;
@@ -235,7 +237,7 @@ export async function zetLeven(scene, W, env) {
   ruimLeven(scene);
   const stand = levenStand();
   if (stand === 'uit') return;
-  const M = await laadModellen();
+  const M = { ...(await laadModellen()) };
   if (env.wereld() !== W) return; // intussen een andere route gekozen
   const groep = new T.Group();
   groep.name = 'leven';
@@ -266,6 +268,7 @@ export async function zetLeven(scene, W, env) {
         i % 4 === 2 ? kies(['bestelbus', 'lijnbus', 'trekker_kar', 'vrachtwagen', 'busje'], i >> 2) : kies(AUTOS, i),
       rol: 'auto',
     });
+  if (W.europa && !W.lario) rijders(M, plan, env, W);
   const tel = {};
   for (const p of plan) for (const n of [p.naam, p.hond]) if (n) tel[n] = (tel[n] || 0) + 1;
   const soorten = {},
@@ -588,9 +591,10 @@ export async function pose(naam, f = 0.9) {
   const M = await laadModellen(),
     g = new T.Group(),
     b = new Bundel(g),
-    s = new Soort(naam, M[naam], 1, b);
+    model = M[naam] || figuur(naam),
+    s = new Soort(naam, model, 1, b);
   b.maak();
-  if (M[naam].soort === 'voertuig') s.kleur(0, 0xd9d9d6);
+  if (model.soort === 'voertuig') s.kleur(0, 0xd9d9d6);
   s.zet(0, new T.Matrix4(), s.wagens ? 0 : f, 0);
   return g;
 }

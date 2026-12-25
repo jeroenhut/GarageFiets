@@ -50,7 +50,9 @@ ruff check .                               # Python-lint
 | Gras of objecten zweven | `heightAt` in `web3d/world3d.js` | `h_at` in `app3d/world.py` (moeten gelijk zijn) |
 | Gebouw krijgt verkeerde of geen winkel | `app3d/functies.py` | `web3d/puien.js` (`test_functies`) |
 | Echt gebouw ontbreekt, zweeft of heeft een raar dak | `app3d/gebouwdata.py` (inlezen), `app3d/dakvorm.py` (tekenen); `gebouwbronnen` in de status | `tests/nephuizen.py` (`test_gebouwen`) |
-| Huis heeft een verkeerd type of een verkeerde stijl | `kies` in `app3d/bouwstijl.py` | `buildings.py` |
+| Huis heeft een verkeerd type of een verkeerde stijl | `kies` in `app3d/bouwboek.py`; per pand `keuzes.json` van de wereld | `streekboek.py`, `gevels.py`, `kappen.py`; zonder ontwerp: `bouwstijl.py`, `buildings.py` |
+| Binnenplaats, vleugel of toren verkeerd | `app3d/pandvorm.py` (`test_pandvorm`) | gebouwenlus in `app3d/world.py` |
+| Bord, lantaarn, hek of ander los voorwerp (`bd_…`) verkeerd | `web3d/bouwdoos/plaatsen.js` (`tests/bouwdoos.mjs`), [docs/BOUWDOOS.md](docs/BOUWDOOS.md) | `app3d/straatdelen.py`, `app3d/omgeving.py` |
 | Huis zweeft of zit in de grond | `terrassen` in `app3d/grond.py`; `base` in de gebouwenlus van `app3d/world.py` | `test_zijwegen` (huis over de rand) |
 | Water, brug, spoor of los voorwerp verkeerd | `app3d/omgeving.py` | `web3d/packs/europa/omgeving.py` (`test_omgeving`) |
 | Trainingsrit gaat heen en weer | `omweg`, `kosten`, `sluiten` in `app/wegennet.py` | `_ronder` in `app/training.py`; `_ringen` in `app3d/gebied.py` |

@@ -11,6 +11,7 @@ import { puien } from './puien.js';
 import { zetLeven, beweegLeven, ruimLeven, levenStats, levenOpnieuw, levenBotsingen } from './leven.js';
 import { armenOpRit } from './verkeer.js';
 import { zetSfeer, beweegSfeer, bijPubliek, rookBij, sfeerStand, sfeerOpnieuw } from './sfeer.js';
+import { plaats as zetBouwdoos } from './bouwdoos/plaatsen.js';
 import { addRoadMesh, clearMask, isRoadMesh, onSideRoad } from './wegmasker.js';
 let verge;
 import { deelTexturen } from './delen.js';
@@ -27,7 +28,7 @@ let season = 'zomer',
 import { registerDetails, updateDetails } from './lod.js';
 import * as gpu3 from './gpu.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { setupEurope, scatter, europeRange, fields } from './europa.js';
+import { setupEurope, modelgrens, scatter, europeRange, fields } from './europa.js';
 import { finish, distant, lightField, dusk } from './luci.js';
 import { loadLario, placeLario, animateLario, detailRange, retaining } from './lario.js';
 // Garagefiets 3D – de wereld tekenen (three.js), tegels streamen, fietser en camera.
@@ -2474,6 +2475,9 @@ const levenEnv = {
     const q = W.road.dicht;
     return q ? q[Math.min(q.length - 1, Math.max(0, Math.floor(d / 20)))] : isUrban(d) ? 0.45 : 0.05;
   },
+  get seizoen() {
+    return season;
+  },
   get fietsland() {
     return W.land ? W.land === 'nl' : !!W.europa?.styles?.includes('Lage Landen');
   },
@@ -2752,6 +2756,7 @@ async function loadTile(t) {
       delete inst.lario;
     }
     rec.akker = new Set();
+    for (const k of ['bd_voren', 'bd_aardappels']) for (const q of inst[k] || []) rec.akker.add(vakje(q[0], q[2]));
     for (const k of ['wheat', 'barley', 'maize', 'corn', 'rape', 'roots', 'sunflower'])
       for (const q of inst['eu_' + k] || []) rec.akker.add(vakje(q[0], q[2]));
     rec.group.userData.grains = [...(inst.eu_wheat || []), ...(inst.eu_barley || [])];
@@ -2763,6 +2768,7 @@ async function loadTile(t) {
     await adem();
     // de grote bloemenkaarten zijn vervangen door berm.js; de kleine horen bij de voortuinen
     if (Q.modern && inst.eu_flowers) inst.eu_flowers = inst.eu_flowers.filter(q => q[3] < 0.62);
+    zetBouwdoos(rec.group, inst, W, Q.integrated, season, modelgrens);
     if (W.europa) scatter(rec.group, inst, season, Q.modern);
     await adem();
     addInstances(rec.group, inst);

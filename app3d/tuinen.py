@@ -12,6 +12,11 @@ TEGEL = [np.array(c) for c in ((0.70, 0.67, 0.62), (0.62, 0.50, 0.42), (0.58, 0.
 
 def deur_plek(L, st):
     """Meters vanaf het begin van de gevel waar facade() de voordeur zet."""
+    if 'plan' in st:
+        from .gevels import vakken
+
+        _, deur, maat = vakken(L, st)
+        return (deur + 0.5) * maat
     s = st.get("spacing", 3.1)
     m = max(1, int((L - 0.8) // s))
     k = [0, m // 2, m - 1][st["door_side"]] if "zone" in st else m // 2
@@ -67,6 +72,12 @@ def voortuin(out, a, b, normaal, ruimte, st, rng, *, h_at, vrij, inst, strook):
                 for j in range(k):
                     x = (j + 0.5) / k * w - w / 2
                     out.box("trim", c + t3 * x + UP * 0.4 + n3 * 0.03, t3, n3, 0.085, 0.86, 0.025, st["trim"], True)
+    if soort in ("hekje", "muur") and kans < 0.79 and (soort == "hekje" or kans < 0.12):
+        m = plek(deur, diep)
+        if vrij(*m, 0.88) and abs(hoogte(m - 0.85 * t) - hoogte(m + 0.85 * t)) < 0.075:
+            inst(
+                "bd_poort_tuin" if soort == "hekje" else "bd_poort_ijzer", *m, 0.845, np.arctan2(normaal[0], normaal[1])
+            )
     if soort == "muur":  # penanten naast het pad
         for u in (deur - 0.85, deur + 0.85):
             m = plek(u, diep)
@@ -93,4 +104,13 @@ def voortuin(out, a, b, normaal, ruimte, st, rng, *, h_at, vrij, inst, strook):
         if half > 0.9:
             Q = np.array([plek(u, q) for q in np.linspace(0.05, 2.7, 4)])
             strook(Q - t * half, Q + t * half, TEGEL[0])
+            if half > 1.15 and diep > 4.85:
+                centrum = plek(u, 2.03)
+                rand = np.array([plek(u + du, 2.03 + dv) for du in (-1, 1) for dv in (-0.87, 0.87)])
+                if vrij(*centrum, 1.35) and np.ptp(h_at(*rand.T)) < 0.105:
+                    naam = ("bistro", "fiets_stad", "fiets_elektrisch", "fiets_toer", "fiets_gravel")[
+                        int(abs(centrum[0] + centrum[1]) * 10) % 5
+                    ]
+                    hoek = np.arctan2(normaal[0], normaal[1])
+                    inst("bd_" + naam, *centrum, 1.0, hoek if naam == "bistro" else hoek + np.pi / 2)
     return soort

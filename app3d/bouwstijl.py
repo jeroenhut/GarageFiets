@@ -19,6 +19,7 @@ from . import europa
 
 LAAG = ("laagland", "noordzee")  # hier geldt de Nederlandse baksteen
 DUITS = ("midden", "oost", "donau")
+BEKEND = LAAG + DUITS  # streken met een eigen keuze van steen, pleister en kleur per bouwjaar
 BOER = ("farm", "farmhouse", "farm_auxiliary", "barn", "stable", "cowshed", "sty")
 HAL = ("industrial", "warehouse", "factory", "manufacture", "hangar", "service", "works")
 KANTOOR = ("office", "commercial", "government", "public", "civic", "hospital", "university", "college")
@@ -342,7 +343,7 @@ def kies(st, t, zone, cen, area, hoog, n100, jaar, aangebouwd, taal="nl"):
     else:
         wat = soort(t, area, hoog, n100, jaar, aangebouwd)
     st["wat"] = wat
-    if wat == "anders" or zone not in (*LAAG, *DUITS):
+    if wat == "anders" or zone not in BEKEND:
         if zone not in ("alpen", "noords", "baltisch"):  # een houten galerij hoort in de bergen
             if st.get("edition") == "galerij":
                 st["edition"] = "basis"

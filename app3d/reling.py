@@ -97,7 +97,78 @@ class Tekenaar:
         self._zet(mat, P, P[..., :2], kleur)
 
     # ---------------------------------------------------------------- soorten
-    def vangrail(self, L, buiten):
+    def brugdek(self, L, buiten, half):
+        """Onderzijde van het rijdek, met twee langsdragers. De eigen weg vormt het asfalt."""
+        half = np.broadcast_to(half, len(L))
+
+        def balk(midden, breed, y0, y1, kleur):
+            a = midden - breed / 2
+            b = midden + breed / 2
+            profiel = np.array([np.stack([a, a, b, b], 1), np.broadcast_to([y0, y1, y1, y0], (len(L), 4))]).transpose(
+                1, 2, 0
+            )
+            self.trek('concrete', L, buiten, profiel, kleur, True)
+
+        balk(half * 0, half * 2, -0.37, -0.068, np.array([0.59, 0.578, 0.533]))
+        for s in (-1, 1):
+            balk(s * half * 0.72, 0.31, -0.79, -0.365, np.array([0.47, 0.456, 0.415]))
+
+    def brug(self, L, buiten, kleur, soort="staal"):
+        """Dezelfde stijl aan weerskanten. Een vakwerk of boog vraagt een expliciet kaartkenmerk."""
+        hout = np.array([0.49, 0.329, 0.205])
+
+        def balk(mat, x, y, breed, hoog, c):
+            y = np.broadcast_to(y, len(L))
+            pr = np.tile(
+                [[-breed / 2, -hoog / 2], [-breed / 2, hoog / 2], [breed / 2, hoog / 2], [breed / 2, -hoog / 2]],
+                (len(L), 1, 1),
+            )
+            pr[..., 0] += x
+            pr[..., 1] += y[:, None]
+            self.trek(mat, L, buiten, pr, c, True)
+
+        if soort in ("steen", "beton"):
+            gemetseld = soort == "steen"
+            mat = "stone" if gemetseld else "concrete"
+            balk(mat, 0.164, 0.242, 0.314, 1.42, STEEN * 0.87 if gemetseld else np.full(3, 0.67))
+            balk("concrete", 0.162, 1.01, 0.378, 0.126, np.full(3, 0.75))
+            if gemetseld:
+                self.palen(mat, L, buiten, 4, 0.192, -0.45, 1.167, STEEN, naar=0.165)
+            else:
+                self.palen("metal", L, buiten, 2.4, 0.035, 1.067, 1.235, kleur, naar=0.114)
+                balk("metal", 0.114, 1.232, 0.105, 0.069, kleur)
+            return
+        if soort == "hout":
+            balk("concrete", 0.119, -0.181, 0.27, 0.603, np.full(3, 0.66))
+            self.palen("trim", L, buiten, 1.62, 0.075, 0.094, 1.201, hout * 0.85, naar=0.128)
+            for y in (0.378, 0.771, 1.132):
+                balk("trim", 0.017, y, 0.075, 0.144, hout)
+            balk("trim", 0.116, 1.226, 0.236, 0.065, hout * 1.13)
+            return
+        self.leuning(L, buiten, kleur)
+        if soort not in ('boog', 'vakwerk'):
+            return
+        s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L[:, [0, 2]], axis=0), axis=1))]
+        if s[-1] < 7:
+            return
+        overspanningen = max(1, round(s[-1] / 66))
+        hoogte = np.clip(s[-1] / overspanningen * 0.148, 1.51, 6.6)
+        staal = np.array([0.22, 0.354, 0.386]) if soort == 'boog' else np.array([0.43, 0.22, 0.151])
+        balk("metal", 0.306, 0.011, 0.217, 0.34, staal)
+        if soort == "boog":
+            y = 0.19 + hoogte * abs(np.sin(np.pi * s / s[-1] * overspanningen))
+            balk("metal", 0.306, y, 0.229, 0.264, staal)
+            self.palen("metal", L, buiten, 2.32, 0.031, 0.13, y, STAAL, naar=0.306)
+        else:
+            balk("metal", 0.306, hoogte, 0.206, 0.191, staal)
+            # Laat de diagonalen de boven- en onderligger precies op een routepunt raken.
+            n = min(len(L) - 1, max(2, round(s[-1] / 3.4)))
+            r = np.rint(np.linspace(0, len(L) - 1, n + 1)).astype(int)
+            y = np.interp(s, s[r], np.where(np.arange(n + 1) % 2, hoogte, 0.088))
+            balk("metal", 0.299, y, 0.139, 0.166, staal * 0.96)
+            self.palen("metal", L, buiten, s[-1] / n, 0.045, 0.099, hoogte, staal, naar=0.306)
+
+    def vangrail(self, L, buiten, soort="staal"):
         """W-profiel op palen om de 4 m; de laatste 6 m loopt aan beide kanten de grond in."""
         s = np.r_[0, np.cumsum(np.hypot(*np.diff(L[:, [0, 2]], axis=0).T))]
         af = np.minimum(s, s[-1] - s)
@@ -108,6 +179,27 @@ class Tekenaar:
         pr[..., 0] += (0.35 * (1 - u))[:, None]  # het eind buigt iets van de weg af
         self.trek("metal", L, buiten, pr, STAAL)
         self.palen("metal", L, buiten, 4.0, 0.045, -0.4, np.maximum(-0.1, 0.70 + zak), STAAL * 0.9, naar=0.07)
+        if soort == "dubbel":
+            pr[..., 1] -= 0.338
+            self.trek("metal", L, buiten, pr, STAAL * 0.96)
+        elif soort in ("hout", "motor"):
+            hout = soort == "hout"
+            y = 0.597 if hout else 0.268
+            x = -0.121 if hout else -0.041
+            dik = 0.041 if hout else 0.012
+            pr = np.tile(
+                [(x - dik, y - 0.152), (x - dik, y + 0.152), (x + dik, y + 0.152), (x + dik, y - 0.152)], (len(L), 1, 1)
+            )
+            pr[..., 0] += (0.35 * (1 - u))[:, None]
+            pr[..., 1] += zak[:, None]
+            self.trek(
+                "trim" if hout else "metal",
+                L,
+                buiten,
+                pr,
+                np.array([0.52, 0.343, 0.193]) if hout else STAAL * 0.91,
+                True,
+            )
         self.meters += float(s[-1])
 
     def muur(self, L, buiten, hoog, kleur=STEEN):
@@ -172,3 +264,41 @@ def los(P, stap=2.0):
     d = np.gradient(P, axis=0)
     d /= np.maximum(1e-6, np.linalg.norm(d, axis=1, keepdims=True))
     return P, np.stack([-d[:, 1], d[:, 0]], 1)
+
+
+def railtype(tags):
+    if tags.get("motorcycle:protection") == "yes" or tags.get("guard_rail") == "motorcycle":
+        return "motor"
+    if tags.get("material") in ("wood", "timber"):
+        return "hout"
+    if tags.get("guard_rail") == "double":
+        return "dubbel"
+    return "staal"
+
+
+def brugtype(wegen, midden):
+    from shapely.geometry import LineString, Point
+
+    q = Point(midden)
+    tags = None
+    beste = 7.0
+    for p, t in wegen:
+        if t.get('bridge', 'no') in ('no', 'false', '0') or len(p) < 2:
+            continue
+        d = LineString(p).distance(q)
+        if d < beste:
+            beste, tags = d, t
+    t = tags or {}
+    vorm = t.get('bridge:structure')
+    if vorm in ('through_arch', 'tied_arch', 'bowstring'):
+        return 'boog'
+    if vorm == 'truss':
+        return 'vakwerk'
+    return {
+        'wood': 'hout',
+        'timber': 'hout',
+        'stone': 'steen',
+        'brick': 'steen',
+        'masonry': 'steen',
+        'concrete': 'beton',
+    }.get(t.get('bridge:material', t.get('material')), 'staal')

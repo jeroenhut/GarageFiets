@@ -2,10 +2,10 @@
 
 Korte overdracht. **Overschrijf** dit bestand bij elke wissel of onafgemaakte taak. Houd het onder de 15 regels.
 
-**Bijgewerkt:** 25 dec 2026 · door Claude · code 15.5
+**Bijgewerkt:** 25 dec 2026 · door Claude · code 15.6 (op tak `bouwdoos`, nog niet op `main`)
 
-**Klaar:** 15.5: nieuwe renner, auto's en verkeersregels, rondes over bekende klimmen, route die zich aanpast tijdens een training, bijzondere gebouwen, bruggen, opmerkingen met toets O ([CHANGELOG](../CHANGELOG.md)).
-**Wacht op:** de eigenaar bouwt een ronde in Vlaanderen of de Ardennen (nog nooit met echte kaartgegevens gedaan), bouwt een gebied opnieuw en rijdt een training met de KICKR. Daarna een Controleronde.
+**Klaar:** 15.6: de bouwdoos van Codex overgezet (gebouwen, borden, hekken, voorwerpen; [BOUWDOOS.md](BOUWDOOS.md)) en losse handen van de renner gerepareerd. 15.5: nieuwe renner, auto's en verkeersregels, rondes over bekende klimmen, route die zich aanpast tijdens een training, bijzondere gebouwen, bruggen, opmerkingen met toets O ([CHANGELOG](../CHANGELOG.md)).
+**Wacht op:** de eigenaar bouwt een ronde in Vlaanderen of de Ardennen (nog nooit met echte kaartgegevens gedaan), bouwt een gebied opnieuw (ook nodig voor 15.6) en rijdt een training met de KICKR. Daarna een Controleronde.
 **Voorstel hierna:** wandelaars net zo mooi als de renner (zelfde gereedschap, `tools/mensen`), daarna de open punten in [STIJL.md](STIJL.md) hoofdstuk 3.
 
 **Bekend, nog open:**

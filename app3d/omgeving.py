@@ -90,6 +90,7 @@ class Omgeving:
     def __init__(self, elements, xz):
         self.punten, self.sport, self.graven, self.camping, self.markt = [], [], [], [], []
         self.spoor, self.overwegen, self.steigers, self.bos, self.nat = [], [], [], [], []
+        self.zonnevelden = []
         self.peilen = []  # [(veelhoek, waterpeil)], gevuld door water()
         self.kades = []  # nummers in peilen: water met een rechte kademuur
         self.bruggen = Bruggen()  # van zijwegen
@@ -142,6 +143,8 @@ class Omgeving:
         ):
             if t.get('intermittent') != 'yes' and t.get('basin') not in ('detention', 'infiltration'):
                 self.nat.append((P, None, t.get('water', '')))
+        elif t.get('power') == 'plant' and t.get('plant:source') == 'solar' and 'building' not in t:
+            self.zonnevelden.append(P)
         elif t.get('leisure') == 'pitch':
             self.sport.append((P, t, oid))
         elif t.get('landuse') == 'cemetery' or t.get('amenity') == 'grave_yard':
@@ -394,7 +397,20 @@ class Omgeving:
         def zet(model, p, ruimte, hoek, maat=1.0):
             if in_huis(p, ruimte) or not vrij(p[0], p[1], ruimte) or nat(p, ruimte):
                 return False
-            if inst('eu_' + model, float(p[0]), float(p[1]), maat, float(hoek)):
+            eigen = model.startswith("bd_")
+            if eigen:  # staat rechtop en volgt met zijn voet een lichte helling
+                rand = p + ruimte * np.array([[1, 0], [-1, 0], [0, 1], [0, -1]])
+                hs = h_at(*rand.T)
+                gx, gz = (hs[0] - hs[1]) / (2 * ruimte), (hs[2] - hs[3]) / (2 * ruimte)
+                bol = max(abs(hs[0] + hs[1] - hs[2] - hs[3]) / 2, abs(hs.mean() - float(h_at(*p[:, None])[0])))
+                ruim = 2 if model == 'bd_zonneveld' else 1  # panelen staan op palen
+                if math.hypot(gx, gz) > 0.1 * ruim or bol > 0.12 * ruim or any(nat(q) for q in rand):
+                    return False
+            helling = ()
+            if eigen and math.hypot(gx, gz) > 0.015:
+                c, sn = math.cos(hoek), math.sin(hoek)
+                helling = (float(gx * c - gz * sn), float(gx * sn + gz * c))
+            if inst(model if eigen else 'eu_' + model, float(p[0]), float(p[1]), maat, float(hoek), *helling):
                 teller[0] += 1
                 return True
             return False
@@ -504,17 +520,40 @@ class Omgeving:
                 else:
                     zet('grafkruisen' if (k // 4) % 3 == 1 else 'grafstenen', q, 3.8, hoek)
             self._haag(P, zet, tree_r, naar_weg)
+        for P in self.zonnevelden:
+            vakken, hoek = raster(P, 5.15, 3.8, 2.7, 125, 70)
+            model = 'bd_zonneveld'
+            for q in vakken:
+                zet(model, q, 2.55, hoek if math.cos(hoek) >= 0 else hoek + math.pi)
         for P, oid in self.camping:
             rng = np.random.default_rng(key('camping', oid))
             vakken, hoek = raster(P, 11, 11, 4.5, 150, 36)
-            for q in vakken:
+            for nr, q in enumerate(vakken):
                 if rng.random() < 0.72:
                     m = str(rng.choice(['tent', 'caravan', 'camper'], p=[0.4, 0.38, 0.22]))
-                    zet(m, q + rng.uniform(-1.2, 1.2, 2), 2.6, hoek + rng.choice([0, math.pi / 2]) + rng.normal(0, 0.2))
+                    stijl = key("campingplek", oid, nr) % 7
+                    if m == "caravan" and stijl < 5:
+                        m = ("bd_luifel", "bd_seizoensplek", "bd_weekend", "bd_toer", "bd_tandemas")[stijl]
+                    groot = m.startswith("bd_")
+                    punt = q + rng.uniform(-1.2, 1.2, 2) * (0.15 if groot else 1)
+                    azimut = hoek + rng.choice([0, math.pi / 2]) + rng.normal(0, 0.2)
+                    if not zet(m, punt, 4.2 if groot else 2.6, azimut) and groot:
+                        zet('caravan', punt, 2.6, azimut)
         for P, oid in self.markt:
             vakken, hoek = raster(P, 5.2, 7.5, 2.2, 80, 14)
             for k, q in enumerate(vakken):
-                zet('marktkraam', q, 2.0, hoek + (math.pi if k % 2 else 0))
+                # Zelfde vakken en vrije looppaden. Op een helling behoudt de oorspronkelijke kraam voorrang.
+                azimut = hoek + (math.pi if k % 2 else 0)
+                soort = (
+                    'marktkraam',
+                    'bd_kaasstal',
+                    'bd_bakkerskraam',
+                    'marktkraam',
+                    'bd_plantenkraam',
+                    'bd_groentekraam',
+                )[(key('kraam', oid) + k) % 6]
+                if soort == 'marktkraam' or not zet(soort, q, 2.1, azimut):
+                    zet('marktkraam', q, 2.0, azimut)
 
         # --- boerderij en achtertuin
         for P, t, oid in gebouwen:
@@ -535,14 +574,54 @@ class Omgeving:
             if b in ('farm', 'barn', 'farm_auxiliary', 'cowshed', 'stable'):
                 if rng.random() < 0.7:
                     for s in rng.permutation([-1, 1]):
-                        if zet('trekker', m + zij * s * (straal + 3.2) + weg_ * 2, 2.2, hoek + rng.normal(0, 0.9)):
+                        model = 'trekker'
+                        if opp > 180 and key('werktuig', oid) % 3 == 0:
+                            model = ('bd_voorlader', 'bd_weidemaaier', 'bd_wentelploeg')[key('machine', oid) % 3]
+                        r = 4.75 if model.startswith("bd_") else 2.75
+                        if zet(model, m + zij * s * (straal + r + 1) + weg_ * 2, r, hoek + rng.normal(0, 0.9)):
+                            if opp > 250 and key('opslag', oid) % 2 == 0:
+                                keuze = (
+                                    'wagen_hooi',
+                                    'wagen_kipper',
+                                    'wagen_tank',
+                                    'wagen_mais',
+                                    'mestplaat',
+                                    'kuil',
+                                    'fruitkisten',
+                                )
+                                model = "bd_" + keuze[key('achter', oid) % len(keuze)]
+                                zet(model, m - zij * s * (straal + 5.4), 4.4, hoek)
                             break
                 if opp > 260 and rng.random() < 0.35:
                     zet('silo', m - weg_ * (straal + 5), 4.0, hoek)
             elif b in ('house', 'detached', 'residential', 'semidetached_house', 'yes') and 45 < opp < 230 and d < 75:
                 if rng.random() < 0.5:
                     achter = m - weg_ * (straal + rng.uniform(2.6, 5)) + zij * rng.uniform(-3, 3)
-                    zet(TUIN[int(rng.integers(len(TUIN)))], achter, 1.7, hoek + math.pi + rng.normal(0, 0.3))
+                    model = TUIN[int(rng.integers(len(TUIN)))]
+                    if key('tuin', oid) % 3 == 0:
+                        inrichting = (
+                            'prieel',
+                            'waslijn',
+                            'tuinhuis',
+                            'berging',
+                            'gezinstafel',
+                            'luwte',
+                            'containerberging',
+                            'regenton',
+                            'haardhout',
+                            'tomatenbed',
+                            'druivenrek',
+                            'moestuin',
+                            'bloemborder',
+                            'plukbed',
+                            'lounge',
+                            'tuinkas',
+                            'peer',
+                            'pruim',
+                            'sierkers',
+                        )
+                        model = 'bd_' + inrichting[key('inrichting', oid) % len(inrichting)]
+                    zet(model, achter, 2.5 if model.startswith("bd_") else 1.7, hoek + math.pi + rng.normal(0, 0.3))
 
         # --- reeën aan de bosrand
         for P, oid in self.bos:

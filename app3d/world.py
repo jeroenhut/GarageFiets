@@ -2,7 +2,7 @@
 
 Lagen:
 1. Terrein uit het hoogtemodel, met een vlak wegbed langs de route en kleuren uit het landgebruik (OSM).
-2. Wegen als linten, gebouwen geëxtrudeerd met zadel- of plat dak.
+2. Wegen als linten, gebouwen met opgemeten daken of een kap uit het bouwboek.
 3. Bomen, heggen en objecten als 'instances' (één model, duizenden keren getekend: snel op de laptop).
 4. Optioneel: verrijking uit eigen straatbeelden (app3d.bronnen): groen, gevel- en wegkleur per zijkant,
    extra bomen/heggen, palen en borden.
@@ -27,6 +27,12 @@ from . import (
     osm3d,
     bijzonder,
     bouwstijl,
+    bouwboek,
+    pandvorm,
+    bouwdelen,
+    straatdelen,
+    gevels,
+    kappen,
     europa,
     functies,
     herhaling,
@@ -155,6 +161,11 @@ KROON = {
     "eu_fir": 3.6,
     "eu_apple": 2.4,
     "eu_meidoorn": 2.4,
+    **dict.fromkeys(("bd_knotwilg", "bd_knotpopulier", "bd_leilinde", "bd_treurwilg", "bd_els"), 1.6),
+    **dict.fromkeys(("bd_kastanje", "bd_walnoot", "bd_sierkers", "bd_peer", "bd_pruim"), 2.4),
+    "bd_druiven": 1.65,
+    "bd_voren": 3.48,
+    "bd_aardappels": 3.48,
 }
 
 
@@ -289,7 +300,10 @@ def build_world(
             return [m["geometry"] for m in el.get("members", []) if m.get("role") == "outer" and "geometry" in m]
         return []
 
+    ways["buildings"] = pandvorm.kaart(elements, F)
     catalog_nodes = []
+    erfgrenzen = {}
+    railtypen = {}
     node_rules = [
         rule['osm_match'] for rule in kit.catalog.assets if rule['placement'] == 'node' and rule.get('osm_match')
     ]
@@ -297,7 +311,13 @@ def build_world(
         t = el.get("tags", {})
         if el.get("type") == "node":
             p = (el["lat"], el["lon"])
-            if any(t.get(k) in wanted for rule in node_rules for k, wanted in rule.items()):
+            bord = straatdelen.bord(t)
+            dienst = straatdelen.voorziening(t)
+            if bord or dienst:
+                catalog_nodes.append(
+                    dict(kind=('bd_bord_' + bord if bord else 'bd_' + dienst), lat=p[0], lon=p[1], tags=t)
+                )
+            if not (bord or dienst) and any(t.get(k) in wanted for rule in node_rules for k, wanted in rule.items()):
                 catalog_nodes.append(dict(kind='catalog', lat=p[0], lon=p[1], tags=t, id=el.get('id', p)))
             elif t.get("natural") == "tree":
                 nodes["trees"].append(p)
@@ -317,23 +337,26 @@ def build_world(
             elif t.get("amenity") == "waste_basket":
                 nodes["bins"].append(p)
             continue
+        if "building" in t or "building:part" in t:
+            continue
         for g in geoms(el):
             la = np.array([q["lat"] for q in g])
             lo = np.array([q["lon"] for q in g])
             x, z = F.xz(la, lo)
             pts = np.stack([x, z], 1)
-            if "building" in t:
-                ways["buildings"].append((pts, t, el.get("id", 0)))
-            elif "highway" in t and t.get("area") != "yes":
+            if "highway" in t and t.get("area") != "yes":
                 ways["roads"].append((pts, t))
             elif t.get("barrier") == "hedge":
                 ways["hedges"].append(pts)
             elif t.get("barrier") in ("wall", "retaining_wall"):
                 ways["walls"].append(pts)
+                erfgrenzen[id(pts)] = straatdelen.grens(t, el.get("id", 0))
             elif t.get("barrier") == "guard_rail":
                 ways["rails"].append(pts)
+                railtypen[id(pts)] = reling.railtype(t)
             elif t.get("barrier") == "fence":
                 ways["fences"].append(pts)
+                erfgrenzen[id(pts)] = straatdelen.grens(t, el.get("id", 0))
             elif t.get("natural") == "tree_row":
                 ways["rows"].append(pts)
             elif t.get("railway") == "rail":
@@ -529,7 +552,7 @@ def build_world(
 
     vormen, echt = {}, {}
     if gebouwen:
-        ways["buildings"], vormen, echt = dakvorm.voeg_samen(ways["buildings"], gebouwen, F)
+        ways["buildings"], vormen, echt = pandvorm.verrijk(ways["buildings"], gebouwen, F, dakvorm)
     # Water uit de kaart krijgt één peil en een oever of een kade (omgeving.py). Dat gebeurt eerst, op de gemeten hoogte.
     nat = om.water(
         H,
@@ -675,6 +698,7 @@ def build_world(
                     "delineator",
                 )
                 or kind.startswith("sign")
+                or (kind.startswith("bd_") and not _straal(kind, rest))
                 or kind[3:] in functies.KLEIN | omgeving.KLEIN
             )
             for attempt in range(4):
@@ -806,10 +830,10 @@ def build_world(
         return lim
 
     # staat er op deze punten een ander gebouw? (overstek en ramen niet in het huis van de buren)
-    from shapely import STRtree, points as _punten, polygons as _vlakken
+    from shapely import STRtree, points as _punten
 
-    _bv = [_vlakken(np.asarray(w[0], float)) if vormen and len(w[0]) >= 4 else None for w in blds]
-    _bboom = STRtree(_bv) if vormen else None
+    _bv = [pandvorm.grondvlak(w[0], w[1]) if len(w[0]) >= 4 else None for w in blds]
+    _bboom = STRtree(_bv)
 
     def bij_buren(q, zelf):
         uit = np.zeros(len(q), bool)
@@ -865,23 +889,31 @@ def build_world(
         if dr > CORRIDOR:
             continue
         area = 0.5 * abs(np.dot(P[:, 0], np.roll(P[:, 1], 1)) - np.dot(P[:, 1], np.roll(P[:, 0], 1)))
+        vorm = vormen.get(t.get('gf_vorm'))
+        hoven = [np.asarray(q, float) for q in t.get('gf_hoven', ())]
+        if vorm:
+            hoven = [np.asarray(r.coords)[:-1] for r in vorm.delen[0].interiors]
+        if hoven:
+            area = float(pandvorm.Polygon(P, hoven).area)
         if area < 6:
             continue
-        t = heights.enrich(P, t)
+        t, voet = pandvorm.maatvoering(pandvorm.lokaal(heights, P, t), vorm is not None)
+        verschuiving = np.zeros(2)
         P2 = clear_building(np.asarray(P, float))
         if P2 is None:
             CHECK["buildings_removed"] += 1
             continue
-        vorm = vormen.get(t.get('gf_vorm'))
-        if not np.allclose(P2, P):
+        if not np.allclose(P2, P, rtol=0, atol=1e-6):
             CHECK["buildings_moved"] += 1
+            verschuiving = (P2 - P).mean(0)
+            hoven = [q + verschuiving for q in hoven]
             if vorm:
-                vorm.schuif(*(P2 - P).mean(0))
+                vorm.schuif(*verschuiving)
             P = P2
             cen = P.mean(0)
             dr, ir = tree_r.query(cen)
         # functies van dit gebouw; een heel gebouw (school, brandweer) krijgt ook de bijpassende vorm
-        fs = functie_van.get(bi, []) if dr < 160 else []
+        fs = functie_van.get(bi, []) if dr < 160 and not voet else []
         heel = next((f[0] for f in fs if f[0] in functies.HEEL), None)
         if heel and area > 45 and t.get('building') in (None, 'yes', 'public', 'civic', 'commercial', 'retail'):
             t = {
@@ -900,6 +932,8 @@ def build_world(
         voorkant = float(np.median(hg[np.argsort(tree_r.query(rand)[0])[:3]]))
         laagste = float(hg.min())
         base = max(min(voorkant if dr < 60 else laagste, laagste + 1.3), float(hg.max()) - 1.2, laagste) - 0.2
+        maaiveld = base + 0.2
+        base += voet
         top = base + 0.2 + wall_h
         brng = np.random.default_rng(abs(int(oid)) % (2**32))
         fac = np.array(FACADES[brng.integers(len(FACADES))], float)
@@ -949,52 +983,98 @@ def build_world(
         # bouwjaar en plek bepalen de stijl (bouwstijl.py)
         n100 = buurt.dichtheid(cen)
         jaar, bekend = buurt.jaar(cen, t, n100)
-        if t.get('height'):
-            hoogte = float(str(t['height']).split()[0].rstrip('m'))
-        else:
-            hoogte = wall_h + (0 if shape == 'flat' else 2.5)
+        hoogte = bouwboek.maat(t.get('height')) or wall_h + (0 if shape == 'flat' else 2.5)
         st['dak_foto'] = med
-        wat = bouwstijl.kies(st, t, kit.zone(ir), cen, area, hoogte, n100, jaar, vast_aan(P, bi), streektaal)
+        vast = vast_aan(P, bi)
+        wat = 'woning' if st.get('shop') else bouwstijl.soort(t, area, hoogte, n100, jaar, vast)
+        doel = heel
+        if not doel and fs and t.get('building') in ('retail', 'yes', 'commercial'):
+            doel = 'horeca' if fs[0][0] in ('restaurant', 'cafe', 'ijssalon', 'snackbar') else 'winkel'
+        plan = bouwboek.kies(t, kit.zone(ir), cen, oid, wat, doel, jaar, bekend, n100, vast, area, min(rw_, rh_), vorm)
+        gevel = gevels.gevel if plan else buildings.facade
+        streek = st if not plan else dict(st)
+        bouwstijl.kies(streek, t, kit.zone(ir), cen, area, hoogte, n100, jaar, vast, streektaal)
         kit.audit[-1].update(jaar=jaar, bekend=bekend, wat=wat, stijl=st.get('bouw', ''))
         typen[wat] = typen.get(wat, 0) + 1
-        roofc = st['roofcol']
-        if heel in functies.STIJL:
-            st.update(functies.STIJL[heel], accent='', shop=False, plain=False)
-        if (
-            not (t.get('height') or t.get('building:levels'))
-            and not st['plain']
-            and t.get('building')
-            in ('house', 'detached', 'residential', 'yes', 'terrace', 'farm', 'semidetached_house', 'apartments')
-        ):
-            fl = europa.SHAPES[st['type']][2]
-            lim = max_floors(cen, area, t.get('building'))
-            if fl > lim:
-                fl = lim
-                CHECK["floors_capped"] += 1
-            wall_h = fl * brng.uniform(2.74, 3.10)
-            top = base + 0.2 + wall_h
-        if t.get('roof:shape'):
-            gable = t['roof:shape'] != 'flat' and area / rect_area > 0.65 and area < 1500
-        elif st['type'] in (9, 11):
-            gable = False
-        if gable and not vorm and (t.get("roof:height") or t.get("height")):
-            try:
-                rise = float(str(t.get('roof:height', wall_h * 0.25)).split()[0])
-                if t.get('gf_streekdak') and not t.get('roof:height'):  # alleen de totale hoogte is gemeten
-                    half = min(rw_, rh_) / 2
-                    rise = min(math.tan(math.radians(st['pitch'])) * half, 0.42 * float(t['height']), 7.0)
-                if t.get('height'):
-                    top = base + 0.2 + max(2.45, float(str(t['height']).split()[0]) - rise)
-                st['pitch'] = math.degrees(math.atan2(max(0.3, rise), max(0.4, min(rw_, rh_) * 0.5)))
-            except (TypeError, ValueError):
-                pass
-        if not st.get('bouw'):
-            dakvorm.tijdvak(st, jaar, np.random.default_rng(europa.key('jaar', oid)))
-        if not gable and not vorm:
-            kit.audit[-1]["roof"] = st["roof"] if t.get("roof:material") else "eu_zink"
+        if plan:
+            # Neem handmatig opgegeven kleuren en materialen rechtstreeks uit de bron over.
+            straatbeeld = kit.observe(int(ir) * STEP, side) if kit.audit[-1]['photo'] else None
+            st = bouwboek.stijl(st, plan, t, med, straatbeeld, streek if kit.zone(ir) in bouwstijl.BEKEND else None)
+            st['afwerking'] = bouwdelen.kies(plan, kit.zone(ir), oid, t)
+            st['kapmaat'] = bool(t.get('roof:height'))
+            if st['afwerking']:
+                kit.audit[-1]['onderdelen'] = st['afwerking']
+            # Vervang de voorlopige cataloguskeuze ook in de telling van de wereld.
+            voorlopig = kit.audit[-1]['edition']
+            hits = kit.catalog.hits
+            if voorlopig in hits:
+                hits[voorlopig] -= 1
+                if not hits[voorlopig]:
+                    del hits[voorlopig]
+            hits[plan.ontwerp.naam] = hits.get(plan.ontwerp.naam, 0) + 1
+            roofc = st['roofcol']
+            top = base + 0.2 + plan.goot
+            gable = plan.dak != 'plat'
+            kit.audit[-1].update(
+                model=plan.code,
+                referentie=plan.referentie,
+                familie=plan.ontwerp.familie or plan.ontwerp.naam,
+                modelstreek=plan.ontwerp.streek,
+                jaar=plan.jaar,
+                detail=st['accent'],
+                wall=st['wall'],
+                roof=st['roof'],
+                stijl=plan.ontwerp.naam,
+                gebruik=plan.ontwerp.gebruik,
+                lagen=plan.lagen,
+                kap='gemeten' if vorm else plan.dak,
+                edition='bouwboek',
+            )
+            if plan.ontwerp.gebruik in bouwboek.GEBED:
+                CHECK['churches'] = CHECK.get('churches', 0) + 1
+        else:
+            roofc = st['roofcol']
+            if heel in functies.STIJL:
+                st.update(functies.STIJL[heel], accent='', shop=False, plain=False)
+            if (
+                not (t.get('height') or t.get('building:levels'))
+                and not st['plain']
+                and t.get('building')
+                in ('house', 'detached', 'residential', 'yes', 'terrace', 'farm', 'semidetached_house', 'apartments')
+            ):
+                fl = europa.SHAPES[st['type']][2]
+                lim = max_floors(cen, area, t.get('building'))
+                if fl > lim:
+                    fl = lim
+                    CHECK["floors_capped"] += 1
+                wall_h = fl * brng.uniform(2.74, 3.10)
+                top = base + 0.2 + wall_h
+            if t.get('roof:shape'):
+                gable = t['roof:shape'] != 'flat' and area / rect_area > 0.65 and area < 1500
+            elif st['type'] in (9, 11):
+                gable = False
+            if gable and not vorm and (t.get("roof:height") or t.get("height")):
+                try:
+                    rise = float(str(t.get('roof:height', wall_h * 0.25)).split()[0])
+                    if t.get('gf_streekdak') and not t.get('roof:height'):  # alleen de totale hoogte is gemeten
+                        half = min(rw_, rh_) / 2
+                        rise = min(math.tan(math.radians(st['pitch'])) * half, 0.42 * float(t['height']), 7.0)
+                    if t.get('height'):
+                        top = base + 0.2 + max(2.45, float(str(t['height']).split()[0]) - rise)
+                    st['pitch'] = math.degrees(math.atan2(max(0.3, rise), max(0.4, min(rw_, rh_) * 0.5)))
+                except (TypeError, ValueError):
+                    pass
+            if not st.get('bouw'):
+                dakvorm.tijdvak(st, jaar, np.random.default_rng(europa.key('jaar', oid)))
+            if not gable and not vorm:
+                kit.audit[-1]["roof"] = st["roof"] if t.get("roof:material") else "eu_zink"
         detailed = dr < 90  # alleen wat je vanaf de weg goed ziet krijgt ramen in 3D
         out = buildings.Out()
-        if t.get("building") in ("church", "cathedral", "chapel", "basilica") or t.get("amenity") == "place_of_worship":
+        if not plan and (
+            t.get("building") in ("church", "cathedral", "chapel", "basilica")
+            or t.get("amenity") == "place_of_worship"
+            and t.get('religion') == 'christian'
+        ):
             kit.audit[-1].update(model="kerk", detail="toren" if area > 110 else "kapel")
             col_c = (
                 np.clip(np.array([0.86, 0.80, 0.68]) * 0.6 + fac * 0.4, 0.3, 0.95)
@@ -1041,7 +1121,8 @@ def build_world(
             edges.append((a, b, L, nrm2, facing, dw))
         door_i = max(range(len(edges)), key=lambda k: (edges[k][4], edges[k][2] / max(edges[k][5], 4))) if edges else -1
         met_tuin = False
-        if door_i >= 0 and dr < 60 and not st['plain'] and not fs and st['type'] < 8:
+        tuin = plan.ontwerp.gebruik in ('vrij', 'rij', 'boerderij') if plan else st['type'] < 8
+        if not voet and door_i >= 0 and dr < 60 and tuin and not st['plain'] and not fs:
             a, b, L, normal, facing, dw = edges[door_i]
             if facing:
 
@@ -1065,7 +1146,7 @@ def build_world(
                     )
                 )
                 CHECK["tuinen"] = CHECK.get("tuinen", 0) + met_tuin
-        if door_i >= 0 and dr < 42 and not st['plain'] and not met_tuin:
+        if not voet and door_i >= 0 and dr < 42 and (not plan or tuin) and not st['plain'] and not met_tuin:
             a, b, L, normal, facing, dw = edges[door_i]
             gr = np.random.default_rng(europa.key('garden', oid))
             if facing and L >= 7 and dw > 8 and not fs and gr.random() < 0.66:
@@ -1084,6 +1165,10 @@ def build_world(
                 goten.sort()
                 som = np.cumsum([g[1] for g in goten])
                 top = base + 0.2 + max(1.8, goten[int(np.searchsorted(som, som[-1] / 2))][0])
+                if plan and not t.get('building:levels'):
+                    kit.audit[-1]['lagen'] = max(1, round((top - base - 0.2) / 3))
+        if plan:
+            kit.audit[-1]['kaart'] = pandvorm.meting(t, P, hoven, vorm, verschuiving, plan, voet, top - maaiveld, area)
         # --- puien: welke gevel, welk stuk (zie functies.gevel). Grote gebouwen zie je ook van verder dan 70 m.
         puien = {}
         if fs and edges and top - base > 2.3:
@@ -1146,7 +1231,7 @@ def build_world(
                     laag = max(laag, 0.4)
                     deur = k == door_i and u0 <= L / 2 <= u1
                     mooi = detailed and not blind and (facing or L > 4)
-                    buildings.facade(
+                    gevel(
                         out,
                         a + along * u0,
                         a + along * u1,
@@ -1162,28 +1247,45 @@ def build_world(
                     )
                     dakvorm.geveltop(out, a, along, nrm2, base + 0.2, laag, lijn, st, ramen=mooi)
                 continue
-            buildings.facade(
+            blind = plan and vast and bij_buren(a + (b - a) * np.array([[0.2], [0.5], [0.8]]) + nrm2 * 0.35, bi).all()
+            gevel(
                 out,
                 a,
                 b,
-                base,
+                base + (0.2 if voet else 0),
                 top,
                 nrm2,
                 st,
                 brng,
-                detailed=detailed and (facing or L > 4),
+                detailed=detailed and not blind and (facing or k == door_i or L > 4),
                 street=facing,
-                door=(k == door_i),
+                door=(k == door_i and not voet),
                 puien=puien.get(k, ()),
             )
+        if hoven and not vorm:
+            pandvorm.hofmuren(out, hoven, base + (0.2 if voet else 0), top, st, brng, gevel, detailed)
+        if voet:
+            pandvorm.sluitvlak(out, P, hoven, maaiveld + voet, 'stone', np.full(3, 0.47), False)
         rtint = np.clip(roofc * 1.15, 0.08, 0.95)  # de daktextuur is grijs (structuur), de kleur komt hiervandaan
-        if not gable and not vorm:
+        if not gable and not vorm and not (plan and europa.tag(t, 'roof:colour', 'roof:color')):
             rtint = np.clip(rtint * 0.62, 0.25, 0.62)  # platte daken: grijs grind/bitumen, nooit spierwit
         else:
             # vertexkleuren worden in de browser als lineair gelezen: zonder omrekenen worden pannen zalmroze/wit
             rtint = np.clip(np.power(rtint, 2.2) * 1.28, 0.03, 0.9)
             rtint = 0.86 * (0.78 * rtint + 0.22 * rtint.mean())  # verweerd: pannen zijn nooit knaloranje
-        if vorm:
+        assen = None
+        if plan and not vorm:
+            box = cv2.boxPoints(rect).astype(float)
+            if np.linalg.norm(box[1] - box[0]) > np.linalg.norm(box[2] - box[1]):
+                box = np.roll(box, -1, axis=0)
+            straat = edges[door_i][3] if door_i >= 0 else None
+            dwars = {'across': True, 'along': False}.get(t.get('roof:orientation'))
+            assen = kappen.dak(out, P, box, top, st, rtint, detailed, straat, dwars, hoven, pandvorm.dakrichting(t))
+            if assen and plan.ontwerp.gebruik in bouwboek.GEBED:
+                kappen.torens(assen, st, rtint, dr < 155)
+        if assen:
+            CHECK['bouwboek_daken'] = CHECK.get('bouwboek_daken', 0) + 1
+        elif vorm:
             zone = st['zone']
             dakvorm.veilig(
                 dakvorm.binnenmuren,
@@ -1193,7 +1295,7 @@ def build_world(
                 st,
                 brng,
                 ver=not detailed,
-                facade=buildings.facade,
+                facade=gevel,
             )
             heel = dakvorm.veilig(
                 dakvorm.dak,
@@ -1214,6 +1316,12 @@ def build_world(
             if dr < 150:
                 dakvorm.veilig(dakvorm.opbouw_plat, out, vorm, base + 0.2, brng)
             CHECK["echte_daken"] = CHECK.get("echte_daken", 0) + 1
+        elif plan or hoven:
+            # Beschadigde kap of onbekend profiel. Binnenplaatsen en binnenhoeken blijven open.
+            pandvorm.sluitvlak(out, P, hoven, top, st['roof'], rtint, True)
+            CHECK['platte_terugval'] = CHECK.get('platte_terugval', 0) + 1
+            if plan:
+                kit.audit[-1]['kaart'].update(hoogte_m=round(float(top - maaiveld), 3), terugval='plat')
         elif gable:
             box = cv2.boxPoints(rect)
             e0, e1 = np.linalg.norm(box[1] - box[0]), np.linalg.norm(box[2] - box[1])
@@ -1265,7 +1373,7 @@ def build_world(
                         0.25,
                         st["tint"],
                     )
-        if base > laagste - 0.05:  # sokkel tot in de grond, per gevel zo diep als nodig
+        if not voet and base > laagste - 0.05:  # sokkel tot in de grond, per gevel zo diep als nodig
             for a, b, L, nrm2, _, _ in edges:
                 n3, t3 = np.array([nrm2[0], 0, nrm2[1]]), np.array([(b - a)[0], 0, (b - a)[1]]) / L
                 m3 = np.array([(a + b)[0] / 2, 0, (a + b)[1] / 2])
@@ -1372,8 +1480,15 @@ def build_world(
         if tree_r.query([x, z])[0] > CORRIDOR:
             continue
         kind, scale, known = woodland.resolve(tags, rng.uniform(0.9, 1.3))
-        if inst(kind, x, z, scale, rng.uniform(0, 6.28)):
-            tagged += int(kind.startswith('eu_'))
+        hoek = rng.uniform(0, 6.28)
+        boom = straatdelen.boom(tags)
+        if boom and not known:
+            kind = "bd_" + boom
+            if boom == "leilinde":
+                i = tree_r.query([x, z])[1]
+                hoek = math.atan2(rx[i] - x, rz[i] - z)
+        if inst(kind, x, z, scale, hoek):
+            tagged += int(kind.startswith(('eu_', 'bd_')))
             measured += int(known)
     for pts in ways["rows"]:
         for a, b in zip(pts[:-1], pts[1:]):
@@ -1393,9 +1508,21 @@ def build_world(
                 continue
             # in stukken van hoogstens 8 m, elk op zijn eigen terreinhoogte (lange heggen gaan anders zweven)
             k = max(1, int(math.ceil(L / (3.0 if kind == "hedge" else 2.0))))  # hekken en muren in vakken van 2 m
+            hoek = math.atan2(-(b - a)[1], (b - a)[0])
+            if kind != "hedge":
+                hoogtes = h_at(*np.linspace(a, b, k + 1).T)
+                grens = straatdelen.GRENZEN.index(erfgrenzen.get(id(pts)) or '')
             for q in range(k):
                 m = a + (b - a) * (q + 0.5) / k
-                inst(kind, m[0], m[1], L / k + 0.15, math.atan2(-(b - a)[1], (b - a)[0]))
+                if kind == 'hedge':
+                    inst(kind, m[0], m[1], L / k + 0.15, hoek)
+                else:
+                    # De hoogte op beide uiteinden loopt door bij het volgende deel.
+                    h0, h1 = hoogtes[q : q + 2]
+                    if inst(kind, m[0], m[1], L / k + 0.15, hoek):
+                        rij = T(*m)['inst'][kind][-1]
+                        rij[1] = round(float(h0 + h1) / 2, 3)
+                        rij.extend([0, round(float(h1 - h0), 3), grens])
 
     # Straatbeelden: groen dat je op de foto's ziet maar dat (nog) niet in OSM staat
     spacing = woodland.Spacing()
@@ -1444,6 +1571,13 @@ def build_world(
     prog("objecten", 0.8)
     # Same sign or street furniture may occur in multiple observations.
     objs = catalog_nodes + mapped
+    # Lokale straatbeelden kunnen een nauwkeuriger klasse hebben dan het generieke pictogram.
+    objs = [
+        dict(o, kind='bd_bord_' + bord)
+        if o['kind'].startswith('sign') and (bord := straatdelen.herken(o.get('value', '')))
+        else o
+        for o in objs
+    ]
     matched = {}
     kind_by_tag = {'bench': 'bench', 'post_box': 'mailbox', 'bicycle_parking': 'rack'}
     objs += [{"kind": "lamp", "lat": a, "lon": b} for a, b in nodes["lamps"]]
@@ -1459,7 +1593,9 @@ def build_world(
             continue
         key = kind_by_tag.get(o.get('tags', {}).get('amenity'), o['kind'])
         if key != 'catalog':
-            if key.startswith('sign'):
+            if key.startswith('bd_bord_'):
+                key = ('bord', key)
+            elif key.startswith('sign'):
                 key = (key, o.get('value', ''))
             cell = (math.floor(x / 3), math.floor(z / 3))
             if any(
@@ -1485,6 +1621,29 @@ def build_world(
             if asset:
                 inst('eu_' + asset, x, z, 1.0, math.atan2(rx[i] - x, rz[i] - z))
                 n_obj += 1
+            continue
+        if o["kind"].startswith('bd_') or o["kind"] == 'lamp':
+            soort = o['kind']
+            if soort == 'lamp':
+                j = min(len(road_hw) - 1, int(i * STEP // 20))
+                soort = 'bd_' + straatdelen.armatuur(
+                    kit.zone(i), road_hw[j], road_urban[j], road_naam[j], int(i * STEP)
+                )
+                hoek = math.atan2(-rvec[0] * side, -rvec[1] * side)
+            elif soort.startswith('bd_bord_'):
+                hoek = rot
+                try:
+                    richting = float(o.get('tags', {}).get('direction', ''))
+                    if math.isfinite(richting):
+                        hoek = math.radians(180 - richting)
+                except (TypeError, ValueError):
+                    pass
+            else:
+                hoek = math.atan2(rx[i] - x, rz[i] - z)
+            r = 1.0 if soort == 'bd_gemaal' else 0.48 if soort in ('bd_stroom', 'bd_wegkast', 'bd_dorpstap') else 0.29
+            if vrij(x, z, r) and not len(_bboom.query(_punten([x, z]).buffer(r), predicate="intersects")):
+                if inst(soort, x, z, 1.0, hoek):
+                    n_obj += 1
             continue
         extra = []
         if o["kind"].startswith("sign"):
@@ -1526,8 +1685,8 @@ def build_world(
     hw_ = rw_pt / 2
     # vangrail: in de bergen langs elke afgrond, in het laagland alleen langs doorgaande wegen op een hoog talud
     grote_weg = np.isin(soort_, ("trunk", "primary", "secondary", "tertiary")) & (rw_pt >= 5.0)
-    osm_rail = [reling.los(p) for p in ways["rails"] if len(p) >= 2]
-    kd_rail = cKDTree(np.concatenate([p for p, _ in osm_rail])) if osm_rail else None
+    osm_rail = [(*reling.los(p), railtypen[id(p)]) for p in ways["rails"] if len(p) >= 2]
+    kd_rail = cKDTree(np.concatenate([p for p, _, _ in osm_rail])) if osm_rail else None
     langs = {}
     for sgn in (-1, 1):
         n2 = np.stack([-weg_.tng[:, 1], weg_.tng[:, 0]], 1) * sgn
@@ -1554,19 +1713,23 @@ def build_world(
             lijnen.muur(*reling.langs_route(weg_, a, b, sgn, 0.9, lambda q, i: road_y[i]), hoog)
             n_wall += int(b - a)
         langs[sgn] = rail | (muur & (not nederland))
-    for P, n2 in osm_rail:
+    for P, n2, soort in osm_rail:
         e = weg_.rand(P)[0]
         goed = (e > 0.35) & (e < 160) & ~side_roads.on_road(P[:, 0], P[:, 1], 0.2)
         for a, b in reling.stukken(goed, 5, 0):
             kant = np.sign(((P[a:b] - weg_.P[weg_.rand(P[a:b])[1]]) * n2[a:b]).sum(1).mean()) or 1.0
-            lijnen.vangrail(np.stack([P[a:b, 0], h_at(P[a:b, 0], P[a:b, 1]), P[a:b, 1]], 1), n2[a:b] * kant)
+            lijnen.vangrail(np.stack([P[a:b, 0], h_at(P[a:b, 0], P[a:b, 1]), P[a:b, 1]], 1), n2[a:b] * kant, soort)
     # brugleuning: over de hele brug, iets doorgetrokken
     groen = np.array([0.24, 0.35, 0.29]) if nederland else np.array([0.45, 0.47, 0.49])
     for d0, d1 in bruggen:
         a, b = max(0, int(d0 / STEP) - 1), min(n_r, int(d1 / STEP) + 2)
         if b - a >= 3 and not omit[a:b].all():
+            L, buiten = reling.langs_route(weg_, a, b, 1, 0, lambda q, i: road_y[i])
+            L[:, [0, 2]] = weg_.P[a:b]
+            soort = reling.brugtype(ways["roads"], L[len(L) // 2, [0, 2]])
+            lijnen.brugdek(L, buiten, weg_.rw[a:b] / 2 + 0.12)
             for sgn in (-1, 1):
-                lijnen.leuning(*reling.langs_route(weg_, a, b, sgn, 0.12, lambda q, i: road_y[i]), groen)
+                lijnen.brug(*reling.langs_route(weg_, a, b, sgn, 0.12, lambda q, i: road_y[i]), groen, soort)
 
     def _doos(mat, m, langs_, dwars, l, h, b, kleur):
         o = buildings.Out()
