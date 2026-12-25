@@ -441,7 +441,7 @@ def over_de_weg(net: Net, bl: list[Blok], ftp: float, bike: Bike, varianten: int
     grens = np.cumsum([b.duur for b in bl])
     watt = sum(b.frac * b.duur for b in bl) / duur * ftp
     uit = []
-    for k, bogen in _rondjes(net, 1.12 * duur, watt, bike, 4 * varianten, zaad):
+    for k, bogen in _rondjes(net, 1.02 * duur, watt, bike, 4 * varianten, zaad):  # het laatste blok loopt tot de start
         # rijden met het vermogen van het blok waar je op dat moment in zit
         st, blok, t, v = [], 0, 0.0, 5.0
         for a in bogen:
@@ -460,8 +460,6 @@ def over_de_weg(net: Net, bl: list[Blok], ftp: float, bike: Bike, varianten: int
                 if s1 > s0 + 0.5:
                     st.append((a, s0, s1, blok))
                 t, v, s0, blok = float(grens[blok]), float(np.interp(over, tt, vs)), max(s1, s0), blok + 1
-            if t >= duur:
-                break
         if blok < len(bl) - 1:
             continue
         daal = klim = 0.0

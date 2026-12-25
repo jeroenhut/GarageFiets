@@ -107,6 +107,7 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 | + / − | Workout-intensiteit ±5% |
 | N | Workoutstap overslaan |
 | S | Screenshot, wordt ook de achtergrond in het hoofdmenu |
+| O | Opmerking: bewaart beeld, plek en metingen. Toelichten kan na de rit |
 | G | Geluid aan/uit |
 | H | Alles verbergen (voor foto's) |
 | K | Kaart: dichtbij / hele route / uit |
@@ -134,6 +135,10 @@ Een workout uit het startscherm loopt op de klok: je sprint kan dus in een afdal
 
 **Zwift-knoppen**: de gratis app BikeControl zet Zwift Click/Play/Ride-knoppen om in toetsen.
 
+### Rondes over bekende klimmen
+
+Bij **Vrij fietsen** staan onder je eigen routes rondes in Zuid-Limburg, Vlaanderen en de Ardennen. Kies er een en klik **Ronde maken en bouwen**. De app zoekt eerst de wegen en klimmen op de kaart (een paar minuten), daarna bouwt de pc de wereld. Staat er *Niet gevonden op de kaart*, dan is die klim overgeslagen.
+
 ### Trainen: een rit die bij je workout past
 
 1. Open **Training** en kies een van de standaardtrainingen, of voeg een .zwo-bestand toe. Wat je niet gebruikt, haal je weg met **Training verwijderen**. Controleer eerst je FTP en gewicht bij **Instellingen**, want daar hangt alles van af.
@@ -144,16 +149,20 @@ Een workout uit het startscherm loopt op de klok: je sprint kan dus in een afdal
 
 Tijdens de rit telt het venster af in meters: tot de top of tot de volgende klim. Het doelvermogen blijft staan tot je boven bent, ook als dat 4:40 of 5:20 is in plaats van 5:00. Bij de start kies je of de trainer je vermogen vasthoudt of de echte helling volgt.
 
+**De route past zich aan.** Rijd je in de rust harder of zachter dan gepland, dan wordt de weg naar de volgende klim langer of korter, zodat je blok op tijd begint. Soms wordt het een andere klim die even goed past. Je krijgt er een melding van en ziet het op de kaart. Wil je dat niet, zet *Route* op de startkaart dan op **Blijft zoals gepland**.
+
 Met **Eigen gebied toevoegen** zoek je zelf een plaats of berg op. Bewaarde trainingen staan in het hoofdmenu onder *Trainingen*.
 
 ### Controleronde (ter beoordeling)
 
-Klik in het startscherm op **Controleronde**. De demo rijdt dan vanzelf langs relevante plekken: start en einde, elke paar honderd meter, de scherpste bochten, de steilste stukken, het hoogste punt en bij Domaso de 20 fotopunten. Op elke plek wacht hij tot alles geladen is, meet de beeldsnelheid en maakt een screenshot. Op het hoogste punt en op je eigen plekken kijkt hij ook naar links en rechts.
+Klik in het startscherm op **Controleronde**. De demo rijdt dan vanzelf langs relevante plekken: start en einde, elke paar honderd meter, de scherpste bochten, de steilste stukken, het hoogste punt, en bruggen, kruisingen, begraafplaatsen en bijzondere gebouwen. Op vijf plekken rijdt hij een stukje om haperingen te tellen. Op elke plek wacht hij tot alles geladen is, meet de beeldsnelheid en maakt een screenshot. Op het hoogste punt en op je eigen plekken kijkt hij ook naar links en rechts.
 
 - **Eigen plekken**: vul in het veld ernaast km-posities in, bijvoorbeeld `5,651; 6,505`. Gebruik de afstand uit de zwarte debugbalk.
 - **Stoppen**: Esc. Wat al gemaakt is, wordt bewaard.
 - **Resultaat**: een map en een zip in `controle` in je bibliotheek, met `overzicht.jpg` (alle plekken in één beeld), de screenshots, `logboek.json` (alle meetwaarden) en `LEESMIJ.md` (samenvatting). Met **Map openen** zie je de zip in Verkenner.
-- Stuur de zip met je opmerkingen (noem de nummers) om het te laten verbeteren. Er staan geen persoonlijke gegevens in. De laatste tien rondes blijven bewaard.
+- **Beoordelen**: aan het eind zie je alle beelden. Tik op een beeld dat niet goed is en kies wat eraan mankeert; typen mag, maar hoeft niet. Tik ook aan wat juist mooi is. Klik dan **Maak zipbestand**.
+- **Onderweg iets gezien?** Druk op O. Na de rit staat alles bij **Opmerkingen** in het pauzemenu. Het gaat ook mee met de eerstvolgende controleronde.
+- Stuur de zip om het te laten verbeteren. Er staan geen persoonlijke gegevens in. De laatste tien rondes blijven bewaard.
 
 ## 5. Na de rit
 

@@ -1,6 +1,6 @@
 // Een half uur verkeer op een rechte weg met zijstraten: niemand mag door een ander heen rijden, en niemand blijft eeuwig staan.
 import assert from 'node:assert';
-import { Verkeer, opBaan, volg } from '../web3d/verkeer.js';
+import { Verkeer, armenOpRit, opBaan, volg } from '../web3d/verkeer.js';
 
 let zaad = 7;
 const rnd = () => (zaad = (zaad * 16807) % 2147483647) / 2147483647;
@@ -142,3 +142,28 @@ if (process.argv[2]) {
   }
   console.log('verkeer: tachtig minuten verkeer zonder ongelukken');
 }
+
+// Trainingsrit door een gebied: de zijstraten horen bij de bouwroute. Een rit die er twee keer langskomt (heen en terug), ziet de
+// straat twee keer, en op de terugweg aan de andere kant. De straat die je zelf inslaat, telt niet mee.
+{
+  const n = 401,
+    rit = { step: 2, x: [], y: [], z: [], b: [] };
+  for (let i = 0; i < n; i++) {
+    const s = i < 200 ? i * 2 : 800 - i * 2; // 400 m heen, 400 m terug
+    rit.x.push(0);
+    rit.y.push(0);
+    rit.z.push(-s);
+    rit.b.push(1000 + s);
+  }
+  const zij = { d: 1150, k: 1, w: 5, v: 'gelijk', p: Array.from({ length: 8 }, (_, i) => [3 + i * 5, 0, -150]) },
+    zelf = { d: 1250, k: 1, w: 5, v: 'gelijk', p: Array.from({ length: 8 }, (_, i) => [0, 0, -250 - i * 5]) },
+    uit = armenOpRit([zij, zelf, { ...zij, d: 5000 }], rit);
+  assert.deepEqual(
+    uit.map(a => [Math.round(a.d / 10) * 10, a.k]),
+    [
+      [150, 1],
+      [650, -1],
+    ]
+  );
+}
+console.log('zijstraten op een trainingsrit kloppen');

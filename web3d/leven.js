@@ -431,6 +431,7 @@ export function beweegLeven(dt, d, v, env) {
         w.s.weg(w.i);
         continue;
       }
+      w.plek = [x, z];
       euler.set(-Math.atan2(a[1] - c[1], Math.hypot(dx, dz) || 1), kijk, 0);
       const voor = opBaan(w.baan, w.at + as_ + 2),
         stuur = Math.atan2(voor[0] - a[0], voor[2] - a[2]) - kijk;
@@ -455,6 +456,7 @@ export function beweegLeven(dt, d, v, env) {
       w.h?.s.weg(w.h.i);
       continue;
     }
+    w.plek = [x, z];
     let y = p.y + 0.045,
       hel = 0;
     if (w.rol === 'loper') y = env.urban(w.d) ? p.y + 0.16 : (env.heightAt(x, z)?.y ?? p.y);
@@ -563,6 +565,15 @@ export function treinNu(deel = 0.5) {
   return l?.L;
 }
 /** Test en logboek: wie is er nu te zien? */
+/** Rijden er nu voertuigen door elkaar heen? Voor de controleronde. */
+export function levenBotsingen() {
+  if (!wereld) return 0;
+  const a = wereld.wie.filter(w => w.rol === 'auto' && w.aan && w.zicht && w.plek);
+  let n = 0;
+  for (let i = 0; i < a.length; i++)
+    for (let j = 0; j < i; j++) if (Math.hypot(a[i].plek[0] - a[j].plek[0], a[i].plek[1] - a[j].plek[1]) < 1.7) n++;
+  return n;
+}
 export function levenStats() {
   if (!wereld) return null;
   const n = {};

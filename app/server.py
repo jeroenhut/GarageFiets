@@ -946,7 +946,10 @@ async def ride(ws: WebSocket, slug: str):
         prof = rt.to_dict(step=10)
         prof_d = prof["dist"]
         W["nieuw"] = dict(
-            rit=gebied.voor_speler(rit2, lijn, delen), profile=prof, tekst=voorstel["tekst"], vanaf=round(st["d"] + voorstel["over"] * 0.95 - 25)
+            rit=gebied.voor_speler(rit2, lijn, delen),
+            profile=prof,
+            tekst=voorstel["tekst"],
+            vanaf=round(st["d"] + voorstel["over"] * 0.95 - 25),
         )
 
     recv = asyncio.create_task(receiver())

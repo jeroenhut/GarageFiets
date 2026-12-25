@@ -285,7 +285,14 @@ class Omgeving:
                 H[sl][nat_] = np.minimum(H[sl][nat_], peil - 0.6)
             C[sl][nat_] = (0.33, 0.29, 0.21)  # modder; niet groen, dan groeit er ook geen gras uit het water
             nat[sl] |= nat_
-            self.oever[sl] |= contains_xy(v.buffer(11), gx, gz) & ~nat_
+            rand_ = contains_xy(v.buffer(11), gx, gz) & ~nat_
+            self.oever[sl] |= rand_
+            # Ligt het land naast een vaart lager dan het water, dan hoort er een dijk (anders zweeft het water)
+            laag = rand_ & (H[sl] < peil + 0.3)
+            if laag.any():
+                r_, k_ = np.nonzero(laag)
+                vrij = bij_route.query(np.stack([gx[laag], gz[laag]], 1))[0] > 9  # de weg houdt zijn eigen hoogte
+                H[sl][r_[vrij], k_[vrij]] = peil + 0.3
             self.peilen.append((v, peil))
         return nat
 

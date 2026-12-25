@@ -4,6 +4,9 @@ De browser (web3d/controle.js) rijdt de route in de demo af, stopt op relevante 
 screenshots. Deze module bewaart ze in <bibliotheek>/controle/<route>-<datum-tijd>/ en pakt de map aan het eind
 in als zip, zodat de gebruiker één bestand kan doorsturen ter beoordeling (door een mens of een AI-model).
 Er gaan geen persoonlijke gegevens in: geen instellingen, tokens of ritten.
+
+Onderweg op O drukken bewaart een opmerking (beeld, plek, metingen) in <bibliotheek>/controle/opmerkingen/. Die gaan mee in
+de eerstvolgende zip, van een controleronde of van de knop Opmerkingen, en daarna is de lijst weer leeg.
 """
 
 from __future__ import annotations
@@ -19,6 +22,7 @@ import time
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from app import config
@@ -55,13 +59,123 @@ class Done(BaseModel):
     text: str  # leesbare samenvatting, komt als LEESMIJ.md in de map
 
 
+class Opmerking(BaseModel):
+    data: str  # data:image/jpeg;base64,...
+    meta: dict
+
+
+class Oordeel(BaseModel):
+    soort: list[str] = []
+    tekst: str = ""
+
+
+# ------------------------------------------------------------------ opmerkingen onderweg
+
+
+def _open() -> Path:
+    p = _root() / "opmerkingen"
+    p.mkdir(exist_ok=True)
+    return p
+
+
+def _opmerking(oid: str) -> Path:
+    if not re.fullmatch(r"[0-9]{8}-[0-9]{6}-[0-9]{1,3}", oid):
+        raise HTTPException(400, "ongeldige naam")
+    p = _open() / f"{oid}.json"
+    if not p.is_file():
+        raise HTTPException(404, "opmerking niet gevonden")
+    return p
+
+
+@router.post("/opmerking")
+def opmerking(b: Opmerking):
+    d, t = _open(), time.strftime("%Y%m%d-%H%M%S")
+    nr = next(i for i in range(1000) if not (d / f"{t}-{i}.json").exists())
+    (d / f"{t}-{nr}.jpg").write_bytes(base64.b64decode(b.data.split(",", 1)[-1]))
+    q = dict(id=f"{t}-{nr}", tijd=time.strftime("%Y-%m-%d %H:%M"), soort=[], tekst="", meta=b.meta)
+    (d / f"{t}-{nr}.json").write_text(json.dumps(q, ensure_ascii=False, indent=1), "utf-8")
+    return {"id": q["id"], "aantal": len(list(d.glob("*.json")))}
+
+
+@router.get("/opmerkingen")
+def opmerkingen():
+    return [json.loads(p.read_text("utf-8")) for p in sorted(_open().glob("*.json"))]
+
+
+@router.get("/opmerkingen/{oid}.jpg")
+def opmerking_beeld(oid: str):
+    return FileResponse(_opmerking(oid).with_suffix(".jpg"), media_type="image/jpeg")
+
+
+@router.post("/opmerkingen/zip")
+def opmerkingen_zip():
+    """Alleen de opmerkingen van onderweg in een zip, zonder controleronde."""
+    rij = opmerkingen()
+    if not rij:
+        raise HTTPException(409, "er zijn geen opmerkingen")
+    run = f"opmerkingen-{time.strftime('%Y%m%d-%H%M%S')}"
+    (_root() / run).mkdir(exist_ok=True)
+    return done(run, Done(log=dict(soort="Garagefiets opmerkingen"), text="# Opmerkingen onderweg\n"))
+
+
+@router.post("/opmerkingen/{oid}")
+def opmerking_wijzig(oid: str, b: Oordeel):
+    p = _opmerking(oid)
+    q = json.loads(p.read_text("utf-8")) | dict(soort=b.soort[:9], tekst=b.tekst[:2000])
+    p.write_text(json.dumps(q, ensure_ascii=False, indent=1), "utf-8")
+    return {"ok": True}
+
+
+@router.delete("/opmerkingen/{oid}")
+def opmerking_weg(oid: str):
+    p = _opmerking(oid)
+    p.with_suffix(".jpg").unlink(missing_ok=True)
+    p.unlink()
+    return {"ok": True}
+
+
+def _meenemen(d: Path) -> str:
+    """Open opmerkingen in deze map zetten. Geeft de tekst voor LEESMIJ.md."""
+    rij = opmerkingen()
+    if rij:
+        (d / "opmerkingen").mkdir(exist_ok=True)
+        for p in _open().iterdir():
+            shutil.move(str(p), str(d / "opmerkingen" / p.name))
+    alles = [json.loads(p.read_text("utf-8")) for p in sorted((d / "opmerkingen").glob("*.json"))]
+    if not alles:
+        return ""
+    regels = [
+        f"- `opmerkingen/{q['id']}.jpg`, {q['meta'].get('slug')} km {q['meta'].get('km')}: "
+        + "; ".join(x for x in [*q["soort"], q["tekst"]] if x)
+        for q in alles
+    ]
+    return "\n## Opmerkingen van onderweg\n\n" + "\n".join(regels) + "\n"
+
+
+# ------------------------------------------------------------------ controleronde
+
+
+def _vorige(slug: str) -> dict:
+    """Meetwaarden van de vorige ronde over deze route, om mee te vergelijken: {versie, punten: [[km, fps, p95]]}"""
+    for d in sorted(_root().glob(f"{slug}-2*"), key=os.path.getmtime, reverse=True):
+        try:
+            q = json.loads((d / "logboek.json").read_text("utf-8"))
+            punten = [[p["km"], p["beeld"]["fps"], p["beeld"]["ms_p95"]] for p in q["punten"]]
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        if punten:
+            return dict(versie=q.get("versie"), punten=punten)
+    return {}
+
+
 @router.post("/start")
 def start(b: Start):
     slug = re.sub(r"[^a-z0-9-]+", "-", b.slug.lower()).strip("-")[:40] or "route"
     cleanup()
+    vorige = _vorige(slug)
     run = f"{slug}-{time.strftime('%Y%m%d-%H%M%S')}"
-    (_root() / run).mkdir()
-    return {"run": run}
+    (_root() / run).mkdir(exist_ok=True)
+    return {"run": run, "vorige": vorige}
 
 
 @router.post("/{run}/shot")
@@ -77,9 +191,9 @@ def shot(run: str, b: Shot):
 def done(run: str, b: Done):
     d = _dir(run)
     (d / "logboek.json").write_text(json.dumps(b.log, ensure_ascii=False, indent=1), "utf-8")
-    (d / "LEESMIJ.md").write_text(b.text, "utf-8")
+    (d / "LEESMIJ.md").write_text(b.text + _meenemen(d), "utf-8")
     zip_path = shutil.make_archive(str(d), "zip", root_dir=d.parent, base_dir=d.name)
-    return {"folder": str(d), "zip": zip_path, "mb": round(Path(zip_path).stat().st_size / 1e6, 1)}
+    return {"run": run, "folder": str(d), "zip": zip_path, "mb": round(Path(zip_path).stat().st_size / 1e6, 1)}
 
 
 @router.post("/{run}/open")
@@ -101,7 +215,9 @@ def open_folder(run: str):
 
 def cleanup(keep: int = 10) -> None:
     """Houd alleen de laatste rondes (mappen en zips), zodat de bibliotheek niet volloopt."""
-    items = sorted((p for p in _root().iterdir() if p.is_dir()), key=os.path.getmtime, reverse=True)
+    items = sorted(
+        (p for p in _root().iterdir() if p.is_dir() and p.name != "opmerkingen"), key=os.path.getmtime, reverse=True
+    )
     for p in items[keep:]:
         shutil.rmtree(p, ignore_errors=True)
         p.with_suffix(".zip").unlink(missing_ok=True)

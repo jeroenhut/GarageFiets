@@ -196,7 +196,7 @@ export function drawMinimap(now, W, d, posAt) {
     }
   } else {
     // hele route, noorden boven
-    if (!routeMap || routeMap.W !== W || routeMap.M2 !== M2 || routeMap.size !== Wd) {
+    if (!routeMap || routeMap.route !== W.route || routeMap.M2 !== M2 || routeMap.size !== Wd) {
       let x0 = Infinity,
         x1 = -Infinity,
         z0 = Infinity,
@@ -224,7 +224,7 @@ export function drawMinimap(now, W, d, posAt) {
           t2,
           0.8
         );
-      routeMap = { W, M2, size: Wd, canvas: off, sc: s2, tx: t2 };
+      routeMap = { route: W.route, M2, size: Wd, canvas: off, sc: s2, tx: t2 };
     }
     ctx.drawImage(routeMap.canvas, 0, 0);
     sc = routeMap.sc;

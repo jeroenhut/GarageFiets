@@ -3,8 +3,15 @@
 // Alles komt via app3d/controle.py in <bibliotheek>/controle/<route>-<datum-tijd>/ en als zip ernaast,
 // zodat de gebruiker één bestand kan doorsturen ter beoordeling.
 //
-// Plekken: start en einde, een vaste afstand (route/30, tussen 250 en 1000 m), de scherpste bochten,
+// Sinds 15.5 ook: op vijf plekken een stukje echt rijden (haperingen en verkeer zie je niet als je stilstaat), de rekentijd
+// van de processor en de echte scherpte, een vergelijking met de vorige ronde over dezelfde route, en vanzelf een lijst met
+// verdachte plekken. Aan het eind komen de beelden op een blad (opmerking.js): tik aan wat niet goed is.
+//
+// Plekken: wat de bouwer als bijzonder heeft aangemerkt (world.json, let_op: bruggen, kruisingen, begraafplaatsen, bijzondere
+// gebouwen, masten), start en einde, een vaste afstand (route/30, tussen 250 en 1000 m), de scherpste bochten,
 // de steilste stukken, het hoogste punt, bij Domaso de 20 fotopunten, en eigen km-posities van de gebruiker.
+
+import { toon } from './opmerking.js';
 
 const SIDE = 1.2; // rad (≈ 70°) voor links/rechts kijken
 const SHOT_W = 1600; // breedte van de bewaarde screenshots (px)
@@ -49,6 +56,9 @@ function pickPoints(ctx, extraKm) {
   add(hi * W.route.step, 'hoogste punt (uitzicht)', { views: ['vooruit', 'links', 'rechts'] });
   if (W.lario)
     ctx.stops.forEach((s, i) => add(s.d, `fotopunt ${i + 1}: ${s.title}`, { light: s.light, cam: s.cam, fixed: true }));
+  for (const q of W.let_op || [])
+    add(q.d - 22, q.wat, { views: ['vooruit', ...(q.kant < 0 ? ['links'] : q.kant > 0 ? ['rechts'] : [])] });
+  for (const b of W.rit?.blokken || []) if (b.soort === 'interval') add(b.van - 20, `voet van ${b.naam}`);
   for (const km of extraKm) add(km * 1000, `eigen punt ${km} km`, { views: ['vooruit', 'links', 'rechts'], own: true });
   // samenvoegen wat dicht bij elkaar ligt (fotopunten met eigen licht blijven apart)
   pts.sort((a, b) => a.d - b.d);
@@ -134,6 +144,79 @@ async function measure() {
   };
 }
 
+/** Een stukje echt rijden, 32 km/u, en elk beeld meten. Laden van nieuwe stukken en verkeer tellen dan mee. */
+async function rijden(World, D, d, eind, sec = 8) {
+  const dts = [];
+  let last = performance.now(),
+    cpu = 0,
+    n = 0,
+    botsing = 0;
+  const t0 = last;
+  while (last - t0 < sec * 1000) {
+    await frame();
+    const now = performance.now();
+    dts.push(now - last);
+    last = now;
+    World.state.d = D.d = Math.min(eind, d + ((now - t0) / 1000) * 8.9);
+    if (dts.length % 15 === 0) {
+      const s = World.stats();
+      cpu += s.cpu || 0;
+      botsing += s.botsingen ? 1 : 0;
+      n++;
+    }
+  }
+  const rij = [...dts].sort((a, b) => a - b);
+  return {
+    fps: +((1000 * dts.length) / dts.reduce((a, b) => a + b, 0)).toFixed(1),
+    ms_p95: +rij[Math.floor(rij.length * 0.95)].toFixed(1),
+    ms_max: +rij.at(-1).toFixed(1),
+    haperingen: dts.filter(t => t > 50).length, // beelden die langer dan 50 ms stonden
+    processor_ms: +(cpu / Math.max(1, n)).toFixed(1),
+    verkeer_door_elkaar: +(botsing / Math.max(1, n)).toFixed(2), // deel van de tijd
+  };
+}
+/** Helderheid en scherpte van een beeld, om zwarte, lege of wazige beelden vanzelf te vinden. */
+function beeldmaat(c) {
+  const k = document.createElement('canvas');
+  k.width = 320;
+  k.height = 180;
+  const x = k.getContext('2d', { willReadFrequently: true });
+  x.drawImage(c, 0, 0, 320, 180);
+  const p = x.getImageData(0, 0, 320, 180).data;
+  let som = 0,
+    rand = 0,
+    n = 0;
+  for (let j = 60; j < 179; j++)
+    for (let i = 0; i < 319; i++) {
+      const o = (j * 320 + i) * 4,
+        a = p[o + 1],
+        b = p[o + 5],
+        d = p[o + 1281];
+      som += a;
+      rand += Math.abs(a - b) + Math.abs(a - d);
+      n++;
+    }
+  return { licht: Math.round(som / n), detail: +(rand / n).toFixed(1) };
+}
+/** Wat valt er aan dit punt vanzelf op? Dezelfde lijst komt bovenaan in LEESMIJ.md. */
+export function verdacht(p) {
+  const uit = [],
+    weg = blocked(p.peiling);
+  if (p.beeld.fps < 50) uit.push(`${p.beeld.fps} beelden per seconde`);
+  if (p.beeld.ms_p95 > 32) uit.push(`trage beelden (${p.beeld.ms_p95} ms)`);
+  if (p.rijden?.haperingen > 3) uit.push(`${p.rijden.haperingen} haperingen in 8 seconden rijden`);
+  if (p.rijden?.verkeer_door_elkaar > 0) uit.push('verkeer rijdt door elkaar');
+  if (p.schaal < 0.8) uit.push(`beeld op ${Math.round(p.schaal * 100)}% scherpte`);
+  if (p.laden_te_lang) uit.push('laden duurt meer dan 15 seconden');
+  if (weg) uit.push(`iets op de weg (${weg})`);
+  if (p.fouten.length) uit.push(`${p.fouten.length} foutmelding${p.fouten.length > 1 ? 'en' : ''}`);
+  if (p.maat && (p.maat.licht < 18 || p.maat.licht > 238)) uit.push('beeld bijna zwart of wit');
+  if (p.maat && p.maat.detail < 2.2) uit.push('beeld zonder details');
+  const v = p.vorige;
+  if (v && p.beeld.fps < v.fps * 0.85) uit.push(`was ${v.fps} beelden per seconde in versie ${v.versie}`);
+  return uit;
+}
+
 function latLon(W, p) {
   const o = W.origin || { lat: 0, lon: 0 };
   return [
@@ -186,8 +269,8 @@ export async function runTour(ctx, extraKm = []) {
   const log = {
     soort: 'Garagefiets controleronde',
     versie: ctx.version(),
-    datum: new Date().toISOString(),
-    route: { slug: R.slug, naam: R.meta?.name || R.slug, lengte_m: Math.round(W.length) },
+    datum: new Date().toLocaleString('sv-SE'), // plaatselijke tijd
+    route: { slug: R.slug, naam: R.naam || R.slug, lengte_m: Math.round(W.length) },
     wereld: base,
     systeem: {
       renderer: World.stats().backend,
@@ -203,10 +286,12 @@ export async function runTour(ctx, extraKm = []) {
     ),
     punten: [],
     fouten_zonder_punt: [],
+    oordeel: [],
   };
-  let run, sheet, sctx;
+  const klein = [];
+  let run, vorige, sheet, sctx;
   try {
-    ({ run } = await post('/api3d/controle/start', { slug: R.slug || 'route' }));
+    ({ run, vorige } = await post('/api3d/controle/start', { slug: R.slug || 'route' }));
     const cols = 6,
       rows = Math.ceil(points.length / cols);
     sheet = document.createElement('canvas');
@@ -216,12 +301,19 @@ export async function runTour(ctx, extraKm = []) {
     sctx.fillStyle = '#222';
     sctx.fillRect(0, 0, sheet.width, sheet.height);
     sctx.font = '14px system-ui';
+    log.vorige_versie = vorige?.versie || null;
+    // vijf plekken, verdeeld over de route, waar we een stukje rijden
+    const rij = new Set(
+      [0.08, 0.28, 0.5, 0.72, 0.92].map(f => Math.min(points.length - 1, Math.round(f * points.length)))
+    );
     D.hold = true;
     errs.length = 0;
     for (let i = 0; i < points.length && !stop; i++) {
       const p = points[i],
         nr = String(i + 1).padStart(2, '0');
-      ctx.setDemoText(`CONTROLERONDE ${i + 1}/${points.length} · ${(p.d / 1000).toFixed(3)} km · Esc = stoppen`);
+      ctx.setDemoText(
+        `CONTROLERONDE ${i + 1} van ${points.length}, km ${(p.d / 1000).toFixed(2).replace('.', ',')}. Stoppen met Esc`
+      );
       World.setLight(p.light || base.light);
       World.setCamera(p.cam ?? base.cam);
       World.setLook(0);
@@ -232,6 +324,7 @@ export async function runTour(ctx, extraKm = []) {
       const st = World.stats(),
         pos = World.posAt(p.d),
         files = [];
+      let maat = null;
       for (const v of p.views) {
         World.setLook(v === 'links' ? -SIDE : v === 'rechts' ? SIDE : 0);
         for (let k = 0; k < 4; k++) await frame();
@@ -241,11 +334,13 @@ export async function runTour(ctx, extraKm = []) {
         await post(`/api3d/controle/${run}/shot`, { name, data: url });
         files.push(name);
         if (v === 'vooruit') {
+          maat = beeldmaat(img);
+          klein[i] = img.toDataURL('image/jpeg', 0.7);
           const x = (i % cols) * THUMB[0],
             y = Math.floor(i / cols) * (THUMB[1] + 22);
           sctx.drawImage(img, x, y, THUMB[0], THUMB[1]);
           sctx.fillStyle = '#fff';
-          sctx.fillText(`${nr} · ${(p.d / 1000).toFixed(3)} km · ${fr.fps} fps`, x + 6, y + THUMB[1] + 16);
+          sctx.fillText(`${nr}  km ${(p.d / 1000).toFixed(3)}  ${fr.fps} fps`, x + 6, y + THUMB[1] + 16);
         }
       }
       World.setLook(0);
@@ -255,6 +350,15 @@ export async function runTour(ctx, extraKm = []) {
       } catch (e) {
         peiling = { fout: String(e).slice(0, 120) };
       }
+      const naar = rij.has(i) && !stop ? await rijden(World, D, p.d, W.length - 5) : null;
+      let zwaar = null;
+      if (rij.has(i) && World.meting)
+        try {
+          zwaar = await World.meting(8, 0);
+        } catch (e) {
+          zwaar = { fout: String(e).slice(0, 120) };
+        }
+      const oud = vorige?.punten?.find(q => Math.abs(q[0] - p.d / 1000) < 0.03);
       const wi = W.road.width[Math.min(W.road.width.length - 1, Math.floor(p.d / 20))];
       log.punten.push({
         nr: i + 1,
@@ -274,7 +378,13 @@ export async function runTour(ctx, extraKm = []) {
         beeld: fr,
         tegels: { klaar: st.ready, totaal: st.tiles, bezig: st.pending },
         zicht_m: Math.round(st.drawDist),
-        resolutie: st.pixelRatio,
+        resolutie: +(st.pixelRatio * st.schaal).toFixed(2),
+        schaal: +(+st.schaal).toFixed(2), // wat de regelaar van de scherpte overlaat
+        processor_ms: st.cpu == null ? null : +st.cpu.toFixed(1), // rekentijd per beeld; boven 16 is de processor de rem
+        rijden: naar, // gemeten tijdens 8 seconden rijden
+        zwaar, // tekenopdrachten en driehoeken per onderdeel
+        maat,
+        vorige: oud ? { versie: vorige.versie, fps: oud[1], ms_p95: oud[2] } : null,
         schaduw: st.shadows,
         draw_calls: st.calls,
         driehoeken_m: +(st.tris / 1e6).toFixed(2),
@@ -288,15 +398,27 @@ export async function runTour(ctx, extraKm = []) {
     await post(`/api3d/controle/${run}/shot`, { name: 'overzicht.jpg', data: sheet.toDataURL('image/jpeg', 0.85) });
     log.afgebroken = stop;
     const res = await post(`/api3d/controle/${run}/done`, { log, text: summary(log) });
-    const box = overlay(
-      `<b>Controleronde klaar${stop ? ' (afgebroken)' : ''}</b><br>${log.punten.length} plekken, ${res.mb} MB.<br>` +
-        `<span style="opacity:.8;word-break:break-all">${res.zip}</span><br><br>` +
-        `Stuur dit zip-bestand met je opmerkingen (noem de nummers) om het te laten verbeteren.<br><br>` +
-        `<button class="b p" id="tourOpen">Map openen</button> <button class="b" id="tourClose">Sluiten</button>`
-    );
-    box.querySelector('#tourOpen').onclick = () =>
-      post(`/api3d/controle/${run}/open`, {}).catch(e => ctx.toast(e.message));
-    box.querySelector('#tourClose').onclick = () => box.remove();
+    // beoordelen: de zip staat er al; met opmerkingen erbij wordt hij opnieuw gemaakt
+    toon({
+      kop: `Controleronde klaar${stop ? ', eerder gestopt' : ''}`,
+      uitleg: `${log.punten.length} plekken. Tik op een beeld dat niet goed is en kies wat eraan mankeert. Ook handig: tik aan wat juist mooi is.`,
+      knop: 'Maak zipbestand',
+      items: log.punten.map((p, i) => ({
+        id: p.nr,
+        url: klein[i],
+        kop: `${p.nr}. Km ${p.km.toFixed(2).replace('.', ',')}, ${p.waarom[0]}`,
+        let_op: verdacht(p).join(', '),
+        soort: [],
+      })),
+      klaar: async items => {
+        log.oordeel = items
+          .filter(q => q.soort.length || q.tekst)
+          .map(q => ({ nr: q.id, soort: q.soort, tekst: q.tekst }));
+        return post(`/api3d/controle/${run}/done`, { log, text: summary(log) });
+      },
+      map: () => post(`/api3d/controle/${run}/open`, {}).catch(e => ctx.toast(e.message)),
+    });
+    ctx.toast(`Alles staat al in ${res.zip}`);
   } catch (e) {
     overlay(
       `<b>Controleronde mislukt</b><br>${String(e.message || e).slice(0, 300)}<br><br><button class="b" onclick="this.parentNode.remove()">Sluiten</button>`
@@ -337,15 +459,28 @@ function summary(log) {
       `| ${p.nr} | ${p.km.toFixed(3)} | ${p.waarom.join('; ')} | ${p.helling_pct}% | ${p.beeld.fps} / ${p.beeld.ms_p95} ms | ${(p.laden_ms / 1000).toFixed(1)} s${p.laden_te_lang ? ' ⚠' : ''} | ${p.fouten.length || ''} | ${blocked(p.peiling) ? '⚠ ' + blocked(p.peiling) : 'vrij'} | ${p.bestanden.join(', ')} |`
   );
   const slow = [...P].sort((a, b) => a.beeld.fps - b.beeld.fps).slice(0, 3);
+  const opvallend = P.map(p => [p.nr, verdacht(p)])
+    .filter(q => q[1].length)
+    .map(([nr, w]) => `- punt ${nr}: ${w.join(', ')}`);
   const errs = P.flatMap(p => p.fouten.map(f => `- punt ${p.nr}: ${f}`));
   return `# Controleronde ${log.route.naam}
 
-- Garagefiets ${log.versie} · ${log.datum.slice(0, 16).replace('T', ' ')}${log.afgebroken ? ' · **afgebroken**' : ''}
+- Garagefiets ${log.versie}, ${log.datum.slice(0, 16).replace('T', ' ')}${log.afgebroken ? ', **afgebroken**' : ''}
 - Route: ${log.route.slug}, ${(log.route.lengte_m / 1000).toFixed(2)} km
-- Wereld gebouwd met: ${w.built?.app || 'ouder dan 12.10'} · verre bergen: ${w.far ? 'ja' : 'nee'} · luchtbeeld op bergen: ${w.far_ortho ? 'ja' : 'nee'}
-- Weergave: ${s.renderer} · ${s.gpu} · canvas ${w.canvas?.join('×')} · licht ${w.light} · weer ${w.weather} · camera ${w.cam} m
-- Beeldsnelheid: laagste ${fps[0]} fps, mediaan ${fps[Math.floor(fps.length / 2)]} fps · traagst: ${slow.map(p => `punt ${p.nr} (${p.beeld.fps})`).join(', ')}
+- Wereld gebouwd met: ${w.built?.app || 'ouder dan 12.10'}, verre bergen: ${w.far ? 'ja' : 'nee'}, luchtbeeld op bergen: ${w.far_ortho ? 'ja' : 'nee'}
+- Weergave: ${s.renderer}, ${s.gpu}, canvas ${w.canvas?.join('×')}, licht ${w.light}, weer ${w.weather}, camera ${w.cam} m
+- Beeldsnelheid: laagste ${fps[0]} fps, mediaan ${fps[Math.floor(fps.length / 2)]} fps, traagst: ${slow.map(p => `punt ${p.nr} (${p.beeld.fps})`).join(', ')}
 - Fouten in de console: ${errs.length || 'geen'}
+
+${opvallend.length ? `## Valt vanzelf op\n\n${opvallend.join('\n')}\n` : ''}
+${log.oordeel.length ? `## Oordeel van de gebruiker\n\n${log.oordeel.map(o => `- **punt ${o.nr}**: ${[...o.soort, o.tekst].filter(Boolean).join('; ')}`).join('\n')}\n` : ''}
+## Rijden (8 seconden, 32 km/u)
+
+${P.filter(p => p.rijden)
+  .map(p => `- punt ${p.nr}: ${JSON.stringify(p.rijden)}`)
+  .join('\n')}
+
+## Alle plekken
 
 \`overzicht.jpg\` toont alle plekken in één beeld. Per plek staat \`NN-vooruit.jpg\` in de map, op uitzichtpunten ook \`-links\` en \`-rechts\`. Alle meetwaarden staan in \`logboek.json\`.
 
@@ -353,8 +488,5 @@ function summary(log) {
 |---|---|---|---|---|---|---|---|---|
 ${rows.join('\n')}
 ${errs.length ? '\n## Fouten\n\n' + errs.join('\n') + '\n' : ''}
-## Opmerkingen van de gebruiker
-
-(Schrijf hier per nummer wat je opvalt, of zet het in je bericht.)
 `;
 }

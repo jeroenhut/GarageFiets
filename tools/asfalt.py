@@ -65,7 +65,10 @@ def scheuren(n=2048, maat=16.0):
     """Lijnen getekend op een vier keer verfijnde lijn, naadloos: elke streek ook over de rand heen."""
     m = n / maat
     C = np.zeros((n, n), np.float32)
-    ruw = np.stack([ruis(n, 9, 21), ruis(n, 9, 22)], -1) * 0.012 * m + np.stack([ruis(n, 60, 23), ruis(n, 60, 24)], -1) * 0.10 * m
+    ruw = (
+        np.stack([ruis(n, 9, 21), ruis(n, 9, 22)], -1) * 0.012 * m
+        + np.stack([ruis(n, 60, 23), ruis(n, 60, 24)], -1) * 0.10 * m
+    )
 
     def lijn(P, dik):
         P = np.asarray(P)
@@ -95,7 +98,11 @@ def scheuren(n=2048, maat=16.0):
 
 def schrijf(naam, a, q=90):
     a = np.uint8(np.clip(a, 0, 1) * 255 + 0.5)
-    cv2.imwrite(str(UIT / naam), a[..., ::-1] if a.ndim == 3 else a, [cv2.IMWRITE_JPEG_QUALITY, q, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444])
+    cv2.imwrite(
+        str(UIT / naam),
+        a[..., ::-1] if a.ndim == 3 else a,
+        [cv2.IMWRITE_JPEG_QUALITY, q, cv2.IMWRITE_JPEG_SAMPLING_FACTOR, cv2.IMWRITE_JPEG_SAMPLING_FACTOR_444],
+    )
 
 
 def maak():
@@ -113,7 +120,17 @@ def maak():
         s = R.uniform(2, 9) * (3 if R.random() < 0.1 else 1)
         for a in (-n, 0, n):
             for b in (-n, 0, n):
-                cv2.ellipse(druppel, (int(c[0] + a), int(c[1] + b)), (int(s), int(s * R.uniform(0.8, 1.6))), R.uniform(0, 180), 0, 360, float(R.uniform(0.3, 1)), -1, cv2.LINE_AA)
+                cv2.ellipse(
+                    druppel,
+                    (int(c[0] + a), int(c[1] + b)),
+                    (int(s), int(s * R.uniform(0.8, 1.6))),
+                    R.uniform(0, 180),
+                    0,
+                    360,
+                    float(R.uniform(0.3, 1)),
+                    -1,
+                    cv2.LINE_AA,
+                )
     k -= 0.16 * gaussian_filter(druppel, 1.8, mode="wrap")
     waar = np.clip(0.5 + 0.4 * ruis(n, 210, 44), 0, 1)
     schrijf("wegleven.jpg", np.stack([k, C, waar], -1), 84)

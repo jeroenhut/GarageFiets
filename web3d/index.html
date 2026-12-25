@@ -303,6 +303,10 @@
               <td>screenshot</td>
             </tr>
             <tr>
+              <td>O</td>
+              <td>opmerking: bewaart beeld en plek, toelichten kan na de rit</td>
+            </tr>
+            <tr>
               <td>G</td>
               <td>geluid aan/uit</td>
             </tr>
@@ -519,7 +523,7 @@
         </div>
       </div>
       <div id="br">
-        <div id="brake">🛑 REMMEN · BOCHT</div>
+        <div id="brake">Remmen voor de bocht</div>
         <div class="gr"><b id="grade">0.0</b><i>%</i></div>
         <div class="mut" id="surf"></div>
         <div class="mut" id="rname"></div>
@@ -577,9 +581,7 @@
           <div class="sens" id="bijsturenRij" hidden>
             <span>Route</span
             ><select id="bijsturen" style="grid-column: span 3">
-              <option value="aan">
-                Past zich aan: ben je te vroeg of te laat bij je blok, dan verandert de weg ernaartoe
-              </option>
+              <option value="aan">Past zich aan als je te vroeg of te laat bent</option>
               <option value="uit">Blijft zoals gepland</option>
             </select>
           </div>
@@ -601,7 +603,7 @@
           <div class="sens">
             <span>Licht</span
             ><select id="light">
-              <option value="laat">Late middag · lange schaduwen</option>
+              <option value="laat">Late middag, lange schaduwen</option>
               <option value="middag">Zonnige middag</option>
               <option value="ochtend">Ochtend</option>
               <option value="avond">Avondzon</option>
@@ -685,7 +687,8 @@
           <div class="row">
             <button class="b p big" id="resume">Verder fietsen</button
             ><button class="b" id="kaartKnop">Kaart van de route</button
-            ><button class="b" id="lapBtn">Nieuwe ronde</button><button class="b" id="shot">Screenshot</button>
+            ><button class="b" id="lapBtn">Nieuwe ronde</button><button class="b" id="shot">Screenshot</button
+            ><button class="b opmKnop" type="button">Opmerkingen</button>
           </div>
           <div class="row">
             <button class="b danger" id="stop">Stoppen en opslaan</button
@@ -695,7 +698,10 @@
         <div class="card" id="doneCard" hidden>
           <h2>🏁 Rit opgeslagen</h2>
           <div id="doneTxt" class="mut"></div>
-          <div class="row"><button class="b p" id="doneBack">Naar routes</button></div>
+          <div class="row">
+            <button class="b p" id="doneBack">Naar routes</button
+            ><button class="b opmKnop" type="button">Opmerkingen</button>
+          </div>
         </div>
       </div>
       <div id="routekaart" hidden role="dialog" aria-label="Kaart van de hele route">

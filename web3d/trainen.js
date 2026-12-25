@@ -5,6 +5,13 @@ const $ = s => document.querySelector(s);
 const nl = (x, n = 0) => (+x || 0).toLocaleString('nl-NL', { minimumFractionDigits: n, maximumFractionDigits: n });
 const esc = s =>
   String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+/** Hoe rond is deze rit? Deel van de weg waar je maar één keer komt, en hoe vaak je omkeert (app/wegennet.py). */
+const rondje = r =>
+  r.nieuw == null
+    ? ''
+    : `${r.open < 60 ? 'Je eindigt waar je begon' : 'Begin en eind liggen uit elkaar'}, en op ${nl(r.nieuw)}% van de weg kom je maar één keer${
+        r.keren ? ` (${r.keren === 1 ? 'één keer' : `${r.keren} keer`} omkeren)` : ''
+      }.`;
 const mmss = s => {
   s = Math.round(s);
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -485,7 +492,7 @@ function ritDeel(g, r) {
         `<button data-nr="${i}" aria-pressed="${i === voorstel.nr}"><b>Rit ${i + 1}</b> ${esc([...new Set(q.intervallen.map(k => k.naam))].slice(0, 3).join(', ') || `${nl(q.lengte / 1000)} km, ${nl(q.stijging)} m klimmen`)}</button>`
     )
     .join('')}<button id="tAnders" class="stil" type="button">Andere ritten</button></div>
-    <div id="tActie"><p id="tFeiten"><b>${nl(r.duur / 60)} minuten</b>, ${nl(r.lengte / 1000, 1)} km, ${nl(r.stijging)} m klimmen, ${nl(r.kj)} kJ, TSS ${nl(r.tss)}</p><button id="tFiets" class="hoofd" type="button">${klaar ? 'Fiets deze rit' : 'Bewaar rit en bouw gebied'}</button><span>${klaar ? '' : g.stand === 'bouwt' ? esc(STAND(g)) : 'De pc bouwt het gebied één keer. Daarna staat elke rit hier meteen klaar.'}</span></div>
+    <div id="tActie"><p id="tFeiten"><b>${nl(r.duur / 60)} minuten</b>, ${nl(r.lengte / 1000, 1)} km, ${nl(r.stijging)} m klimmen, ${nl(r.kj)} kJ, TSS ${nl(r.tss)}. ${rondje(r)}</p><button id="tFiets" class="hoofd" type="button">${klaar ? 'Fiets deze rit' : 'Bewaar rit en bouw gebied'}</button><span>${klaar ? '' : g.stand === 'bouwt' ? esc(STAND(g)) : 'De pc bouwt het gebied één keer. Daarna staat elke rit hier meteen klaar.'}</span></div>
     <div id="tProfielVak"><canvas id="tProfiel" aria-label="Hoogteprofiel met de intervallen"></canvas><output id="tPunt" hidden></output></div>
     ${r.glooiend ? '<p class="mut">Geen klim is hier lang genoeg voor je blokken. Daarom liggen ze op glooiende weg; elk blok duurt ongeveer zo lang als gepland.</p>' : ''}
     ${iv.length ? '' : '<p class="mut">Een rustige rit zonder blokken, zo vlak als het hier kan.</p>'}

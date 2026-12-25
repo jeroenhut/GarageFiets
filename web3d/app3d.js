@@ -4,6 +4,7 @@
 import { seasonSetting } from './daylight.js';
 import { stops } from './larioStops.js';
 import { runTour } from './controle.js';
+import * as Opmerking from './opmerking.js';
 import * as Menu from './menu.js';
 import * as Trainen from './trainen.js';
 import { hellingKleur, toonKlim, vindKlimmen } from './klim.js';
@@ -208,7 +209,7 @@ async function openRide(slug, naam) {
         ]
       : Array.from({ length: 10 }, (_, i) => [Math.round((i * W.length) / 10), 'Route ' + 10 * i + '%']);
     for (const [d, title] of points)
-      select.append(new Option((d / 1000).toFixed(2).replace('.', ',') + ' · ' + title, d));
+      select.append(new Option((d / 1000).toFixed(2).replace('.', ',') + ' km, ' + title.toLowerCase(), d));
   }
   const det = await api(`/api3d/routes/${slug}`);
   Object.assign(R, { slug, W, prof: det.profile, state: 'idle', pw: [], last: null });
@@ -456,6 +457,7 @@ document.addEventListener('keydown', e => {
   if (k === '-') send({ cmd: 'intensity', delta: -0.05 });
   if (!D.on && (k === 'n' || k === 'N')) send({ cmd: 'skip' });
   if (k === 's' || k === 'S') shot('handmatig');
+  if ((k === 'o' || k === 'O') && !e.repeat) opmerking();
   if (k === 'g' || k === 'G') {
     $('#soundOn').checked = !$('#soundOn').checked;
     Sound.setEnabled($('#soundOn').checked);
@@ -643,6 +645,35 @@ async function eersteOmslag(slug) {
     if (i > 1 && s.ready && s.ready === s.tiles && !s.pending) return omslag(true).catch(() => {});
   }
 }
+/** O: beeld, plek en metingen bewaren. Toelichten kan na de rit. */
+async function opmerking() {
+  if (!R.W || opmerking.bezig) return;
+  opmerking.bezig = true;
+  try {
+    const d = D.on ? D.d : R.last?.d || 0,
+      { gpu, backend, fps, schaal, cpu, calls, tris, leven, pending } = World.stats(),
+      beeld = World.snapshot(),
+      p = World.posAt(d);
+    const n = await Opmerking.bewaar(beeld, {
+      slug: R.slug,
+      naam: R.naam,
+      versie: APPV,
+      km: +(d / 1000).toFixed(3),
+      xyz: [p.x, p.y, p.z].map(v => +v.toFixed(1)),
+      helling: +(gradeAt(d) * 100).toFixed(1),
+      wereld: World.info(),
+      meting: { gpu, backend, fps, schaal, cpu, calls, tris, leven, pending },
+      demo: D.on,
+    });
+    toast(`Bewaard, ${n === 1 ? 'dit is de eerste opmerking' : `dat zijn er nu ${n}`}. Toelichten kan na de rit.`);
+  } catch (e) {
+    toast('Opmerking bewaren lukt niet: ' + e.message);
+  } finally {
+    opmerking.bezig = false;
+  }
+}
+for (const b of document.querySelectorAll('.opmKnop'))
+  b.onclick = () => Opmerking.toonOpen(toast).catch(e => toast(e.message));
 async function shot(label) {
   if (label === 'handmatig') omslag(false).catch(() => {});
   if (D.on) {
@@ -1043,7 +1074,7 @@ document.addEventListener('keydown', e => {
   if (k.toLowerCase() === 'b' && !e.repeat && !e.ctrlKey && !e.metaKey) {
     weatherMenu.selectedIndex = (weatherMenu.selectedIndex + 1) % weatherMenu.length;
     weatherMenu.onchange();
-    toast('Weer · ' + weatherMenu.selectedOptions[0].textContent);
+    toast('Weer: ' + weatherMenu.selectedOptions[0].textContent);
   }
   if (k === 't' || k === 'T') {
     const o = ['middag', 'ochtend', 'avond', 'echt'];

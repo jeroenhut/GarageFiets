@@ -27,6 +27,7 @@ PY = [  # (module, langzaam?)
     ("tests.test_builder", False),
     ("tests.test_server", False),
     ("tests.test_training", False),
+    ("tests.test_rondes", False),
     ("tests.test_world", True),
     ("tests.test_pipeline", True),
     ("tests.check_bronnen", True),

@@ -15,6 +15,40 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.5] · Een echte renner, rondes over bekende klimmen en een route die meedenkt · 25 december 2026
+Gemaakt door: Claude, op verzoek van de eigenaar, naar vijf Controlerondes, twintig voorbeeldbeelden en twaalf punten.
+
+### Nieuw
+- **Rondes over bekende klimmen** bij Vrij fietsen: 20 rondes in Zuid-Limburg (Camerig, Vaalserberg, Eyserbosweg, Keutenberg, Cauberg en meer), Vlaanderen (Oude Kwaremont, Paterberg, Koppenberg, Muur, Kemmelberg en meer) en de Ardennen (Stockeu, La Redoute, Rosier, Muur van Hoei en meer). De app zoekt de klimmen en wegen op de kaart; de pc bouwt daarna de wereld.
+- **De route past zich aan tijdens een training.** Rijd je in de rust harder of zachter dan gepland, dan wordt de weg naar de volgende klim langer of korter, of kiest de app een andere klim die even goed past. Alleen verderop: de weg vlak voor je wiel verandert nooit. Uit te zetten op de startkaart. Ligt een training niet op klimmen maar op glooiende weg, dan beginnen de blokken op de klok.
+- **Nieuwe renner.** Eén lichaam met skelet (MakeHuman), met spieren, kledingnaden, een helm met luchtgaten en een bril. Man en vrouw.
+- **Nieuwe auto's**: tien modellen, met een lichte versie voor in de verte. Auto's houden afstand, halen alleen in als er plaats is, slaan af, komen uit zijstraten, en geven voorrang aan rechts en bij haaientanden.
+- **Eigen vorm voor gebouwen die er nog geen hadden**: garageboxen, bouwplaatsen, stacaravans, carports en overkappingen, tankstations, woonboten, trafohuisjes, silo's en tanks, blokhutten, bunkers, tribunes, parkeergarages, moskeeën, schoorstenen en hooibergen. Begraafplaatsen hebben graven, kruisen, cipressen, een haag en een poort.
+- **Bruggen over kanalen en vaarten.** Elke weg die water kruist, krijgt een brug met landhoofden en leuningen, ook als de kaart er geen brug van maakt. Tot nu toe lag er een dam.
+- **Opmerkingen.** Druk onderweg op O: de app bewaart het beeld, de plek en de metingen. Na de rit kies je wat eraan mankeert.
+- **Controleronde.** Rijdt nu ook echte stukken en telt haperingen, bezoekt vanzelf bruggen, kruisingen, begraafplaatsen en bijzondere gebouwen, vergelijkt met de vorige ronde, en zet verdachte plekken bovenaan. Aan het eind tik je op de beelden die niet goed zijn.
+
+### Veranderd
+- **Trainingsritten zijn rondes.** Je eindigt waar je begon en rijdt veel minder heen en weer. Gemeten over vier gebieden en vier trainingen: 76% van de weg rijd je maar één keer (was 55%), en je keert gemiddeld 2 keer om in plaats van 6.
+- **Wegdek** met echte steentjes, vlekken, scheuren en gladde wielsporen.
+- **Bomen** met blaadjes op ware grootte. Sparren hangen niet meer over de weg. Bermen zijn rustiger.
+- Trainingsgebieden krijgen bij het meten minder doodlopende wegen.
+
+### Opgelost
+- **Onscherp in de verte.** De app verlaagde de scherpte tot 55% terwijl niet de videokaart maar de processor de rem was. Dat hielp dus niets. Nu gaat de scherpte in dat geval meteen terug, en de processor heeft per beeld veel minder werk aan de renner.
+- **Bouwen mislukt met "int64 is not JSON serializable"** (Domaso Livo 2).
+- **Hoogspanningskabels zonder mast.**
+- Op een trainingsrit klopten de zijstraten niet waar verkeer uit komt.
+
+### Verwijderd
+- De oude renners en hun gereedschap, de oude auto's en het oude asfalt.
+
+### Opnieuw bouwen nodig?
+Voor verkeer uit zijstraten, bruggen, masten, begraafplaatsen en de nieuwe gebouwen wel. Renner, auto's, wegdek, scherpte, rondes en aangepaste routes werken meteen. Een gebied opnieuw meten geeft betere rondjes.
+
+### Getest
+Alle tests; trainingsritten in alle 28 door de eigenaar gemeten gebieden; bijsturen in drie daarvan met een gesimuleerde renner die in de rust 25% zachter of 30% harder trapt (het blok begon gemiddeld 33 in plaats van 57 seconden naast het plan); de Limburgse rondes op echte wegen uit die gebieden; beelden in een browser zonder videokaart. **Niet getest:** Windows, een echte videokaart, de KICKR, en de rondes in Vlaanderen en de Ardennen op echte kaartgegevens (hier geen toegang tot OpenStreetMap).
+
 ## [15.4] · Echte straten, je training in beeld en een vlucht over de route · 24 december 2026
 Gemaakt door: Claude, op verzoek van de eigenaar, naar vijf Controlerondes en zes schermafbeeldingen.
 

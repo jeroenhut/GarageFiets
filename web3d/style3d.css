@@ -2006,3 +2006,132 @@ table.laps tr.best td {
     font-size: 14px;
   }
 }
+
+/* ------------------------------------------------ opmerkingen en oordeel na een controleronde (opmerking.js) */
+#oordeel {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  background: #1e1628;
+  color: var(--licht);
+}
+#oordeel header {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 28px;
+  align-items: start;
+  padding: 24px 32px 18px;
+  border-bottom: 1px solid #fbf0da2e;
+}
+#oordeel h2 {
+  margin: 0 0 4px;
+  font-size: clamp(22px, 1.4vw, 32px);
+}
+#oordeel header p {
+  max-width: 70ch;
+  margin: 0;
+  line-height: 1.45;
+}
+#oordeel .oKnop {
+  display: flex;
+  gap: 10px;
+}
+#oordeel .oWaar {
+  grid-column: 1 / -1;
+  max-width: none;
+  padding-top: 10px;
+  overflow-wrap: anywhere;
+}
+#oordeel .oLijst {
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+  align-content: start;
+  gap: 26px 20px;
+  padding: 24px 32px 48px;
+}
+#oordeel article.open {
+  grid-column: span 2;
+  grid-row: span 2;
+}
+#oordeel .oBeeld {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 3px solid transparent;
+  background: none;
+  cursor: pointer;
+}
+#oordeel .gemerkt .oBeeld {
+  border-color: var(--fietspad);
+}
+#oordeel .oBeeld:focus-visible {
+  outline: 3px solid var(--licht);
+  outline-offset: 2px;
+}
+#oordeel img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+#oordeel h3 {
+  margin: 8px 0 2px;
+  font-size: 16px;
+  font-weight: 600;
+}
+#oordeel article p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+#oordeel .oLet {
+  color: #ffd27a;
+}
+#oordeel .oSoort {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 10px 0;
+}
+#oordeel .oSoort button {
+  min-height: 38px;
+  padding: 6px 12px;
+  border: 1px solid #fbf0da66;
+  border-radius: 4px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+}
+#oordeel .oSoort [aria-pressed='true'] {
+  background: var(--licht);
+  color: #1e1628;
+}
+#oordeel textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1px solid #fbf0da66;
+  border-radius: 4px;
+  background: #00000040;
+  color: inherit;
+  font: inherit;
+  font-size: 16px;
+}
+@media (max-width: 700px) {
+  #oordeel header {
+    grid-template-columns: 1fr;
+    padding: 18px;
+  }
+  #oordeel .oLijst {
+    padding: 18px;
+  }
+  #oordeel article.open {
+    grid-column: auto;
+  }
+}

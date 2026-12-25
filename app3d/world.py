@@ -141,9 +141,21 @@ def _laagste(H, mask):
 
 
 def _straal(kind, rest):
-    """Hoe ver steekt het lage blad van een struik of spar uit (m)? Zo ver blijft hij van de weg af."""
+    """Hoe ver steekt het lage blad van een struik of spar uit (m)? Zo ver blijft hij van de weg af. Naar de maten van bomen.js:
+    bij een spar hangen de breedste takken onderaan, dus daar is dat bijna de halve kroon (tot 15.4: 2 m, half op de weg)."""
     maat = float(rest[0]) if rest else 1.0
-    return {"bush": 1.6, "eu_hazel": 1.6, "conifer": 2.0, "eu_spruce": 2.0, "eu_fir": 2.0}.get(kind, 0.0) * maat
+    return KROON.get(kind, 0.0) * maat
+
+
+KROON = {
+    "bush": 1.6,
+    "eu_hazel": 1.6,
+    "conifer": 3.6,
+    "eu_spruce": 3.6,
+    "eu_fir": 3.6,
+    "eu_apple": 2.4,
+    "eu_meidoorn": 2.4,
+}
 
 
 def _dichtheid(rx, rz, n, huizen) -> list[float]:
@@ -154,6 +166,26 @@ def _dichtheid(rx, rz, n, huizen) -> list[float]:
     p = np.minimum(len(rx) - 1, np.arange(n) * 10)
     k = np.array([len(q) for q in b.query_ball_point(np.stack([rx[p], rz[p]], 1), 90.0)], float)
     return np.round(np.clip(gaussian_filter1d(k, 2.0, mode="nearest") / 70, 0, 1), 2).tolist()
+
+
+def _let_op(R, wat, stap, maximaal=26):
+    """Plekken waar een controleronde moet kijken (web3d/controle.js): [{d, wat, kant}]. wat: [(naam, plek (x, z), tot hoe ver
+    van de route), ...]. Per soort hooguit vier, verspreid over de route."""
+    from scipy.spatial import cKDTree
+
+    boom, per = cKDTree(R), {}
+    for naam, p, ver in wat:
+        d, i = boom.query(p)
+        if d > ver:
+            continue
+        j = min(len(R) - 1, i + 2)
+        t = R[j] - R[max(0, i - 2)]
+        kant = 0 if d < 6 else 1 if t[0] * (p[1] - R[i][1]) - t[1] * (p[0] - R[i][0]) > 0 else -1
+        rij = per.setdefault(naam, [])
+        if len(rij) < 4 and all(abs(q["d"] - i * stap) > 400 for q in rij):
+            rij.append(dict(d=round(float(i * stap), 1), wat=naam, kant=kant))
+    uit = [q for k in range(4) for rij in per.values() for q in rij[k : k + 1]]
+    return sorted(uit[:maximaal], key=lambda q: q["d"])
 
 
 def _bij(tegel, uit):
@@ -786,7 +818,7 @@ def build_world(
         return uit
 
     buurt = bouwstijl.Buurt(_bc, [w[1] for w in blds])
-    typen = {}
+    typen, bijzonder_bij = {}, []
 
     def vast_aan(P, zelf):
         """Staat dit huis tegen een ander aan? (rijtje, twee onder één kap)"""
@@ -909,6 +941,7 @@ def build_world(
             bijzonder.maak(eigen, out, t, P, hoogte, area, rect, brng)
             _bij(tile, out)
             typen[eigen] = typen.get(eigen, 0) + 1
+            bijzonder_bij.append((eigen, cen))
             CHECK["bijzonder"] = CHECK.get("bijzonder", 0) + 1
             nb += 1
             continue
@@ -1813,6 +1846,16 @@ def build_world(
             "places": _place_signs(),
         },
         "spoor": spoor,
+        "let_op": _let_op(
+            np.stack([rx, rz], 1),
+            [("brug", (rx[int(a / STEP)], rz[int(a / STEP)]), 5) for a, _ in bruggen]
+            + [("brug van een zijweg", b["P"].mean(0), 60) for b in om.bruggen.lijst]
+            + [("overweg", p, 12) for p in om.overwegen]
+            + [("begraafplaats", P.mean(0), 90) for P, _ in om.graven]
+            + [(naam, p, 45) for naam, p in bijzonder_bij]
+            + [("kruising", (rx[i], rz[i]), 5) for i in (int(min(n_r - 1, q["d"] / STEP)) for q in armen)],
+            STEP,
+        ),
         "tiles": index,
         "stats": {
             "europa": eu,

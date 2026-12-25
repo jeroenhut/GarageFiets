@@ -8,7 +8,7 @@ import { bosrand } from './verte.js';
 import { baan, DUUR } from './vlucht.js';
 import { zetPoorten } from './poorten.js';
 import { puien } from './puien.js';
-import { zetLeven, beweegLeven, ruimLeven, levenStats, levenOpnieuw } from './leven.js';
+import { zetLeven, beweegLeven, ruimLeven, levenStats, levenOpnieuw, levenBotsingen } from './leven.js';
 import { armenOpRit } from './verkeer.js';
 import { zetSfeer, beweegSfeer, bijPubliek, rookBij, sfeerStand, sfeerOpnieuw } from './sfeer.js';
 import { addRoadMesh, clearMask, isRoadMesh, onSideRoad } from './wegmasker.js';
@@ -1863,6 +1863,7 @@ export function anderePlannen(rit, vanaf) {
     return uit;
   };
   sfeerOpnieuw(d => waar(plek.get(d)));
+  if (lijnVan === W) lijn = maakRijlijn(W.route, W.length, d => widthAt(W, d));
   lawn?.vergeet(vanaf);
   berm?.vergeet(vanaf);
   grassAt = -1e9;
@@ -3611,6 +3612,13 @@ let lastDistance = null,
 function loop() {
   requestAnimationFrame(loop);
   if (!W || Q.suspended) return;
+  const t0 = performance.now();
+  eenBeeld();
+  lusTijd.push(performance.now() - t0); // wat de processor per beeld kwijt is, voor de controleronde
+  if (lusTijd.length > 240) lusTijd.splice(0, 120);
+}
+const lusTijd = [];
+function eenBeeld() {
   const now = performance.now(),
     dt = Math.min(0.1, (now - Q.last) / 1000);
   Q.last = now;
@@ -3919,9 +3927,16 @@ export function probe(d) {
     for (let q = o; q && names.length < 2; q = q.parent) if (q.name) names.push(q.name);
     return names.reverse().join('/') || o.type;
   };
+  // de fietser zelf (met zijn schaduwvlek) rijdt rechts van het midden en telt niet mee
+  const vanRenner = o => {
+    for (let q = o; q; q = q.parent) if (q === rider || q === riderShadow) return true;
+    return false;
+  };
   for (const off of [-2.5, -1, 0, 1, 2.5]) {
     ray.set(new THREE.Vector3(p.x + nx * off, p.y + 1, p.z + nz * off), down);
-    const hits = ray.intersectObjects(scene.children, true).filter(h => h.object.visible && !h.object.isSprite);
+    const hits = ray
+      .intersectObjects(scene.children, true)
+      .filter(h => h.object.visible && !h.object.isSprite && !vanRenner(h.object));
     out[off] = hits.slice(0, 4).map(h => [label(h.object), +(h.point.y - p.y).toFixed(2)]);
   }
   const t = heightAt(p.x, p.z);
@@ -4007,6 +4022,8 @@ export function stats() {
     drawDist: Q.drawDist,
     pixelRatio: Q.pixelRatio,
     schaal: Q.schaal ?? 1,
+    cpu: lusTijd.length ? lusTijd.slice(-90).reduce((a, b) => a + b, 0) / Math.min(90, lusTijd.length) : null,
+    botsingen: levenBotsingen(),
     stappen: regelaar?.gedaan,
     shadows: Q.shadows,
     grass: grass?.count,

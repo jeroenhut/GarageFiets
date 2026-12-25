@@ -43,7 +43,7 @@ ruff check .                               # Python-lint
 | Dak steekt uit | Het gebouw in de tegel; `gable_roof`, `roof_detail` in `app3d/buildings.py` | `app3d/world.py` (gebouwen), `europa.py` |
 | Demo springt verkeerd | `PageDown` in `web3d/app3d.js` | `posAt` in `world3d.js` |
 | Klim ontbreekt of heeft een verkeerde hoogte | `zoek_klimmen` en `kies_net` in `app3d/gebied.py`; bron onder de klimtabel | `AHN`, `Hoogtemodel` in `app3d/dem.py` |
-| Trainingsrit past slecht, te weinig afwisseling | `opties`, `omweg`, `ontwerp` in `app/training.py` | `raming` (advies per gebied) |
+| Trainingsrit past slecht, te weinig afwisseling | `opties`, `ontwerp` in `app/training.py` | `raming` (advies per gebied) |
 | Interval begint of eindigt verkeerd tijdens de rit | `Plan` in `app/training.py`; `ride` in `app/server.py` | `rit_lijn` in `app3d/gebied.py` |
 | Weg dubbel getekend of twee hoogtes | `app3d/herhaling.py`; `omit` in `world.json` | `overslaan` in `web3d/world3d.js` |
 | Verkeerde weerstand | `for_ride` in `app3d/profiel.py`; `ride` in `app/server.py` | `app/physics.py`, `app/trainer.py` |
@@ -53,7 +53,13 @@ ruff check .                               # Python-lint
 | Huis heeft een verkeerd type of een verkeerde stijl | `kies` in `app3d/bouwstijl.py` | `buildings.py` |
 | Huis zweeft of zit in de grond | `terrassen` in `app3d/grond.py`; `base` in de gebouwenlus van `app3d/world.py` | `test_zijwegen` (huis over de rand) |
 | Water, brug, spoor of los voorwerp verkeerd | `app3d/omgeving.py` | `web3d/packs/europa/omgeving.py` (`test_omgeving`) |
-| Wandelaars, fietsers, verkeer, treinen | `web3d/leven.js` | `web3d/packs/leven/maak.py` |
+| Trainingsrit gaat heen en weer | `omweg`, `kosten`, `sluiten` in `app/wegennet.py` | `_ronder` in `app/training.py`; `_ringen` in `app3d/gebied.py` |
+| Route verandert onderweg verkeerd | `app/bijsturen.py` (`test_training`) | `stuur_bij` in `app/server.py`; `anderePlannen` in `web3d/world3d.js` |
+| Ronde over bekende klimmen, klim niet gevonden | `app3d/rondes.json`, `vind_klim` in `app3d/rondes.py` (`test_rondes`) | `web3d/rondes.js` |
+| Wandelaars, fietsers, treinen | `web3d/leven.js` | `web3d/packs/leven/maak.py` |
+| Auto's: voorrang, inhalen, door elkaar | `web3d/verkeer.js` (`tests/verkeer.mjs`) | `verkeer` in `app3d/zijwegen.py`; modellen `tools/voertuigen/maak.py` |
+| Brug over water ontbreekt of ligt verkeerd | `app3d/bruggen.py` | `water` in `app3d/omgeving.py` (`test_omgeving`) |
+| Gebouw dat geen huis is (box, silo, tankstation) | `app3d/bijzonder.py` (`test_functies`) | gebouwenlus in `app3d/world.py` |
 | Publiek, ballonnen, vogels, kudde, rook | `web3d/sfeer.js` | `web3d/leven.js` (modellen) |
 | Bloemen of hek langs de weg | `web3d/berm.js` | `web3d/gras.js`, `web3d/undergrowth.js` |
 | Klimbord toont geen of een verkeerde klim | `vindKlimmen` in `web3d/klim.js` (`tests/klim.mjs`) | `road.names` in `app3d/world.py` |
@@ -72,7 +78,7 @@ ruff check .                               # Python-lint
 | Minimap | `web3d/minimap.js` | `app3d/kaart.py` |
 | Controleronde | `web3d/controle.js` | `app3d/controle.py` (`test_controle`) |
 
-**Controleronde-zip** van de eigenaar: lees eerst `LEESMIJ.md` en bekijk `overzicht.jpg`. Open alleen de screenshots van de nummers die hij noemt of die opvallen (lage fps, fouten, laden ⚠). Meetwaarden staan in `logboek.json`. Code: `web3d/controle.js`, `app3d/controle.py`.
+**Controleronde-zip** van de eigenaar: lees eerst `LEESMIJ.md` (bovenaan staan de verdachte plekken en zijn oordeel per beeld, onderaan zijn opmerkingen van onderweg) en bekijk `overzicht.jpg`. Open alleen de screenshots van de nummers die hij noemt of die opvallen (lage fps, fouten, laden ⚠). Meetwaarden staan in `logboek.json`. Code: `web3d/controle.js`, `app3d/controle.py`.
 
 Het **debugpaneel** in de demo (zwarte balk, H verbergt) toont versie, wereld, bouwversie, afstand en positie: `debugInfo` in `web3d/app3d.js`. Gebruik die afstand als routepositie.
 
