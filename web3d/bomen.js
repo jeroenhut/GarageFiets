@@ -396,7 +396,7 @@ function drawTwigs(spec, tone, bare, seed, bloei) {
           for (const [x, y, , depth, f] of tips) {
             if (depth === 0 && f < 0.3) continue;
             for (let k = 0; k < 2; k++) {
-              if (r() < 0.55) continue;
+              if (r() < (spec.maanden ? 0.84 : 0.55)) continue; // een struik in de berm blijft vooral groen
               const bx = x + (r() - 0.5) * 40,
                 by = y + (r() - 0.5) * 46,
                 s = 6 + r() * 5;
@@ -814,7 +814,9 @@ export function tree(name, season, renderer) {
   let tone = spec.green;
   if (kind === 'lente') tone = [tone[0] - 10, Math.min(0.62, tone[1] + 0.06), tone[2] + 0.08];
   if (kind === 'herfst') tone = AUTUMN[name] || [40, 0.6, 0.4];
-  const bloei = spec.bloei && (kind === 'lente' || (kind === 'zomer' && name === 'meidoorn')) ? spec.bloei : null;
+  // een struik uit streken.js heeft eigen bloeimaanden (woodland.js)
+  const inBloei = spec.maanden ? spec.bloeit : kind === 'lente' || (kind === 'zomer' && name === 'meidoorn'),
+    bloei = spec.bloei && inBloei ? spec.bloei : null;
   const map = drawTwigs(spec, tone, bare, seed, bloei);
   const leafMat = crown(
       new T.MeshLambertMaterial({ map, vertexColors: true, side: T.DoubleSide, alphaTest: CUT }),

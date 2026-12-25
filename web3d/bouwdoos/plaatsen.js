@@ -4,7 +4,8 @@ import * as T from 'three';
 import { MIDDEN } from '../lagen.js';
 import { catalogus, maak, recept } from './catalogus.js';
 
-const cache = new Map(),
+const tint = new T.Color(),
+  cache = new Map(),
   mat = new T.MeshLambertMaterial({ vertexColors: true });
 function code(x, z) {
   let k = Math.imul(x, 73856093) ^ Math.imul(z, 19349663);
@@ -184,6 +185,15 @@ export function plaats(groep, inst, W, licht = false, seizoen = 'zomer', modelgr
   for (const { id, veld, zaad, ms } of batches.values()) {
     const mesh = new T.InstancedMesh(model(id, licht, seizoen, zaad), mat, ms.length);
     ms.forEach((m, i) => mesh.setMatrixAt(i, m));
+    // Verf en hout verschillen per buurtje en een beetje per stuk. Kost geen extra tekenopdracht. Borden houden hun kleur.
+    if (!['verkeersbord', 'boom', 'akker'].includes(recept(id).groep))
+      ms.forEach((m, i) => {
+        const e = m.elements,
+          b = code(Math.floor(e[12] / 45), Math.floor(e[14] / 45)) / 2 ** 32,
+          p = code(Math.round(e[12] * 7), Math.round(e[14] * 7)) / 2 ** 32,
+          f = 0.84 + 0.2 * b + 0.08 * p;
+        mesh.setColorAt(i, tint.setRGB(f * (1.03 - 0.06 * p), f, f * (0.92 + 0.12 * b)));
+      });
     mesh.name = 'bouwdoos_' + id;
     mesh.layers.set(MIDDEN);
     mesh.castShadow = !veld;

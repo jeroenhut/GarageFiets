@@ -260,11 +260,16 @@ def borders():
     ]
 
 
-def region(lat, lon, elev):
+def land(lat, lon):
+    """Landcode (NLD, DEU...) van een plek, of None."""
     from shapely.geometry import Point
 
     p = Point(lon, lat)
-    cc = next((cc for cc, (l, b, r, t), g in borders() if l <= lon <= r and b <= lat <= t and g.covers(p)), None)
+    return next((cc for cc, (l, b, r, t), g in borders() if l <= lon <= r and b <= lat <= t and g.covers(p)), None)
+
+
+def region(lat, lon, elev):
+    cc = land(lat, lon)
     if cc == 'FRA':
         if lat < 44.4 and lon > 2.6 and elev < 690:
             return 'mediterraan'
@@ -571,6 +576,12 @@ class Kit:
             version=2,
             catalog=self.catalog.hits,
             styles=[STYLES[z][0] for z in dict.fromkeys(self.zones)],
+            # waar welke streek begint, als deel van de route: [[0, 'Lage Landen'], [0.4, ...]]
+            traject=[
+                [round(i / len(self.zones), 4), STYLES[z][0]]
+                for i, z in enumerate(self.zones)
+                if not i or z != self.zones[i - 1]
+            ],
             models=len(set(a['model'] for a in self.audit)),
             variants=len(set((a['model'], a['detail'], a['wall'], a['roof']) for a in self.audit)),
             photoMatches=sum(a['photo'] > 0 for a in self.audit),

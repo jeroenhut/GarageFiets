@@ -146,7 +146,7 @@ export function meadow(scene) {
       // grondkleur (lineair) als voetkleur; het verschil naar de top zit in de shader
       const k = 0.86 + 0.3 * patch;
       c.setRGB(Math.pow(h.r, 2.2) * k, Math.pow(h.g, 2.2) * k, Math.pow(h.b, 2.2) * k);
-      if (season === 'herfst' || winter) c.setRGB(c.r * 1.35, c.g * 0.92, c.b * 0.8);
+      if (!env.streek && (season === 'herfst' || winter)) c.setRGB(c.r * 1.35, c.g * 0.92, c.b * 0.8);
       mesh.setColorAt(at, c);
     }
   }

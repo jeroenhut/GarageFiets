@@ -80,3 +80,5 @@ python -m tools.kunstwerken ../voorbeeld-bruggen
 ```
 
 Met `--voorbeelden` krijg je één pand per nieuwe regionale uitwerking. Zonder filters exporteert de bouwer alle 21.118 combinaties van ontwerp, lagen, kap en maat. Dit vraagt meerdere gigabytes met de volledige texturen. Exporteer bij voorkeur alleen de gewenste typen en regio’s. Monteer gevels en kappen via de bouwfuncties op de doelmaat. Een los dak uit een GLB past alleen direct op een overeenkomstige maat, oriëntatie en goothoogte.
+
+Sinds 15.7 vullen de streekgegevens bouwjaar, dak, muur, borden en lantaarns aan waar de kaart niets zegt. Zie [STREKEN.md](STREKEN.md).

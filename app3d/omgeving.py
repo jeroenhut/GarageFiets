@@ -91,6 +91,7 @@ class Omgeving:
         self.punten, self.sport, self.graven, self.camping, self.markt = [], [], [], [], []
         self.spoor, self.overwegen, self.steigers, self.bos, self.nat = [], [], [], [], []
         self.zonnevelden = []
+        self.erven = []  # boerenerven
         self.peilen = []  # [(veelhoek, waterpeil)], gevuld door water()
         self.kades = []  # nummers in peilen: water met een rechte kademuur
         self.bruggen = Bruggen()  # van zijwegen
@@ -149,6 +150,8 @@ class Omgeving:
             self.sport.append((P, t, oid))
         elif t.get('landuse') == 'cemetery' or t.get('amenity') == 'grave_yard':
             self.graven.append((P, oid))
+        elif t.get('landuse') == 'farmyard':
+            self.erven.append(P)
         elif t.get('tourism') in ('camp_site', 'caravan_site'):
             self.camping.append((P, oid))
         elif t.get('amenity') == 'marketplace':
@@ -556,6 +559,8 @@ class Omgeving:
                     zet('marktkraam', q, 2.0, azimut)
 
         # --- boerderij en achtertuin
+        erven = [Polygon(P).buffer(0) for P in self.erven if len(P) > 3]
+        op_erf = lambda p: any(e.contains(Point(*p)) for e in erven)
         for P, t, oid in gebouwen:
             P = np.asarray(P, float)
             P = P[:-1] if len(P) > 3 and np.allclose(P[0], P[-1]) else P
@@ -571,7 +576,9 @@ class Omgeving:
             weg_ = np.array([math.sin(hoek), math.cos(hoek)])
             zij = np.array([weg_[1], -weg_[0]])
             opp = Polygon(P).area
-            if b in ('farm', 'barn', 'farm_auxiliary', 'cowshed', 'stable'):
+            # op een boerenerf is een groot gebouw zonder nadere soort een schuur
+            schuur = opp > 110 and b in ('yes', 'shed', 'industrial', 'warehouse', 'garage') and op_erf(m)
+            if schuur or b in ('farm', 'barn', 'farm_auxiliary', 'cowshed', 'stable'):
                 if rng.random() < 0.7:
                     for s in rng.permutation([-1, 1]):
                         model = 'trekker'

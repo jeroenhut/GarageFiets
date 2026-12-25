@@ -29,6 +29,7 @@ from . import (
     bouwstijl,
     bouwboek,
     pandvorm,
+    rijen,
     bouwdelen,
     straatdelen,
     gevels,
@@ -311,7 +312,7 @@ def build_world(
         t = el.get("tags", {})
         if el.get("type") == "node":
             p = (el["lat"], el["lon"])
-            bord = straatdelen.bord(t)
+            bord = straatdelen.bord(t, lambda la=el['lat'], lo=el['lon']: europa.land(la, lo))
             dienst = straatdelen.voorziening(t)
             if bord or dienst:
                 catalog_nodes.append(
@@ -377,6 +378,7 @@ def build_world(
     road_w = np.full(seg_n, 5.0)
     road_c = np.tile(np.array([0.26, 0.27, 0.29]), (seg_n, 1))
     road_mark = np.zeros(seg_n, int)
+    road_lit = [None] * seg_n  # straatverlichting volgens de kaart
     road_naam = [''] * seg_n  # straatnaam, voor de naam van een klim in het dashboard
     road_lane = np.zeros(seg_n, int)  # fietsstrook: 1 rechts, 2 links, 3 beide
     road_hw = ["unclassified"] * seg_n  # wegsoort: bepaalt stoep, verkeer en drukte
@@ -406,6 +408,7 @@ def build_world(
                 t = ways["roads"][info[i]][1]
                 w, c = osm3d.road_style(t)
                 road_naam[s] = t.get('name', '')
+                road_lit[s] = t.get('lit')
                 road_w[s], road_c[s] = max(2.5, w), c
                 hw = t.get("highway", "")
                 mee = float(adir[i] @ [math.sin(hd_[s]), -math.cos(hd_[s])]) > 0
@@ -842,18 +845,22 @@ def build_world(
         return uit
 
     buurt = bouwstijl.Buurt(_bc, [w[1] for w in blds])
+    rij_van = rijen.vind(_bv, [w[2] for w in blds])
     typen, bijzonder_bij = {}, []
 
     def vast_aan(P, zelf):
         """Staat dit huis tegen een ander aan? (rijtje, twee onder één kap)"""
         d, i = _btree.query(P.mean(0), k=min(7, len(_bc)))
         ring = np.concatenate([P, (P + np.roll(P, -1, 0)) / 2])
+        klein = (
+            32 if rij_van[zelf] else max(32, 0.45 * cv2.contourArea(np.asarray(P, np.float32)))
+        )  # geen aangebouwde garage
         for k in np.atleast_1d(i):
             if k == zelf or k >= len(blds) or len(blds[k][0]) < 4:
                 continue
             q = np.asarray(blds[k][0], np.float32).reshape(-1, 1, 2)
             if (
-                cv2.contourArea(q) > 32
+                cv2.contourArea(q) > klein
                 and sum(cv2.pointPolygonTest(q, (float(a), float(b)), True) > -0.45 for a, b in ring) >= 2
             ):
                 return True
@@ -982,7 +989,16 @@ def build_world(
         st = kit.choose(kit.zone(ir), t, oid, cen, area, min(rw_, rh_), int(ir) * STEP, side, dr, med)
         # bouwjaar en plek bepalen de stijl (bouwstijl.py)
         n100 = buurt.dichtheid(cen)
-        jaar, bekend = buurt.jaar(cen, t, n100)
+        rij = rij_van[bi]
+        woont = area > 32 and t.get('building') in bouwstijl.WOONHUIS and not st.get('shop') and not heel
+        if rij and 'jaar' in rij and not bouwstijl.jaartal(t):
+            jaar, bekend = rij['jaar'], False
+        else:
+            jaar, bekend = buurt.jaar(
+                rij['cen'] if rij else cen, t, n100, kit.zone(ir) if woont else None, None if rij else oid
+            )
+            if rij and woont and not bekend:
+                rij['jaar'] = jaar
         hoogte = bouwboek.maat(t.get('height')) or wall_h + (0 if shape == 'flat' else 2.5)
         st['dak_foto'] = med
         vast = vast_aan(P, bi)
@@ -990,7 +1006,9 @@ def build_world(
         doel = heel
         if not doel and fs and t.get('building') in ('retail', 'yes', 'commercial'):
             doel = 'horeca' if fs[0][0] in ('restaurant', 'cafe', 'ijssalon', 'snackbar') else 'winkel'
-        plan = bouwboek.kies(t, kit.zone(ir), cen, oid, wat, doel, jaar, bekend, n100, vast, area, min(rw_, rh_), vorm)
+        plan = bouwboek.kies(
+            t, kit.zone(ir), cen, oid, wat, doel, jaar, bekend, n100, vast, area, min(rw_, rh_), vorm, rij
+        )
         gevel = gevels.gevel if plan else buildings.facade
         streek = st if not plan else dict(st)
         bouwstijl.kies(streek, t, kit.zone(ir), cen, area, hoogte, n100, jaar, vast, streektaal)
@@ -999,7 +1017,10 @@ def build_world(
         if plan:
             # Neem handmatig opgegeven kleuren en materialen rechtstreeks uit de bron over.
             straatbeeld = kit.observe(int(ir) * STEP, side) if kit.audit[-1]['photo'] else None
-            st = bouwboek.stijl(st, plan, t, med, straatbeeld, streek if kit.zone(ir) in bouwstijl.BEKEND else None)
+            straatje = (kit.zone(ir), *np.floor(np.asarray(rij['cen'] if rij else cen) / 110).astype(int))
+            st = bouwboek.stijl(
+                st, plan, t, med, straatbeeld, streek if kit.zone(ir) in bouwstijl.BEKEND else None, straatje
+            )
             st['afwerking'] = bouwdelen.kies(plan, kit.zone(ir), oid, t)
             st['kapmaat'] = bool(t.get('roof:height'))
             if st['afwerking']:
@@ -1581,6 +1602,21 @@ def build_world(
     matched = {}
     kind_by_tag = {'bench': 'bench', 'post_box': 'mailbox', 'bicycle_parking': 'rack'}
     objs += [{"kind": "lamp", "lat": a, "lon": b} for a, b in nodes["lamps"]]
+    gemeten_lampen = [F.xz(a, b) for a, b in nodes["lamps"]]
+    lampen = straatdelen.lantaarnplekken(
+        ways["roads"],
+        np.stack([rx, rz], 1),
+        rw_pt,
+        per_pt(road_lit),
+        per_pt(road_urban).astype(bool),
+        huizen,
+        gemeten_lampen,
+        per_pt(road_naam),
+    )
+    CHECK["lantaarns"] = len(lampen)
+    for x, z, soort, naam in lampen:
+        la, lo = F.latlon(x, z)
+        objs.append(dict(kind='lamp', lat=float(la), lon=float(lo), weg=soort, naam=naam))
     objs += [{"kind": "bench", "lat": a, "lon": b} for a, b in nodes["benches"]]
     objs += [{"kind": "bin", "lat": a, "lon": b} for a, b in nodes["bins"]]
     objs += [{"kind": "trafficlight", "lat": a, "lon": b} for a, b in nodes["signals"]]
@@ -1627,7 +1663,7 @@ def build_world(
             if soort == 'lamp':
                 j = min(len(road_hw) - 1, int(i * STEP // 20))
                 soort = 'bd_' + straatdelen.armatuur(
-                    kit.zone(i), road_hw[j], road_urban[j], road_naam[j], int(i * STEP)
+                    kit.zone(i), o.get('weg') or road_hw[j], road_urban[j], o.get('naam', road_naam[j]), int(i * STEP)
                 )
                 hoek = math.atan2(-rvec[0] * side, -rvec[1] * side)
             elif soort.startswith('bd_bord_'):

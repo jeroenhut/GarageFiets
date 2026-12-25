@@ -15,10 +15,24 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import europa
+from . import europa, streken
 
 LAAG = ("laagland", "noordzee")  # hier geldt de Nederlandse baksteen
 DUITS = ("midden", "oost", "donau")
+WOONHUIS = (
+    'yes',
+    'house',
+    'residential',
+    'detached',
+    'semidetached_house',
+    'semi',
+    'terrace',
+    'terraced_house',
+    'bungalow',
+    'villa',
+    'chalet',
+    'apartments',
+)
 BEKEND = LAAG + DUITS  # streken met een eigen keuze van steen, pleister en kleur per bouwjaar
 BOER = ("farm", "farmhouse", "farm_auxiliary", "barn", "stable", "cowshed", "sty")
 HAL = ("industrial", "warehouse", "factory", "manufacture", "hangar", "service", "works")
@@ -49,12 +63,19 @@ class Buurt:
         self.met = np.flatnonzero(j > 0)
         self.jaren = j[self.met]
         self.jaarboom = cKDTree(np.asarray(middens)[self.met]) if len(self.met) else None
+        kerk = [
+            i
+            for i, t in enumerate(tags)
+            if t.get('building') in ('church', 'chapel', 'cathedral') or t.get('amenity') == 'place_of_worship'
+        ]
+        self.kerken = cKDTree(np.asarray(middens)[kerk]) if kerk else None
 
     def dichtheid(self, p, r=100.0):
         return len(self.boom.query_ball_point(p, r)) if self.boom is not None else 0
 
-    def jaar(self, p, t, n100):
-        """-> (jaar, bekend?)"""
+    def jaar(self, p, t, n100, zone=None, eigen=None):
+        """-> (jaar, bekend?). zone: alleen voor een woning, dan telt bij gebrek aan beter de streek (streken.py).
+        eigen: sleutel van een los huis; een deel daarvan is later tussen de rest gebouwd."""
         j = jaartal(t)
         if j:
             return j, True
@@ -65,6 +86,14 @@ class Buurt:
                 return int(np.median(self.jaren[i[d < 90]])), False
         # niets bekend: per blokje van 160 m één wijk uit één tijd; een dichte kern is oud
         rng = np.random.default_rng(europa.key("wijk", *np.floor(np.asarray(p) / 160).astype(int)))
+        if zone and (self.kerken is not None or n100 < 55):
+            if eigen is not None:
+                los = np.random.default_rng(europa.key("inbreiding", eigen))
+                rng = los if los.random() < 0.3 else rng
+            kern = self.kerken is not None and self.kerken.query(p)[0] < 230
+            j = streken.jaar(zone, n100, kern, rng)
+            if j:
+                return j, False
         if n100 >= 55 and rng.random() < 0.6:
             return int(rng.integers(1860, 1925)), False
         if n100 < 8:

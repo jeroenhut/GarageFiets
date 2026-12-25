@@ -52,19 +52,19 @@ FAMILIES = {
     "vrij": """
 keuterhuis 1550-1900 BD 1 K land 7x9 dorp
 tuinmanshuis 1720-1910 BD 1,2 K,gebroken kruisraam 8x8 dorp
-renteniershuis 1790-1935 DW 2 H,schild lijst 12x10 stad
+renteniershuis 1790-1935 DWS 2 H,schild lijst 12x10 stad
 buitenplaats 1690-1920 BD 2,3 H,mansarde zuil 17x13 stad
 spoorwoning 1840-1930 BDW 1,2 zadel,K spek 7x11 dorp
 waranda 1880-1940 BDW 2 K,schild veranda 11x12 dorp
-tuinvilla 1900-1948 DW 2,3 wolf,H erker 10x11 stad
+tuinvilla 1900-1948 DWS 2,3 wolf,H erker 10x11 stad
 dorpsrand 1915-1960 BDW 1,2 K,zadel portaal 8x10 dorp
-wederopbouw 1945-1970 DW 2 K,zadel kruisraam 8x9 nieuw
+wederopbouw 1945-1970 DWS 2 K,zadel kruisraam 8x9 nieuw
 patiobungalow 1955-1985 BDW 1 plat,schild band 13x11 nieuw
-lessenaarhuis 1965-1995 DW 1,2 asym,lessenaar paneel 9x11 nieuw
+lessenaarhuis 1965-1995 DWS 1,2 asym,lessenaar paneel 9x11 nieuw
 erfwoning 1970-2000 BD 1,2 K,gebroken land 10x13 dorp
-parkwoning 1980-2008 DW 2 schild,piramide balkon 10x10 nieuw
+parkwoning 1980-2008 DWS 2 schild,piramide balkon 10x10 nieuw
 zonnehuis 1995-2026 BDW 1,2 lessenaar,asym latten 12x9 hout
-compactvilla 2000-2026 DW 2,3 plat,piramide kader 9x10 nieuw
+compactvilla 2000-2026 DWS 2,3 plat,piramide kader 9x10 nieuw
 volumewoning 2008-2026 BDW 1,2 zadel,plat glasband 8x14 hout
 """,
     "rij": """

@@ -2,6 +2,15 @@
 Met name bij borden heeft 'onbekend' de voorkeur boven een verzonnen verkeersregel.
 """
 
+import json
+import math
+import re
+from functools import lru_cache
+from pathlib import Path
+
+import numpy as np
+
+from . import osm3d
 from .europa import key
 
 DIENST = {
@@ -9,38 +18,6 @@ DIENST = {
     'bicycle_repair_station': 'sleutel',
     'compressed_air': 'pomp',
     'parking_ticket_machine': 'parkermeter',
-}
-BORD = {
-    'NL:B1': 'voorrang',
-    'NL:B6': 'geef_voor',
-    'NL:B7': 'stop',
-    'NL:C1': 'verbod',
-    'NL:C2': 'inrit',
-    'NL:E1': None,
-    'NL:E4': 'parkeren',
-    'NL:G11': 'fiets',
-    'NL:J37': 'letop',
-    'NL:L8': 'doodlopend',
-    'DE:205': 'geef_voor',
-    'DE:206': 'stop',
-    'DE:237': 'fiets',
-    'DE:250': 'verbod',
-    'DE:267': 'inrit',
-    'DE:306': 'voorrang',
-    'DE:314': 'parkeren',
-    'DE:357': 'doodlopend',
-    'DE:101': 'letop',
-    'BE:B1': 'geef_voor',
-    'BE:B5': 'stop',
-    'BE:C1': 'inrit',
-    'BE:B9': 'voorrang',
-    'BE:D7': 'fiets',
-    'FR:AB4': 'stop',
-    'FR:B1': 'inrit',
-    'FR:B22A': 'fiets',
-    'FR:AB3A': 'geef_voor',
-    'stop': 'stop',
-    'give_way': 'geef_voor',
 }
 # Alleen een eenduidige herkenning. Behoud gewone bordjes met getal en het oorspronkelijke pad bij twijfel.
 HERKEND = {
@@ -56,11 +33,44 @@ HERKEND = {
 }
 
 
-def bord(t):
+@lru_cache(maxsize=1)
+def bordenlijst():
+    return json.loads(Path(__file__).with_name('borden.json').read_text(encoding='utf-8'))
+
+
+def borden(waarde, land=None):
+    """De bordmodellen achter een traffic_sign-tag, bijvoorbeeld 'NL:C1, OB 52;G11'.
+
+    land: landcode (NLD, DEU...) voor een code zonder voorvoegsel. Een puntkomma scheidt borden, een komma een onderbord. Een
+    onbekende code levert niets op: liever geen bord dan een verkeerd bord."""
+    lijst = bordenlijst()
+    voor, uit = lijst['land'].get(land), []
+    for groep in re.split(r';(?![^\[]*\])', re.sub(r'\s+', ' ', str(waarde))):
+        groep = re.sub(r'\[[^\]]*\]', '', groep).strip()
+        if groep.lower() in lijst['lookup']:
+            uit.append(lijst['lookup'][groep.lower()])
+            continue
+        m = re.match(r'([A-Za-z]{2}):(.*)', groep)
+        if m:
+            voor, groep = m[1].upper(), m[2]
+        delen = [d.replace(' ', '').upper() for d in groep.split(',')]
+        for n in range(len(delen), 0, -1):
+            soort = lijst['lookup'].get(f"{voor}:{','.join(delen[:n])}")
+            if soort:
+                uit.append(soort)
+                break
+    return uit
+
+
+def bord(t, land=None):
+    """Het bord van dit punt. land: een functie die de landcode geeft, alleen nodig als de tag geen voorvoegsel heeft."""
     code = str(t.get('traffic_sign', '')).strip()
     if not code and t.get('highway') in ('stop', 'give_way'):
         code = t['highway']
-    return BORD.get(code.upper() if ':' in code else code)
+    if not code or code in ('none', 'no', 'yes'):
+        return None
+    gevonden = borden(code, land() if land and not re.match(r'[A-Za-z]{2}:', code) else None)
+    return gevonden[0] if gevonden else None
 
 
 def herken(waarde):
@@ -165,3 +175,67 @@ def boom(t):
     ):
         if any(' ' + k + ' ' in ' ' + naam + ' ' for k in woordenlijst):
             return soort
+
+
+def _langs(P, stap, begin):
+    """Punten om de zoveel meter langs een lijn, met de richting."""
+    d = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
+    for s in np.arange(begin, d[-1], stap):
+        i = min(len(P) - 2, max(0, int(np.searchsorted(d, s, 'right')) - 1))
+        r = (P[i + 1] - P[i]) / max(1e-6, d[i + 1] - d[i])
+        yield s, i, P[i] + r * (s - d[i]), r
+
+
+KOMSTRAAT = ('residential', 'living_street', 'unclassified', 'tertiary', 'secondary', 'primary')
+
+
+def lantaarnplekken(wegen, route, breed, verlicht, kom, huizen, gemeten, naam):
+    """Lantaarns waar de kaart er geen heeft: langs een weg met lit=yes en in de bebouwde kom, tenzij er lit=no staat.
+
+    -> [(x, z, wegsoort, straat)]. Rond gemeten lantaarns blijft het zoals de kaart zegt."""
+    from scipy.spatial import cKDTree
+
+    boom = cKDTree(route)
+    staat = [tuple(p) for p in gemeten]
+    vast = cKDTree(staat) if staat else None
+    dorp = cKDTree(huizen) if len(huizen) else None
+    uit, raster = [], {}
+
+    def zet(p, soort, straat, tussen):
+        if vast is not None and vast.query(p)[0] < 45:
+            return
+        c = (int(p[0] // 20), int(p[1] // 20))
+        if any(
+            math.hypot(a - p[0], b - p[1]) < tussen
+            for u in (-1, 0, 1)
+            for v in (-1, 0, 1)
+            for a, b in raster.get((c[0] + u, c[1] + v), ())
+        ):
+            return
+        raster.setdefault(c, []).append(tuple(p))
+        uit.append((float(p[0]), float(p[1]), soort, straat))
+
+    for s, i, p, r in _langs(route, 36.0, 9.0):
+        if verlicht[i] == 'yes' or kom[i] and verlicht[i] != 'no':
+            kant = 1 if key('lichtkant', naam[i]) % 2 else -1
+            zet(p + np.array([-r[1], r[0]]) * kant * (breed[i] / 2 + 1.25), None, naam[i], 19)
+    for P, t in wegen:
+        soort = t.get('highway', '')
+        if t.get('lit') == 'no' or t.get('tunnel') not in (None, 'no') or len(P) < 2:
+            continue
+        zeker = t.get('lit') == 'yes' and soort not in ('steps', 'service', 'track')
+        if not zeker and soort not in KOMSTRAAT:
+            continue
+        P = np.asarray(P, float)
+        if boom.query(P)[0].min() > 130:
+            continue
+        half = osm3d.road_style(t)[0] / 2
+        kant = 1 if key('lichtkant', t.get('name', '') or round(P[0][0])) % 2 else -1
+        for _, _, p, r in _langs(P, 38.0, 14.0):
+            d, i = boom.query(p)
+            if d > 58 or d < breed[i] / 2 + 5:
+                continue
+            if not zeker and (dorp is None or len(dorp.query_ball_point(p, 60)) < 5):
+                continue
+            zet(p + np.array([-r[1], r[0]]) * kant * (half + 0.95), soort, t.get('name', ''), 19)
+    return uit

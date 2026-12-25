@@ -15,6 +15,28 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.7] · Elke streek zijn eigen berm, bouwjaren en daken · 25 december 2026
+Gemaakt door: ChatGPT (de streekgegevens in één JSON) en Claude (omzetten, koppelen, aanpassen en controle), op verzoek van de eigenaar.
+
+### Nieuw
+- **Streekgegevens voor 14 streken** (`app3d/streken.json`, `web3d/streken.js`; uitleg en bronnen in [docs/STREKEN.md](docs/STREKEN.md)). Ze vullen alleen aan. Kaartgegevens, gemeten daken en wat de buurt zelf laat zien gaan altijd voor.
+- **Bermen, struiken en gras per streek**: eigen soorten, kleuren, hoogte en bloeitijd. Werkt ook in werelden die al gebouwd zijn.
+- **Bouwjaar, dakvorm en muur** van een woning zonder gegevens volgen de streek, en binnen 230 m van een kerk is een huis vaker oud.
+- **Huizen in een rij horen bij elkaar**: het eerste huis kiest, de rest volgt.
+- **Lantaarns** langs verlichte wegen en in de bebouwde kom, als de kaart ze niet zelf heeft.
+- **455 verkeersborden** herkend op landcode en nummer. Nog niet elk bord heeft een model.
+- Landbouwmachines, silo's en mestplaten bij boerenerven uit de kaart.
+
+### Opgelost
+- Zes ontwerpen voor vrijstaande huizen konden in de stad nooit gekozen worden.
+- Dezelfde oranje bloem met klaver stond in elke streek.
+
+### Opnieuw bouwen nodig?
+Ja, voor huizen, rijen, lantaarns, borden en erven. De begroeiing werkt meteen.
+
+### Getest
+Alle tests, plus hetzelfde stratenplan in 14 streken en echte stukken van Bad Iburg en Nijmegen. Platte, lessenaars- en scheve daken op woningen: van 36 tot 44% naar 8 tot 29%. Niet getest: Windows, echte kaartgegevens buiten Nederland en Duitsland, machines op een echt erf (in de proefstukken lag er geen erf dichtbij), en andere seizoenen dan de zomer in beeld.
+
 ## [15.6] · Huizen uit de bouwdoos, en de handen weer aan het stuur · 25 december 2026
 Gemaakt door: Codex (de bouwdoos, voor 15.4) en Claude (overzetten naar 15.5, keuzes, aanpassingen en controle), op verzoek van de eigenaar.
 

@@ -13,7 +13,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from . import europa, streekboek, pandvorm
+from . import europa, streekboek, streken, pandvorm
 
 # De korte streekaanduiding volgt de zones van europa.region, ook langs een grens.
 STREKEN = tuple(streekboek.PROFIEL)
@@ -693,8 +693,9 @@ VOORKEUR = {
 }
 
 
-def kies(t, zone, cen, oid, wat, heel, jaar, bekend, n100, vast, opp, span, gemeten=None):
-    """Gebruik en streek begrenzen de keuze. Bouwjaar, type buurt, hoogte en dak geven de doorslag."""
+def kies(t, zone, cen, oid, wat, heel, jaar, bekend, n100, vast, opp, span, gemeten=None, rij=None):
+    """Gebruik en streek begrenzen de keuze. Bouwjaar, type buurt, hoogte en dak geven de doorslag.
+    rij: gedeelde gegevens van een aaneengebouwde rij (rijen.py). Het eerste huis kiest, de rest volgt."""
     if zone not in STREKEN or span < 1.6 or opp < 8:
         return None
     lv = maat(t.get('building:levels'))
@@ -708,8 +709,14 @@ def kies(t, zone, cen, oid, wat, heel, jaar, bekend, n100, vast, opp, span, geme
     plek = 'B' if n100 < 12 else 'D' if n100 < 45 else 'W' if n100 < 90 else 'S'
     vast = vast or soort == 'rij'
     # Dezelfde rij houdt hetzelfde gevelritme en dezelfde kap. Vrijstaand varieert per pand.
-    sleutel = tuple(np.floor(np.asarray(cen) / 110).astype(int)) if vast else (oid or tuple(np.round(cen, 1)))
-    zaad = europa.key('bouwboek', zone, soort, jaar, sleutel)
+    eerste = rij and rij['keus'].get(soort)
+    if eerste and abs(eerste.jaar - jaar) > 20:  # later herbouwd: een eigen gezicht
+        eerste, rij = None, None
+    if rij:
+        sleutel, opp, span = rij['naam'], rij['opp'], rij['span']
+    else:
+        sleutel = tuple(np.floor(np.asarray(cen) / 110).astype(int)) if vast else (oid or tuple(np.round(cen, 1)))
+    zaad = eerste.zaad if eerste else europa.key('bouwboek', zone, soort, jaar, sleutel)
     dak = KAP.get(europa.tag(t, 'roof:shape'))
     if pandvorm.meters(t.get('roof:height')) == 0 or pandvorm.aantal(t.get('roof:angle')) == 0:
         dak = 'plat'
@@ -753,6 +760,9 @@ def kies(t, zone, cen, oid, wat, heel, jaar, bekend, n100, vast, opp, span, geme
 
     # Geen klein landhuis op de footprint van een graanhoeve. Verhoudingen blijven
     # richtinggevend, de echte omtrek en alle gemeten hoogtes gaan naar de bouwer.
+    # Niets bekend over het dak: de verdeling van de streek weegt mee in de keuze van het ontwerp.
+    gok = np.random.default_rng(zaad)
+    wensdak = streken.dak(zone, soort, jaar, gok) if not dak and gemeten is None else None
     verhouding = opp / max(0.1, span**2)
     wens = next((VOORKEUR[t[k]] for k in ('amenity', 'tourism', 'building') if t.get(k) in VOORKEUR), ())
 
@@ -762,6 +772,7 @@ def kies(t, zone, cen, oid, wat, heel, jaar, bekend, n100, vast, opp, span, geme
         straf = min(12, tijd / (7 if bekend else 25)) + (2 if tijd and bekend else 0)
         straf += (plek not in o.plek) * 1.8 + min(7, verschil * 2.7) + (o.streek == 'alle') * 2.6
         straf += 2.5 if dak and dak not in o.daken else 0
+        straf += 2.2 if wensdak and wensdak not in o.daken else 0
         # Een lang huis en een vierkant huis met gelijk vloeroppervlak zijn geen gelijkwaardige kandidaten.
         oppervlak, vorm = AFMETING[o]
         straf += min(5.5, 2.45 * abs(math.log(opp / oppervlak)))
@@ -784,7 +795,7 @@ def kies(t, zone, cen, oid, wat, heel, jaar, bekend, n100, vast, opp, span, geme
             )
         return straf + (europa.key(zaad, o.naam) % 1000) * 0.0025
 
-    o = min(INDEX[zone, soort] + INDEX['alle', soort], key=score)
+    o = eerste.ontwerp if eerste else min(INDEX[zone, soort] + INDEX['alle', soort], key=score)
     if not lagen and richt and soort not in BEDRIJF:
         lagen = richt
     if not lagen:
@@ -799,19 +810,27 @@ def kies(t, zone, cen, oid, wat, heel, jaar, bekend, n100, vast, opp, span, geme
             maxlaag = 1
         opties = [i for i in o.lagen if i <= maxlaag]
         lagen = opties[(zaad // 17) % len(opties)] if opties else maxlaag
+    if not dak and eerste:
+        dak = eerste.dak
+    if not dak and wensdak:
+        dak = wensdak if wensdak in o.daken else streken.dak(zone, soort, jaar, gok, o.daken)
     dak = dak or o.daken[(zaad // 59) % len(o.daken)]
     breed = opp > sum(math.prod(o.maten(i)) for i in (0, 1)) / 2
-    return maak(o, lagen, dak, bool(breed), jaar, zaad, span, t, vast, gemeten is not None)
+    plan = maak(o, lagen, dak, bool(breed), jaar, zaad, span, t, vast, gemeten is not None)
+    if rij and not eerste:
+        rij['keus'][soort] = plan
+    return plan
 
 
 STEEN = {'eu_' + k for k in ('klinker', 'handvorm', 'turf', 'geel', 'kalkwit', 'pleister', 'crepi')}
 
 
-def stijl(st, plan, t, foto=None, straatbeeld=None, streek=None):
+def stijl(st, plan, t, foto=None, straatbeeld=None, streek=None, straat=None):
     """Materiaal en kleur uit de bron hebben voorrang boven het ontwerp.
 
     streek: de keuze van bouwstijl.py voor dit pand. Die weet welke steen of pleister bij land en bouwjaar hoort (in
-    Nedersaksen vooral pleister) en geeft een straatje dezelfde kleur; het ontwerp zelf kent per streek maar één steen."""
+    Nedersaksen vooral pleister) en geeft een straatje dezelfde kleur; het ontwerp zelf kent per streek maar één steen.
+    straat: sleutel van het straatje, voor de streken zonder zulke regels (streken.muur)."""
     o, zaad = plan.ontwerp, plan.zaad
     gevel = o.gevel
     kleur = lambda reeks: europa.rgb(reeks.split()[zaad % len(reeks.split())]) ** 2.2
@@ -838,6 +857,17 @@ def stijl(st, plan, t, foto=None, straatbeeld=None, streek=None):
             st['tint'] = kleur('a5b1b2 778986 b8b7b2 869aa7') * 1.4
         if streek and gevel != 'vakwerk' and o.gebruik not in GEBED and {st['wall'], streek['wall']} <= STEEN:
             st.update(wall=streek['wall'], tint=streek['tint'])
+        elif straat is not None and not streek and gevel != 'vakwerk' and o.gebruik in streken.WONING:
+            verf = streken.muur(st['zone'], plan.jaar, europa.key('straatje', straat), zaad)
+            if verf:
+                st['wall'] = 'eu_' + verf[0]
+                rgb = europa.rgb(verf[1]) ** 2.2
+                if verf[0] in ('kalkwit', 'pleister', 'crepi'):
+                    st['tint'] = rgb * 1.12
+                elif verf[0] in ('delen', 'rabat'):
+                    st['tint'] = rgb * 1.5
+                else:  # steen en onbewerkt hout hebben hun eigen kleur al
+                    st['tint'] = 0.95 * (rgb / rgb.mean()) ** 0.4
     if (
         st['wall'] == 'eu_delen'
         and o.gevel == 'latten'

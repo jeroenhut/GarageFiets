@@ -24,6 +24,7 @@ PY = [  # (module, langzaam?)
     ("tests.test_gebouwen", False),
     ("tests.test_bouwboek", False),
     ("tests.test_bouwdoos", False),
+    ("tests.test_streken", False),
     ("tests.test_streekboek", False),
     ("tests.test_pandvorm", False),
     ("tests.test_overpass", False),

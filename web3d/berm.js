@@ -4,6 +4,7 @@
 // eigen zaad: rijdt de fietser door, dan wordt alleen de nieuwe strook uitgerekend en verspringt er nooit iets.
 import * as T from 'three';
 import { MIDDEN } from './lagen.js';
+import { bermVlekken, streekOp, strekenVan } from './biome.js';
 
 const STROOK = 6,
   ACHTER = 3,
@@ -21,12 +22,16 @@ function toeval(zaad) {
 }
 
 // ------------------------------------------------------------------ planten
-const GROEN = [0x5f7a2c, 0x748a36, 0x55702a, 0x8a9440];
-function plant(soort) {
+const BLADGROEN = [0x5f7a2c, 0x748a36, 0x55702a, 0x8a9440];
+/** soort: vorm. eigen: [blad, bloei] voor een plant uit streken.js, anders de vaste kleuren van die vorm. */
+function plant(soort, eigen) {
   const pos = [],
     rgb = [],
     r = toeval(soort.length * 977 + soort.charCodeAt(0)),
-    kies = a => new T.Color(a[Math.floor(r() * a.length)]);
+    kies = a => new T.Color(a[Math.floor(r() * a.length)]),
+    tinten = k => [0.88, 1, 1.12].map(f => new T.Color('#' + k).multiplyScalar(f)),
+    GROEN = eigen ? tinten(eigen[0]) : BLADGROEN,
+    BLOEI = eigen && tinten(eigen[1]);
   // zelf donker van kleur: in de lage zon wordt een klaproos anders roze in plaats van rood
   const punt = (p, c, f) => {
     pos.push(...p);
@@ -80,7 +85,8 @@ function plant(soort) {
     });
   if (soort.startsWith('aar')) {
     // hoge bloemaren (lupine, wederik, vingerhoedskruid)
-    const verf = soort === 'aarpaars' ? [0x7a4bc0, 0x9a62d0, 0x5f46b4] : [0xc9244e, 0xe0406a, 0xb01c5c, 0xd8305a];
+    const verf =
+      BLOEI || (soort === 'aarpaars' ? [0x7a4bc0, 0x9a62d0, 0x5f46b4] : [0xc9244e, 0xe0406a, 0xb01c5c, 0xd8305a]);
     for (const [x, z] of verspreid(4)) {
       const h = 0.72 + r() * 0.42,
         dx = (r() - 0.5) * 0.14,
@@ -108,11 +114,13 @@ function plant(soort) {
       for (let i = 0; i < 3; i++) blad(x, z, 0.16 + r() * 0.2, 0.2 + r() * 0.12, kies(GROEN));
     }
   } else if (soort === 'klaproos' || soort === 'korenbloem' || soort === 'boterbloem') {
-    const verf = {
-      klaproos: [0xd9321c, 0xe8452a, 0xc6261a],
-      korenbloem: [0x3f63d6, 0x5a7ae6, 0x4a55c8],
-      boterbloem: [0xf2c21a, 0xf7d23c, 0xe8b010],
-    }[soort];
+    const verf =
+      BLOEI ||
+      {
+        klaproos: [0xd9321c, 0xe8452a, 0xc6261a],
+        korenbloem: [0x3f63d6, 0x5a7ae6, 0x4a55c8],
+        boterbloem: [0xf2c21a, 0xf7d23c, 0xe8b010],
+      }[soort];
     const s = { klaproos: 0.062, korenbloem: 0.043, boterbloem: 0.036 }[soort];
     for (const [x, z] of verspreid(soort === 'boterbloem' ? 9 : 6)) {
       const h = 0.34 + r() * 0.3,
@@ -128,7 +136,7 @@ function plant(soort) {
         dx = (r() - 0.5) * 0.12,
         dz = (r() - 0.5) * 0.12;
       steel(x, z, dx, dz, h, 0.006, kies(GROEN));
-      rond(x + dx, h, z + dz, 0.05 + r() * 0.015, new T.Color(0xf6f1e6), 7, 0.1, 0.95);
+      rond(x + dx, h, z + dz, 0.05 + r() * 0.015, BLOEI ? kies(BLOEI) : new T.Color(0xf6f1e6), 7, 0.1, 0.95);
       rond(x + dx, h + 0.012, z + dz, 0.019, new T.Color(0xeab21c), 4, -0.1, 1.1);
     }
     for (const [x, z] of verspreid(6)) blad(x, z, 0.12 + r() * 0.16, 0.1, kies(GROEN));
@@ -147,7 +155,7 @@ function plant(soort) {
           h - d * 0.3 + 0.02,
           z + dz + Math.sin(a) * d,
           0.045 + r() * 0.012,
-          new T.Color(0xf4f0dd),
+          BLOEI ? kies(BLOEI) : new T.Color(0xf4f0dd),
           4,
           0.12,
           0.85
@@ -164,7 +172,7 @@ function plant(soort) {
         dx = Math.cos(a) * l,
         dz = Math.sin(a) * l;
       steel(x, z, dx, dz, h, 0.008, kies([0x9a9248, 0x8b8a3e, 0xb0a052]));
-      const k = kies([0xd8c080, 0xc9ad68, 0xe2cf98]),
+      const k = kies(BLOEI || [0xd8c080, 0xc9ad68, 0xe2cf98]),
         s = 0.018 + r() * 0.012;
       vlak(
         [x + dx * 0.72 - dz * s * 4, h * 0.76, z + dz * 0.72 + dx * s * 4],
@@ -174,7 +182,8 @@ function plant(soort) {
         [0.8, 0.8, 1.2]
       );
     }
-    for (const [x, z] of verspreid(8)) blad(x, z, 0.35 + r() * 0.3, 0.18, kies([0x7c8436, 0x8f8f42, 0x6a7a30]));
+    for (const [x, z] of verspreid(8))
+      blad(x, z, 0.35 + r() * 0.3, 0.18, kies(eigen ? GROEN : [0x7c8436, 0x8f8f42, 0x6a7a30]));
   }
   const g = new T.BufferGeometry();
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
@@ -213,6 +222,11 @@ const VLEKKEN = {
 };
 const SOORTEN = ['aarrood', 'aarpaars', 'klaproos', 'korenbloem', 'boterbloem', 'margriet', 'scherm', 'pluim'],
   PLEK = 34; // plekken per soort en strook
+const vlekken = new Map();
+function vlekkenVan(streek, seizoen) {
+  if (!vlekken.has(streek)) vlekken.set(streek, {});
+  return (vlekken.get(streek)[seizoen] ||= bermVlekken(streek, seizoen));
+}
 const kiesUit = (lijst, q) => {
   let som = 0;
   for (const rij of lijst) if (q < (som += rij[0])) return rij;
@@ -265,7 +279,30 @@ export function wildeBerm(scene, buigzaam) {
   };
   const verf = buigzaam(new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })),
     hout = new T.MeshLambertMaterial({ vertexColors: true });
-  const bloem = Object.fromEntries(SOORTEN.map(s => [s, maak(plant(s), verf, PLEK, false)]));
+  // Per wereld staan alleen de planten van die streek aan. Een eenmaal gemaakte plant blijft klaarstaan.
+  const bloem = {},
+    maat = {},
+    GEWOON = {
+      aarrood: 0.93,
+      aarpaars: 0.93,
+      klaproos: 0.5,
+      korenbloem: 0.5,
+      boterbloem: 0.5,
+      margriet: 0.46,
+      scherm: 0.94,
+    };
+  let actief = SOORTEN;
+  function planten(W) {
+    const rijen = strekenVan(W).flatMap(s => s.berm);
+    actief = rijen.length ? [...new Set(rijen.map(p => p[0]))] : SOORTEN;
+    for (const [naam, , vorm, , laag, hoog, blad, bloei] of rijen) {
+      if (bloem[naam]) continue;
+      bloem[naam] = maak(plant(vorm, [blad, bloei]), verf, PLEK, false);
+      maat[naam] = Math.min(1.7, Math.max(0.36, (laag + hoog) / 2 / (GEWOON[vorm] || 0.95)));
+    }
+    if (!rijen.length) for (const s of SOORTEN) bloem[s] ||= maak(plant(s), verf, PLEK, false);
+    for (const [k, m] of Object.entries(bloem)) m.visible = actief.includes(k);
+  }
   const hek = {
     paal: maak(balk([[0.13, 1.3, 0.13, 0, 0.5, 0, 0x6e5440]]), hout, VAKKEN, true),
     lat: maak(
@@ -305,8 +342,9 @@ export function wildeBerm(scene, buigzaam) {
   function strook(slot, s, env) {
     const { W, posAt, widthAt, heightAt, onRoad, onSideRoad, season, amount } = env,
       stad = d => W.road.urban?.[Math.min(W.road.urban.length - 1, Math.max(0, Math.floor(d / 20)))] === 1,
-      lijst = VLEKKEN[season] || VLEKKEN.zomer;
-    const gezet = Object.fromEntries([...SOORTEN, ...Object.keys(hek)].map(k => [k, 0]));
+      streek = streekOp(W, (s * STROOK) / W.length, posAt(Math.min(W.length, Math.max(0, s * STROOK))).y),
+      lijst = streek ? vlekkenVan(streek, season) : VLEKKEN[season] || VLEKKEN.zomer;
+    const gezet = Object.fromEntries([...actief, ...Object.keys(hek)].map(k => [k, 0]));
     gaten[slot] = 0;
     const zet = (mesh, soort, per) => {
       if (gezet[soort] >= per) return;
@@ -339,17 +377,18 @@ export function wildeBerm(scene, buigzaam) {
       if (Math.sin(x * 0.9 + z * 0.55) + Math.sin(z * 1.3 - x * 0.7) < -0.55) continue;
       const som = Object.values(mengsel).reduce((a, b) => a + b, 0);
       let t = r2 * som,
-        soort = 'pluim';
+        soort = streek ? Object.keys(mengsel)[0] : 'pluim';
       for (const [k, v] of Object.entries(mengsel))
         if ((t -= v) < 0) {
           soort = k;
           break;
         }
-      const m = (0.72 + 0.5 * r3) * (uit < 0.9 ? 0.7 : 1);
+      const m = (0.72 + 0.5 * r3) * (uit < 0.9 ? 0.7 : 1) * (maat[soort] || 1);
       o.position.set(x, h.y, z);
       n3.set(h.nx, 1.6, h.nz).normalize();
       o.quaternion.setFromUnitVectors(op, n3).multiply(q3.setFromAxisAngle(op, r1 * 40));
-      o.scale.set(m * 1.1, m, m * 1.1);
+      const br = 1.1 * Math.max(m, 0.55); // een laag plantje is niet ook nog smal
+      o.scale.set(br, m, br);
       zet(bloem[soort], soort, PLEK);
     }
     // hek: stukken van 96 m, aan één kant tegelijk, op 4,6 m van de weg. Nooit in het bos, het dorp of over een zijweg
@@ -389,7 +428,7 @@ export function wildeBerm(scene, buigzaam) {
     // wat over is van de vorige strook wissen, en alleen dit stukje versturen
     let som = 0;
     for (const [namen, bron, per] of [
-      [SOORTEN, bloem, PLEK],
+      [actief, bloem, PLEK],
       [Object.keys(hek), hek, VAKKEN],
     ])
       for (const k of namen) {
@@ -412,6 +451,7 @@ export function wildeBerm(scene, buigzaam) {
       const nu = Math.floor(d / STROOK);
       if (wereld !== env.W || hoeveel !== env.amount) {
         slots.fill(-1e9);
+        if (wereld !== env.W) planten(env.W);
         wereld = env.W;
         hoeveel = env.amount;
       } else if (tegels !== env.tiles) for (let i = 0; i < N; i++) if (gaten[i]) slots[i] = -1e9;

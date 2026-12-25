@@ -1,8 +1,8 @@
 // Bomen uit web3d/packs/woodland: soortkeuze per plek (biome.js), dichtbij 3D-takken, verderop kruisvlakken.
-import { mixFor } from './biome.js';
+import { mixFor, streekOp, strekenVan, bloeit } from './biome.js';
 import * as T from 'three';
 import { modern } from './gpu.js';
-import { tree } from './bomen.js';
+import { tree, SPECIES } from './bomen.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const pack = new URL('./packs/woodland/', import.meta.url),
   loader = new GLTFLoader();
@@ -37,6 +37,33 @@ const BIJ_NAAM = {
   bd_peer: ['apple', 0.85],
   bd_pruim: ['apple', 0.7],
 };
+/** Struik van de streek (streken.js): hazelaar als bouwplan, met eigen maat, blad en bloei. Geeft de soortnaam. */
+// Deze bloeien wel, maar dat zie je vanaf de fiets niet: katjes en stuifmeel
+const ONOPVALLEND = ['hazelaar', 'jeneverbes', 'duindoorn', 'mastiekboom', 'blauwe bosbes'];
+function struik([naam, , , , laag, hoog, blad, bloei, maanden], seizoen) {
+  const k = 'struik ' + naam;
+  if (!SPECIES[k]) {
+    const hsl = new T.Color('#' + blad).getHSL({}, T.SRGBColorSpace),
+      h = Math.min(2.5, (laag * 1.4 + hoog) / 2.4),
+      fijn = h < 1.7; // heide, brem, rozemarijn: smal blad
+    SPECIES[k] = {
+      ...SPECIES.hazel,
+      h,
+      w: Math.min(h * 1.45 + 0.25, 3.4),
+      n: h < 0.7 ? 20 : 34,
+      leaf: fijn ? 'slim' : 'oval',
+      size: fijn ? 0.3 : 0.42,
+      green: [hsl.h * 360, hsl.s, Math.min(0.36, hsl.l * 0.85)],
+      ever: fijn,
+      bloei: ['#' + bloei],
+      maanden,
+    };
+  }
+  // met en zonder bloei zijn twee soorten: bomen.js bewaart één uitvoering per naam
+  if (bloeit(maanden, seizoen) < 0.5 || ONOPVALLEND.includes(naam)) return k;
+  SPECIES[k + ' bloei'] ||= { ...SPECIES[k], bloeit: true };
+  return k + ' bloei';
+}
 export const isTree = k => names.includes(k);
 const colors = {
   zomer: [1, 1, 1],
@@ -78,6 +105,8 @@ function distant(h, w) {
 export async function prepareWoodland(w, season, plantLit, windify, renderer) {
   library ||= await (await fetch(new URL('catalog.json', pack))).json();
   const active = new Set([...mixFor(w).flat(), ...mixFor(w, 2000).flat(), ...mixFor(w, -2000).flat(), 'hazel']);
+  for (const [d] of w.europa?.traject || []) for (const k of mixFor(w, 0, d).flat()) active.add(k);
+  if (modern) for (const s of strekenVan(w)) for (const p of s.struik) active.add(struik(p, season));
   for (const tile of w.tiles)
     for (const k of Object.keys(tile.n || {}))
       if (k.startsWith('eu_') && isTree(k.slice(3))) active.add(k.slice(3));
@@ -141,7 +170,12 @@ function noise(x, z) {
   const n = Math.sin(23.217 * x + 11.381 * z) * 13413.714;
   return n - Math.floor(n);
 }
-export function grow(group, inst, w, density) {
+function kiesStruik(s, q, seizoen) {
+  let som = 0;
+  for (const p of s?.struik || []) if (q * 100 < (som += p[1])) return struik(p, seizoen);
+  return null;
+}
+export function grow(group, inst, w, density, deel = 0, seizoen = 'zomer') {
   const batches = new Map();
   for (const [k, [soort, maat]] of Object.entries(BIJ_NAAM)) {
     const profiel = trees.get(soort); // geen eigen soort in deze weergave: dan tekent bouwdoos/plaatsen.js de boom
@@ -156,12 +190,17 @@ export function grow(group, inst, w, density) {
 
     for (const row of inst[k]) {
       const [x, y, z] = row;
-      const pool = mixFor(w, y)[k === 'conifer' ? 1 : 0];
+      const pool = mixFor(w, y, deel)[k === 'conifer' ? 1 : 0];
       if (!species && noise(z, x) > Math.max(0.38, density)) continue;
       const n = (noise(Math.floor(x / 36), Math.floor(z / 36)) + 0.29 * noise(z, x)) % 1;
       let name = species || (k === 'bush' ? 'hazel' : pool[Math.floor(n * pool.length)]);
       // hier en daar een meidoorn in bloei tussen de gewone bomen (nieuw beeld)
       if (modern && k === 'tree' && noise(x * 0.37, z * 0.53) < 0.08) name = 'meidoorn';
+      // Wilde struiken komen uit de streek. De lage in tuinen en hagen blijven zoals ze zijn.
+      if (modern && k === 'bush' && row[3] >= 0.6 && !row[5]) {
+        const soort = kiesStruik(streekOp(w, deel, y), noise(Math.floor(x / 23), Math.floor(z / 23)), seizoen);
+        if (trees.has(soort)) name = soort;
+      }
       const profile = trees.get(name) || trees.get(pool[0]);
       if (!batches.has(profile)) batches.set(profile, []);
       batches.get(profile).push(row);

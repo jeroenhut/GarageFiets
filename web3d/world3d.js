@@ -21,6 +21,7 @@ import { MIDDEN, NABIJ, kijker, opLaag } from './lagen.js';
 import { reflectLake, captures } from './reflection.js';
 import { ambientPass } from './ambient.js';
 import { prepareWoodland, grow } from './woodland.js';
+import { grasTint, streekOp } from './biome.js';
 import { solar, seasonSetting } from './daylight.js';
 let season = 'zomer',
   minute = -1,
@@ -431,6 +432,7 @@ function updateCover(d) {
       k++;
     }
     if (season === 'winter' && /Flower|Clover|Fern/.test(COVER[k].name)) continue;
+    if (/Flower|Clover/.test(COVER[k].name) && streekOp(W)) continue; // bloemen komen dan uit de streek (berm.js)
     if (COVER[k].green !== !!h.green) continue;
     dummy.position.set(x, h.y - 0.02, z);
     dummy.rotation.set(0, rnd() * 6.28, 0);
@@ -1286,7 +1288,7 @@ export async function loadWorld(s, canvas) {
       zomer: [1, 1, 1],
       herfst: [1.37, 0.87, 0.7],
       winter: [1.21, 0.85, 0.98],
-    }[season]
+    }[streekOp(w) ? 'zomer' : season] // met streekgegevens kleurt heightGrid het gras zelf
   );
   await prepareWoodland(w, season, plantLit, windify, renderer);
   if (euLight) {
@@ -2727,6 +2729,7 @@ async function loadTile(t) {
           terrainUV(o.geometry, t.ortho && Q.photoGround ? t : null);
           heightGrid(o.geometry, true);
         }
+        if (name === 'terrain' || name === 'shoulders') kleurGras(o.geometry);
         if (name === 'roads')
           terrainUV(o.geometry, t.ortho_hr && Q.photoGround ? t : null); // meters of luchtfoto-tegel
         else if (SIDE.includes(name)) terrainUV(o.geometry, null);
@@ -2763,7 +2766,7 @@ async function loadTile(t) {
     // nieuw beeld: heggen krijgen dezelfde struiken als de rest (bomen.js) in plaats van donkere bollen
     const plants = Q.modern ? hedgesToBushes(inst) : inst;
     if (plants !== inst) ((inst.bush = plants.bush), delete inst.hedge);
-    grow(rec.group, inst, W, Q.density);
+    grow(rec.group, inst, W, Q.density, deelBij(t.x + W.tile / 2, t.z + W.tile / 2), season);
     if (inst.pui || inst.knoop || inst.kabel) rec.own = (rec.own || []).concat(puien(rec.group, inst));
     await adem();
     // de grote bloemenkaarten zijn vervangen door berm.js; de kleine horen bij de voortuinen
@@ -3137,10 +3140,48 @@ function landMaterial() {
 function groundDetail() {
   return A.grass ? A.grass.map : TEX.ground;
 }
+/** Waar langs de route (0 tot 1) ligt deze plek? Alleen nodig als de route door meer dan een streek gaat. */
+function deelBij(x, z) {
+  const R = W.route;
+  if (!(W.europa?.traject?.length > 1) || !R?.x) return 0;
+  let best = 0,
+    d0 = Infinity;
+  for (let i = 0; i < R.x.length; i += 25) {
+    const d = (R.x[i] - x) ** 2 + (R.z[i] - z) ** 2;
+    if (d < d0) ((d0 = d), (best = i));
+  }
+  return best / R.x.length;
+}
+const GEEN = [1, 1, 1];
+/** Kleur van gras en grasland in deze streek en dit seizoen, voor een plek op de kaart. Een luchtfoto heeft zijn eigen kleur. */
+function tintBij(geo) {
+  if (W.stats?.ortho_tiles) return GEEN;
+  const p = geo.attributes.position,
+    m = p.count >> 1,
+    s = streekOp(W, deelBij(p.getX(m), p.getZ(m)), p.getY(m));
+  return s ? grasTint(s, season) : GEEN;
+}
+/** Het terrein zelf dezelfde tint geven als het gras dat erop staat. Sportvelden, akkers zonder groen en grind blijven gelijk. */
+function kleurGras(geo) {
+  const c = geo.attributes.color;
+  if (!c || geo.userData.gras) return;
+  geo.userData.gras = true;
+  const tint = tintBij(geo);
+  if (tint === GEEN) return;
+  for (let i = 0; i < c.count; i++) {
+    const r = c.getX(i),
+      g = c.getY(i),
+      b = c.getZ(i);
+    if (g >= r && g > b * 1.1 && g - r < 0.235)
+      c.setXYZ(i, Math.min(1, r * tint[0]), Math.min(1, g * tint[1]), Math.min(1, b * tint[2]));
+  }
+  c.needsUpdate = true;
+}
 let HSFIX = null;
 function heightGrid(geo, add) {
   const G = W.grid;
   if (!G) return;
+  const tint = add ? tintBij(geo) : GEEN;
   const p = geo.attributes.position,
     c = geo.attributes.color;
   for (let i = 0; i < p.count; i++) {
@@ -3162,7 +3203,8 @@ function heightGrid(geo, add) {
     }
     const hf = HSFIX && HSFIX.get(gi * 1e6 + gj); // onder de berm: de hoogte van de berm, niet van het verlaagde raster
     const green = g >= r && g > b * 1.1;
-    HG.zet(gi, gj, hf ?? p.getY(i), green, green && r < 0.325 && g < 0.49, r, g, b);
+    const [kr, kg, kb] = green && g - r < 0.235 ? tint : GEEN;
+    HG.zet(gi, gj, hf ?? p.getY(i), green, green && r < 0.325 && g < 0.49, r * kr, g * kg, b * kb);
   }
 }
 const hoek4 = [0, 0, 0, 0].map(() => new Float64Array(6));
@@ -3204,7 +3246,8 @@ function hedgesToBushes(inst) {
         sn = Math.sin(p[4]);
       for (let k = 0; k < n; k++) {
         const t = ((k + 0.5) / n) * p[3] - p[3] / 2;
-        inst.bush.push([p[0] + c * t, p[1] - 0.05, p[2] - sn * t, 0.95 + hedgeRandom() * 0.45, hedgeRandom() * 6.28]);
+        const s = 0.95 + hedgeRandom() * 0.45;
+        inst.bush.push([p[0] + c * t, p[1] - 0.05, p[2] - sn * t, s, hedgeRandom() * 6.28, 1]); // 1: haag, geen wilde struik
       }
     }
     delete inst.hedge;
@@ -3502,6 +3545,7 @@ function updateGrass(d) {
         onRoad,
         onSideRoad,
         season,
+        streek: !!streekOp(W),
         tiles: tegelsKlaar,
         amount: Q.grass,
       });

@@ -51,6 +51,7 @@ ruff check .                               # Python-lint
 | Gebouw krijgt verkeerde of geen winkel | `app3d/functies.py` | `web3d/puien.js` (`test_functies`) |
 | Echt gebouw ontbreekt, zweeft of heeft een raar dak | `app3d/gebouwdata.py` (inlezen), `app3d/dakvorm.py` (tekenen); `gebouwbronnen` in de status | `tests/nephuizen.py` (`test_gebouwen`) |
 | Huis heeft een verkeerd type of een verkeerde stijl | `kies` in `app3d/bouwboek.py`; per pand `keuzes.json` van de wereld | `streekboek.py`, `gevels.py`, `kappen.py`; zonder ontwerp: `bouwstijl.py`, `buildings.py` |
+| Bouwjaar, dak, muur, plant of bord past niet bij de streek | `app3d/streken.py`, `web3d/streken.js`, `web3d/biome.js` (`streekOp`); bron: `tools/streekdata.py`, [docs/STREKEN.md](docs/STREKEN.md) | `Buurt.jaar` in `app3d/bouwstijl.py`; `rijen.py`; `borden` en `lantaarnplekken` in `app3d/straatdelen.py` |
 | Binnenplaats, vleugel of toren verkeerd | `app3d/pandvorm.py` (`test_pandvorm`) | gebouwenlus in `app3d/world.py` |
 | Bord, lantaarn, hek of ander los voorwerp (`bd_…`) verkeerd | `web3d/bouwdoos/plaatsen.js` (`tests/bouwdoos.mjs`), [docs/BOUWDOOS.md](docs/BOUWDOOS.md) | `app3d/straatdelen.py`, `app3d/omgeving.py` |
 | Huis zweeft of zit in de grond | `terrassen` in `app3d/grond.py`; `base` in de gebouwenlus van `app3d/world.py` | `test_zijwegen` (huis over de rand) |
