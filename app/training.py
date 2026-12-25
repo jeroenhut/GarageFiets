@@ -503,7 +503,16 @@ def _rondjes(net: Net, duur: float, watt: float, bike: Bike, aantal: int, zaad: 
         nieuw = sum(net.lengte(2 * e) for e in {a // 2 for a in bogen}) / max(L, 1.0)
         keer = sum(q == p ^ 1 for p, q in zip(bogen, [*bogen[1:], bogen[0]]))
         hoog = sum(net.stijging(a) for a in bogen) / max(L / 1000, 0.1)  # meters per kilometer
-        kandidaat.append((1.5 * abs(over) / duur + 1.6 * (1 - nieuw) + 0.15 * keer + hoog / 40, bogen))
+        kandidaat.append(
+            (
+                1.5 * abs(over) / duur
+                + 6 * max(0, abs(over) / duur - 0.05)
+                + 1.6 * (1 - nieuw)
+                + 0.15 * keer
+                + hoog / 40,
+                bogen,
+            )
+        )
     kandidaat.sort(key=lambda q: q[0])
     uit, gezien = [], []
     for k, bogen in kandidaat:

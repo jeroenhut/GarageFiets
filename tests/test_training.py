@@ -322,9 +322,8 @@ def rijd_mee(sturen):
                 i = int(s["d"] / 2)
                 nieuw.append(R["tekst"])
                 oud = lijn_nu["x"][i : i + 40], lijn_nu["z"][i : i + 40]
-                assert np.abs(np.array(oud) - [R["rit"][k][i : i + 40] for k in "xz"]).max() < 0.6, (
-                    "weg voor je wiel weg"
-                )
+                af_ = np.abs(np.array(oud) - [R["rit"][k][i : i + 40] for k in "xz"]).max(0)
+                assert af_[:14].max() < 0.02 and af_.max() < 1.5, ("weg voor je wiel verandert", af_.round(2))
                 assert R["vanaf"] > s["d"] + 60 and [b["soort"] for b in R["rit"]["blokken"]] == soorten
                 lijn_nu.update(R["rit"])
             if vorig and P and vorig["soort"] == "rust" and P["soort"] == "interval":

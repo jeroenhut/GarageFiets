@@ -986,6 +986,18 @@ def _rit(slug: str, stempel):
     return rit, *uitlijnen(rit)
 
 
+def aansluiten(oud: dict, nieuw: dict, d: float):
+    """De route verandert terwijl je op d meter rijdt. Het begin is dezelfde weg, maar de punten kunnen daar een halve meter
+    verschoven liggen. Rond de fietser blijft de oude lijn staan; tussen 30 en 110 m verderop loopt hij over in de nieuwe."""
+    n = min(len(oud["x"]), len(nieuw["x"]))
+    w = np.clip((np.arange(n) * 2.0 - d - 30) / 80, 0, 1)
+    for k in "xyz":
+        a, b = np.asarray(oud[k][:n], float), np.array(nieuw[k], float)
+        if np.abs(a - b[:n])[w < 1].max(initial=0) < 2.0:
+            b[:n] = np.where(w >= 1, b[:n], a * (1 - w) + b[:n] * w)
+        nieuw[k] = b
+
+
 def voor_speler(rit: dict, lijn: dict, blokken: list[dict]) -> dict:
     """De rit zoals de browser hem nodig heeft (W.rit)."""
     return dict(

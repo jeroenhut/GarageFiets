@@ -810,7 +810,7 @@ async def ride(ws: WebSocket, slug: str):
 
     if gebied.is_rit(slug):  # trainingsrit: de workout hoort bij de weg (zie training.Plan)
         try:
-            rit, _, _, delen = gebied.rit_data(slug)
+            rit, _, W["lijn"], delen = gebied.rit_data(slug)
             W["wk"] = wo.Workout.from_dict(rit["workout"])
             W["plan"] = training.Plan(W["wk"], delen)
             stuur = Bijsturen(training.Net(gebied.net_van(rit["gebied"])), rit, float(ath["ftp"]), Bike(**vars(bike)))
@@ -937,6 +937,8 @@ async def ride(ws: WebSocket, slug: str):
             return
         rit2 = voorstel["rit"]
         wereld, lijn, delen = await asyncio.to_thread(gebied.uitlijnen, rit2, W["bij"].net.data)
+        gebied.aansluiten(W["lijn"], lijn, st["d"])
+        W["lijn"] = lijn
         rt = gebied.lijn_als_route(rit2, wereld, lijn)
         end = rt.length
         wind.route, wind.end = rt, end
