@@ -63,5 +63,5 @@ Zuid-Limburg (64 km, 252 tegels) op de pc van de eigenaar met 15.10, in seconden
 
 Verder kan nog:
 
-- **Gebouwen** rekenen op één kern en zijn nu de langste stap. Verdelen is lastig: huizen kiezen hun stijl na elkaar uit één rij toevalsgetallen en houden bij wat er al staat. `veilig()` in `app3d/dakvorm.py` (de daken, ongeveer een kwart) kan los.
-- **Eerder kunnen rijden**: de eerste kilometers klaarzetten en verder bouwen terwijl je fietst. Dat scheelt het meeste wachten, maar raakt de hele bouwer.
+- **Gebouwen** rekenen op één kern en zijn nu de langste stap. Elk pand trekt zijn toeval uit zijn eigen OSM-nummer, dus de volgorde maakt daarvoor niet uit. De lus deelt wel lijsten met bomen, tuinen en objecten; die moeten eerst los.
+- **Eerder kunnen rijden**: de eerste kilometers klaarzetten en verder bouwen terwijl je fietst. Dat scheelt het meeste wachten, maar raakt de hele bouwer. Ontwerp: [VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md](VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md).
