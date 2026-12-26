@@ -15,6 +15,20 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.10.1] · Trainerknop in het hoofdmenu · 26 december 2026
+Gemaakt door: Claude, na de eerste koppeling met de KICKR CORE en een Controleronde in Bad Iburg.
+
+### Opgelost
+- **Trainer verbinden in het hoofdmenu** werkt. De simulator telde als verbonden trainer, waardoor de knop niets deed. Lukt het verbinden niet, dan zie je nu waarom, en bij een verbonden trainer kun je opnieuw verbinden.
+- Meldingen in het hoofdmenu, zoals *Laden mislukt* en *Het logboek staat bij je downloads*, waren nooit te zien. Nu wel.
+- Graspollen en varens in een donker bos zijn niet meer felgeel, en dennenstammen niet meer donkerrood.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests, en de knop in de browser met nagebootste antwoorden van de trainer. Niet getest: de kleuren op een echte videokaart.
+
 ## [15.10] · Sneller, en een laptopstand · 26 december 2026
 Gemaakt door: Claude, naar een technische opdracht van ChatGPT. De eigenaar koos hieruit stap 1 en 2. Uitleg: [docs/SNELHEID.md](docs/SNELHEID.md).
 

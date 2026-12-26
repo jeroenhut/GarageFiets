@@ -717,7 +717,10 @@ body.vlucht #minimap {
   opacity: 1;
 }
 #toast {
-  position: absolute;
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  color: #fff;
   top: 10vh;
   left: 50%;
   transform: translateX(-50%);
@@ -1044,7 +1047,6 @@ body.riding #bouwPaneel {
   }
 }
 #mTrainer.goed {
-  cursor: default;
   color: #cbd680;
 }
 body.riding #gfnav {

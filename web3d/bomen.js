@@ -192,7 +192,7 @@ export const SPECIES = {
     n: 66,
     leaf: 'tuft',
     size: 1.15,
-    bark: 0x9a5f3c,
+    bark: 0x84654f, // was 0x9a5f3c: in de schaduw werden de stammen donkerrood
     green: [100, 0.28, 0.3],
     ever: true,
   },

@@ -97,7 +97,7 @@ Details en voorbeelden: [archief/VERSIE-2.md](archief/VERSIE-2.md).
 Het beginscherm geeft twee keuzes. Bij **Vrij fietsen** kies jij de route. Bij **Training** kies je een training en maakt de app er een route bij in een van de gebieden.
 
 1. Kies bij **Vrij fietsen** rechts een route (of met ↑ en ↓) en klik **Fietsen**. Beweeg over het hoogteprofiel om hoogte en helling te zien. De foto op de achtergrond komt uit je eigen wereld: hij wordt bij de eerste keer vanzelf gemaakt, en elke foto met **S** vervangt hem.
-2. Verbind de trainer en de hartslagmeter (elke Bluetooth-borstband of een horloge met *hartslag uitzenden*). Sluit eerst de Wahoo-app, ROUVY en Zwift, want een sensor koppelt vaak met maar één app tegelijk.
+2. Verbind de trainer (hier of met de knop rechtsboven in het hoofdmenu) en de hartslagmeter (elke Bluetooth-borstband of een horloge met *hartslag uitzenden*). Sluit eerst de Wahoo-app, ROUVY en Zwift, want een sensor koppelt vaak met maar één app tegelijk.
 3. Kies fiets, renner, camera-afstand en eventueel een workout. Klik **Start**.
 
 Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgeslagen.

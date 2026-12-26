@@ -404,6 +404,9 @@ async function loadCover() {
           if (!o.isMesh) return;
           const m = deelTexturen('megakit', o.material.clone());
           m.vertexColors = false;
+          // De pollen en varens zijn van zichzelf felgeel-groen: in de schaduw van een bos leken ze licht te geven (15.10.1).
+          if (/^Grass_Wispy/.test(name)) m.color.setRGB(0.3, 0.4, 0.42);
+          if (/^Fern/.test(name)) m.color.setRGB(0.36, 0.48, 0.45);
           if (m.alphaTest || m.transparent) {
             m.alphaTest = Math.max(m.alphaTest, 0.35);
             m.transparent = false;

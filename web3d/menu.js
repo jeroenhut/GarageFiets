@@ -237,20 +237,25 @@ async function importeer(e) {
 async function sensoren() {
   try {
     const s = await doe.api('/gf/api/sensors');
-    const goed = /verbonden|simulator|connected/i.test(s.trainer) && !/niet/i.test(s.trainer);
-    $('#mTrainer').textContent = goed ? 'Trainer: ' + s.trainer : 'Trainer verbinden';
+    // De simulator staat klaar zolang er geen echte trainer is. Tot 15.10 telde die als verbonden en deed de knop niets.
+    const goed = !s.sim && s.trainer.startsWith('verbonden');
+    $('#mTrainer').textContent = goed ? 'Trainer ' + s.trainer : 'Trainer verbinden';
+    $('#mTrainer').title = goed ? 'Klik om opnieuw te verbinden' : '';
     $('#mTrainer').classList.toggle('goed', goed);
   } catch {}
 }
 async function trainer() {
   const b = $('#mTrainer');
-  if (b.classList.contains('goed')) return;
+  b.disabled = true;
+  b.classList.remove('goed');
   b.textContent = 'Trainer zoeken…';
   try {
-    await doe.api('/gf/api/trainer/connect', { method: 'POST' });
+    const r = await doe.api('/gf/api/trainer/connect', { method: 'POST' });
+    if (!r.ok) doe.toast('Trainer: ' + r.status);
   } catch (e) {
     doe.toast(e.message);
   }
+  b.disabled = false;
   sensoren();
 }
 function toets(e) {

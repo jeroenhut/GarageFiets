@@ -107,7 +107,7 @@ function toast(t) {
   e.textContent = t;
   e.classList.add('on');
   clearTimeout(toast.h);
-  toast.h = setTimeout(() => e.classList.remove('on'), 2500);
+  toast.h = setTimeout(() => e.classList.remove('on'), Math.max(2500, t.length * 80));
 }
 
 // ------------------------------------------------------------------ bibliotheek
