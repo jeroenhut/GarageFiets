@@ -15,6 +15,26 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.11] · Sneller bouwen · 26 december 2026
+Gemaakt door: Claude. De eigenaar wilde fietsen, maar het bouwen van Zuid-Limburg (64 km) duurde 29 minuten.
+
+### Sneller bouwen
+- **Meer kernen**: wegen en terrein worden per tegel over hooguit zes processen verdeeld (`app3d/ploeg.py`). Lukt dat niet, dan rekent het hoofdprogramma zelf verder.
+- **Lange routes**: elke tegel zocht de hele route af, dus twee keer zo lang was vier keer zo traag (`verdeel()` in `app3d/straatvlak.py`).
+- **Luchtfoto's** worden met acht tegelijk opgehaald, op de achtergrond, terwijl de wegen worden berekend (`vooruit()` in `app3d/ortho.py`).
+- **Volle kracht in Windows**: Windows 11 zet een programma met een geminimaliseerd venster op zuinige kernen. Tijdens het bouwen vraagt Garagefiets dat niet te doen.
+- Losse hoogtes (bomen, borden) en blokjes van gebouwen worden sneller berekend.
+
+### Mooier
+- **Akkers** beginnen in een rechte lijn langs de weg in plaats van met een kartelrand (`_rand()` in `app3d/velden.py`).
+- **Huizen op een helling**: een sokkel hoger dan een halve meter heeft de steen van de muur. Hij was donkerbruin en leek op kale grond (Zuid-Limburg, punt 57).
+
+### Opnieuw bouwen nodig?
+Alleen als je de akkers en sokkels wilt zien.
+
+### Getest
+Alle tests (nieuw: `test_snelbouw`). Een proefroute van 29 km ging van 168 naar 123 seconden op twee kernen; de versnelling zelf gaf dezelfde tegels. Niet getest: Windows, zes processen, en het ophalen van echte luchtfoto's.
+
 ## [15.10.3] · Sneller op lange routes · 26 december 2026
 Gemaakt door: Claude, naar aanleiding van de Controleronde door Zuid-Limburg (64 km).
 

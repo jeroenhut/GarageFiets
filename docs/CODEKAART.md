@@ -54,9 +54,9 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `bijzonder.py` | 540 | Eigen vormen voor gebouwen die geen huis zijn: garageboxen, bouwplaatsen, stacaravans, tanks, tankstations, woonboten enz. |
 | `gebouwdata.py` | 1132 | Echte gebouwen ophalen: 3DBAG, 3D Tiles (Duitsland, Zwitserland), BD TOPO, EUBUCCO en eigen CityGML/CityJSON. Alles naar één vorm, met cache per vakje |
 | `dakvorm.py` | 607 | Echte gebouwen koppelen aan OSM en aankleden: gevels tot de echte daklijn, overstek, goot, dakkapel, schoorsteen, zonnepanelen, bouwjaar |
-| `zijwegen.py` | 610 | Zijwegen: hoogte, aansluitingen, belijning, terrein eronder vlak leggen |
-| `straatvlak.py` | 366 | Alle verharding van een tegel als één vlak: wegen, paden, stoepranden, stoepen, berm en kade, met ronde hoeken en zonder overlap |
-| `grond.py` | 278 | Eén doorlopende grond: aansluiting op de route, terrassen onder huizen, oevers, en het terrein met de verharding eruit gesneden |
+| `zijwegen.py` | 683 | Zijwegen: hoogte, aansluitingen, belijning, terrein eronder vlak leggen |
+| `straatvlak.py` | 447 | Alle verharding van een tegel als één vlak: wegen, paden, stoepranden, stoepen, berm en kade, met ronde hoeken en zonder overlap |
+| `grond.py` | 309 | Eén doorlopende grond: aansluiting op de route, terrassen onder huizen, oevers, en het terrein met de verharding eruit gesneden |
 | `vloeiend.py` | 108 | Hoekige kaartlijnen omzetten in vloeiende bochten (route en zijwegen) |
 | `reling.py` | 304 | Doorlopende vangrails, keermuren en brugleuningen |
 | `bouwstijl.py` | 629 | Hoe ziet dit gebouw eruit? Type en stijl uit bouwjaar, plek, vorm en land; zelfde straat en jaar is zelfde stijl |
@@ -75,22 +75,23 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `../tests/test_bouwboek.py` | 182 | Modelkeuze, maatwerk, dakbedekking op gedraaide L-vormen, pui, tuinpad, detail en GLB |
 | `voortgang.py` | 64 | Alle bouwen bij elkaar voor de balk bovenin (`/api3d/bouw`) |
 | `../app/logboek.py` | 266 | Logboek per dag, sleutels eruit, zip om op te sturen |
-| `builder.py` | 65 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim + hartslag in `status.json`. |
+| `builder.py` | 83 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim + hartslag in `status.json`. |
 | `pipeline.py` | 155 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
-| `world.py` | 2115 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
+| `world.py` | 2130 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
 | `overpass.py` | 90 | Een vraag stellen aan OpenStreetMap: welke server, wachten bij drukte |
 | `osm3d.py` | 346 | Wat we van OpenStreetMap vragen (in vakken van 6 km, met cache), plaatsnamen, landgebruikklassen, wegstijl, gebouwparameters |
 | `dem.py` | 245 | Hoogte: `Hoogtemodel` gebruikt het AHN (PDOK) in Nederland en Terrarium-tegels (AWS Open Data) daarbuiten |
 | `elevation.py` | 260 | Hoogteprofiel verbeteren: eigen GeoTIFF's, IGN Frankrijk, bruggen en tunnels, uitschieters, gladmaken |
 | `landcover.py` | 105 | ESA WorldCover (10 m) per stukje lezen via HTTP-range-requests |
-| `ortho.py` | 210 | Luchtfoto's per land (PDOK, IGN, swisstopo, basemap.at, PNOA, Bing via Cesium ion, anders Sentinel-2 cloudless) |
+| `ortho.py` | 255 | Luchtfoto's per land (PDOK, IGN, swisstopo, basemap.at, PNOA, Bing via Cesium ion, anders Sentinel-2 cloudless) |
+| `ploeg.py` | 104 | Bouwwerk over meer processen verdelen, en Windows op volle kracht zetten |
 | `verteland.py` | 164 | Bossen, hagen, dorpen en kerken op het verre land, tot ruim 4 km (`verte.pts`) |
 | `far.py` | 340 | Verre omgeving tot ±14 km: één lichte mesh met satellietkleur en bosreliëf, die zonder kier aansluit op het gedetailleerde terrein |
 | `kaart.py` | 305 | Minimapkaart `map2d.json` uit de gebouwde GLB's plus OSM-namen en hoofdwegen |
-| `buildings.py` | 740 | Huisgeometrie: gevels, ramen met kozijn, deuren, balkons, luiken, daken (zadel, schild, plat), kerken met toren |
+| `buildings.py` | 753 | Huisgeometrie: gevels, ramen met kozijn, deuren, balkons, luiken, daken (zadel, schild, plat), kerken met toren |
 | `europa.py` | 589 | Europese bouwkit: streek bepalen, stijl en kleur per streek, plattegrondtypes |
 | `catalogus.py` | 65 | Modelkeuze uit `web3d/packs/*/catalog.json` per gebouw of object, met spreiding tegen herhaling |
-| `velden.py` | 315 | Percelen en gewassen (tags, Copernicus CTY, streek) |
+| `velden.py` | 409 | Percelen en gewassen (tags, Copernicus CTY, streek) |
 | `woodland.py` | 55 | Boomsoort uit OSM-tags vertalen. Onbekend blijft open voor de speler (biome.js). |
 | `bronnen.py` | 190 | Optionele lokale bronnen: gebouwen (GeoJSON), boomhoogte, kaartobjecten (vectortegels), straatbeelden |
 | `analyze.py` | 125 | Kleur en begroeiing uit eigen straatbeelden (OpenCV), objectklassen van vectortegels |

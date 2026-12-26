@@ -117,7 +117,41 @@ def _tekenen(t: dict) -> bool:
     return t.get("footway") not in ("sidewalk", "crossing") and t.get("cycleway") != "crossing"
 
 
+class Hoogte:
+    """Hoogte op het terrein of op een brug, los van SideRoads zodat hij naar een hulpproces kan (ploeg.py)."""
+
+    def __init__(self, bruggen, grond):
+        self.bruggen, self.grond = bruggen, grond
+
+    def __call__(self, p, lift):
+        return self.bruggen.dek(p, self.grond.y(p, lift), lift)
+
+
+class Kleur:
+    """Kleur van het wegdek: van de dichtstbijzijnde weg van die soort, en vlak bij de route die van de route zelf."""
+
+    def __init__(self, weg, boom, rk):
+        self.weg, self.boom, self.rk = weg, boom, rk
+
+    def __call__(self, P, soort):
+        e, j, _ = self.weg.rand(P)
+        if soort not in self.boom:
+            return self.rk[j]
+        boom, kleuren, breedtes = self.boom[soort]
+        d, i = boom.query(P)
+        c, w = kleuren[i], breedtes[i]
+        if soort == "tracks":  # sporen in het midden, begroeid aan de rand
+            k = _smooth(0.22 * w, 0.5 * w, d)[:, None] * (w > 2)[:, None]
+            return c * (1 - k) + np.array([0.40, 0.44, 0.24]) * k
+        if soort == "roads":
+            k = _smooth(0.5, 9.0, np.maximum(0, e))[:, None]
+            return self.rk[j] * (1 - k) + c * k
+        return c
+
+
 class SideRoads:
+    ploeg = None  # hulpprocessen (ploeg.py), gezet door build_world
+
     """grond: de hoogte van de grond en de lijn van de route (grond.py)."""
 
     def __init__(self, ways, grond, corridor):
@@ -511,30 +545,17 @@ class SideRoads:
                 )
         rk = np.asarray(route["kleur"], float) if "kleur" in route else np.tile((0.26, 0.27, 0.29), (n, 1))
 
-        def kleur(P, soort):
-            e, j = self._edge(P)
-            if soort not in boom:
-                return rk[j]
-            d, i = boom[soort][0].query(P)
-            c, w = boom[soort][1][i], boom[soort][2][i]
-            if soort == "tracks":  # sporen in het midden, begroeid aan de rand
-                k = _smooth(0.22 * w, 0.5 * w, d)[:, None] * (w > 2)[:, None]
-                return c * (1 - k) + np.array([0.40, 0.44, 0.24]) * k
-            if soort == "roads":
-                k = _smooth(0.5, 9.0, np.maximum(0, e))[:, None]
-                return rk[j] * (1 - k) + c * k
-            return c
-
         alle = np.concatenate([self.route, *[P for _, P in runs]])
         rand = np.concatenate([alle + [a, b] for a in (-8, 8) for b in (-8, 8)])
         tegels = np.unique(np.floor(rand / tegel).astype(int), axis=0)
         self.vlak = sv
-        self.driehoeken = straatvlak.teken(sv, self._y, self.T, kleur, tegels.tolist())
+        self.driehoeken = straatvlak.teken(
+            sv, Hoogte(self.bruggen, self.grond), self.T, Kleur(self.grond.weg, boom, rk), tegels.tolist(), self.ploeg
+        )
 
     def dek(self, tegel):
-        """Alles wat op deze tegel verhard is, als losse stukken, en hoe hoog het gras op de rand daarvan ligt."""
-        stukken, vlakken = self.vlak.dekken.get(tegel, ([], {}))
-        return stukken, lambda P: self.grond.y(P, 0.0) + self.vlak.randlift(P, vlakken)
+        """Alles wat op deze tegel verhard is, als losse stukken, en als vlak per soort (voor de hoogte van het gras op de rand)."""
+        return self.vlak.dekken.get(tegel, ([], {}))
 
     def _strepen(self, r, k, P, d, own, dirs, hw):
         """Belijning van een zijweg: middenstreep (3 m om 3 m) en kantstrepen op doorgaande wegen."""

@@ -7,6 +7,7 @@ Tegels worden in de cache bewaard. Dicht langs de route hoge resolutie, de verre
 from __future__ import annotations
 
 import math
+import threading
 from pathlib import Path
 
 import cv2
@@ -90,6 +91,7 @@ class Ortho:
         self.cache = cache
         self.fetch = fetch or self._fetch
         self.client = None
+        self.slot = threading.Lock()
         self.tiles: dict = {}
         self.dead: set[str] = set()
         self.last_src = ""
@@ -133,7 +135,8 @@ class Ortho:
         if p is not None and p.exists():
             data = p.read_bytes()
         else:
-            self.client = self.client or httpx.Client(timeout=30, headers=UA, follow_redirects=True)
+            with self.slot:
+                self.client = self.client or httpx.Client(timeout=30, headers=UA, follow_redirects=True)
             url = self._bing_url(z, x, y) if src[0] == "bing" else src[2].format(z=z, x=x, y=y)
             r = self.client.get(url)
             r.raise_for_status()
@@ -142,7 +145,9 @@ class Ortho:
             data = r.content
             if p is not None:
                 p.parent.mkdir(parents=True, exist_ok=True)
-                p.write_bytes(data)
+                deel = p.with_name(f"{p.name}.{threading.get_ident()}")  # nooit een half bestand laten lezen
+                deel.write_bytes(data)
+                deel.replace(p)
         img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
         if img is None:
             raise ValueError("geen beeld")
@@ -167,6 +172,48 @@ class Ortho:
                         DEAD_AREAS.add(_area(src, *self._here))
         return self.tiles[key]
 
+    def _zoom(self, src, lat, m_per_px):
+        return int(np.clip(round(math.log2(156543 * math.cos(math.radians(lat)) / max(m_per_px, 0.1))), 8, src[3]))
+
+    def vooruit(self, vakken, m_per_px, tegelijk=8):
+        """Foto's alvast ophalen naar de cache, op de achtergrond. vakken: [((lat, lon), (lat, lon))], twee hoeken.
+        Fouten geven niets: render() haalt wat ontbreekt gewoon zelf op, en kiest zo nodig een andere bron."""
+        if self.cache is None or self.fetch != self._fetch:
+            return None
+        from concurrent.futures import ThreadPoolExecutor
+
+        nodig = {}
+        for (la0, lo0), (la1, lo1) in vakken:
+            lat, lon = (la0 + la1) / 2, (lo0 + lo1) / 2
+            src = self.source(lat, lon)
+            if src is None:
+                continue
+            z = self._zoom(src, lat, m_per_px)
+            (xa, xb), (ya, yb) = (sorted(v) for v in zip(_merc(la0, lo0, z), _merc(la1, lo1, z)))
+            for x in range(int(xa), int(xb) + 1):
+                for y in range(int(ya), int(yb) + 1):
+                    if not (self.cache / src[0] / f"{z}_{x}_{y}.jpg").exists():
+                        nodig[src[0], z, x, y] = src
+        mis = {}
+
+        def haal(taak):
+            naam, z, x, y = taak
+            if mis.get(naam, 0) >= 12:  # deze bron doet het hier niet
+                return
+            try:
+                self._fetch(nodig[taak], z, x, y)
+                mis[naam] = 0
+            except Exception:
+                mis[naam] = mis.get(naam, 0) + 1
+
+        def werk():
+            with ThreadPoolExecutor(tegelijk) as pool:
+                list(pool.map(haal, nodig))
+
+        t = threading.Thread(target=werk, daemon=True)
+        t.start()
+        return t
+
     def render(self, lat: np.ndarray, lon: np.ndarray, m_per_px: float) -> np.ndarray | None:
         """Beeld op een raster van lat/lon-punten (H, W). Zoom volgt uit de gewenste resolutie."""
         clat, clon = float(np.mean(lat)), float(np.mean(lon))
@@ -175,7 +222,7 @@ class Ortho:
             src = self.source(clat, clon)
             if src is None:
                 return None
-            z = int(np.clip(round(math.log2(156543 * math.cos(math.radians(clat)) / max(m_per_px, 0.1))), 8, src[3]))
+            z = self._zoom(src, clat, m_per_px)
             fx, fy = _merc(lat, lon, z)
             tx, ty = np.floor(fx).astype(int), np.floor(fy).astype(int)
             out = np.zeros((*lat.shape, 3), np.uint8)

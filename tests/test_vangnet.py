@@ -8,7 +8,7 @@ def test_wegbreedte_blijft_wegbreedte():
     from pathlib import Path
 
     boom = ast.parse((Path(__file__).parent.parent / "app3d" / "world.py").read_text("utf-8"))
-    f = next(n for n in ast.walk(boom) if isinstance(n, ast.FunctionDef) and n.name == "build_world")
+    f = next(n for n in ast.walk(boom) if isinstance(n, ast.FunctionDef) and n.name == "_build_world")
     keer = [
         n.lineno for n in ast.walk(f) if isinstance(n, ast.Name) and n.id == "half" and isinstance(n.ctx, ast.Store)
     ]

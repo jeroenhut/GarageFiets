@@ -4,6 +4,7 @@ Elke test draait als eigen proces, zodat een test die instellingen of netwerk na
 Met --snel worden de langzame bouwtests (hele wereld) overgeslagen.
 """
 
+import os
 import subprocess
 import sys
 import time
@@ -24,6 +25,7 @@ PY = [  # (module, langzaam?)
     ("tests.test_bergen", False),
     ("tests.test_verteland", False),
     ("tests.test_vangnet", False),
+    ("tests.test_snelbouw", False),
     ("tests.test_gebouwen", False),
     ("tests.test_bouwboek", False),
     ("tests.test_bouwdoos", False),
@@ -66,7 +68,14 @@ def main() -> int:
         if quick and slow:
             continue
         t0 = time.time()
-        r = subprocess.run([sys.executable, "-m", mod], cwd=ROOT, capture_output=True, text=True)
+        # zonder hulpprocessen: veel tests zijn losse scripts, en die zou elk hulpproces opnieuw uitvoeren (test_snelbouw zet ze zelf aan)
+        r = subprocess.run(
+            [sys.executable, "-m", mod],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            env={**os.environ, "GF_PLOEG": "1"},
+        )
         ok = r.returncode == 0
         print(f"{'OK ' if ok else 'FOUT'} {mod:28s} {time.time() - t0:5.1f}s")
         if not ok:

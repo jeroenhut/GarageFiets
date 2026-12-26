@@ -56,3 +56,12 @@ Bewust niet gedaan in 15.10: het is meer werk, met meer kans op nieuwe fouten, e
 | **Details van gebouwen** | `updateDetails` valt op in een profiel | Per vak onthouden of er iets veranderde en alleen dan de index opnieuw sturen | |
 | **Geheugen op lange ritten** | Geheugen in het logboek blijft stijgen | Het zijwegmasker blijft tot de wereld wisselt; per tegel bijhouden en vrijgeven | Bij overlap moet de andere tegel zijn deel houden |
 | **Sterke laptops** (Radeon 8060S, losse RTX in een laptop) | Logboek toont ruimte over op de laptopstand | Een stand ertussen, of het nieuwe beeld als standaard | Zelf *Desktop* kiezen kan nu al |
+
+## Hoe lang bouwen duurt
+
+Zuid-Limburg (64 km, 252 tegels) op de pc van de eigenaar met 15.10, in seconden uit zijn logboek: gegevens ophalen 145, terrein 48, wegen 295, terreintegels 241, luchtfoto's 353, gebouwen 393, bomen 54, de rest ruim 200. Samen 29 minuten. Wegen, terreintegels en luchtfoto's zijn in 15.11 aangepakt.
+
+Verder kan nog:
+
+- **Gebouwen** rekenen op één kern en zijn nu de langste stap. Verdelen is lastig: huizen kiezen hun stijl na elkaar uit één rij toevalsgetallen en houden bij wat er al staat. `veilig()` in `app3d/dakvorm.py` (de daken, ongeveer een kwart) kan los.
+- **Eerder kunnen rijden**: de eerste kilometers klaarzetten en verder bouwen terwijl je fietst. Dat scheelt het meeste wachten, maar raakt de hele bouwer.

@@ -13,6 +13,8 @@ import uuid
 
 from app import config
 
+from . import ploeg
+
 HOST = socket.gethostname()
 STALE = 120  # zonder hartslag zo lang -> bouw is afgebroken (crash, pc uit)
 _started = False
@@ -58,6 +60,8 @@ def _loop(load_route, routes_dir):
                     s = pipeline.status(d.name)
                     stale = s.get("state") == "building" and time.time() - s.get("updated", 0) > STALE
                     if (s.get("state") == "queued" or stale) and _claim(pipeline, d.name):
+                        kracht = "volle kracht" if ploeg.volle_kracht() else "gewone snelheid"
+                        print(f"Bouwen met {ploeg.aantal()} processen, {kracht}")
                         stop = threading.Event()
                         threading.Thread(target=_heartbeat, args=(pipeline, d.name, stop), daemon=True).start()
                         try:

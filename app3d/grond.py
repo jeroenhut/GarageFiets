@@ -11,6 +11,8 @@ de voet van een huis en elk los voorwerp. Onder verharding ligt geen gras meer: 
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 BEREIK = 7.0  # m naast de route waarin de grond naar het wegdek loopt
@@ -107,9 +109,32 @@ class Grond:
         a, b, e, d = H[r, c], H[r, c + 1], H[r + 1, c], H[r + 1, c + 1]
         return np.where(u + v <= 1, a + (b - a) * u + (e - a) * v, d + (e - d) * (1 - u) + (b - d) * (1 - v))
 
+    def _los(self, x, z):
+        """Eén punt dat niet bij de route of bij water ligt: dan is het gewoon het raster. Bomen en voorwerpen vragen hun hoogte
+        een voor een, en voor één punt is numpy traag. None = de volledige berekening is nodig."""
+        fx, fz = (x - self.x0) / self.cel, (z - self.z0) / self.cel
+        if self.water is not None:
+            bij = self.water[4]
+            if bij[min(max(int(fz), 0), bij.shape[0] - 1), min(max(int(fx), 0), bij.shape[1] - 1)]:
+                return None
+        d, j = self.weg.tree.query((x, z))
+        if not d - self.weg.rw[j] / 2 > BEREIK + 2:  # ruim: langs de weg telt de afstand dwars, die is iets korter
+            return None
+        H = self.H
+        c, r = min(max(math.floor(fx), 0), H.shape[1] - 2), min(max(math.floor(fz), 0), H.shape[0] - 2)
+        u, v = min(max(fx - c, 0.0), 1.0), min(max(fz - r, 0.0), 1.0)
+        a, b, e, d = H[r, c], H[r, c + 1], H[r + 1, c], H[r + 1, c + 1]
+        if u + v <= 1:
+            return float(a + (b - a) * u + (e - a) * v)
+        return float(d + (e - d) * (1 - u) + (b - d) * (1 - v))
+
     def y(self, P, lift=0.0):
         """Hoogte van de grond plus lift. Met lift 0,11 ligt iets precies aan het wegdek van de route vast."""
         P = np.atleast_2d(np.asarray(P, float))
+        if len(P) == 1:
+            y = self._los(P[0, 0], P[0, 1])
+            if y is not None:
+                return np.array([y + lift])
         y = self.raster(P).astype(float)
         if self.water is not None:
             y = self._oever(P, y)
@@ -243,12 +268,12 @@ def vakken(cellen, fijn):
     return u, inv.ravel()[np.concatenate(tri)]
 
 
-def tegel(grond: Grond, cellen, fijn, C, dek, randhoogte):
-    """Eén tegel terrein. cellen: (rij, kolom) van de vakken; fijn: welke daarvan fijn moeten; C: kleur per rasterpunt;
-    dek: de verharding (en grachten) als lijst vlakken; randhoogte(P) -> hoogte van het gras op de snijrand.
-    -> (punten, normalen, kleuren, driehoeken). De gewone rasterpunten zitten er altijd in, ook onder de weg: daar leest de
+def tegel(grond: Grond, cellen, fijn, dek, vlakken):
+    """Eén tegel terrein. cellen: (rij, kolom) van de vakken; fijn: welke daarvan fijn moeten; dek: de verharding (en
+    grachten) als lijst vlakken; vlakken: die per soort, voor de hoogte van het gras op de snijrand.
+    Draait in een hulpproces (ploeg.py). -> (punten, normalen, driehoeken). De gewone rasterpunten zitten er altijd in, ook onder de weg: daar leest de
     speler de hoogte van de grond uit (heightGrid in web3d/world3d.js)."""
-    from scipy.ndimage import map_coordinates
+    from .straatvlak import Straatvlak
 
     rc, F = vakken(cellen, fijn)
     stap = grond.cel / FIJN
@@ -261,18 +286,24 @@ def tegel(grond: Grond, cellen, fijn, C, dek, randhoogte):
         w = _bary(V[F[bron]], nieuw)
         yn = (Y[F[bron]] * w).sum(1)
         if rand.any():
-            yn[rand] = randhoogte(nieuw[rand])
+            yn[rand] = grond.y(nieuw[rand]) + Straatvlak.randlift(nieuw[rand], vlakken)
         P = np.concatenate([V, nieuw])
         Y = np.concatenate([Y, yn])
         idx = np.concatenate([heel, tri + len(V)])
     else:
         P, idx = V, heel
-    waar = [(P[:, 1] - grond.z0) / grond.cel, (P[:, 0] - grond.x0) / grond.cel]
-    kleur = np.stack([map_coordinates(C[..., k], waar, order=1, mode="nearest") for k in range(3)], 1)
     # normaal: uit de helling van de grond zelf
     s = 1.2
     dx = (grond.y(P + [s, 0]) - grond.y(P - [s, 0])) / (2 * s)
     dz = (grond.y(P + [0, s]) - grond.y(P - [0, s])) / (2 * s)
     N = np.stack([-dx, np.ones(len(P)), -dz], 1)
     N /= np.linalg.norm(N, axis=1, keepdims=True)
-    return np.stack([P[:, 0], Y, P[:, 1]], 1), N, kleur, idx.ravel()
+    return np.stack([P[:, 0], Y, P[:, 1]], 1), N, idx.ravel()
+
+
+def kleuren(grond: Grond, C, V):
+    """Kleur van punten V (x, y, z) uit de kleur per rasterpunt C."""
+    from scipy.ndimage import map_coordinates
+
+    waar = [(V[:, 2] - grond.z0) / grond.cel, (V[:, 0] - grond.x0) / grond.cel]
+    return np.stack([map_coordinates(C[..., k], waar, order=1, mode="nearest") for k in range(3)], 1)

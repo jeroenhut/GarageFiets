@@ -108,6 +108,10 @@ def copernicus(folder, lat, lon):
     return out
 
 
+GEWAS = ('wheat', 'barley', 'maize', 'rape', 'sunflower')
+RIJEN = (6.4, 10.9)  # m van de wegrand tot het midden van een rij akkervakken van 5 m
+
+
 class Parcels:
     def __init__(self, kit):
         self.items = [('', 0, 0.0, 0.0, 'achtergrond', 0, 1.0)]
@@ -241,7 +245,34 @@ class Parcels:
         soil = np.select([np.isin(k, [1, 2]), np.isin(k, [3, 4, 5, 6, 8, 9, 10, 14]), k == 7], [1.0, 2.0, 3.0], 0.0)
         return np.column_stack((soil, self.angles[ix]))
 
-    def populate(self, ok, dist, half, xs, zs, normal, h_at, T):
+    def _rand(self, ok, dist, half, xs, zs, normal, h_at, put, route):
+        """De rand van een akker: rijen gewas evenwijdig aan de weg. Op het raster van 5 m werd die rand een zaagtand (tot 15.10)."""
+        rx, rz, rh, dubbel = route
+        hx, hz = np.gradient(rx), np.gradient(rz)
+        L = np.maximum(1e-6, np.hypot(hx, hz))
+        hx, hz = hx / L, hz / L
+        s = np.r_[0, np.cumsum(np.hypot(np.diff(rx), np.diff(rz)))]
+        i = np.unique(np.searchsorted(s, np.arange(0, s[-1], 4.8)).clip(0, len(rx) - 1))
+        i = i[~np.asarray(dubbel, bool)[i]]
+        x0, z0, cel = xs[0], zs[0], xs[1] - xs[0]
+        for kant in (-1, 1):
+            for af in RIJEN:
+                uit = rh[i] + af
+                x, z = rx[i] - kant * hz[i] * uit, rz[i] + kant * hx[i] * uit
+                c, r = np.rint((x - x0) / cel).astype(int), np.rint((z - z0) / cel).astype(int)
+                goed = (c > 0) & (r > 0) & (c < len(xs) - 1) & (r < len(zs) - 1)
+                c, r = c.clip(0, len(xs) - 1), r.clip(0, len(zs) - 1)
+                # niet waar een ander stuk route (bocht, haarspeld) dichterbij ligt
+                goed &= ok[r, c] & (dist[r, c] > half[r, c] + af - 3.5) & (normal[r, c, 1] > 0.86)
+                goed &= np.isin(self.idx[r, c], [self.cats.index(k) for k in GEWAS])
+                g = np.flatnonzero(goed)
+                y = h_at(x[g], z[g]) if len(g) else []
+                for q, hoogte in zip(g, y):
+                    k = self.cats[self.idx[r[q], c[q]]]
+                    j = i[q]
+                    put(k, x[q], z[q], hoogte, 1.01, math.atan2(-hz[j], hx[j]) % math.pi, normal[r[q], c[q]], True)
+
+    def populate(self, ok, dist, half, xs, zs, normal, h_at, T, route=None):
         rng = np.random.default_rng(907)
         types = Counter()
 
@@ -252,6 +283,8 @@ class Parcels:
             T(x, z)['inst'].setdefault('eu_' + name, []).append(args)
             types[name] += 1
 
+        if route is not None:
+            self._rand(ok, dist, half, xs, zs, normal, h_at, put, route)
         ii, jj = np.nonzero(ok & (self.idx > 0) & (dist < 125) & (normal[:, :, 1] > 0.86) & (dist > half + 3.9))
         yy = h_at(xs[jj], zs[ii])
         for i, j, y in zip(ii, jj, yy):
@@ -334,6 +367,8 @@ class Parcels:
                 model = 'bd_voren' if k == 'fallow' else 'bd_aardappels'
                 T(x, z)['inst'].setdefault(model, []).append([round(float(v), 3) for v in (x, y, z, maat, a, tx, tz)])
                 types[model] += 1
+            elif route is not None and k in GEWAS and d < half[i, j] + RIJEN[-1] + 1.0:
+                pass  # hier staan de rijen langs de weg al (_rand)
             elif k != 'fallow' and d < 68:
                 add(k, 1.01, a, True)
                 if k in ('sunflower', 'maize') and d < 22 and rng.random() < 0.53:

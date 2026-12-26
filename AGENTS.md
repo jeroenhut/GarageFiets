@@ -77,6 +77,7 @@ ruff check .                               # Python-lint
 | De eigenaar stuurt een logboek (`garagefiets-logboek-….zip`) | Zoek eerst op `FOUT`, dan op `haperingen` en `vorige stap`; `stand.json` = stand van de werelden | `app/logboek.py`, `web3d/logboek.js` |
 | Voortgang van bouwen of laden klopt niet | `web3d/bouwbalk.js`, `app3d/voortgang.py`; laden: `laadStap` en `landschap` in `web3d/app3d.js` | `set_status` in `app3d/pipeline.py` |
 | Hoofdmenu | `web3d/menu.js`, `web3d/style3d.css` | [docs/STIJL.md](docs/STIJL.md) |
+| Bouwen duurt lang | tijden per stap in het logboek (`bouw`), [docs/SNELHEID.md](docs/SNELHEID.md) | `app3d/ploeg.py`, `teken()` in `app3d/straatvlak.py`, `vooruit()` in `app3d/ortho.py` |
 | Traag, haperingen, laptop of desktop verkeerd herkend, 30 of 60 beelden | `web3d/profiel.js` (`tests/profiel.mjs`), [docs/SNELHEID.md](docs/SNELHEID.md) | `maakRegelaar`, `init`, `loop` in `web3d/world3d.js`; `web3d/regelaar.js` |
 | Stukken landschap laden niet of te laat, balk blijft staan | `web3d/tegelplan.js` | `streamTiles`, `loadTile` in `web3d/world3d.js` |
 | Spiegeling in water, lichtbundels, zonrand, lantaarnlicht, hoekschaduw | `web3d/effecten.js`, [docs/EFFECTEN.md](docs/EFFECTEN.md) | `pond`, `lak`, `lamp` in `web3d/gpu.js`; `web3d/reflection.js`; `web3d/beeld.js` |

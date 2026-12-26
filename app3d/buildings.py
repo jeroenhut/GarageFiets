@@ -114,19 +114,32 @@ class Out:
 
     def box(self, mat, c, t, n, sx, sy, sz, col, back=False):
         """Blok met middelpunt c; t = richting langs de muur, n = naar buiten, omhoog = y. Achterkant alleen op verzoek."""
-        up = np.array([0.0, 1.0, 0.0])
-        hx, hy, hz = t * sx / 2, up * sy / 2, n * sz / 2
+        # Per wereld gaat het om honderdduizenden blokjes; met losse getallen is dat ruim drie keer zo snel als met numpy.
+        ax, ay, az = (float(v) * sx / 2 for v in t)
+        nx, ny, nz = (float(v) * sz / 2 for v in n)
+        cx, cy, cz = (float(v) for v in c)
+        hy = sy / 2
+        A, B = math.sqrt(ax * ax + ay * ay + az * az) * 2, math.sqrt(nx * nx + ny * ny + nz * nz) * 2
 
         def P(a, b, d):
-            return c + a * hx + b * hy + d * hz
+            return cx + a * ax + d * nx, cy + a * ay + b * hy + d * ny, cz + a * az + d * nz
 
-        self.quad(mat, P(-1, -1, 1), P(1, -1, 1), P(1, 1, 1), P(-1, 1, 1), col)  # voor
-        self.quad(mat, P(-1, 1, 1), P(1, 1, 1), P(1, 1, -1), P(-1, 1, -1), col)  # boven
-        self.quad(mat, P(-1, -1, -1), P(1, -1, -1), P(1, -1, 1), P(-1, -1, 1), col)  # onder
-        self.quad(mat, P(-1, -1, -1), P(-1, -1, 1), P(-1, 1, 1), P(-1, 1, -1), col)  # links
-        self.quad(mat, P(1, -1, 1), P(1, -1, -1), P(1, 1, -1), P(1, 1, 1), col)  # rechts
+        p = {(a, b, d): P(a, b, d) for a in (-1, 1) for b in (-1, 1) for d in (-1, 1)}
+        vlakken = [
+            ((-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1), A, sy),  # voor
+            ((-1, 1, 1), (1, 1, 1), (1, 1, -1), (-1, 1, -1), A, B),  # boven
+            ((-1, -1, -1), (1, -1, -1), (1, -1, 1), (-1, -1, 1), A, B),  # onder
+            ((-1, -1, -1), (-1, -1, 1), (-1, 1, 1), (-1, 1, -1), B, sy),  # links
+            ((1, -1, 1), (1, -1, -1), (1, 1, -1), (1, 1, 1), B, sy),  # rechts
+        ]
         if back:
-            self.quad(mat, P(1, -1, -1), P(-1, -1, -1), P(-1, 1, -1), P(1, 1, -1), col)
+            vlakken.append(((1, -1, -1), (-1, -1, -1), (-1, 1, -1), (1, 1, -1), A, sy))
+        for k0, k1, k2, k3, w, h in vlakken:
+            p0, p1, p2, p3 = p[k0], p[k1], p[k2], p[k3]
+            if mat == "glass" and abs(p3[1] - p0[1]) > 0.3:
+                self.quad(mat, *(np.array(q) for q in (p0, p1, p2, p3)), col)
+                continue
+            self.tri(mat, (p0, p1, p2, p0, p2, p3), ((0, 0), (w, 0), (w, h), (0, 0), (w, h), (0, h)), col)
 
 
 def style_for(reg: str, tags: dict, fac: np.ndarray, rng) -> dict:

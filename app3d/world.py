@@ -45,7 +45,8 @@ from . import (
     vloeiend,
     woodland,
 )
-from .grond import BEREIK, DIEP, Grond, Weglijn, tegel as grond_tegel, terrassen
+from .ploeg import Ploeg
+from .grond import BEREIK, DIEP, Grond, Weglijn, kleuren as grond_kleuren, tegel as grond_tegel, terrassen
 from .straatvlak import KADE_LIFT
 from .zijwegen import STREETS, SURFACES, SideRoads, surface_of
 from .glb import optimize_meshes, flat_normals, write_glb
@@ -208,10 +209,17 @@ def _bij(tegel, uit):
                 lijst.append(np.array(v))
 
 
-def build_world(
+def build_world(route: Route, out_dir: Path, **opties) -> dict:
+    """Bouw de 3D-wereld van een route in out_dir. Zie _build_world voor de opties."""
+    with Ploeg() as ploeg:
+        return _build_world(route, out_dir, ploeg=ploeg, **opties)
+
+
+def _build_world(
     route: Route,
     out_dir: Path,
     *,
+    ploeg: Ploeg,
     dem,
     elements: list,
     side_samples: list | None = None,
@@ -605,7 +613,7 @@ def build_world(
     if om.peilen:
         bodem.zet_water(om.natuurlijk(), cv2.dilate((nat | om.oever).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0)
     side_roads = SideRoads(ways["roads"], bodem, CORRIDOR)
-    side_roads.bruggen = om.bruggen
+    side_roads.bruggen, side_roads.ploeg = om.bruggen, ploeg
     CHECK_LEVEL = side_roads.level_terrain(H, xs, zs, CELL, np.where(mask, dist, np.inf), half, water)
 
     def h_at(x, z):
@@ -734,6 +742,10 @@ def build_world(
     _w3 = _cfg.shared().get("world3d") or {}
     # --- zijwegen: linten met rand, stoep en belijning, aangesloten op de route (app3d/zijwegen.py)
     prog("wegen", 0.45)
+    if ortho is not None and hasattr(ortho, "vooruit"):  # ophalen terwijl wij rekenen; hieronder liggen ze dan al klaar
+        gi, gj = np.nonzero(mask)
+        vak = np.unique(np.stack([np.floor(xs[gj] / TILE), np.floor(zs[gi] / TILE)], 1), axis=0) * TILE
+        ortho.vooruit([(F.latlon(x, z), F.latlon(x + TILE, z + TILE)) for x, z in vak.tolist()], TILE / 1024)
     om.teken_water(T, TILE)
     side_roads.haaientanden = functies.taal(F.lat0, F.lon0) == 'nl'
     huizen = np.array([p.mean(axis=0) for p, _, _ in ways["buildings"] if len(p) >= 3]).reshape(-1, 2)
@@ -771,11 +783,13 @@ def build_world(
         bij = cv2.dilate((nat | om.oever).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
         fijn |= bij[ci, cj]
     tkeys = np.stack([np.floor((xs[cj] + CELL / 2) / TILE), np.floor((zs[ci] + CELL / 2) / TILE)], 1).astype(int)
-    for key in np.unique(tkeys, axis=0):
-        k_ = tuple(key.tolist())
-        sel = (tkeys == key).all(1)
-        dek, randhoogte = side_roads.dek(k_)
-        terrain_parts[k_] = grond_tegel(bodem, np.stack([ci[sel], cj[sel]], 1), fijn[sel], C, dek, randhoogte)
+    tegelrij, bij = np.unique(tkeys, axis=0, return_inverse=True)
+    volg = np.argsort(bij.ravel(), kind="stable")
+    tegelrij = [tuple(k) for k in tegelrij.tolist()]
+    groepen = np.split(volg, np.cumsum(np.bincount(bij.ravel()))[:-1])
+    werk = ((np.stack([ci[g], cj[g]], 1), fijn[g], *side_roads.dek(k)) for k, g in zip(tegelrij, groepen))
+    for k_, (P_, N_, idx_) in zip(tegelrij, ploeg.verdeel(grond_tegel, bodem, werk)):
+        terrain_parts[k_] = P_, N_, grond_kleuren(bodem, C, P_), idx_
         T((k_[0] + 0.5) * TILE, (k_[1] + 0.5) * TILE)
     CHECK["junctions"] = len(road_junc)
     CHECK["bruggen"] = len(bruggen) + len(om.bruggen.lijst)
@@ -1407,7 +1421,7 @@ def build_world(
                     continue
                 hoog = max(0.3, bloot + 0.5)
                 # een lage sokkel is van steen; is hij hoger, dan is het een souterrain in dezelfde muur
-                mat, kl = ("stone", np.full(3, 0.62)) if bloot < 1.1 else (st["wall"], np.asarray(st["tint"]) * 0.88)
+                mat, kl = ("stone", np.full(3, 0.62)) if bloot < 0.55 else (st["wall"], np.asarray(st["tint"]) * 0.88)
                 out.box(mat, m3 + [0, base + 0.02 - hoog / 2, 0] - n3 * 0.1, t3, n3, L + 0.04, hoog, 0.28, kl)
                 if bloot > 1.7 and L > 3 and detailed and not st["plain"]:
                     for u in np.arange(1.5, L - 1.0, 2.9):
@@ -1433,7 +1447,7 @@ def build_world(
     gz_, gx_ = np.gradient(H, CELL)
     N = np.dstack([-gx_, np.ones_like(H), -gz_])
     N /= np.linalg.norm(N, axis=2, keepdims=True)
-    parcels.populate(ok_cells, dist, half, xs, zs, N, h_at, T)
+    parcels.populate(ok_cells, dist, half, xs, zs, N, h_at, T, (rx, rz, rw_pt / 2, omit))
     edge_rng = np.random.default_rng(seed + 937)
     for ir in range(n_r):
         if omit[ir]:
