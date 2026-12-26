@@ -3,7 +3,11 @@
 // tegel hoort, gaat weg zodra die tegel zelf geladen is. Werpt geen schaduw.
 import * as T from 'three';
 
+// Bomen en huizen uit tegels van 250 m staan in twee vormen klaar: ver weg als één groep per blok, dichtbij per tegel, omdat
+// een tegel daar weg moet zodra hij zelf geladen is. Tot 15.10.2 stond alles per tegel, ook op 20 km: dat waren op een lange
+// route 1800 tekenopdrachten per beeld. DICHTBIJ is ruimer dan de verste geladen tegel (1200 m zicht en 250 m marge).
 const BLOK = 1500,
+  DICHTBIJ = 1900,
   los = (x, z) => {
     const n = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
     return n - Math.floor(n);
@@ -109,25 +113,28 @@ export async function maakVerteland({ url, boom, tegel, baksteen, ver = 1e9, dic
     blokken = new Map(),
     muren = baksteen ? BAKSTEEN : PLEISTER;
   groep.name = 'Verre aankleding';
+  const in_ = (waar, key, i, v) => {
+    let b = waar.get(key);
+    if (!b) waar.set(key, (b = { bomen: new Map(), huizen: [], tegels: null }));
+    if (!v) b.huizen.push(i);
+    else if (b.bomen.has(v)) b.bomen.get(v).push(i);
+    else b.bomen.set(v, [i]);
+    return b;
+  };
   for (let i = 0; i < d.length; i += 8) {
     const binnen = d[i] >= 10,
       soort = d[i] % 10,
       x = d[i + 1],
       z = d[i + 3];
     if (soort < 2 && los(x, z) > dicht) continue;
-    const m = binnen ? tegel : BLOK,
-      key = (binnen ? 't' : 'b') + Math.floor(x / m) + '_' + Math.floor(z / m);
-    if (!blokken.has(key)) blokken.set(key, { bomen: new Map(), huizen: null });
-    const b = blokken.get(key);
-    if (soort < 2) {
-      const v = boom(soort === 1, x, z);
-      if (!v) continue;
-      if (!b.bomen.has(v)) b.bomen.set(v, []);
-      b.bomen.get(v).push(i);
-    } else {
-      b.huizen ||= new Huizen(muren);
-      if (soort === 2) b.huizen.huis(x, d[i + 2], z, d[i + 4], d[i + 5], d[i + 6], d[i + 7]);
-      else b.huizen.kerk(x, d[i + 2], z, d[i + 4], d[i + 7]);
+    const v = soort < 2 ? boom(soort === 1, x, z) : null;
+    if (soort < 2 && !v) continue;
+    const vak = m => Math.floor(x / m) + '_' + Math.floor(z / m),
+      grof = vak(BLOK);
+    if (!binnen) in_(blokken, 'b' + grof, i, v);
+    else {
+      const b = in_(blokken, 't' + grof, i, v);
+      in_((b.tegels ||= new Map()), vak(tegel), i, v);
     }
   }
   const mat = new T.MeshLambertMaterial({ vertexColors: true }),
@@ -137,7 +144,7 @@ export async function maakVerteland({ url, boom, tegel, baksteen, ver = 1e9, dic
     op = new T.Vector3(0, 1, 0),
     M = new T.Matrix4(),
     deel = [];
-  for (const [key, b] of blokken) {
+  function maak(b) {
     const g = new T.Group();
     for (const [v, rij] of b.bomen) {
       const im = new T.InstancedMesh(v.geo, v.mat, rij.length);
@@ -151,23 +158,56 @@ export async function maakVerteland({ url, boom, tegel, baksteen, ver = 1e9, dic
       im.computeBoundingSphere();
       g.add(im);
     }
-    if (b.huizen) g.add(b.huizen.mesh(mat));
+    if (b.huizen.length) {
+      const h = new Huizen(muren);
+      for (const i of b.huizen)
+        if (d[i] % 10 === 2) h.huis(d[i + 1], d[i + 2], d[i + 3], d[i + 4], d[i + 5], d[i + 6], d[i + 7]);
+        else h.kerk(d[i + 1], d[i + 2], d[i + 3], d[i + 4], d[i + 7]);
+      g.add(h.mesh(mat));
+    }
     g.traverse(o => {
       o.matrixAutoUpdate = false;
       o.castShadow = o.receiveShadow = false;
     });
-    const [i, j] = key.slice(1).split('_').map(Number),
-      m = key[0] === 't' ? tegel : BLOK;
-    deel.push({ g, tegel: key[0] === 't' ? key.slice(1) : null, x: (i + 0.5) * m, z: (j + 0.5) * m, half: m * 0.71 });
     groep.add(g);
+    return g;
+  }
+  for (const [key, b] of blokken) {
+    const [i, j] = key.slice(1).split('_').map(Number);
+    deel.push({
+      g: maak(b),
+      tegels:
+        b.tegels &&
+        [...b.tegels].map(([id, inhoud]) => {
+          const [k, l] = id.split('_').map(Number);
+          return { id, inhoud, g: null, x: (k + 0.5) * tegel, z: (l + 0.5) * tegel };
+        }),
+      x: (i + 0.5) * BLOK,
+      z: (j + 0.5) * BLOK,
+    });
   }
   return {
     groep,
     /** Wat is er te zien vanaf (x, z)? klaar(id) = staat die tegel er zelf al? */
     kijk(x, z, klaar) {
-      for (const q of deel) q.g.visible = Math.hypot(q.x - x, q.z - z) - q.half < ver && !(q.tegel && klaar(q.tegel));
+      for (const q of deel) {
+        const m = Math.hypot(q.x - x, q.z - z) - BLOK * 0.71,
+          dichtbij = !!q.tegels && (m < DICHTBIJ || q.tegels.some(t => klaar(t.id)));
+        q.g.visible = !dichtbij && m < ver;
+        if (!q.tegels) continue;
+        for (const t of q.tegels) {
+          const zien = dichtbij && Math.hypot(t.x - x, t.z - z) - tegel * 0.71 < ver && !klaar(t.id);
+          if (zien) t.g ||= maak(t.inhoud); // pas maken als je in de buurt komt
+          if (t.g) t.g.visible = zien;
+        }
+      }
     },
-    stand: () => ({ blokken: deel.length, zichtbaar: deel.filter(q => q.g.visible).length, dingen: d.length / 8 }),
+    stand: () => ({
+      blokken: deel.length,
+      zichtbaar: groep.children.filter(g => g.visible).length,
+      opdrachten: groep.children.reduce((n, g) => n + (g.visible ? g.children.length : 0), 0),
+      dingen: d.length / 8,
+    }),
     /** Tot hoe ver er bomen en dorpen staan; de regelaar kan dit tijdens de rit verlagen. */
     zetVer(m) {
       ver = m;

@@ -131,7 +131,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `bomen.js` | 882 | Bomen en struiken voor het nieuwe beeld: groei, blad per seizoen, drie detailniveaus |
 | `gras.js` | 200 | Dicht gras langs de weg voor het nieuwe beeld |
 | `puien.js` | 1400 | Winkelpuien en ingangen: etalages, opschriften, uithangborden, pictogrammen, knooppuntborden, hoogspanningslijnen |
-| `verteland.js` | 187 | Tekent `verte.pts`: platte bomen en eenvoudige huizen in de verte |
+| `verteland.js` | 227 | Tekent `verte.pts`: platte bomen en eenvoudige huizen in de verte |
 | `profiel.js` | 134 | Laptop of desktop: videokaart herkennen, grenzen per stand, tempo en beeldpunten ([SNELHEID.md](SNELHEID.md)) |
 | `tegelplan.js` | 37 | Welke tegels laden, in welke volgorde, en hoe ver het is |
 | `wegindex.js` | 43 | Snel opzoeken of een plek op de route ligt |

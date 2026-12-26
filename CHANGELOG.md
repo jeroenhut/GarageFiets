@@ -15,6 +15,18 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.10.3] · Sneller op lange routes · 26 december 2026
+Gemaakt door: Claude, naar aanleiding van de Controleronde door Zuid-Limburg (64 km).
+
+### Sneller
+- **Bomen en dorpen in de verte** worden per blok van 1500 m getekend in plaats van per tegel van 250 m (`web3d/verteland.js`). Op open plekken in Zuid-Limburg waren dat 1817 van de 2532 tekenopdrachten, ook voor stukken route op 20 km afstand. Het beeld blijft gelijk: elke boom en elk huis staat er precies één keer.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests (nieuw: `tests/verteland.mjs`). Niet getest: hoeveel het scheelt op een echte videokaart.
+
 ## [15.10.2] · Bouwfout in de Veluwezoom · 26 december 2026
 Gemaakt door: Claude, naar aanleiding van het eerste logboek van de eigenaar.
 
