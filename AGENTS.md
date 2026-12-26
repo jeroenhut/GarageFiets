@@ -26,7 +26,7 @@ ruff check .                               # Python-lint
 | Onderdeel | Code | Test |
 |---|---|---|
 | Route, GPX, heen-en-weertjes | `app/route.py` | `test_core` |
-| Rit, trainer, fysica, FIT | `app/server.py` (`ride`), `app/trainer.py`, `app/physics.py`, `app/fitfile.py` | `test_server`, `test_workout` |
+| Rit, trainer, fysica, FIT | `app/server.py` (`rijden`), `app/opname.py`, `app/trainer.py`, `app/physics.py`, `app/fitfile.py` | `test_server`, `test_workout`, `test_opname` |
 | Trainen: advies, ritten, gebieden | `app/training.py`, `app3d/gebied.py`, `app3d/trainen.py`, `web3d/trainen.js` | `test_training` (`nepgebied`) |
 | Wind en beschutting | `app/weather.py`, `app/terrain.py` | `test_wind` |
 | Wereld bouwen | `app3d/pipeline.py`, `app3d/world.py` | `test_world`, `test_pipeline` |
@@ -44,9 +44,10 @@ ruff check .                               # Python-lint
 | Demo springt verkeerd | `PageDown` in `web3d/app3d.js` | `posAt` in `world3d.js` |
 | Klim ontbreekt of heeft een verkeerde hoogte | `zoek_klimmen` en `kies_net` in `app3d/gebied.py`; bron onder de klimtabel | `AHN`, `Hoogtemodel` in `app3d/dem.py` |
 | Trainingsrit past slecht, te weinig afwisseling | `opties`, `ontwerp` in `app/training.py` | `raming` (advies per gebied) |
-| Interval begint of eindigt verkeerd tijdens de rit | `Plan` in `app/training.py`; `ride` in `app/server.py` | `rit_lijn` in `app3d/gebied.py` |
+| Interval begint of eindigt verkeerd tijdens de rit | `Plan` in `app/training.py`; `_rijden` in `app/server.py` | `rit_lijn` in `app3d/gebied.py` |
 | Weg dubbel getekend of twee hoogtes | `app3d/herhaling.py`; `omit` in `world.json` | `overslaan` in `web3d/world3d.js` |
-| Verkeerde weerstand | `for_ride` in `app3d/profiel.py`; `ride` in `app/server.py` | `app/physics.py`, `app/trainer.py` |
+| Rit kwijt, gaat niet verder of staat niet in de lijst | `app/opname.py`; map `ritten` naast `local.json` | `Sessie` en `_sessie_voor` in `app/server.py`; `connect` en `verder` in `web3d/app3d.js` |
+| Verkeerde weerstand | `for_ride` in `app3d/profiel.py`; `_rijden` in `app/server.py` | `app/physics.py`, `app/trainer.py` |
 | Gras of objecten zweven | `heightAt` in `web3d/world3d.js` | `h_at` in `app3d/world.py` (moeten gelijk zijn) |
 | Gebouw krijgt verkeerde of geen winkel | `app3d/functies.py` | `web3d/puien.js` (`test_functies`) |
 | Echt gebouw ontbreekt, zweeft of heeft een raar dak | `app3d/gebouwdata.py` (inlezen), `app3d/dakvorm.py` (tekenen); `gebouwbronnen` in de status | `tests/nephuizen.py` (`test_gebouwen`) |

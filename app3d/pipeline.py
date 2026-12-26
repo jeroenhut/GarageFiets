@@ -12,7 +12,7 @@ from pathlib import Path
 
 from app import config, logboek
 
-from . import elevation, osm3d
+from . import elevation, klok, osm3d
 from .dem import DEM, Hoogtemodel
 from .world import build_world
 
@@ -90,7 +90,10 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
     sh = config.shared()
     out = worlds_dir() / slug
 
+    klok.begin()
+
     def prog(stage, f):
+        klok.stap(stage)
         set_status(slug, state="building", host=host, stage=stage, pct=round(100 * f, 1))
 
     try:
@@ -176,6 +179,9 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
                 stats["meshopt"] = True
             except (OSError, subprocess.SubprocessError) as exc:
                 print("Compressie overgeslagen, gebruik de gewone GLB-tegels", exc)
+        stats["tijden"] = klok.overzicht()
+        for regel in klok.tekst(stats["tijden"]):
+            print(regel)
         set_status(slug, state="done", stage="klaar", pct=100, stats=stats, built=time.time(), error=None)
     except Exception as e:
         traceback.print_exc()

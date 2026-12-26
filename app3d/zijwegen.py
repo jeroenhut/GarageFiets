@@ -13,7 +13,7 @@ import numpy as np
 from scipy.ndimage import gaussian_filter1d, map_coordinates
 from scipy.spatial import cKDTree
 
-from . import osm3d, straatvlak, vloeiend
+from . import klok, osm3d, straatvlak, vloeiend
 from .bruggen import Bruggen
 
 # meshnamen; 'marks' = belijning, 'shoulders' = grindberm (geen rijvlak)
@@ -549,9 +549,15 @@ class SideRoads:
         rand = np.concatenate([alle + [a, b] for a in (-8, 8) for b in (-8, 8)])
         tegels = np.unique(np.floor(rand / tegel).astype(int), axis=0)
         self.vlak = sv
-        self.driehoeken = straatvlak.teken(
-            sv, Hoogte(self.bruggen, self.grond), self.T, Kleur(self.grond.weg, boom, rk), tegels.tolist(), self.ploeg
-        )
+        with klok.deel(klok.WEGEN):
+            self.driehoeken = straatvlak.teken(
+                sv,
+                Hoogte(self.bruggen, self.grond),
+                self.T,
+                Kleur(self.grond.weg, boom, rk),
+                tegels.tolist(),
+                self.ploeg,
+            )
 
     def dek(self, tegel):
         """Alles wat op deze tegel verhard is, als losse stukken, en als vlak per soort (voor de hoogte van het gras op de rand)."""

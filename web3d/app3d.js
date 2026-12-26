@@ -313,6 +313,7 @@ function landschap() {
   clearInterval(landKlok);
   const vak = $('#landLaad'),
     t0 = performance.now();
+  let gemeld = false;
   const kijk = () => {
     if (!document.body.classList.contains('riding')) return clearInterval(landKlok);
     const { klaar, nodig, mislukt } = World.landschap(),
@@ -320,7 +321,7 @@ function landschap() {
     vak.hidden = af && !mislukt;
     vak.querySelector('p').textContent = af
       ? mislukt
-        ? `${mislukt} van ${nodig} stukken landschap laden niet. Bouw de wereld opnieuw, of sla het logboek op.`
+        ? `${mislukt} van ${nodig} stukken landschap laden nog niet. Ik blijf het proberen.`
         : ''
       : `Landschap laden: ${klaar} van ${nodig}`;
     vak.querySelector('i').style.width = `${(100 * klaar) / Math.max(1, nodig)}%`;
@@ -328,8 +329,12 @@ function landschap() {
       $('#laadStap').textContent = af ? 'Bijna klaar' : `Landschap, ${klaar} van ${nodig} stukken`;
       $('#laadBalk').style.width = `${88 + (12 * klaar) / Math.max(1, nodig)}%`;
     }
-    if (!af) return;
-    clearInterval(landKlok);
+    if (!af || gemeld) {
+      if (af && !mislukt) clearInterval(landKlok);
+      return;
+    }
+    gemeld = true;
+    if (!mislukt) clearInterval(landKlok);
     Logboek.noteer(
       'rit',
       `landschap binnen na ${((performance.now() - t0) / 1000).toFixed(1)} s, ${nodig} stukken, ${mislukt} mislukt`
@@ -355,8 +360,9 @@ function nieuweRit({ rit, profile, tekst, vanaf }) {
   World.zetTraining(Training.bijgewerkt({ rit, lengte: R.W.length }));
   toast(tekst);
 }
+/** De rit staat op de server en overleeft een weggevallen verbinding: met hetzelfde nummer rijd je verder. */
 function connect(slug) {
-  ws = new WebSocket(`ws://${location.host}/gf/ws/ride/${slug}`);
+  ws = new WebSocket(`ws://${location.host}/gf/ws/ride/${slug}${R.ritId ? '?rit=' + R.ritId : ''}`);
   ws.onopen = () => {
     Logboek.noteer('rit', 'verbonden met de server');
     send({ cmd: 'wind', value: $('#windOn').checked });
@@ -364,15 +370,56 @@ function connect(slug) {
     if (R.W?.rit) {
       send({ cmd: 'sturing', value: $('#sturing').value });
       send({ cmd: 'bijsturen', value: $('#bijsturen').value === 'aan' });
-    } else if (R.wo) send({ cmd: 'workout', ref: R.wo });
+    } else if (R.wo) send({ cmd: 'workout', ref: R.wo, begin: true });
   };
   ws.onmessage = e => onState(JSON.parse(e.data));
   ws.onclose = e => {
     Logboek.noteer('rit', `verbinding gesloten (${e.code}), stand ${R.state}`);
-    if (R.slug === slug && R.state !== 'done' && $('#ride').classList.contains('on'))
-      setTimeout(() => connect(slug), 2000);
+    if (R.slug !== slug || R.state === 'done' || !$('#ride').classList.contains('on')) return;
+    if (R.state === 'riding' && !R.kwijt) {
+      R.kwijt = true;
+      toast('Verbinding met Garagefiets kwijt. Je rit pauzeert en ik probeer het opnieuw.');
+    }
+    setTimeout(() => R.slug === slug && connect(slug), R.opnieuw ? 100 : 2000);
+    R.opnieuw = false;
   };
 }
+/** Weg bij deze rit: de server slaat hem meteen op in plaats van op je te wachten. */
+function verbreek() {
+  if (!ws) return;
+  send({ cmd: 'weg' });
+  ws.onclose = null;
+  ws.close();
+  ws = null;
+  R.ritId = null;
+  R.kwijt = R.opnieuw = false;
+}
+/** Eerste bericht na het verbinden: was er al een rit bezig? */
+function verder({ d, herstart }, vorig) {
+  const waar = km2(d).replace('.', ',') + ' km',
+    reed = R.state === 'riding';
+  R.kwijt = false;
+  $('#verder').hidden = !d;
+  if (d) $('#verderTxt').textContent = `Je rit staat nog klaar op ${waar}. Met de startknop ga je daar verder.`;
+  if (reed && !herstart && d > vorig - 100) {
+    send({ cmd: 'start' });
+    if (d) toast(`Weer verbonden. Je gaat verder op ${waar}.`);
+  } else if (reed || (herstart && R.state === 'paused')) {
+    // het programma heeft uitgestaan: de trainer moet eerst weer verbonden worden
+    Sound.pause();
+    R.state = 'idle';
+    document.body.classList.remove('idle');
+    show('startCard');
+    toast(d ? 'Garagefiets is opnieuw gestart. Verbind je trainer en rijd verder.' : 'Je rit tot hier is opgeslagen.');
+  }
+  if (d) Logboek.noteer('rit', `verder op ${waar}${herstart ? ', na een herstart' : ''}`);
+}
+$('#opnieuw').onclick = () => {
+  R.ritId = null;
+  R.opnieuw = true;
+  $('#verder').hidden = true;
+  send({ cmd: 'opnieuw' });
+};
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 function show(id) {
   $('#ov').hidden = !id;
@@ -390,7 +437,7 @@ $('#go').onclick = async () => {
   fs();
   show(null);
   const slug = R.slug;
-  await vliegIn();
+  if ($('#verder').hidden) await vliegIn();
   if (R.slug !== slug) return; // intussen weggegaan
   send({ cmd: 'start' });
   R.state = 'riding';
@@ -467,7 +514,7 @@ function leave() {
   if (World.photoActive()) photoQuality(false);
   stopDemo();
   document.body.classList.remove('idle', 'nohud');
-  ws && ((ws.onclose = null), ws.close());
+  verbreek();
   R.state = 'idle';
   R.slug = null;
   document.body.classList.remove('riding');
@@ -564,8 +611,15 @@ function zoneOf(v, ref, bounds) {
   return i < 0 ? bounds.length : i;
 }
 function onState(s) {
+  if (R.opnieuw) return; // laatste berichten van de rit die net is afgesloten
   if (s.nieuwe_rit) nieuweRit(s.nieuwe_rit);
+  const vorig = R.ritId ? R.last?.d || 0 : 0;
   R.last = s;
+  R.ritId = s.ride_id;
+  if (s.verder) {
+    R.lastLap = s.last_lap?.n ?? null;
+    verder(s.verder, vorig);
+  }
   R.lastT = performance.now();
   const a = CFG.shared.athlete;
   R.pw.push(s.power);
@@ -648,7 +702,7 @@ function onState(s) {
     else {
       R.state = 'done';
       $('#doneTxt').innerHTML =
-        `${km2(s.saved.distance)} km · ${fmt(s.saved.seconds)} · gem ${Math.round(s.saved.avg_power)} W · NP ${Math.round(s.saved.np)} W${s.saved.tss ? ' · TSS ' + Math.round(s.saved.tss) : ''}<br>FIT staat bij Ritten${CFG.shared.strava.auto_upload || CFG.shared.intervals.auto_upload ? ' en wordt automatisch geüpload' : ''}.`;
+        `${km2(s.saved.distance)} km · ${fmt(s.saved.seconds)} · gem ${Math.round(s.saved.avg_power)} W · NP ${Math.round(s.saved.np)} W${s.saved.tss ? ' · TSS ' + Math.round(s.saved.tss) : ''}<br>${s.saved.nog_hier ? 'De map met je ritten (NAS) is nu niet bereikbaar. Je rit staat veilig op deze computer en gaat er vanzelf heen' : 'FIT staat bij Ritten'}${CFG.shared.strava.auto_upload || CFG.shared.intervals.auto_upload ? ' en wordt automatisch geüpload' : ''}.`;
       if (R.klim?.length)
         $('#doneTxt').innerHTML += `<table class="tTabel"><tbody>${R.klim
           .map(
@@ -665,7 +719,8 @@ function onState(s) {
   requestAnimationFrame(tick);
   const s = R.last;
   if (!s || D.on) return;
-  World.state.d = s.d + (s.running ? (s.v * (performance.now() - R.lastT)) / 1000 : 0);
+  // blijven de berichten weg, dan rijdt het beeld nog hooguit een seconde door
+  World.state.d = s.d + (s.running ? (s.v * Math.min(1000, performance.now() - R.lastT)) / 1000 : 0);
   World.state.v = s.v;
   World.state.cadence = s.cadence;
   World.state.power = s.power;
@@ -968,8 +1023,7 @@ function startDemo() {
       'DEMO · ↑/↓ vermogen · PgDn/PgUp ±250 m · B weer · N/V fotopunt · P fotostand · H scherm leeg · S foto';
   } else $('#demoTag').textContent = 'DEMO · ↑/↓ vermogen · PgDn/PgUp ±250 m · B weer · H overzicht · S foto';
   R.pw = [];
-  ws && ((ws.onclose = null), ws.close());
-  ws = null;
+  verbreek();
   $('#demoTag').hidden = false;
   $('#dbg').hidden = false;
   R.state = 'riding';

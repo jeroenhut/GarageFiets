@@ -21,6 +21,8 @@ export function tegelplan({ tegels, maat, hier, rij, kijk, voor }) {
   });
   return uit.sort((a, b) => a.d - b.d);
 }
+/** Na hoeveel ms mag een mislukt stuk opnieuw? Eerst snel (een hapering), daarna rustiger (de NAS is echt weg). */
+export const wachttijd = pogingen => Math.min(60, 3 * 2 ** Math.max(0, pogingen - 1)) * 1000;
 /** Hoe ver is het laden? staat(id): 'ready', 'error' of iets anders. Een mislukt stuk telt als klaar, en apart. */
 export function voortgang(plan, zicht, staat) {
   let klaar = 0,

@@ -9,9 +9,8 @@ import json
 import re
 import shutil
 import socket
-import threading
 import time
-from datetime import datetime
+import traceback
 from pathlib import Path
 
 import httpx
@@ -20,12 +19,12 @@ from fastapi import FastAPI, File, HTTPException, Request, UploadFile, WebSocket
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
-from . import config, strava, system, training
+from . import config, opname, strava, system, training
 from .bijsturen import Bijsturen
 from . import standaard
 from . import workout as wo
 from . import generator as gen
-from .fitfile import Sample, summarize, write_activity
+from .fitfile import Sample
 from .physics import A_BRAKE, TIRES, Bike, corner_profile, lucht_dichtheid, step, tire_factor, wind_watts
 from .route import Route, route_from_coords, route_from_gpx
 from .trainer import FTMSTrainer, HeartRateMonitor, SimTrainer
@@ -34,7 +33,6 @@ from .weather import Wind
 
 ROOT = config.ROOT
 HOST = socket.gethostname()
-MIN_SAMPLES = 60  # minimaal 1 minuut rijden voordat een rit wordt opgeslagen
 
 app = FastAPI(title="Garagefiets")
 
@@ -501,85 +499,6 @@ def sensors():
 # ------------------------------------------------------------------ rit opnemen
 
 
-class Recorder:
-    def __init__(self, slug: str, name: str):
-        self.slug, self.name = slug, name
-        stamp = datetime.now().strftime("%Y-%m-%d_%H%M")
-        self.id = f"{stamp}_{slug}"[:80]
-        self.dir = rides_dir() / self.id
-        self.samples: list[Sample] = []
-        self.pauses: list[list[float]] = []
-        self.lap_marks: list[tuple[int, str]] = []  # (index eerste sample van nieuwe ronde, oorzaak)
-        self.saved = False
-
-    def lap(self, kind: str):
-        i = len(self.samples)
-        min_len = 5 if kind == "manual" else 1  # per ongeluk dubbel drukken telt niet
-        if i and (not self.lap_marks or i - self.lap_marks[-1][0] >= min_len):
-            self.lap_marks.append((i, kind))
-            return True
-        return False
-
-    def lap_ranges(self) -> list[tuple[int, int, str]]:
-        starts = [0] + [i for i, _ in self.lap_marks]
-        kinds = [k for _, k in self.lap_marks] + ["end"]
-        ends = [i - 1 for i, _ in self.lap_marks] + [len(self.samples) - 1]
-        return [(a, b, k) for a, b, k in zip(starts, ends, kinds) if b >= a]
-
-    def add(self, s: Sample):
-        self.samples.append(s)
-
-    def pause(self, t):
-        self.pauses.append([t, t])
-
-    def resume(self, t):
-        if self.pauses and self.pauses[-1][0] == self.pauses[-1][1]:
-            self.pauses[-1][1] = t
-
-    def save(self, wind_info: dict | None = None, zones: dict | None = None) -> dict | None:
-        if len(self.samples) < MIN_SAMPLES or self.saved:
-            return None
-        sh = config.shared()
-        ftp = float(sh["athlete"]["ftp"]) or None
-        self.dir.mkdir(parents=True, exist_ok=True)
-        pauses = [tuple(p) for p in self.pauses if p[1] > p[0]]
-        laps = self.lap_ranges()
-        (self.dir / "ride.fit").write_bytes(write_activity(self.samples, pauses, ftp, laps=laps))
-        S = summarize(self.samples, ftp)
-        lap_rows = []
-        for n, (a, b, kind) in enumerate(laps, 1):
-            L = summarize(self.samples[a : b + 1], ftp)
-            d0 = self.samples[a - 1].dist if a else self.samples[0].dist
-            lap_rows.append(
-                {
-                    "n": n,
-                    "seconds": L["seconds"],
-                    "distance": round(self.samples[b].dist - d0, 1),
-                    "avg_power": round(L["avg_power"]),
-                    "np": round(L["np"]),
-                    "max_power": L["max_power"],
-                    "avg_hr": round(L["avg_hr"]) if L["avg_hr"] else None,
-                    "ascent": round(L["ascent"]),
-                    "avg_kmh": round((self.samples[b].dist - d0) / max(L["seconds"], 1) * 3.6, 1),
-                    "kind": kind,
-                }
-            )
-        summary = {
-            "id": self.id,
-            "route": self.slug,
-            "name": self.name,
-            "date": self.samples[0].t,
-            **S,
-            "wind": wind_info,
-            "zones": zones,
-            "laps": lap_rows,
-        }
-        config.write_json(self.dir / "summary.json", summary)
-        self.saved = True
-        threading.Thread(target=auto_upload, args=(self.dir,), daemon=True).start()
-        return summary
-
-
 def _ride_title(name: str) -> str:
     return f"Garagefiets: {name}"
 
@@ -630,6 +549,9 @@ def auto_upload(d: Path):
                 pass
 
 
+opname.na_opslaan = auto_upload
+
+
 @app.post("/api/rides/{rid}/intervals")
 def ride_to_intervals(rid: str):
     icu = config.shared()["intervals"]
@@ -675,8 +597,12 @@ class Shot(BaseModel):
 
 @app.post("/api/rides/{rid}/shot")
 def add_shot(rid: str, shot: Shot):
-    d = rides_dir() / safe(rid) / "shots"
-    d.mkdir(parents=True, exist_ok=True)
+    try:
+        d = rides_dir() / safe(rid) / "shots"
+        d.mkdir(parents=True, exist_ok=True)
+    except OSError:  # NAS weg: bij de rit op deze computer, hij gaat straks mee
+        d = opname.hier() / safe(rid) / "shots"
+        d.mkdir(parents=True, exist_ok=True)
     raw = base64.b64decode(shot.data.split(",", 1)[-1])
     name = f"{len(list(d.glob('*.jpg'))) + 1:02d}_{re.sub(r'[^A-Za-z0-9]+', '-', shot.label)[:30] or 'shot'}.jpg"
     (d / name).write_bytes(raw)
@@ -777,11 +703,125 @@ def zone_index(val, ref, bounds) -> int:
     return len(bounds)
 
 
+class Sessie:
+    """Een rit die openstaat. Hij hoort niet bij de verbinding met de browser: valt die weg, dan pauzeert de rit en rijd
+    je na opnieuw verbinden (of na herladen van de pagina) verder waar je was."""
+
+    def __init__(self, slug: str, rec: opname.Recorder):
+        self.slug, self.rec, self.ws = slug, rec, None
+        self.post: asyncio.Queue = asyncio.Queue()
+        self.over = asyncio.Event()
+        self.weg_sinds = time.perf_counter()
+        self.stop = False  # de renner is klaar met deze rit
+        self.hervat = False  # net opnieuw verbonden: vertel het scherm waar je bent
+        self.loopt = False
+        self.vers = False  # een pagina die deze rit nog niet kende
+        self.herstart = False  # het programma heeft uitgestaan: de trainer is ook los
+
+    async def bedien(self, ws: WebSocket):
+        """Berichten van deze browser doorgeven tot hij weg is of de rit voorbij is."""
+        self.ws, self.hervat = ws, True
+        klaar = asyncio.create_task(self.over.wait())
+        try:
+            while not self.over.is_set():
+                lees = asyncio.create_task(ws.receive_text())
+                await asyncio.wait({lees, klaar}, return_when=asyncio.FIRST_COMPLETED)
+                if not lees.done():
+                    lees.cancel()
+                    break
+                msg = json.loads(lees.result())
+                if self.ws is not ws:  # een nieuwere verbinding heeft het overgenomen
+                    break
+                if msg.get("cmd") in ("weg", "opnieuw"):
+                    self.stop = True
+                    await self.over.wait()
+                else:
+                    self.post.put_nowait(msg)
+        except (WebSocketDisconnect, RuntimeError, ValueError):
+            pass
+        finally:
+            klaar.cancel()
+            self.los(ws)
+
+    def los(self, ws):
+        if self.ws is ws:
+            self.ws, self.weg_sinds = None, time.perf_counter()
+
+    async def stuur(self, msg: dict) -> bool:
+        ws = self.ws
+        if ws is None:
+            return False
+        try:
+            await ws.send_text(json.dumps(msg))
+            return True
+        except (WebSocketDisconnect, RuntimeError):
+            self.los(ws)
+            return False
+
+
+GAT = 5  # s zonder tik: dan heeft de computer geslapen
+SESSIES: dict[str, Sessie] = {}
+_taken: set[asyncio.Task] = set()  # anders ruimt Python een lopende taak op
+
+
+async def _sessie_voor(slug: str, rit: str) -> Sessie:
+    """De rit die nog openstaat, anders een nieuwe. rit: het nummer dat deze browser al had."""
+    s = SESSIES.get(rit)
+    if s is None or s.slug != slug or s.stop:
+        s = next((x for x in SESSIES.values() if x.slug == slug and x.ws is None and not x.stop), None)
+    if s and not s.over.is_set():
+        return s
+    for x in list(SESSIES.values()):
+        if x.ws is None:  # je bent aan iets anders begonnen: die rit is klaar
+            x.stop = True
+    rec = None
+    for rid in await asyncio.to_thread(opname.onderbroken, slug):
+        if rec is None and not opname.oud(rid):
+            rec = await asyncio.to_thread(opname.Recorder.uit_klad, rid)
+            if rec and (not rec.samples or not rec.stand or rec.stand.get("anders")):
+                rec.sluit()  # niet genoeg om verder te rijden: gewoon opslaan
+                rec = None
+    asyncio.create_task(asyncio.to_thread(opname.ruim_op, True))
+    herstart = rec is not None
+    if rec is None:
+        rec = await asyncio.to_thread(opname.Recorder, slug, read_meta(slug).get("name", slug))
+    s = SESSIES[rec.id] = Sessie(slug, rec)
+    s.herstart = herstart
+    return s
+
+
 @app.websocket("/ws/ride/{slug}")
-async def ride(ws: WebSocket, slug: str):
+async def ride(ws: WebSocket, slug: str, rit: str = ""):
     await ws.accept()
+    s = await _sessie_voor(slug, rit)
+    if not s.loopt:
+        s.loopt, s.ws = True, ws
+        taak = asyncio.create_task(rijden(s))
+        _taken.add(taak)
+        taak.add_done_callback(_taken.discard)
+    s.vers = rit != s.rec.id
+    await s.bedien(ws)
+    try:
+        await ws.close()
+    except RuntimeError:  # de browser was al weg
+        pass
+
+
+async def rijden(ses: Sessie):
+    try:
+        await _rijden(ses)
+    except Exception:
+        traceback.print_exc()
+    finally:
+        SESSIES.pop(ses.rec.id, None)
+        ses.rec.sluit()
+        ses.over.set()
+
+
+async def _rijden(ses: Sessie):
+    """De rit zelf: tien keer per seconde trainer lezen, rijden, wind, workout en opnemen. Loopt door zonder browser."""
+    slug, rec = ses.slug, ses.rec
     rt = riding_route(slug)
-    meta = read_meta(slug)
     start, end = 0.0, rt.length
     sh = config.shared()
     ath = sh["athlete"]
@@ -807,7 +847,16 @@ async def ride(ws: WebSocket, slug: str):
     }
     auto_lap = float(sh.get("auto_lap_km", 0) or 0) * 1000
     W = {"wk": None, "t": 0.0, "i": -1, "int": 1.0, "done": False, "err": None, "sent_profile": False, "plan": None}
-    W |= {"bij": None, "watt": [], "keek": 0.0, "kijkt": None, "nieuw": None}
+    W |= {
+        "laatste": None,
+        "ref": None,
+        "anders": False,
+        "bij": None,
+        "watt": [],
+        "keek": 0.0,
+        "kijkt": None,
+        "nieuw": None,
+    }
     opt["bijsturen"] = True  # de route past zich aan je tempo aan (app/bijsturen.py)
     opt["helling"] = False  # True: de trainer volgt de echte helling, ook tijdens een workout
 
@@ -843,7 +892,6 @@ async def ride(ws: WebSocket, slug: str):
         }
         st["lap"] = {"n": L["n"] + 1, "el": st["elapsed"], "kj": st["kj"], "d": st["d"], "asc": st["asc"]}
 
-    rec = Recorder(slug, meta.get("name", slug))
     terr = load_shelter(slug) or {}
     wind = Wind(rt, start, end, Shelter(terr if "left" in terr else None))
     surface = Surface(terr.get("surface"))
@@ -860,69 +908,109 @@ async def ride(ws: WebSocket, slug: str):
         p = wind.points[0]
         return {"speed_10m": round(p[1], 1), "gusts_10m": round(p[2], 1), "from": p[3], "temp": wind.temp}
 
+    async def opdracht(msg: dict):
+        cmd = msg.get("cmd")
+        now = time.time()
+        if cmd == "start" and not st["running"] and st["d"] < end:
+            if rec.samples:
+                rec.resume(now)
+            st["running"] = True
+        elif cmd == "pause" and st["running"]:
+            st["running"] = False
+            rec.pause(now)
+        elif cmd == "stop":
+            st["running"] = False
+            st["saved"] = {"error": "Demo: niet opgeslagen"} if st["demo"] else await opslaan()
+        elif cmd == "demo" and isinstance(HUB.trainer, SimTrainer):
+            st["demo"] = rec.demo = True  # demo: niet opslaan, vooruit/achteruit springen mag
+        elif cmd == "seek" and st["demo"]:
+            st["d"] = max(start, min(end - 1, st["d"] + float(msg.get("delta", 0))))
+            st["prev_ele"] = None
+        elif cmd == "power" and isinstance(HUB.trainer, SimTrainer):
+            HUB.trainer.adjust_power(float(msg.get("delta", 0)))
+        elif cmd == "cadence" and isinstance(HUB.trainer, SimTrainer):
+            HUB.trainer.data.cadence = max(0, min(130, HUB.trainer.data.cadence + float(msg.get("delta", 0))))
+        elif cmd == "bike":
+            nb = active_bike(config.shared(), msg.get("id"))
+            bk.clear()
+            bk.update(nb)
+            bike.bike_kg, bike.cda = float(nb["weight"]), float(nb["cda"])
+        elif cmd == "lap" and st["running"]:
+            new_lap("manual")
+        elif cmd == "sturing":
+            opt["helling"] = msg.get("value") == "helling"
+        elif cmd == "bijsturen":
+            opt["bijsturen"] = bool(msg.get("value"))
+        elif cmd == "workout" and (W["plan"] or (msg.get("begin") and rec.samples)):
+            pass  # een trainingsrit heeft zijn eigen workout, en na opnieuw verbinden loopt de oude door
+        elif cmd == "workout":
+            try:
+                W.update(
+                    ref=msg.get("ref"),
+                    wk=await asyncio.to_thread(load_workout, msg["ref"]) if msg.get("ref") else None,
+                    t=0.0,
+                    i=-1,
+                    done=False,
+                    err=None,
+                    sent_profile=False,
+                )
+            except Exception as e:
+                W.update(wk=None, err=f"Workout laden mislukt: {e}")
+            if W["wk"] is None:
+                await HUB.trainer.set_target_power(None)
+        elif cmd == "intensity" and W["wk"]:
+            W["int"] = round(min(1.5, max(0.5, W["int"] + float(msg.get("delta", 0)))), 2)
+        elif cmd == "skip" and W["wk"] and not W["done"] and not W["plan"]:
+            W["t"] = W["wk"].step_start(max(W["i"], 0) + 1)
+        elif cmd == "wind":
+            opt["wind"] = bool(msg["value"])
+            if opt["wind"]:
+                asyncio.create_task(wind.refresh(force=not wind.points))
+
     async def receiver():
         while True:
-            msg = json.loads(await ws.receive_text())
-            cmd = msg.get("cmd")
-            now = time.time()
-            if cmd == "start" and not st["running"] and st["d"] < end:
-                if rec.samples:
-                    rec.resume(now)
-                st["running"] = True
-            elif cmd == "pause" and st["running"]:
-                st["running"] = False
-                rec.pause(now)
-            elif cmd == "stop":
-                st["running"] = False
-                st["saved"] = (
-                    {"error": "Demo: niet opgeslagen"}
-                    if st["demo"]
-                    else rec.save(wind_summary(), zones()) or {"error": "Te kort om op te slaan (< 1 minuut)"}
-                )
-            elif cmd == "demo" and isinstance(HUB.trainer, SimTrainer):
-                st["demo"] = True  # demo: niet opslaan, vooruit/achteruit springen mag
-            elif cmd == "seek" and st["demo"]:
-                st["d"] = max(start, min(end - 1, st["d"] + float(msg.get("delta", 0))))
-                st["prev_ele"] = None
-            elif cmd == "power" and isinstance(HUB.trainer, SimTrainer):
-                HUB.trainer.adjust_power(float(msg.get("delta", 0)))
-            elif cmd == "cadence" and isinstance(HUB.trainer, SimTrainer):
-                HUB.trainer.data.cadence = max(0, min(130, HUB.trainer.data.cadence + float(msg.get("delta", 0))))
-            elif cmd == "bike":
-                nb = active_bike(config.shared(), msg.get("id"))
-                bk.clear()
-                bk.update(nb)
-                bike.bike_kg, bike.cda = float(nb["weight"]), float(nb["cda"])
-            elif cmd == "lap" and st["running"]:
-                new_lap("manual")
-            elif cmd == "sturing":
-                opt["helling"] = msg.get("value") == "helling"
-            elif cmd == "bijsturen":
-                opt["bijsturen"] = bool(msg.get("value"))
-            elif cmd == "workout" and W["plan"]:
-                pass  # een trainingsrit heeft zijn eigen workout
-            elif cmd == "workout":
-                try:
-                    W.update(
-                        wk=await asyncio.to_thread(load_workout, msg["ref"]) if msg.get("ref") else None,
-                        t=0.0,
-                        i=-1,
-                        done=False,
-                        err=None,
-                        sent_profile=False,
-                    )
-                except Exception as e:
-                    W.update(wk=None, err=f"Workout laden mislukt: {e}")
-                if W["wk"] is None:
-                    await HUB.trainer.set_target_power(None)
-            elif cmd == "intensity" and W["wk"]:
-                W["int"] = round(min(1.5, max(0.5, W["int"] + float(msg.get("delta", 0)))), 2)
-            elif cmd == "skip" and W["wk"] and not W["done"] and not W["plan"]:
-                W["t"] = W["wk"].step_start(max(W["i"], 0) + 1)
-            elif cmd == "wind":
-                opt["wind"] = bool(msg["value"])
-                if opt["wind"]:
-                    asyncio.create_task(wind.refresh(force=not wind.points))
+            msg = await ses.post.get()
+            try:
+                await opdracht(msg)
+            except Exception:  # één kapotte opdracht mag de bediening niet stilleggen
+                traceback.print_exc()
+
+    async def opslaan():
+        uit = await asyncio.to_thread(rec.save, wind_summary(), zones())
+        return uit or {"error": "Te kort om op te slaan (< 1 minuut)"}
+
+    def stand():
+        """Alles om na een herstart van het programma verder te rijden."""
+        P = W["plan"]
+        return {
+            **{k: st[k] for k in ("d", "v", "elapsed", "kj", "pz", "hz", "asc", "prev_ele", "lap", "last_lap")},
+            "workout": {k: W.get(k) for k in ("ref", "t", "i", "int", "done")},
+            "plan": {"k": P.k, "x": P.x, "delen": P.delen} if P else None,
+            "anders": W["anders"],
+            "nu": rec.samples[-1].t,
+            "wind": wind_summary(),
+            "zones": zones(),
+        }
+
+    async def herstel(oud: dict):
+        for k in ("d", "elapsed", "kj", "asc", "prev_ele", "lap", "last_lap"):
+            st[k] = oud.get(k, st[k])
+        # het klad heeft elke seconde een punt, de volledige stand is hooguit een paar seconden ouder
+        st["d"] = min(max(st["d"], start + rec.samples[-1].dist), end)
+        st["elapsed"] += min(max(0.0, rec.samples[-1].t - oud.get("nu", 0)), opname.STAND + 1)
+        for k in ("pz", "hz"):
+            if len(oud.get(k) or []) == len(st[k]):
+                st[k] = oud[k]
+        if W["plan"] and oud.get("plan"):
+            W["plan"].k, W["plan"].x = oud["plan"]["k"], oud["plan"]["x"]
+            W["plan"].ander(oud["plan"]["delen"])
+        wo_ = oud.get("workout") or {}
+        if not W["plan"] and wo_.get("ref"):
+            try:
+                W["wk"] = await asyncio.to_thread(load_workout, wo_["ref"])
+            except Exception as e:
+                W["err"] = f"Workout laden mislukt: {e}"
+        W.update({k: wo_[k] for k in ("ref", "t", "i", "int", "done") if wo_.get(k) is not None})
 
     def zones():
         return {
@@ -950,16 +1038,20 @@ async def ride(ws: WebSocket, slug: str):
         if cd is not None:
             cd, cv = corner_profile(rt)
         W["plan"].ander(delen)
+        W["anders"] = True
         prof = rt.to_dict(step=10)
         prof_d = prof["dist"]
-        W["nieuw"] = dict(
+        W["nieuw"] = W["laatste"] = dict(
             rit=gebied.voor_speler(rit2, lijn, delen),
             profile=prof,
             tekst=voorstel["tekst"],
             vanaf=round(st["d"] + voorstel["over"] * 0.95 - 25),
         )
 
+    if ses.herstart:
+        await herstel(rec.stand)
     recv = asyncio.create_task(receiver())
+    onbeheerd = False  # niemand kijkt: trainer één keer loslaten, niet tien keer per seconde
     last = time.perf_counter()
     last_sec = 0
     calm = {"speed": 0, "head": 0, "cross": 0, "rel": 0, "from": 0, "exposure": 0, "where": "", "u10": 0}
@@ -968,6 +1060,30 @@ async def ride(ws: WebSocket, slug: str):
             await asyncio.sleep(0.1)
             now = time.perf_counter()
             dt, last = now - last, now
+            if dt > GAT:  # de computer sliep of stond stil: die tijd is pauze, en je schiet niet vooruit
+                if st["running"] and rec.samples:
+                    rec.pause(time.time() - dt)
+                    rec.resume(time.time())
+                dt = 0.1
+            if ses.stop or (ses.ws is None and (klaar_met(rec, st) or now - ses.weg_sinds > opname.WACHT)):
+                ses.stop = True  # vanaf nu kan niemand hier nog bij aansluiten
+                break
+            if ses.ws is None:
+                if st["running"]:
+                    st["running"] = False
+                    rec.pause(time.time())
+                    rec.bewaar_stand(stand, direct=True)
+                if not onbeheerd:
+                    onbeheerd = True
+                    await HUB.trainer.set_target_power(None)
+                    await HUB.trainer.set_grade(0.0)
+                st["v"] = 0.0
+                continue
+            onbeheerd = False
+            if ses.hervat:  # een browser die net binnenkomt weet nog niets
+                sent_version, W["sent_profile"] = -1, False
+                if ses.vers and W["laatste"]:
+                    W["nieuw"] = W["laatste"]
             t = HUB.trainer
             data = t.data
             power = 0.0 if time.time() - data.updated > 3 else float(data.power)
@@ -1012,9 +1128,11 @@ async def ride(ws: WebSocket, slug: str):
                     rec.add(
                         Sample(sec, la, lo, ele, st["d"] - start, st["v"], int(power), int(data.cadence), hr, grade)
                     )
+                    rec.bewaar_stand(stand)
                 if st["d"] >= end:
                     st["running"] = False
-                    st["saved"] = rec.save(wind_summary(), zones()) or {"error": "Te kort om op te slaan"}
+                    st["saved"] = await opslaan()
+                    last = time.perf_counter()
             # workout (ERG): doelvermogen naar de trainer; anders echte helling en wind (realisme 100%)
             target = None
             wk = W["wk"]
@@ -1121,15 +1239,25 @@ async def ride(ws: WebSocket, slug: str):
                 sent_version = wind.version
                 msg["wind_profile"] = wind.profile(prof_d)
             if W["nieuw"]:
-                msg["nieuwe_rit"], W["nieuw"] = W["nieuw"], None
-            await ws.send_text(json.dumps(msg))
-            st["saved"] = None  # eenmalig meegestuurd
-    except (WebSocketDisconnect, RuntimeError):
-        pass
+                msg["nieuwe_rit"] = W["nieuw"]
+            if ses.hervat:
+                msg["verder"] = {"d": round(st["d"]), "herstart": ses.herstart}
+            if await ses.stuur(msg):
+                st["saved"], ses.hervat, ses.herstart = None, False, False  # eenmalig meegestuurd
+                if msg.get("nieuwe_rit") is W["nieuw"]:
+                    W["nieuw"] = None
+        # klaar met deze rit, of te lang niemand gezien
+        if await asyncio.to_thread(rec.save, wind_summary(), zones()) is None:
+            rec.weg()
     finally:
+        # Bij een fout of als het programma stopt blijft het klad staan: opname.py maakt er later een rit van.
         recv.cancel()
-        rec.save(wind_summary(), zones())  # rit nooit kwijt bij wegklikken of crash van de browser
         await HUB.trainer.set_grade(0.0)
+
+
+def klaar_met(rec: opname.Recorder, st: dict) -> bool:
+    """Is er niets om op te wachten als de browser weg is?"""
+    return not rec.samples or st["demo"] or rec.uitslag is not None
 
 
 # ------------------------------------------------------------------ statisch

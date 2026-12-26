@@ -53,7 +53,7 @@ def test_ride():
     assert r.status_code == 200, r.text
     assert c.get("/api/workouts").json()["workouts"][0]["name"] == "3x3 drempel"
     c.post("/api/trainer/connect?sim=true")
-    srv.MIN_SAMPLES = 3
+    srv.opname.MIN_SAMPLES = 3
     with c.websocket_connect(f"/ws/ride/{slug}") as ws:
         ws.send_text(json.dumps({"cmd": "workout", "ref": {"source": "file", "id": "drempel.zwo"}}))
         ws.send_text(json.dumps({"cmd": "start"}))

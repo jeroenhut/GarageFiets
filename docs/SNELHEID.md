@@ -61,7 +61,9 @@ Bewust niet gedaan in 15.10: het is meer werk, met meer kans op nieuwe fouten, e
 
 Zuid-Limburg (64 km, 252 tegels) op de pc van de eigenaar met 15.10, in seconden uit zijn logboek: gegevens ophalen 145, terrein 48, wegen 295, terreintegels 241, luchtfoto's 353, gebouwen 393, bomen 54, de rest ruim 200. Samen 29 minuten. Wegen, terreintegels en luchtfoto's zijn in 15.11 aangepakt.
 
+Sinds 15.12 staat na elke bouw een overzicht in het logboek (`app3d/klok.py`), ook in `status.json` onder `stats.tijden`.
+
 Verder kan nog:
 
-- **Gebouwen** rekenen op één kern en zijn nu de langste stap. Elk pand trekt zijn toeval uit zijn eigen OSM-nummer, dus de volgorde maakt daarvoor niet uit. De lus deelt wel lijsten met bomen, tuinen en objecten; die moeten eerst los.
+- **Gebouwen** rekenen op één kern en zijn nu de langste stap. Het toeval komt per pand uit het OSM-nummer, maar de keuzes hangen wel van de volgorde af: `europa.Kit.choose()` kijkt naar eerder gekozen buren (`self.used`) en huizen in een rij delen `rij['jaar']` en `rij['keus']`. Eerst dus alle keuzes op volgorde, daarna pas het tekenen verdelen. Zes keer zo snel zou Zuid-Limburg van 29 naar ongeveer 23,5 minuten brengen.
 - **Eerder kunnen rijden**: de eerste kilometers klaarzetten en verder bouwen terwijl je fietst. Dat scheelt het meeste wachten, maar raakt de hele bouwer. Ontwerp: [VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md](VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md).

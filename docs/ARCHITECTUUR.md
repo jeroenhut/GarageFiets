@@ -106,16 +106,19 @@ Tien keer per seconde:
 1. Vermogen en cadans van de trainer lezen (`trainer.py`, Bluetooth FTMS via `bleak`; of `SimTrainer`).
 2. Snelheid berekenen (`physics.py`): zwaartekracht, rolweerstand (wegdek × banden), luchtweerstand met tegen- en zijwind (`weather.py`, `terrain.py`), traagheid, en een maximum in bochten.
 3. De helling op de nieuwe positie naar de trainer sturen. In ERG-modus (workout) gaat het doelvermogen naar de trainer. Bij een trainingsrit bepaalt de plek op de weg welk blok geldt (`training.Plan`), anders de klok.
-4. Opnemen (`Recorder`): elke seconde een punt voor het FIT-bestand, plus rondes en zones.
+4. Opnemen (`Recorder` in `opname.py`): elke seconde een punt, meteen ook op de schijf van deze computer, plus rondes en zones.
 5. De toestand als JSON naar de browser sturen.
 
-Bij stoppen of finish schrijft `fitfile.py` een FIT-bestand. Daarna volgt eventueel een upload (`strava.py`, intervals.icu via `workout.py`).
+De rit hoort bij een `Sessie`, niet bij de verbinding met de browser. Valt die weg, dan pauzeert hij en wacht hij een kwartier (`opname.WACHT`). Na een herstart van het programma komt de stand uit het klad.
+
+Bij stoppen of finish schrijft `fitfile.py` een FIT-bestand, eerst op deze computer en dan in de bibliotheek. Daarna volgt eventueel een upload (`strava.py`, intervals.icu via `workout.py`).
 
 ## 5. Gegevens en bestanden
 
 | Bestand | Waar | Inhoud |
 |---|---|---|
 | `local.json` | `%LOCALAPPDATA%\Garagefiets\data` (of `GF_DATA`) | Instellingen van deze computer: bibliotheekmap, trainer, bouwen hier |
+| `ritten/<id>/` | naast `local.json` | Ritten die nog niet in de bibliotheek staan: `klad.jsonl` (een regel per seconde) of een complete rit die wacht op de NAS. **Privé.** |
 | `settings.json` | bibliotheek | Gedeelde instellingen: atleet, fietsen, wind, tokens. **Privé.** |
 | `routes/<slug>/route.gpx`, `meta.json` | bibliotheek | De route en metadata |
 | `routes/<slug>/shelter.json` | bibliotheek | Beschutting per 20 m (wind) |

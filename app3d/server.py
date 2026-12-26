@@ -64,6 +64,7 @@ app.mount("/gf", gf.app)
 from . import builder  # noqa: E402
 
 builder.start(gf.load_route, gf.routes_dir)
+gf.opname.start()  # onderbroken ritten opslaan en naar de bibliotheek brengen
 
 
 @app.get("/api3d/worlds")

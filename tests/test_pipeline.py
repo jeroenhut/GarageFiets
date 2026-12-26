@@ -96,6 +96,11 @@ slug = gf._store(
 st = pipeline.build(slug, gf.load_route(slug), gf.routes_dir(), "test")
 print(json.dumps(st))
 print("aanroepen:", calls)
+# waar ging de tijd heen, en wat zou eerder vertrekken opleveren (app3d/klok.py)
+t = st["tijden"]
+assert {"wegen", "terreintegels", "gebouwen", "tegels schrijven"} <= set(t["stappen"]), t
+assert 0 < t["vooraf"] + t["eerste_km"] <= t["totaal"] + 1 and {"tegels", "panden"} == set(t["start"]), t
+assert pipeline.status(slug)["stats"]["tijden"] == t
 w = json.loads((pipeline.worlds_dir() / slug / "world.json").read_text())
 gb = st["gebouwbronnen"]
 assert [b["naam"] for b in gb["bronnen"]][0] == "3DBAG" and st["check"]["echte_daken"] > 5, (gb, st["check"])

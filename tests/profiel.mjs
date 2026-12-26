@@ -14,7 +14,7 @@ import {
 import { Regelaar } from '../web3d/regelaar.js';
 import { celSleutel, maakWegindex } from '../web3d/wegindex.js';
 import { addRoadMesh, clearMask, onSideRoad } from '../web3d/wegmasker.js';
-import { tegelplan, voortgang } from '../web3d/tegelplan.js';
+import { tegelplan, voortgang, wachttijd } from '../web3d/tegelplan.js';
 
 // ------------------------------------------------------------------ videokaart herkennen
 const angle = (merk, naam, nr) => `ANGLE (${merk}, ${naam} (0x0000${nr}) Direct3D11 vs_5_0 ps_5_0, D3D11)`;
@@ -204,9 +204,8 @@ function oud(route, breed, omit) {
 }
 
 // ------------------------------------------------------------------ tegelplan: laden en balk zijn het eens
-{
-  const maat = 250,
-    tegels = [];
+for (const maat of [250, 500]) {
+  const tegels = [];
   for (let i = -8; i < 8; i++) for (let j = -8; j < 8; j++) tegels.push({ id: `${i}_${j}`, x: i * maat, z: j * maat });
   const plan = (hoek, x = 60, z = 30) => {
     const r = [Math.sin(hoek), -Math.cos(hoek)];
@@ -229,7 +228,10 @@ function oud(route, breed, omit) {
       if (!bezig) break;
     }
     let v = voortgang(plan(hoek), zicht, id => geladen.get(id));
-    assert(v.nodig > 6 && v.klaar === v.nodig && v.mislukt === 0, `richting ${hoek}: ${v.klaar} van ${v.nodig}`);
+    assert(
+      v.nodig > (maat < 500 ? 6 : 2) && v.klaar === v.nodig && v.mislukt === 0,
+      `richting ${hoek}: ${v.klaar} van ${v.nodig}`
+    );
     geladen.set(plan(hoek)[2].t.id, 'error');
     v = voortgang(plan(hoek), zicht, id => geladen.get(id));
     assert(v.klaar === v.nodig && v.mislukt === 1, 'een mislukt stuk houdt de balk niet tegen');
@@ -238,4 +240,5 @@ function oud(route, breed, omit) {
   assert(nu.every((q, i) => !i || nu[i - 1].d <= q.d));
   assert(nu[0].t.id === '0_0' || nu[0].t.id === '0_-1', 'waar je staat eerst');
 }
+assert.deepEqual([1, 2, 3, 5, 9, 40].map(wachttijd), [3000, 6000, 12000, 48000, 60000, 60000]);
 console.log('OK profiel, tempo, wegindex en tegelplan');

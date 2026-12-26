@@ -2,9 +2,29 @@
 
 Status: **ontwerp, nog niets van gebouwd** (26 december 2026, bij versie 15.11). Bedoeld voor een tweede mening van ChatGPT. Achtergrond: [ARCHITECTUUR.md](ARCHITECTUUR.md), [SNELHEID.md](SNELHEID.md), [CODEKAART.md](CODEKAART.md).
 
+## Beoordeling (ChatGPT, 26 december; door Claude naast de code gelegd)
+
+Het idee blijft staan, maar de verbouwing is groter dan hieronder staat. **Eerst meten met 15.12, dan pas beslissen.** De regel *Vertrekken na 5 km zou kunnen na ongeveer ... s* in het logboek zegt of vijf minuten haalbaar is. Met de tijden van 15.10 gaan ophalen en terrein daar al 193 s van af.
+
+Door Claude nagekeken in de code:
+
+- `europa.Kit.choose()` gebruikt eerder gekozen buren (`self.used`), en huizen in een rij delen `rij['jaar']` en `rij['keus']`. Ontwerpkeuzes moeten dus in een vaste volgorde, los van het tekenen.
+- `reg` wordt in de pandenlus overschreven en komt daarna als `region` in `world.json`: het laatste huis bepaalt nu de streek.
+- `in_huis()` in `functies.py` en `omgeving.py` zoekt maar 45 m rond het midden van een pand. Bij een lange loods kan er iets binnen de muren komen.
+- Een tegel is 500 m. De mislukte tegel die niet opnieuw laadde is in 15.12 opgelost, net als het bewaren van de rit.
+
+Overgenomen als advies, nog niet nagekeken:
+
+- De knip hoort in `SideRoads.draw()`: `_runs`, `bruggen.vast`, `_kruispunten` en `_junction` bij de basis, `straatvlak.teken_tegel` en `grond.tegel` per tegel.
+- Een late bijdrage aan een tegel is een fout in de proef, niet iets om te laten vervallen en te tellen. Spoor, vangrails en water over de doorlopende lijn berekenen en daarna pas verdelen.
+- `state` blijft `building`; een aparte vlag `ready` zegt dat je kunt vertrekken. `voortgang.json` krijgt volledige tegelbeschrijvingen en een volgnummer, zonder cache.
+- Bereken per tegel de eerste afstand waarop de speler hem kan opvragen. Een vaste marge van twee kilometer is geen garantie: bij 1200 m zicht werd op km 5 al een tegel bij km 7 gevraagd.
+- Eén nummer per bouw voor tegels, luchtfoto's, profiel en rit. Elke poging in een eigen map, met één proces dat mag publiceren.
+- De basis bij hervatten opnieuw berekenen, niet bewaren.
+
 ## Probleem
 
-De eigenaar wilde fietsen, maar Zuid-Limburg (64 km, 252 tegels van 250 m) bouwen duurde 29 minuten. Hij is toen in een andere app gaan rijden. Doel: **binnen ongeveer 5 minuten vertrekken, ook op een lange route.** De totale bouwtijd is minder belangrijk.
+De eigenaar wilde fietsen, maar Zuid-Limburg (64 km, 252 tegels van 500 m) bouwen duurde 29 minuten. Hij is toen in een andere app gaan rijden. Doel: **binnen ongeveer 5 minuten vertrekken, ook op een lange route.** De totale bouwtijd is minder belangrijk.
 
 Gemeten op zijn pc met 15.10 (i5-14600K, werelden op een NAS), in seconden:
 
@@ -33,7 +53,7 @@ De tegels bestaan tot stap 7 alleen in het geheugen. De speler leest `world.json
 Wat al meezit:
 
 - Straatvlak en terrein zijn sinds 15.11 zuivere functies per tegel, met een marge rond de tegel. Naden in weg en terrein zijn daar al opgelost, omdat elke tegel dezelfde kaart van de hele route gebruikt.
-- Panden trekken hun toeval uit hun eigen OSM-nummer (`brng`, `europa.key(...)`), niet uit een gedeelde reeks.
+- Panden trekken hun toeval uit hun eigen OSM-nummer (`brng`, `europa.key(...)`), niet uit een gedeelde reeks. Hun **keuzes** hangen wel van eerdere buren af, zie *Beoordeling*.
 
 ## Voorstel: één basis, daarna tegels in rijvolgorde
 
@@ -50,7 +70,7 @@ Verre heuvels (`far.glb`) hangen alleen van de basis af en kunnen vóór de eers
 
 Bomen en objecten moeten weten waar panden staan, ook net over de rand van de sector. Voorstel: werk met ringen.
 
-- Een pand hoort bij de tegel van zijn zwaartepunt. De stap gebouwen loopt één ring tegels (250 m) **voor** op de rest.
+- Een pand hoort bij de tegel van zijn zwaartepunt. De stap gebouwen loopt één ring tegels (500 m) **voor** op de rest.
 - Bomen en objecten van sector k worden pas geplaatst als de panden van k en de ring eromheen vaststaan.
 - Een object dat in een tegel van een andere sector valt, gaat naar de wachtlijst van die tegel. Is die al gepubliceerd, dan vervalt het object en tellen we het in `CHECK`.
 
@@ -103,7 +123,7 @@ Stap 1 is het meeste werk en verandert voor de gebruiker niets.
 ## Alternatieven
 
 - **Eerst een sobere wereld** (weg, terrein, luchtfoto), daarna huizen en bomen erover. Eenvoudiger te publiceren, maar wegen en terrein kosten zelf veel tijd, en huizen verschijnen dan terwijl je kijkt.
-- **Alleen verder versnellen.** De gebouwen zijn nu de langste stap en kunnen, omdat elk pand zijn eigen toeval heeft, waarschijnlijk ook over hulpprocessen. Mogelijk is dat genoeg, met veel minder risico.
+- **Alleen verder versnellen.** De gebouwen zijn nu de langste stap. Zelfs zes keer zo snel zou Zuid-Limburg van 29 naar ongeveer 23,5 minuten gaan: niet genoeg.
 - **Losse werelden van 5 km** achter elkaar laden. Weinig werk aan de bouwer, maar wel naden, dubbele tegels bij lussen en een sprong bij het wisselen.
 
 ## Vragen aan ChatGPT

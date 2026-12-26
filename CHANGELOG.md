@@ -15,6 +15,27 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.12] · Je rit raakt niet kwijt · 26 december 2026
+Gemaakt door: Claude, na een beoordeling door ChatGPT van het voorstel om te vertrekken tijdens het bouwen.
+
+### Veilig opnemen
+- **Elke seconde bewaard op deze computer** (`app/opname.py`). Tot 15.11 stond een rit tot het eind alleen in het geheugen en ging hij daarna rechtstreeks naar de NAS. Nu ontstaat eerst hier een complete rit; daarna gaat hij naar de bibliotheek. Is die er niet, dan probeert Garagefiets het elke minuut opnieuw.
+- **Verder rijden waar je was** na een weggevallen verbinding, een herladen pagina of een herstart van Garagefiets, tot een kwartier later. Daarna wordt het gewoon een opgeslagen rit. Dat gebeurt ook als je een andere route kiest. Op het startscherm staat dan *Opslaan en opnieuw beginnen*.
+- **Slaapstand**: de tijd dat de computer sliep is pauze. Je schiet niet vooruit.
+- Twee ritten in dezelfde minuut overschreven elkaar. Ze krijgen nu elk een eigen naam.
+
+### Landschap
+- **Een stuk dat niet laadt, wordt opnieuw geprobeerd**: na 3 seconden, daarna met steeds langere tussenpozen tot een minuut (`wachttijd` in `web3d/tegelplan.js`). Een ontbrekend gegevensbestand telde soms als goed geladen; ook dat is opgelost.
+
+### Bouwtijd meten
+- Na elke bouw staat in het logboek hoeveel tijd elke stap kostte, en een schatting van wanneer je had kunnen vertrekken als alleen de eerste vijf kilometer klaar hoefden te zijn (`app3d/klok.py`).
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests (nieuw: `test_opname`), en in een echte browser: Garagefiets hard afgesloten tijdens het rijden, de pagina herladen en stukken landschap die eerst niet laadden. Niet getest: Windows, een echte NAS die wegvalt, echte slaapstand en de KICKR.
+
 ## [15.11] · Sneller bouwen · 26 december 2026
 Gemaakt door: Claude. De eigenaar wilde fietsen, maar het bouwen van Zuid-Limburg (64 km) duurde 29 minuten.
 

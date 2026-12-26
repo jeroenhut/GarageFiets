@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import time
 from pathlib import Path
 
 import cv2
@@ -24,6 +25,7 @@ from scipy.spatial import cKDTree
 from app.route import R_EARTH, Route, to_local_xy
 
 from . import (
+    klok,
     osm3d,
     bijzonder,
     bouwstijl,
@@ -791,6 +793,8 @@ def _build_world(
     for k_, (P_, N_, idx_) in zip(tegelrij, ploeg.verdeel(grond_tegel, bodem, werk)):
         terrain_parts[k_] = P_, N_, grond_kleuren(bodem, C, P_), idx_
         T((k_[0] + 0.5) * TILE, (k_[1] + 0.5) * TILE)
+    midden = (np.array(tegelrij, float).reshape(-1, 2) + 0.5) * TILE
+    klok.aandeel("tegels", int((tree_r.query(midden)[1] * STEP < klok.START).sum()), len(tegelrij))
     CHECK["junctions"] = len(road_junc)
     CHECK["bruggen"] = len(bruggen) + len(om.bruggen.lijst)
     CHECK["terrain_levelled"] = CHECK_LEVEL
@@ -807,7 +811,8 @@ def _build_world(
             if k_i % 5 == 0:
                 prog(f"luchtfoto's ({k_i}/{len(keys)})", 0.45 + 0.08 * k_i / max(len(keys), 1))
             try:
-                tex = tile_texture(ortho, F, key[0] * TILE, key[1] * TILE, TILE, 1024)
+                with klok.deel("luchtfoto's ophalen en rechtzetten"):
+                    tex = tile_texture(ortho, F, key[0] * TILE, key[1] * TILE, TILE, 1024)
             except Exception as e:
                 print("Luchtfoto mislukt:", e)
                 tex = None
@@ -900,6 +905,11 @@ def _build_world(
             [round(float(x), 2), round(y, 2), round(float(z), 2), 1.0, round(hoek, 3)]
         )
 
+    klok.aandeel(
+        "panden",
+        sum(1 for q in blds if tree_r.query(np.asarray(q[0], float).mean(0))[1] * STEP < klok.START),
+        len(blds),
+    )
     for bi, (pts, t, oid) in enumerate(blds):
         if len(pts) < 4:
             continue
@@ -973,7 +983,8 @@ def _build_world(
             oi = ortho_img[okey]
             sc_ = oi.shape[1] / TILE
             poly = np.round((P - np.array([okey[0] * TILE, okey[1] * TILE])) * sc_).astype(np.int32)
-            med = roof_from_ortho(oi, poly)
+            with klok.deel("dakkleur uit de luchtfoto"):
+                med = roof_from_ortho(oi, poly)
         rect = cv2.minAreaRect(P.astype(np.float32))
         (rcx, rcy), (rw_, rh_), ang = rect
         rect_area = max(rw_ * rh_, 1e-6)
@@ -1002,6 +1013,7 @@ def _build_world(
             CHECK["bijzonder"] = CHECK.get("bijzonder", 0) + 1
             nb += 1
             continue
+        kies_t = time.perf_counter()
         st = kit.choose(kit.zone(ir), t, oid, cen, area, min(rw_, rh_), int(ir) * STEP, side, dr, med)
         # bouwjaar en plek bepalen de stijl (bouwstijl.py)
         n100 = buurt.dichtheid(cen)
@@ -1030,6 +1042,7 @@ def _build_world(
         bouwstijl.kies(streek, t, kit.zone(ir), cen, area, hoogte, n100, jaar, vast, streektaal)
         kit.audit[-1].update(jaar=jaar, bekend=bekend, wat=wat, stijl=st.get('bouw', ''))
         typen[wat] = typen.get(wat, 0) + 1
+        klok.tel("keuzes per pand", time.perf_counter() - kies_t)
         if plan:
             # Neem handmatig opgegeven kleuren en materialen rechtstreeks uit de bron over.
             straatbeeld = kit.observe(int(ir) * STEP, side) if kit.audit[-1]['photo'] else None

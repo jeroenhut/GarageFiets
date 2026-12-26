@@ -15,7 +15,7 @@ from tests.test_core import make_route
 from fastapi.testclient import TestClient
 
 base = np.full((360, 640, 3), (60, 120, 60), np.uint8)
-srv.MIN_SAMPLES = 3
+srv.opname.MIN_SAMPLES = 3
 
 c = TestClient(srv.app)
 lib = tmp / "nas_share"

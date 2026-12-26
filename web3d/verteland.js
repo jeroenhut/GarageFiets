@@ -3,9 +3,9 @@
 // tegel hoort, gaat weg zodra die tegel zelf geladen is. Werpt geen schaduw.
 import * as T from 'three';
 
-// Bomen en huizen uit tegels van 250 m staan in twee vormen klaar: ver weg als één groep per blok, dichtbij per tegel, omdat
+// Bomen en huizen uit tegels van 500 m staan in twee vormen klaar: ver weg als één groep per blok, dichtbij per tegel, omdat
 // een tegel daar weg moet zodra hij zelf geladen is. Tot 15.10.2 stond alles per tegel, ook op 20 km: dat waren op een lange
-// route 1800 tekenopdrachten per beeld. DICHTBIJ is ruimer dan de verste geladen tegel (1200 m zicht en 250 m marge).
+// route 1800 tekenopdrachten per beeld. Staat verder dan DICHTBIJ nog een geladen tegel, dan gaat ook dat blok per tegel (kijk).
 const BLOK = 1500,
   DICHTBIJ = 1900,
   los = (x, z) => {

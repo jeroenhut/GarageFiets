@@ -52,7 +52,7 @@ import {
   profielVoor,
 } from './profiel.js';
 import { maakWegindex } from './wegindex.js';
-import { tegelplan, voortgang } from './tegelplan.js';
+import { tegelplan, voortgang, wachttijd } from './tegelplan.js';
 import { buildRider, updateLegs, removeRider } from './rider.js';
 import { maakRijlijn, maakAfstand, veer } from './rijlijn.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -2751,8 +2751,9 @@ function streamTiles(x, z) {
   if (v.W === W && nu - v.nu < 125 && loading >= v.bezig && Math.hypot(x - v.x, z - v.z) < 8) return;
   for (const { t, d } of planVoor(x, z)) {
     const have = tiles.get(t.id);
-    if (d < Q.drawDist && !have && loading < 3) {
-      loadTile(t);
+    const opnieuw = have?.state === 'error' && nu >= have.weer;
+    if (d < Q.drawDist && (!have || opnieuw) && loading < 3) {
+      loadTile(t, have?.pogingen);
     } else if (have && d > Q.drawDist + (Q.integrated ? 110 : 250)) {
       disposeTile(have);
       tiles.delete(t.id);
@@ -2761,8 +2762,8 @@ function streamTiles(x, z) {
   vorigPlan = { W, nu, x, z, bezig: loading };
 }
 const vakje = (x, z) => Math.floor(x / 5) + ',' + Math.floor(z / 5);
-async function loadTile(t) {
-  const rec = { group: new THREE.Group(), state: 'loading' };
+async function loadTile(t, pogingen = 0) {
+  const rec = { group: new THREE.Group(), state: 'loading', pogingen };
   rec.group.name = 'tegel ' + t.id;
   tiles.set(t.id, rec);
   loading++;
@@ -2778,7 +2779,10 @@ async function loadTile(t) {
         : loader.loadAsync(base + '.glb' + rev);
     const [gltf, inst] = await Promise.all([
       t.glb ? geometry() : null,
-      fetch(base + '.json' + rev).then(r => r.json()),
+      fetch(base + '.json' + rev).then(r => {
+        if (!r.ok) throw new Error(`${t.id}.json: ${r.status}`); // een foutmelding is ook geldige JSON
+        return r.json();
+      }),
     ]);
     if (tiles.get(t.id) !== rec) return;
     rec.x = t.x + W.tile / 2;
@@ -2896,13 +2900,20 @@ async function loadTile(t) {
     tegelsKlaar++;
     rookPlekken();
     nearAt.n = -1;
+    if (pogingen) console.info('tegel', t.id, 'alsnog geladen');
     rec.state = 'ready';
     // Gras, bloemen en ondergroei staan tot 72 m voor je en 40 m naast de weg. Een tegel verderop verandert daar niets aan;
     // tot 15.9 werd bij elke tegel alles opnieuw uitgerekend.
     const hier = posAt(lastDistance ?? state.d);
     if (tileDist(t, hier.x, hier.z) < 140) grassAt = coverAt = -1e9;
   } catch (e) {
-    console.error('tegel', t.id, String(e && e.stack));
+    rec.pogingen++;
+    if (rec.pogingen <= 3) console.error('tegel', t.id, `poging ${rec.pogingen}`, String(e && e.stack));
+    // half geladen resten weg; na een tijdje probeert streamTiles het opnieuw
+    if (tiles.get(t.id) !== rec) return halfAf(rec, t);
+    disposeTile(rec);
+    Object.assign(rec, { group: new THREE.Group(), own: null, water: null, ortho: null, rook: null });
+    rec.weer = performance.now() + wachttijd(rec.pogingen);
     rec.state = 'error';
   } finally {
     loading--;
