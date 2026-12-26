@@ -46,6 +46,7 @@ ruff check .                               # Python-lint
 | Trainingsrit past slecht, te weinig afwisseling | `opties`, `ontwerp` in `app/training.py` | `raming` (advies per gebied) |
 | Interval begint of eindigt verkeerd tijdens de rit | `Plan` in `app/training.py`; `_rijden` in `app/server.py` | `rit_lijn` in `app3d/gebied.py` |
 | Weg dubbel getekend of twee hoogtes | `app3d/herhaling.py`; `omit` in `world.json` | `overslaan` in `web3d/world3d.js` |
+| Oude versie blijft in beeld, start niet of blijft herstarten | `app/start.py`; `start.bat`; regels `start` in het logboek | `restart_later` in `app/system.py` (code 3) |
 | Rit kwijt, gaat niet verder of staat niet in de lijst | `app/opname.py`; map `ritten` naast `local.json` | `Sessie` en `_sessie_voor` in `app/server.py`; `connect` en `verder` in `web3d/app3d.js` |
 | Verkeerde weerstand | `for_ride` in `app3d/profiel.py`; `_rijden` in `app/server.py` | `app/physics.py`, `app/trainer.py` |
 | Gras of objecten zweven | `heightAt` in `web3d/world3d.js` | `h_at` in `app3d/world.py` (moeten gelijk zijn) |

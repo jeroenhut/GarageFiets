@@ -910,6 +910,14 @@ def _build_world(
         sum(1 for q in blds if tree_r.query(np.asarray(q[0], float).mean(0))[1] * STEP < klok.START),
         len(blds),
     )
+    CHECK["verre_ramen"] = 0
+    # Kastelen en kloosters in Duitsland zijn bijna altijd gepleisterd; hun kerk hoort erbij.
+    burchten = [
+        np.asarray(p, float).mean(0)
+        for p, t, _ in blds
+        if t.get('gf_source') == 'basemap.de' and (bouwboek.burcht(t) or t.get('building') == 'monastery')
+    ]
+    burchten = cKDTree(np.array(burchten)) if burchten else None
     for bi, (pts, t, oid) in enumerate(blds):
         if len(pts) < 4:
             continue
@@ -944,6 +952,14 @@ def _build_world(
             P = P2
             cen = P.mean(0)
             dr, ir = tree_r.query(cen)
+        slot = bouwboek.burcht(t) or t.get('building') == 'monastery'
+        if (
+            burchten is not None
+            and (slot or t.get('building') in ('church', 'chapel'))
+            and burchten.query(cen)[0] < 60
+            and not europa.tag(t, 'building:colour', 'building:color', 'building:material')
+        ):
+            t = {**t, 'building:colour': '#f2ede0', 'building:material': 'plaster'}
         # functies van dit gebouw; een heel gebouw (school, brandweer) krijgt ook de bijpassende vorm
         fs = functie_van.get(bi, []) if dr < 160 and not voet else []
         heel = next((f[0] for f in fs if f[0] in functies.HEEL), None)
@@ -1273,6 +1289,8 @@ def _build_world(
                             inst('eu_' + model, *q, 1.0, hoek + draai)
         for k, (a, b, L, nrm2, facing, dw) in enumerate(edges):
             wall_samples.append(np.linspace(a, b, max(2, int(L) + 1)))
+            # van ver: alleen ramen in gevels die vanaf de route te zien kunnen zijn
+            zicht = detailed or np.dot(nrm2, [rx[ir] - cen[0], rz[ir] - cen[1]]) > -0.35 * dr
             if vorm:
                 along = (b - a) / L
                 blind = bij_buren(a + along * L * np.array([[0.2], [0.5], [0.8]]) + nrm2 * 0.45, bi).all()
@@ -1297,6 +1315,10 @@ def _build_world(
                         puien=[(s0 - u0, s1 - u0) for s0, s1 in puien.get(k, ()) if s1 > u0 and s0 < u1],
                     )
                     dakvorm.geveltop(out, a, along, nrm2, base + 0.2, laag, lijn, st, ramen=mooi)
+                    if not detailed and zicht and not blind:
+                        CHECK["verre_ramen"] += buildings.ramen_ver(
+                            out, a + along * u0, a + along * u1, base, base + 0.2 + laag, nrm2, st, slot
+                        )
                 continue
             blind = plan and vast and bij_buren(a + (b - a) * np.array([[0.2], [0.5], [0.8]]) + nrm2 * 0.35, bi).all()
             gevel(
@@ -1313,6 +1335,8 @@ def _build_world(
                 door=(k == door_i and not voet),
                 puien=puien.get(k, ()),
             )
+            if not detailed and zicht and not blind:
+                CHECK["verre_ramen"] += buildings.ramen_ver(out, a, b, base, top, nrm2, st, slot)
         if hoven and not vorm:
             pandvorm.hofmuren(out, hoven, base + (0.2 if voet else 0), top, st, brng, gevel, detailed)
         if voet:

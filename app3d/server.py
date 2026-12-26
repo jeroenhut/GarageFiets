@@ -67,6 +67,15 @@ builder.start(gf.load_route, gf.routes_dir)
 gf.opname.start()  # onderbroken ritten opslaan en naar de bibliotheek brengen
 
 
+@app.get("/api3d/versie")
+def versie():
+    """Voor app/start.py: welke versie draait hier, en is er een rit bezig?"""
+    return {
+        "version": gf.system.version(),
+        "rit": any(s.rec.samples and not s.rec.uitslag for s in gf.SESSIES.values()),
+    }
+
+
 @app.get("/api3d/worlds")
 def worlds():
     import json

@@ -37,6 +37,8 @@ PY = [  # (module, langzaam?)
     ("tests.test_builder", False),
     ("tests.test_server", False),
     ("tests.test_opname", False),
+    ("tests.test_start", False),
+    ("tests.test_verre_ramen", False),
     ("tests.test_training", False),
     ("tests.test_rondes", False),
     ("tests.test_world", True),

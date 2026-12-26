@@ -15,6 +15,25 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.12.1] · Nieuwe versie start echt · 26 december 2026
+Gemaakt door: Claude, na een logboek en een testronde van Jeroen.
+
+### Starten
+- **Een nieuwe versie sluit een oude die nog openstaat** (`app/start.py`, aangeroepen door `start.bat`). Tot 15.12 bleef de browser de oude tonen, terwijl de nieuwe het in een onzichtbaar venster steeds opnieuw probeerde: 5336 keer in vier uur. uvicorn stopt bij een bezette poort met code 3, en die betekende in `start.bat` 'opnieuw beginnen'.
+- Is er in de oude versie een rit bezig (vanaf 15.12.1 te zien), dan blijft die open. Draait dezelfde of een nieuwere versie al, dan gaat alleen het scherm open.
+- Automatisch starten bij het inloggen wijst voortaan naar de nieuwste versie.
+
+### Beeld
+- **Gebouwen op meer dan 90 m van de weg hebben ramen** (`ramen_ver` in `app3d/buildings.py`). Eerst waren het blinde muren.
+- **Een kasteel is geen fabriekshal meer** (`burcht` in `app3d/bouwboek.py`). Kastelen en kloosters in Duitsland, met hun kerk, krijgen lichte pleister.
+- **Zachtere omtrek van loofbomen** tegen de lucht: losse, ijle twijgen buiten de kroon, en een twijg wordt bovenaan niet meer recht afgesneden (`web3d/bomen.js`).
+
+### Opnieuw bouwen nodig?
+Voor ramen in de verte en het kasteel wel. De bomen en het starten werken meteen.
+
+### Getest
+Alle tests (nieuw: `test_start` en `test_verre_ramen`). Schloss Iburg gebouwd uit echte kaartgegevens en bekeken. Een draaiende 15.11 is op Linux door deze versie vervangen. Niet getest: het sluiten van oude vensters op een echte Windows-pc.
+
 ## [15.12] · Je rit raakt niet kwijt · 26 december 2026
 Gemaakt door: Claude, na een beoordeling door ChatGPT van het voorstel om te vertrekken tijdens het bouwen.
 

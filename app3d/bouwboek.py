@@ -537,8 +537,21 @@ def maat(x):
     return pandvorm.meters(x) or None
 
 
+def burcht(t):
+    """Kasteel, slot, paleis of landhuis. Tot 15.12 werd een kasteel op zijn oppervlak een fabriekshal."""
+    if t.get('building') in ('church', 'cathedral', 'chapel', 'ruins', 'tower') or t.get('ruins') == 'yes':
+        return False
+    return (
+        t.get('building') in ('castle', 'palace', 'manor')
+        or t.get('historic') in ('castle', 'palace', 'manor', 'monastery')
+        or bool(t.get('castle_type'))
+    )
+
+
 def gebruik(t, heel, wat, vast, opp, lagen):
     b = t.get('building', 'yes')
+    if burcht(t) and opp > 30:
+        return 'klooster'
     if b in ('cathedral', 'basilica'):
         return 'kathedraal'
     if b in ('chapel', 'church', 'monastery'):

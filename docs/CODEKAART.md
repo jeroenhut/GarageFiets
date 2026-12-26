@@ -7,7 +7,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | Bestand | Doet |
 |---|---|
 | `install.bat` → `install.ps1` | Windows-installatie: Python 3.12 (winget), virtuele omgeving in `%LOCALAPPDATA%\Garagefiets\venv`, pakketten, snelkoppeling, optioneel automatisch starten (`-AutoStart`) |
-| `start.bat` | Start de server (`uvicorn app3d.server:app`, poort 8001) en opent Edge als los venster. `start.bat server` = zonder venster. Exitcode 3 = bijgewerkt, opnieuw starten. |
+| `start.bat` | Start de server via `app/start.py` (poort 8001), die ook Edge opent als los venster. `start.bat server` = zonder venster. Exitcode 3 = bijgewerkt, opnieuw starten. |
 | `start3d.bat` | Oude naam, roept `start.bat` aan |
 | `gfenv.bat` | Zet de paden (`PY`, `GF_DATA`) en verhuist eenmalig een oude `.venv` |
 | `requirements.txt` | Python-pakketten |
@@ -19,6 +19,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | Bestand | Regels | Doet |
 |---|---:|---|
 | `server.py` | 1269 | FastAPI-app. Instellingen, routes (opslaan, GPX-import, BRouter, generator, klimmen, Strava-segment), systeem en updates, workouts, sensoren, ritten (lijst, FIT, screenshots, uploads), Strava-OAuth en de **rit-websocket** `ride()`. Klasse `Sessie`: een rit die een weggevallen browser overleeft. `_rijden()`: 10 Hz lus met trainer, fysica, wind, workout en opname. Klasse `Hub`: verbonden sensoren. |
+| `start.py` | 206 | Starten vanuit `start.bat`: poort 8001 vastleggen, een oudere versie sluiten, scherm openen |
 | `opname.py` | 328 | `Recorder`: elke seconde op deze computer bewaren, verder rijden uit het klad, opslaan als FIT en daarna naar de bibliotheek |
 | `config.py` | 200 | Instellingen. `LOCAL_DEFAULT` (deze computer, `local.json`) en `SHARED_DEFAULT` (bibliotheek, `settings.json`). `library()`, `shared()`, `save()`, `write_json()` (atomair schrijven, ook op een NAS). |
 | `route.py` | 220 | `Route`: GPX lezen, herbemonsteren, afstand, richting, helling, `to_local_xy`. `remove_backtracks` haalt GPS-heen-en-weertjes weg. |
@@ -40,7 +41,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 
 | Bestand | Regels | Doet |
 |---|---:|---|
-| `server.py` | 322 | **Het programma.** Mount `app.server` onder `/gf`, serveert `web3d/` als `/static3d`, werelden (`/worlds/...`), modellen en materialen, `/api3d/worlds` (lijst en bouwopdracht), `map2d.json` (zo nodig achteraf gemaakt). Start de bouwer. |
+| `server.py` | 331 | **Het programma.** Mount `app.server` onder `/gf`, serveert `web3d/` als `/static3d`, werelden (`/worlds/...`), modellen en materialen, `/api3d/worlds` (lijst en bouwopdracht), `map2d.json` (zo nodig achteraf gemaakt). Start de bouwer. |
 | `trainen.py` | 426 | API van het tabblad Trainen (`/api3d/trainen/...`): gebieden, in kaart brengen, advies, voorstellen, rit bewaren |
 | `gebied.py` | 1040 | Trainingsgebied: wegen ophalen, klimmen zoeken, compact wegennet, bouwroute (postbodeprobleem), en de lijn van een rit door de gebouwde wereld |
 | `rondes.py`, `rondes.json` | 240 | Rondes over bekende klimmen bij Vrij fietsen: klimmen op naam terugzoeken in het wegennet en er een ronde van maken |
@@ -61,7 +62,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `vloeiend.py` | 108 | Hoekige kaartlijnen omzetten in vloeiende bochten (route en zijwegen) |
 | `reling.py` | 304 | Doorlopende vangrails, keermuren en brugleuningen |
 | `bouwstijl.py` | 629 | Hoe ziet dit gebouw eruit? Type en stijl uit bouwjaar, plek, vorm en land; zelfde straat en jaar is zelfde stijl |
-| `bouwboek.py` | 931 | Europese ontwerpen, keuze uit functie, ligging, jaar, buren en maat. Bron voor de wereld en de losse GLB's |
+| `bouwboek.py` | 944 | Europese ontwerpen, keuze uit functie, ligging, jaar, buren en maat. Bron voor de wereld en de losse GLB's |
 | `pandvorm.py` | 362 | Kaartomtrek, binnenplaatsen, bouwdelen, hoogte en koppeling van kaart en meting |
 | `streken.py`, `streken.json` | 74 | Bouwjaar, dak en muur per streek als de kaart niets zegt. Gemaakt met `tools/streekdata.py`, zie [STREKEN.md](STREKEN.md) |
 | `rijen.py` | 60 | Huizen die tegen elkaar staan als één rij behandelen |
@@ -79,7 +80,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `builder.py` | 83 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim + hartslag in `status.json`. |
 | `pipeline.py` | 190 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
 | `klok.py` | 90 | Tijd per stap van een bouw, en een schatting van vertrekken na vijf kilometer |
-| `world.py` | 2143 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
+| `world.py` | 2167 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
 | `overpass.py` | 90 | Een vraag stellen aan OpenStreetMap: welke server, wachten bij drukte |
 | `osm3d.py` | 346 | Wat we van OpenStreetMap vragen (in vakken van 6 km, met cache), plaatsnamen, landgebruikklassen, wegstijl, gebouwparameters |
 | `dem.py` | 245 | Hoogte: `Hoogtemodel` gebruikt het AHN (PDOK) in Nederland en Terrarium-tegels (AWS Open Data) daarbuiten |
@@ -90,7 +91,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `verteland.py` | 164 | Bossen, hagen, dorpen en kerken op het verre land, tot ruim 4 km (`verte.pts`) |
 | `far.py` | 340 | Verre omgeving tot ±14 km: één lichte mesh met satellietkleur en bosreliëf, die zonder kier aansluit op het gedetailleerde terrein |
 | `kaart.py` | 305 | Minimapkaart `map2d.json` uit de gebouwde GLB's plus OSM-namen en hoofdwegen |
-| `buildings.py` | 753 | Huisgeometrie: gevels, ramen met kozijn, deuren, balkons, luiken, daken (zadel, schild, plat), kerken met toren |
+| `buildings.py` | 780 | Huisgeometrie: gevels, ramen met kozijn, deuren, balkons, luiken, daken (zadel, schild, plat), kerken met toren |
 | `europa.py` | 589 | Europese bouwkit: streek bepalen, stijl en kleur per streek, plattegrondtypes |
 | `catalogus.py` | 65 | Modelkeuze uit `web3d/packs/*/catalog.json` per gebouw of object, met spreiding tegen herhaling |
 | `velden.py` | 409 | Percelen en gewassen (tags, Copernicus CTY, streek) |
@@ -131,7 +132,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `beeld.js` | 307 | **Nieuw beeld** (WebGPU, losse kaart): schaduwvakken, omgevingsschaduw, gloed, nevel, kleurpalet |
 | `taa.js` | 340 | Vloeiende randen: temporele anti-aliasing met opschaling (nieuw beeld) |
 | `regelaar.js` | 80 | Automatische kwaliteit: tekenschaal op en neer, de rest hooguit één keer omlaag |
-| `bomen.js` | 882 | Bomen en struiken voor het nieuwe beeld: groei, blad per seizoen, drie detailniveaus |
+| `bomen.js` | 898 | Bomen en struiken voor het nieuwe beeld: groei, blad per seizoen, drie detailniveaus |
 | `gras.js` | 200 | Dicht gras langs de weg voor het nieuwe beeld |
 | `puien.js` | 1400 | Winkelpuien en ingangen: etalages, opschriften, uithangborden, pictogrammen, knooppuntborden, hoogspanningslijnen |
 | `verteland.js` | 227 | Tekent `verte.pts`: platte bomen en eenvoudige huizen in de verte |

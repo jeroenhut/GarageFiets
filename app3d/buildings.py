@@ -190,6 +190,33 @@ def style_for(reg: str, tags: dict, fac: np.ndarray, rng) -> dict:
     }
 
 
+def ramen_ver(o: Out, a, b, base, top, outward, st, burcht=False):
+    """Ramen voor een gevel die je alleen van ver ziet: een lijst en een ruit, vier driehoeken per raam. Zonder dit is een
+    groot gebouw op een heuvel een blinde muur (15.12.1). Geeft het aantal ramen."""
+    L, H = float(np.linalg.norm(b - a)), top - base
+    if L < 2.4 or H < 2.5 or st["plain"] and not burcht:
+        return 0
+    t, n, up = np.array([b[0] - a[0], 0, b[1] - a[1]]) / L, np.array([outward[0], 0, outward[1]]), np.array([0, 1.0, 0])
+    lagen = max(1, min(12, round((H - 0.3) / (3.7 if burcht else 3.0))))
+    fh = (H - 0.3) / lagen
+    m = max(1, min(30, int((L - 0.6) // (3.6 if burcht else max(2.5, st.get("spacing", 3.0))))))
+    w, h = min(1.25, L / m * 0.45), min(fh * 0.56, 2.0 if burcht else 1.5)
+    trim = np.asarray(st.get("trim", (0.9, 0.9, 0.87)), float)
+    for f in range(lagen):
+        y = base + 0.3 + f * fh + (fh - h) * 0.55
+        for k in range(m):
+            c = np.array([a[0], 0, a[1]]) + t * L * (k + 0.5) / m
+            # ruim voor de muur: op 200 m ziet de diepte van het beeld een paar centimeter verschil niet meer
+            for mat, extra, uit, kleur in (
+                ("trim", 0.13, 0.07, trim),
+                ("glass", 0.0, 0.14, np.array([0.1, 0.12, 0.14])),
+            ):
+                p, q = c - t * (w / 2 + extra) + n * uit, c + t * (w / 2 + extra) + n * uit
+                y0, y1 = up * (y - extra), up * (y + h + extra)
+                o.quad(mat, p + y0, q + y0, q + y1, p + y1, kleur)
+    return lagen * m
+
+
 def facade(o: Out, a, b, base, top, outward, st, rng, *, detailed: bool, street: bool, door: bool, puien=()):
     """Eén gevel van a naar b (x,z). outward = 2D-normaal naar buiten. puien = [(s0, s1), ...]: stukken begane grond
     (meters vanaf a) waar de speler een pui tekent (functies.py, puien.js); daar komen geen ramen, deur of luifel."""

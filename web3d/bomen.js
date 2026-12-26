@@ -277,6 +277,7 @@ function outline(c, kind, L) {
   }
   c.closePath();
 }
+const IJL = 3; // het ijle vak van de vier twijgen op de plaat
 function drawTwigs(spec, tone, bare, seed, bloei) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = CELL * 2;
@@ -327,7 +328,8 @@ function drawTwigs(spec, tone, bare, seed, bloei) {
           py = ny;
         }
       };
-    branch(0, 0, (r() - 0.5) * 0.12, CELL * 0.86, spec.leaf === 'needle' ? 9 : 7, 0);
+    // tot en met 15.12 liep een loofblad over de bovenrand heen: een kaarsrechte rand aan elke twijg
+    branch(0, 0, (r() - 0.5) * 0.12, CELL * (needles ? 0.86 : 0.77), spec.leaf === 'needle' ? 9 : 7, 0);
     if (!bare) {
       if (needles) {
         const long = { needle: 25, tuft: 58, scale: 15 }[spec.leaf],
@@ -359,7 +361,8 @@ function drawTwigs(spec, tone, bare, seed, bloei) {
             if (depth === 0 && f < 0.3) continue;
             for (let k = 0; k < per; k++) {
               // naar de punt van de twijg losser: een ijle rand in plaats van een dichte plaat
-              if (r() < 0.26 + 0.3 * f * (depth ? 1 : 0.4)) continue;
+              // vak 3 is de buitenste twijg: weinig blad, zodat je er de lucht doorheen ziet
+              if (r() < (cell === IJL ? 0.86 : 0.26) + (cell === IJL ? 0.04 : 0.3) * f * (depth ? 1 : 0.4)) continue;
               const q = len * (0.66 + r() * 0.5),
                 dl = pass ? -0.04 + r() * 0.13 : -0.17 + r() * 0.08,
                 dh = r() * 18 - 9;
@@ -430,13 +433,14 @@ function leafTexture(img, back) {
   const n = img.width,
     d = img.data,
     bg = [back.r, back.g, back.b].map(v => 255 * Math.pow(v, 1 / 2.2));
-  let cover = 0;
+  // dekking per vak: samen genomen zou de ijle twijg in de verte net zo dicht worden als de andere drie
+  const vak = (x, y, m) => (y >= m / 2 ? 2 : 0) + (x >= m / 2 ? 1 : 0),
+    cover = [0, 0, 0, 0];
   for (let i = 0; i < d.length; i += 4) {
     const a = d[i + 3] / 255;
     for (let k = 0; k < 3; k++) d[i + k] = d[i + k] * a + bg[k] * (1 - a);
-    if (a > CUT) cover++;
+    if (a > CUT) cover[vak((i / 4) % n, Math.floor(i / 4 / n), n)] += 4 / (n * n);
   }
-  cover /= n * n;
   const mips = [{ data: new Uint8Array(d.buffer), width: n, height: n }];
   let prev = new Float32Array(d);
   for (let s = n >> 1; s >= 1; s >>= 1) {
@@ -452,17 +456,23 @@ function leafTexture(img, back) {
               prev[((y * 2 + 1) * p + x * 2 + 1) * 4 + k]) /
             4;
     // versterking zoeken waarbij evenveel punten boven de snijgrens blijven
-    let lo = 0.6,
-      hi = 6;
-    for (let it = 0; it < 9; it++) {
-      const m = (lo + hi) / 2;
-      let q = 0;
-      for (let i = 3; i < cur.length; i += 4) if (cur[i] * m > CUT * 255) q++;
-      if (q / (s * s) < cover) lo = m;
-      else hi = m;
-    }
+    const op = [0, 1, 2, 3].map(v => {
+      const a = [];
+      for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) if (vak(x, y, s) === v) a.push(cur[(y * s + x) * 4 + 3]);
+      let lo = 0.6,
+        hi = 6;
+      for (let it = 0; it < 9; it++) {
+        const m = (lo + hi) / 2;
+        if (a.filter(q => q * m > CUT * 255).length < cover[v] * a.length) lo = m;
+        else hi = m;
+      }
+      return hi;
+    });
     const out = new Uint8Array(cur.length);
-    for (let i = 0; i < cur.length; i++) out[i] = Math.min(255, i % 4 === 3 ? cur[i] * hi : cur[i]);
+    for (let y = 0; y < s; y++)
+      for (let x = 0; x < s; x++)
+        for (let k = 0, i = (y * s + x) * 4; k < 4; k++)
+          out[i + k] = Math.min(255, k === 3 ? cur[i + k] * op[vak(x, y, s)] : cur[i + k]);
     mips.push({ data: out, width: s, height: s });
     prev = cur;
   }
@@ -699,7 +709,11 @@ function grow(spec, seed, bare) {
       for (const p of at) {
         const tint = 0.9 + q() * 0.2,
           warm = 0.96 + q() * 0.08;
-        for (let k = 0; k < cards; k++) {
+        // Losse twijgen die buiten de kroon steken (15.12.1): tot dan eindigde een boom tegen de lucht als een gladde bol.
+        const los =
+          spec.whorl || spec.plat || p.y < y0 + ch * 0.16 ? 0 : Math.round(cards * 0.34 * (p.edge > 0.78 ? 1 : 0.3));
+        for (let k = 0; k < cards + los; k++) {
+          const buiten = k >= cards;
           // richting waarin de twijg groeit: vanaf de tros naar buiten, iets naar het licht
           d.set(q() - 0.5, q() - 0.42, q() - 0.5).normalize();
           o.subVectors(p, centre).normalize();
@@ -713,8 +727,10 @@ function grow(spec, seed, bare) {
             if (spec.droop) d.y -= spec.droop;
           }
           d.normalize();
-          const s = spec.size * scale * (0.78 + q() * 0.44);
-          c0.copy(p).addScaledVector(d, -s * 0.25);
+          const s = spec.size * scale * (0.78 + q() * 0.44) * (buiten ? 0.92 : 1);
+          if (buiten) d.multiplyScalar(0.75).addScaledVector(o, 0.55).normalize();
+          if (buiten && d.y < -0.35) d.setY(-0.35).normalize(); // geen losse twijg onder de boom
+          c0.copy(p).addScaledVector(d, buiten ? spread * 0.3 + s * (0.05 + q() * 0.3) : -s * 0.25);
           c0.x += (q() - 0.5) * spread;
           c0.y += (q() - 0.5) * spread * 0.85;
           c0.z += (q() - 0.5) * spread * (spec.plat ? 0.5 : 1);
@@ -722,7 +738,7 @@ function grow(spec, seed, bare) {
             .cross(d)
             .normalize();
           if (spec.whorl) u.set(-d.z, (q() - 0.5) * 0.5, d.x).normalize();
-          const cell = Math.floor(q() * 4),
+          const cell = buiten ? IJL : Math.floor(q() * 4),
             ux = (cell % 2) * 0.5,
             uy = Math.floor(cell / 2) * 0.5,
             ids = [];
@@ -756,9 +772,9 @@ function grow(spec, seed, bare) {
     };
   const gapSpread = Math.max(0.3 * spec.size, gap * 0.95);
   return {
-    hi: { leaf: make(spec.whorl ? 16 : 30, 0.96, 7, 0.34), wood: wood.geometry() },
+    hi: { leaf: make(spec.whorl ? 16 : spec.plat ? 30 : 26, 0.96, 7, 0.34), wood: wood.geometry() },
     // tot en met 15.8 vijf kaartjes van ruim 2 m per tros: van opzij zag je grote platen
-    mid: { leaf: make(spec.whorl ? 6 : 12, 1.4, 13), wood: woodMid.geometry() },
+    mid: { leaf: make(spec.whorl ? 6 : spec.plat ? 12 : 11, 1.4, 13), wood: woodMid.geometry() },
     laag: { leaf: make(spec.whorl ? 3 : 5, 2.1, 13), wood: woodMid.geometry() }, // alleen voor de schaduw
   };
 }
