@@ -1200,4 +1200,7 @@ document.addEventListener('keydown', e => {
 });
 window.G3D = { World, R, D, open: openRide };
 window.GF3D_reload = () => loadList().catch(e => toast(e.message));
-loadList().catch(e => ($('#mStand').textContent = 'De routes laden niet: ' + e.message));
+loadList().catch(e => {
+  $('#mStand').textContent = 'De routes laden niet: ' + e.message;
+  toast(e.message);
+});

@@ -17,7 +17,7 @@ from pathlib import Path
 import httpx
 import numpy as np
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
 from . import config, strava, system, training
@@ -37,6 +37,11 @@ HOST = socket.gethostname()
 MIN_SAMPLES = 60  # minimaal 1 minuut rijden voordat een rit wordt opgeslagen
 
 app = FastAPI(title="Garagefiets")
+
+
+@app.exception_handler(config.GeenBibliotheek)
+def geen_bibliotheek(_vraag, e):
+    return JSONResponse({"detail": str(e)}, 503)
 
 
 def routes_dir() -> Path:

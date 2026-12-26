@@ -1080,8 +1080,9 @@ def build_world(
                 try:
                     rise = float(str(t.get('roof:height', wall_h * 0.25)).split()[0])
                     if t.get('gf_streekdak') and not t.get('roof:height'):  # alleen de totale hoogte is gemeten
-                        half = min(rw_, rh_) / 2
-                        rise = min(math.tan(math.radians(st['pitch'])) * half, 0.42 * float(t['height']), 7.0)
+                        # niet 'half' noemen: dat is hierbuiten de halve wegbreedte van elke plek (fout tot 15.10.1)
+                        halve_diepte = min(rw_, rh_) / 2
+                        rise = min(math.tan(math.radians(st['pitch'])) * halve_diepte, 0.42 * float(t['height']), 7.0)
                     if t.get('height'):
                         top = base + 0.2 + max(2.45, float(str(t['height']).split()[0]) - rise)
                     st['pitch'] = math.degrees(math.atan2(max(0.3, rise), max(0.4, min(rw_, rh_) * 0.5)))

@@ -15,6 +15,19 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.10.2] · Bouwfout in de Veluwezoom · 26 december 2026
+Gemaakt door: Claude, naar aanleiding van het eerste logboek van de eigenaar.
+
+### Opgelost
+- **Bouwen stopte met `'float' object is not subscriptable`** (gebied Veluwezoom, bij *bomen en groen*). Een huis met een geschat dak zette zijn eigen diepte in de variabele van de wegbreedte (`app3d/world.py`). In werelden die wel afkwamen kon het groen daardoor iets te dicht bij of te ver van de weg staan.
+- **Map met routes niet bereikbaar** (NAS uit of schijf Z: niet verbonden): je ziet nu in gewone taal wat er is, in plaats van een leeg menu.
+
+### Opnieuw bouwen nodig?
+Alleen Veluwezoom, omdat die mislukt is.
+
+### Getest
+Alle tests (nieuw: `test_vangnet`). Niet getest: Veluwezoom met echte kaartgegevens.
+
 ## [15.10.1] · Trainerknop in het hoofdmenu · 26 december 2026
 Gemaakt door: Claude, na de eerste koppeling met de KICKR CORE en een Controleronde in Bad Iburg.
 

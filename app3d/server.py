@@ -14,7 +14,7 @@ import socket
 import time
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app import config, logboek
@@ -25,6 +25,13 @@ from . import pipeline
 HOST = socket.gethostname()
 WEB = config.ROOT / "web3d"
 app = FastAPI(title="Garagefiets")
+
+
+@app.exception_handler(config.GeenBibliotheek)
+def geen_bibliotheek(_vraag, e):
+    return JSONResponse({"detail": str(e)}, 503)
+
+
 logboek.begin()
 app.include_router(logboek.router)
 

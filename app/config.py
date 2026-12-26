@@ -167,11 +167,20 @@ def local() -> dict:
     return c
 
 
+class GeenBibliotheek(OSError):
+    """De map met routes en ritten is er niet, bijvoorbeeld omdat de NAS uit staat."""
+
+
 def library() -> Path:
     d = local()["library_dir"].strip()
     p = Path(d) if d else (ROOT / "data" / "library" if (ROOT / "data" / "library").exists() else DATA / "library")
-    (p / "routes").mkdir(parents=True, exist_ok=True)
-    (p / "rides").mkdir(parents=True, exist_ok=True)
+    try:
+        (p / "routes").mkdir(parents=True, exist_ok=True)
+        (p / "rides").mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        raise GeenBibliotheek(
+            f"De map {p} met je routes is niet bereikbaar. Staat de NAS aan en is de schijf verbonden? Herlaad daarna de pagina."
+        ) from e
     return p
 
 
