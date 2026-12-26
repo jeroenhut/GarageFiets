@@ -41,7 +41,20 @@ def test_bestand():
         assert verteland.schrijf(pad, b) == 4  # een op de drie bomen, en elk huis
         t = np.frombuffer(pad.read_bytes(), "<f4").reshape(-1, 8)
         assert sorted(t[:, 0]) == [11, 11, 11, 12] and t[-1, 7] == 0.5
-        assert verteland.schrijf(pad, np.zeros((verteland.MAX + 50, 8))) == verteland.MAX
+        # te veel voor één bestand: de kerken en huizen blijven, en twee keer schrijven geeft hetzelfde
+        veel = np.zeros((verteland.MAX * 2, 8))
+        veel[::500, 0], veel[1::40, 0], veel[2::700, 0] = 3, 2, 12
+        assert verteland.schrijf(pad, veel) == verteland.MAX
+        eerst = pad.read_bytes()
+        soort = np.frombuffer(eerst, "<f4").reshape(-1, 8)[:, 0]
+        for s in (2, 3, 12):
+            assert (soort == s).sum() == (veel[:, 0] == s).sum(), f"soort {s} hoort compleet te blijven"
+        assert verteland.schrijf(pad, veel) == verteland.MAX and pad.read_bytes() == eerst
+        # zelfs als er te veel huizen zijn blijven de kerken
+        veel[:, 0] = 2
+        veel[::500, 0] = 3
+        verteland.schrijf(pad, veel)
+        assert (np.frombuffer(pad.read_bytes(), "<f4").reshape(-1, 8)[:, 0] == 3).sum() == len(veel[::500])
 
 
 def test_ruit():

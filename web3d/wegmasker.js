@@ -3,6 +3,8 @@
 // door zijwegen. Dit masker wordt gemaakt uit de getekende driehoeken zelf en werkt dus ook in al gebouwde werelden.
 // Opslag: blokken van 16 × 16 m met cellen van 0,5 m, één bit per cel.
 
+import { celSleutel } from './wegindex.js';
+
 const CELL = 0.5,
   N = 32; // cellen per blok (32 bits per rij)
 const ROADS = new Set(['roads', 'tracks', 'setts', 'pavement']);
@@ -13,7 +15,7 @@ export function clearMask() {
   blocks = new Map();
 }
 function set(c, r) {
-  const k = Math.floor(c / N) + ',' + Math.floor(r / N);
+  const k = celSleutel(Math.floor(c / N), Math.floor(r / N));
   let b = blocks.get(k);
   if (!b) blocks.set(k, (b = new Uint32Array(N)));
   b[((r % N) + N) % N] |= 1 << (((c % N) + N) % N);
@@ -54,7 +56,7 @@ export function addRoadMesh(geo) {
 function hit(x, z) {
   const c = Math.floor(x / CELL),
     r = Math.floor(z / CELL),
-    b = blocks.get(Math.floor(c / N) + ',' + Math.floor(r / N));
+    b = blocks.get(celSleutel(Math.floor(c / N), Math.floor(r / N)));
   return !!b && ((b[((r % N) + N) % N] >>> (((c % N) + N) % N)) & 1) === 1;
 }
 /** Ligt (x, z) op een zijweg, of binnen `margin` meter ervan? */

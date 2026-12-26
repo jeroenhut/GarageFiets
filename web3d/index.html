@@ -349,9 +349,23 @@
         </div>
         <div>
           <h2>Beeld</h2>
+          <label for="profielMode">Soort computer</label
+          ><select id="profielMode">
+            <option value="auto">Automatisch herkennen</option>
+            <option value="desktop">Desktop, volle kwaliteit</option>
+            <option value="laptop">Laptop, dichtbij mooi en verderop eenvoudiger</option>
+            <option value="zuinig">Zuinige laptop, lichter en koeler</option>
+          </select>
+          <div class="mut" id="profielState" role="status"></div>
+          <label for="tempoMode">Beelden per seconde</label
+          ><select id="tempoMode">
+            <option value="auto">Automatisch</option>
+            <option value="30">30, rustig en zuinig</option>
+            <option value="60">60, vloeiender</option>
+          </select>
           <label for="lookMode">Beeldkwaliteit</label
           ><select id="lookMode">
-            <option value="auto">Nieuw beeld op een losse videokaart, anders klassiek</option>
+            <option value="auto">Nieuw beeld op een desktop, klassiek op een laptop</option>
             <option value="nieuw">Nieuw beeld, ook op een laptop</option>
             <option value="klassiek">Klassiek, lichter</option>
           </select>

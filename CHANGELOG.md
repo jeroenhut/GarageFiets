@@ -15,6 +15,37 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.10] · Sneller, en een laptopstand · 26 december 2026
+Gemaakt door: Claude, naar een technische opdracht van ChatGPT. De eigenaar koos hieruit stap 1 en 2. Uitleg: [docs/SNELHEID.md](docs/SNELHEID.md).
+
+### Nieuw
+- **Laptopstand** (`web3d/profiel.js`). Instellingen, Beeld, *Soort computer*: automatisch, desktop, laptop of zuinige laptop. Dichtbij blijft het beeld zoals het was, verderop wordt het eenvoudiger. Gaat het te traag, dan gaat eerst de verte omlaag, dan het tempo naar rustig 30, en pas daarna iets van dichtbij.
+- **Beelden per seconde** is te kiezen: automatisch, 30 of 60.
+- **Herkenning van moderne laptops.** Ingebouwde AMD-chips (zoals Radeon 780M en 890M) werden voor een losse videokaart aangezien, en een losse Intel Arc voor een laptop. In de instellingen staat nu wat er herkend is.
+- Het logboek noemt de stand, het tempo, de scherpte en het aantal beelden dat echt getekend is.
+
+### Sneller, op elke computer
+- Gras, bloemen, ondergroei en verkeer zoeken de weg bijna drie keer zo snel op, met hetzelfde antwoord (`web3d/wegindex.js`).
+- Gras wordt niet meer helemaal opnieuw berekend als er ver weg een stuk landschap binnenkomt.
+- De lijst van te laden stukken wordt acht keer per seconde gemaakt in plaats van bij elk beeld (`web3d/tegelplan.js`).
+- Water dat niet in beeld kan zijn krijgt geen spiegelbeeld meer.
+
+### Opgelost
+- De balk *Landschap laden* kon blijven staan, bijvoorbeeld op 6 van 8: hij telde stukken achter je mee die nooit geladen worden.
+- Op heel lange routes konden verre kerken en huizen wegvallen. Nu worden alleen de bomen uitgedund (`app3d/verteland.py`).
+- Een mislukt stuk landschap hield de omslagfoto en de Controleronde op.
+- De Controleronde noemde in het klassieke beeld een te lage resolutie.
+- De laptop begon in de standaardstand (WebGPU) met al het gras en alle bomen.
+
+### Niet veranderd
+Het beeld op de desktop: zelfde zicht, bomen, gras, schaduw, effecten en scherpte als in 15.9.
+
+### Opnieuw bouwen nodig?
+Nee. Alleen de kerken en huizen op heel lange routes zie je pas na opnieuw bouwen.
+
+### Getest
+Alle tests (nieuw: `tests/profiel.mjs`, uitbreiding van `test_verteland`) en een functieproef waarin de app start als desktop en als Intel- en AMD-laptop. Niet getest: een echte laptop en beelden per seconde. De grenzen van de laptopstand zijn startwaarden; een logboek van een gewone rit moet uitwijzen of ze kloppen.
+
 ## [15.9] · Verte, ramen en bomen · 25 december 2026
 Gemaakt door: Claude, naar aanleiding van schermfoto's van de eigenaar (Camerig) en zijn Controleronde in Domaso.
 

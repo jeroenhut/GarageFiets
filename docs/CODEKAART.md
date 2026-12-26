@@ -84,7 +84,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `elevation.py` | 260 | Hoogteprofiel verbeteren: eigen GeoTIFF's, IGN Frankrijk, bruggen en tunnels, uitschieters, gladmaken |
 | `landcover.py` | 105 | ESA WorldCover (10 m) per stukje lezen via HTTP-range-requests |
 | `ortho.py` | 210 | Luchtfoto's per land (PDOK, IGN, swisstopo, basemap.at, PNOA, Bing via Cesium ion, anders Sentinel-2 cloudless) |
-| `verteland.py` | 160 | Bossen, hagen, dorpen en kerken op het verre land, tot ruim 4 km (`verte.pts`) |
+| `verteland.py` | 164 | Bossen, hagen, dorpen en kerken op het verre land, tot ruim 4 km (`verte.pts`) |
 | `far.py` | 340 | Verre omgeving tot ±14 km: één lichte mesh met satellietkleur en bosreliëf, die zonder kier aansluit op het gedetailleerde terrein |
 | `kaart.py` | 305 | Minimapkaart `map2d.json` uit de gebouwde GLB's plus OSM-namen en hoofdwegen |
 | `buildings.py` | 740 | Huisgeometrie: gevels, ramen met kozijn, deuren, balkons, luiken, daken (zadel, schild, plat), kerken met toren |
@@ -114,12 +114,12 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `rijlijn.js` | 120 | De vloeiende lijn die de fietser rijdt: plek, richting en kromming; gedempte veer en afstand voor het beeld |
 | `klimkaart.js` | 50 | Kaartvlakken uit de Klimkaart (Natural Earth) en de omrekening van plek naar kaart |
 | `beheer.js` | 590 | Tabbladen: Route maken (maplibre-kaart, tekenen, rondjes, klimmen, segmenten, GPX-import), Ritten, Instellingen |
-| `app3d.js` | 900 | Rijscherm: startscherm, omslagfoto maken, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
-| `world3d.js` | 4333 | De scène: wereld laden, tegels streamen, terrein en weg, instances, fietser, camera, licht, weer, kwaliteit, screenshots. `heightAt`, `posAt`. |
-| `controle.js` | 490 | Controleronde: in de demo automatisch langs relevante plekken, screenshots, metingen (stil en rijdend), verdachte plekken, logboek (zie HANDLEIDING §4) |
+| `app3d.js` | 1203 | Rijscherm: startscherm, omslagfoto maken, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
+| `world3d.js` | 4410 | De scène: wereld laden, tegels streamen, terrein en weg, instances, fietser, camera, licht, weer, kwaliteit, screenshots. `heightAt`, `posAt`. |
+| `controle.js` | 496 | Controleronde: in de demo automatisch langs relevante plekken, screenshots, metingen (stil en rijdend), verdachte plekken, logboek (zie HANDLEIDING §4) |
 | `opmerking.js` | 140 | Opmerkingen onderweg (toets O) en het blad om beelden te beoordelen |
 | `rondes.js` | 60 | De rondes over bekende klimmen in de lijst bij Vrij fietsen |
-| `wegmasker.js` | 100 | Masker van zijwegen: houdt live geplaatst gras en struiken van de weg |
+| `wegmasker.js` | 77 | Masker van zijwegen: houdt live geplaatst gras en struiken van de weg |
 | `minimap.js` | 300 | Ronde minimap (toets K) op een 2D-canvas uit `map2d.json` |
 | `gpu.js` | 772 | WebGPU-materialen in TSL: lucht, water, stam, blad, wind, bergen, oppervlak |
 | `luci.js` | 185 | WebGL-licht: contactschaduw, oppervlaktedetail, nevel in de verte |
@@ -131,13 +131,16 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `bomen.js` | 882 | Bomen en struiken voor het nieuwe beeld: groei, blad per seizoen, drie detailniveaus |
 | `gras.js` | 200 | Dicht gras langs de weg voor het nieuwe beeld |
 | `puien.js` | 1400 | Winkelpuien en ingangen: etalages, opschriften, uithangborden, pictogrammen, knooppuntborden, hoogspanningslijnen |
-| `verteland.js` | 180 | Tekent `verte.pts`: platte bomen en eenvoudige huizen in de verte |
+| `verteland.js` | 187 | Tekent `verte.pts`: platte bomen en eenvoudige huizen in de verte |
+| `profiel.js` | 134 | Laptop of desktop: videokaart herkennen, grenzen per stand, tempo en beeldpunten ([SNELHEID.md](SNELHEID.md)) |
+| `tegelplan.js` | 37 | Welke tegels laden, in welke volgorde, en hoe ver het is |
+| `wegindex.js` | 43 | Snel opzoeken of een plek op de route ligt |
 | `nabijebomen.js` | 167 | Kiest per beeld en per schaduwvak welke bomen dichtbij getekend worden |
 | `lagen.js` | 23 | Welk voorwerp hoort in welk schaduwvak (three.js-lagen) |
 | `raster.js` | 53 | Hoogte en grondkleur van het geladen terrein, compact opgeslagen |
 | `delen.js` | 17 | Dubbele texturen uit hetzelfde modelpakket samenvoegen |
 | `berm.js` | 472 | Wilde berm: vlekken bloemen per seizoen, hoge pluimen, houten hek of draad |
-| `logboek.js` | 140 | Fouten en soepelheid naar het logboek; wordt als eerste geladen |
+| `logboek.js` | 143 | Fouten en soepelheid naar het logboek; wordt als eerste geladen |
 | `bouwbalk.js` | 103 | Knop en paneel met de voortgang van het bouwen |
 | `verte.js` | 83 | Verre bosrand in drie lagen die in de nevel oplossen |
 | `sfeer.js` | 590 | Ballonnen, vogels, kudde, rook, en publiek met hekken, doeken en tekst op de weg bij toppen en de finish |
@@ -146,7 +149,7 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `bundel.js` | 235 | Alle voertuigen in één tekenopdracht, met lichte versies voor in de verte; geparkeerde auto's |
 | `bouwdoos/` | 2277 | Hekken, borden, lantaarns, kramen, caravans, tuinspullen en tegemoetkomende renners, in de speler gemaakt. Zie [BOUWDOOS.md](BOUWDOOS.md) |
 | `ambient.js` | 45 | Contactschaduw in schermruimte (WebGPU, klassiek beeld) |
-| `reflection.js` | 132 | Spiegeling in water met een tweede camera op lage resolutie; zoekt zelf het dichtstbijzijnde water |
+| `reflection.js` | 157 | Spiegeling in water met een tweede camera op lage resolutie; zoekt zelf het dichtstbijzijnde water |
 | `daylight.js` | 35 | Zonnestand per plek, datum en seizoen |
 | `biome.js` | 115 | Vegetatie per streek en hoogte |
 | `streken.js` | 270 | Planten, struiken en graskleur per streek (gemaakt met `tools/streekdata.py`) |

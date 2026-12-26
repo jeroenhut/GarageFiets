@@ -23,7 +23,25 @@ export function lakeTexture() {
 /** Water in tegels: het vlak dat je het best ziet (dichtbij en voor je, binnen 170 m) krijgt de spiegel. */
 let gezocht = -Infinity;
 const plekken = new WeakMap(),
-  hier = new T.Vector3();
+  dozen = new WeakMap(),
+  hier = new T.Vector3(),
+  kegel = new T.Frustum(),
+  ruim = new T.Box3(),
+  blik = new T.Matrix4();
+/**
+ * Kan dit water in beeld zijn? Tot 15.9 werd ook water achter je gespiegeld. De doos krijgt een ruime rand (een derde van de
+ * afstand, zo'n 18 graden), zodat de spiegel er al is als je er een bocht later naar toe draait.
+ */
+function inZicht(mesh, camera) {
+  let doos = dozen.get(mesh);
+  if (!doos) {
+    mesh.geometry.computeBoundingBox();
+    mesh.updateWorldMatrix(true, false);
+    dozen.set(mesh, (doos = mesh.geometry.boundingBox.clone().applyMatrix4(mesh.matrixWorld)));
+  }
+  ruim.copy(doos).expandByScalar(6 + 0.33 * doos.distanceToPoint(camera.position));
+  return kegel.intersectsBox(ruim);
+}
 function punten(mesh) {
   if (plekken.has(mesh)) return plekken.get(mesh);
   const p = mesh.geometry.attributes.position,
@@ -39,15 +57,22 @@ export function zoekWater(vlakken, materiaal, camera, tijd, nu = false) {
   if (!nu && tijd - gezocht < 400) return;
   gezocht = tijd;
   camera.getWorldDirection(forward);
+  kegel.setFromProjectionMatrix(
+    blik.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    camera.coordinateSystem,
+    camera.reversedDepth
+  );
   let best = null,
     bij = 170;
-  for (const mesh of vlakken.filter(v => v.parent))
+  for (const mesh of vlakken.filter(v => v.parent)) {
+    if (!inZicht(mesh, camera)) continue;
     for (const p of punten(mesh)) {
       const d = hier.copy(p).sub(camera.position).length();
       if (d > 170) continue;
       const s = d * (hier.dot(forward) > 0 ? 1 : 2.5);
       if (s < bij) ((bij = s), (best = p));
     }
+  }
   if (!best) {
     water = null;
     weight.value = 0;

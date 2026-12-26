@@ -114,7 +114,7 @@ async function settle(World) {
     await frame();
     const s = World.stats(),
       now = performance.now();
-    if (s.pending === 0 && s.ready === s.tiles) calmSince ||= now;
+    if (s.pending === 0 && s.ready + s.mislukt === s.tiles) calmSince ||= now;
     else calmSince = 0;
     if (calmSince && now - calmSince > 600 && now - t0 > 1200) break; // 0,6 s niets meer te laden
   }
@@ -276,6 +276,7 @@ export async function runTour(ctx, extraKm = []) {
       renderer: World.stats().backend,
       beeld: World.stats().beeld,
       gpu: World.stats().gpu,
+      profiel: World.stats().profiel,
       browser: navigator.userAgent,
       scherm: [screen.width, screen.height, devicePixelRatio],
     },
@@ -307,6 +308,7 @@ export async function runTour(ctx, extraKm = []) {
       [0.08, 0.28, 0.5, 0.72, 0.92].map(f => Math.min(points.length - 1, Math.round(f * points.length)))
     );
     D.hold = true;
+    World.voluit(true); // een grens van 30 beelden zegt niets over wat de computer kan
     errs.length = 0;
     for (let i = 0; i < points.length && !stop; i++) {
       const p = points[i],
@@ -378,7 +380,8 @@ export async function runTour(ctx, extraKm = []) {
         beeld: fr,
         tegels: { klaar: st.ready, totaal: st.tiles, bezig: st.pending },
         zicht_m: Math.round(st.drawDist),
-        resolutie: +(st.pixelRatio * st.schaal).toFixed(2),
+        // in het nieuwe beeld is schaal een deel van het venster, in het klassieke beeld zijn ze allebei hetzelfde getal
+        resolutie: +(st.pixelRatio === st.schaal ? st.schaal : st.pixelRatio * st.schaal).toFixed(2),
         schaal: +(+st.schaal).toFixed(2), // wat de regelaar van de scherpte overlaat
         processor_ms: st.cpu == null ? null : +st.cpu.toFixed(1), // rekentijd per beeld; boven 16 is de processor de rem
         rijden: naar, // gemeten tijdens 8 seconden rijden
@@ -432,6 +435,7 @@ export async function runTour(ctx, extraKm = []) {
     window.removeEventListener('unhandledrejection', onErr);
     window.removeEventListener('keydown', onKey, true);
     ctx.setDemoText(null);
+    World.voluit(false);
     running = false;
   }
 }

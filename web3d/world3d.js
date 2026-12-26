@@ -40,6 +40,19 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { Regelaar } from './regelaar.js';
+import {
+  Tempo,
+  computer,
+  deelVoor,
+  grasDeel,
+  herken,
+  kiesProfiel,
+  korteNaam,
+  pixelGrens,
+  profielVoor,
+} from './profiel.js';
+import { maakWegindex } from './wegindex.js';
+import { tegelplan, voortgang } from './tegelplan.js';
 import { buildRider, updateLegs, removeRider } from './rider.js';
 import { maakRijlijn, maakAfstand, veer } from './rijlijn.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -88,6 +101,7 @@ let crank = 0,
   wheelRot = 0,
   camPos = null,
   camLook = null;
+let profiel = profielVoor('desktop'); // wat het beeld op deze computer mag kosten (profiel.js)
 export const state = { d: 0, v: 0, cadence: 0, power: 0, running: false, colors: null };
 
 // ------------------------------------------------------------------ textures (procedureel, geen bestanden nodig)
@@ -1451,8 +1465,8 @@ export async function loadWorld(s, canvas, stap = () => {}) {
       boom: (naald, x, z) => verreBoom(w, naald, x, z),
       tegel: W.tile,
       baksteen: ['nl', 'uk', 'gb'].includes(W.land) || /Britse|Lage Landen|Noordzee/.test(W.europa?.styles?.[0] || ''),
-      ver: Q.modern ? 1e9 : Q.software || Q.integrated ? 1800 : 3000,
-      dicht: Q.modern ? 1 : 0.5,
+      ver: Q.ver ?? profiel.ver ?? (Q.modern ? 1e9 : Q.software ? 1800 : 3000),
+      dicht: profiel.verDicht ?? (Q.modern ? 1 : 0.5),
     })
       .then(v => {
         if (!v) return;
@@ -1539,6 +1553,7 @@ function inform(label) {
 }
 async function init(canvas) {
   const wantsGPU = localStorage.getItem('gf3d.renderer') !== 'gl';
+  let soort = 'onbekend';
   if (wantsGPU && navigator.gpu) {
     try {
       renderer = await gpu3.create(canvas);
@@ -1546,7 +1561,9 @@ async function init(canvas) {
       const info = dev.adapterInfo || {};
       Q.gpu = info.description || info.architecture || info.vendor || 'WebGPU';
       Q.software = /swiftshader|llvmpipe|software/i.test(Q.gpu) || info.isFallbackAdapter === true;
-      Q.integrated = Q.software || /intel|integrated|iris|uhd/i.test(Q.gpu + ' ' + info.vendor);
+      const hw = await computer(info);
+      soort = Q.software ? 'software' : hw.soort;
+      if (hw.naam) Q.gpu = hw.naam;
       dev.addEventListener('uncapturederror', e => console.error('WebGPU', e.error.message));
       renderer.onDeviceLost = () => {
         inform('GPU-verbinding verloren. Herstart in WebGL 2.');
@@ -1566,40 +1583,43 @@ async function init(canvas) {
       powerPreference: 'high-performance',
       preserveDrawingBuffer: false,
     });
-  // 'Nieuw beeld' (beeld.js): WebGPU op een losse videokaart, tenzij de gebruiker 'klassiek' kiest. 'test' dwingt het af.
+  if (!gpu3.active)
+    try {
+      const gl = renderer.getContext(),
+        ext = gl.getExtension('WEBGL_debug_renderer_info'),
+        naam = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
+      Q.gpu = korteNaam(naam);
+      soort = herken({ naam });
+      Q.software = soort === 'software';
+    } catch {}
   const look = localStorage.getItem('gf3d.look');
-  if (look === 'test' || (look === 'nieuw' && !Q.software)) Q.software = Q.integrated = false;
-  Q.modern = gpu3.active && look !== 'klassiek' && !Q.integrated;
+  // Het profiel (profiel.js) bepaalt wat het beeld mag kosten, het beeld zelf ('nieuw' of 'klassiek') is een aparte keuze.
+  // Q.integrated betekent sinds 15.10: het lichte profiel is actief. 'test' dwingt het volle nieuwe beeld af.
+  let naam = kiesProfiel(localStorage.getItem('gf3d.profiel'), soort);
+  if (look === 'test') ((naam = 'desktop'), (Q.software = false));
+  profiel = profielVoor(naam);
+  Q.integrated = Q.software || profiel.licht;
+  Q.hardware = soort;
+  Q.modern = gpu3.active && look !== 'klassiek' && (!Q.integrated || (look === 'nieuw' && !Q.software));
   gpu3.setModern(Q.modern);
   if (Q.modern) Object.assign(afwerking, { lak: gpu3.lak, lamp: gpu3.lamp, land: gpu3.verLand });
-  // ingebouwde grafische chip (laptop): meteen in de lichte stand beginnen, anders hapert de eerste minuut
   Q.backend = gpu3.active ? 'WebGPU' : 'WebGL 2';
   inform(
     'Three.js r' + THREE.REVISION + ' · ' + Q.backend + (!gpu3.active && wantsGPU ? ' · WebGPU niet beschikbaar' : '')
   );
-  if (!gpu3.active)
-    try {
-      const gl = renderer.getContext(),
-        ext = gl.getExtension('WEBGL_debug_renderer_info');
-      const gpu = ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : '';
-      Q.gpu = gpu;
-      Q.software = /SwiftShader|llvmpipe|Microsoft Basic/i.test(gpu);
-      if (/Intel|Iris|UHD|Radeon\(TM\) Graphics|Microsoft Basic|SwiftShader|llvmpipe/i.test(gpu)) {
-        Q.integrated = true;
-        Q.density = 0.5;
-        Q.grass = 0.5;
-        Q.drawDist = 700;
-      }
-    } catch {}
   if (Q.software) {
     Q.drawDist = 330;
     Q.shadows = 0;
     Q.grass = 0.12;
     Q.density = 0.27;
-  } else if (Q.integrated) {
-    Q.drawDist = 580;
-    Q.shadows = 1024;
+  } else if (profiel.licht) {
+    // WebGL vraagt meer van de processor: daar nog iets minder gras en bomen, zoals altijd al
+    const f = gpu3.active ? 1 : 0.7;
+    Object.assign(profiel, { grass: profiel.grass * f, density: profiel.density * f });
+    for (const k of ['drawDist', 'grass', 'density', 'shadows']) Q[k] = profiel[k];
   }
+  Q.tempo = kiesTempo();
+  Q.basis = Q.grens = Q.pixelRatio;
   renderer.setPixelRatio(Q.pixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1687,7 +1707,8 @@ async function init(canvas) {
       try {
         const { longShadows, modernPass } = await import('./beeld.js');
         vakken4 = longShadows(sun, camera, renderer);
-        const extra = localStorage.getItem('gf3d.effecten') !== 'uit';
+        // spiegelend water en lichtbundels: op de laptopstand alleen als je er zelf om vraagt
+        const extra = (localStorage.getItem('gf3d.effecten') || (profiel.licht ? 'uit' : 'aan')) !== 'uit';
         for (const k in fx) fx[k].value = extra ? 1 : 0;
         composer = modernPass(
           renderer,
@@ -1697,8 +1718,9 @@ async function init(canvas) {
           localStorage.getItem('gf3d.randen') || 'vloeiend',
           extra
         );
-        Q.pixelRatio = Math.min(1.5, devicePixelRatio);
-        Q.drawDist = 1200;
+        Q.basis = Math.min(1.5, devicePixelRatio);
+        Q.pixelRatio = Q.grens = beeldGrens();
+        if (!profiel.licht) Q.drawDist = 1200;
         renderer.setPixelRatio(Q.pixelRatio);
         setSun();
       } catch (err) {
@@ -1706,7 +1728,7 @@ async function init(canvas) {
         composer = null;
       }
     composer ||= ambientPass(renderer, scene, camera);
-    Q.ao = !Q.integrated;
+    Q.ao = !Q.integrated || Q.modern;
   } else if (!Q.software) initAO();
   requestAnimationFrame(loop);
 }
@@ -1842,10 +1864,33 @@ function resize() {
     w = c.clientWidth,
     h = c.clientHeight;
   if (!w || !h) return;
+  pasGrens();
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   if (composer) composer.setSize(w, h);
+}
+/** Hoogste beeldverhouding: op de laptopstand begrensd op een vast aantal beeldpunten, op de desktop zoals altijd. */
+function beeldGrens() {
+  const c = renderer.domElement;
+  return pixelGrens(c.clientWidth, c.clientHeight, profiel.pixels, Q.basis);
+}
+/** Een ander venster (volledig scherm) heeft een andere grens. De regelaar houdt zijn stand, naar verhouding. */
+function pasGrens() {
+  if (!profiel.pixels || Q.photoState) return;
+  const nu = beeldGrens(),
+    f = nu / Q.grens;
+  if (Math.abs(f - 1) < 0.01) return;
+  Q.grens = nu;
+  Q.pixelRatio *= f;
+  if (regelaar && !binnenschaal()) {
+    const s = regelaar.schaal;
+    for (const k of ['min', 'max', 'nu']) s[k] *= f;
+    regelaar.meting = regelaar.proef = null;
+    Q.schaal = s.nu;
+  }
+  renderer.setPixelRatio(Q.pixelRatio);
+  composer?.setPixelRatio(Q.pixelRatio);
 }
 // ambient occlusion (N8AO, MIT): donkere hoekjes onder daken, tussen gras en bomen. Valt als eerste weg als het
 // beeld te traag wordt.
@@ -2677,34 +2722,31 @@ let verteland = null, // bomen en dorpen tot 4 km (verteland.js)
 /** Hoeveel stukken landschap in de buurt zijn al binnen? Voor de balk op het startscherm en het logboek. */
 export function landschap() {
   if (!W || !tiles.size) return { klaar: 0, nodig: 1, mislukt: 0 };
-  const p = posAt(state.d),
-    dichtbij = W.tiles.filter(t => tileDist(t, p.x, p.z) < Q.drawDist),
-    staat = dichtbij.map(t => tiles.get(t.id)?.state);
-  return {
-    klaar: staat.filter(q => q === 'ready' || q === 'error').length,
-    nodig: dichtbij.length,
-    mislukt: staat.filter(q => q === 'error').length,
-  };
+  const p = posAt(state.d);
+  return voortgang(planVoor(p.x, p.z), Q.drawDist, id => tiles.get(id)?.state);
 }
-function streamTiles(x, z) {
-  // Vooruit langs de route kijken, ook om de bocht: wat er aankomt laadt eerst. Wat je achter je laat gaat eerder weg.
-  const voor = [0.3, 0.55, 0.8].map(f => posAt(Math.min(W.length, lastDistance + f * Q.drawDist)));
-  const rij = posAt(lastDistance ?? 0),
-    fx = Math.sin(rij.h),
-    fz = -Math.cos(rij.h);
+const kijkt = new THREE.Vector3();
+/** Vooruit langs de route kijken, ook om de bocht: wat er aankomt laadt eerst. Wat je achter je laat gaat eerder weg. */
+function planVoor(x, z) {
+  const d = lastDistance ?? state.d ?? 0,
+    h = posAt(d).h;
   camera.getWorldDirection(kijkt);
-  const lijst = W.tiles.map(t => {
-    const direct = tileDist(t, x, z),
-      dx = t.x + W.tile / 2 - x,
-      dz = t.z + W.tile / 2 - z,
-      L = Math.hypot(dx, dz) || 1,
-      // achter je: zowel tegen de rijrichting in als buiten het beeld (bij opzij kijken blijft de kaart dus staan)
-      achter = (dx * fx + dz * fz) / L < -0.25 && (dx * kijkt.x + dz * kijkt.z) / L < 0.1;
-    const straks = Math.min(...voor.map((p, i) => 60 + i * 90 + tileDist(t, p.x, p.z)));
-    return { t, d: Math.min(achter ? direct * 2.2 + 60 : direct, straks) };
+  return tegelplan({
+    tegels: W.tiles,
+    maat: W.tile,
+    hier: { x, z },
+    rij: [Math.sin(h), -Math.cos(h)],
+    kijk: [kijkt.x, kijkt.z],
+    voor: [0.3, 0.55, 0.8].map(f => posAt(Math.min(W.length, d + f * Q.drawDist))),
   });
-  lijst.sort((a, b) => a.d - b.d);
-  for (const { t, d } of lijst) {
+}
+// Hooguit acht keer per seconde een nieuw plan, en meteen als er een laadplek vrijkomt of je ver bent gesprongen.
+let vorigPlan = { W: null, nu: 0, x: 0, z: 0, bezig: 0 };
+function streamTiles(x, z) {
+  const nu = performance.now(),
+    v = vorigPlan;
+  if (v.W === W && nu - v.nu < 125 && loading >= v.bezig && Math.hypot(x - v.x, z - v.z) < 8) return;
+  for (const { t, d } of planVoor(x, z)) {
     const have = tiles.get(t.id);
     if (d < Q.drawDist && !have && loading < 3) {
       loadTile(t);
@@ -2713,8 +2755,8 @@ function streamTiles(x, z) {
       tiles.delete(t.id);
     }
   }
+  vorigPlan = { W, nu, x, z, bezig: loading };
 }
-const kijkt = new THREE.Vector3();
 const vakje = (x, z) => Math.floor(x / 5) + ',' + Math.floor(z / 5);
 async function loadTile(t) {
   const rec = { group: new THREE.Group(), state: 'loading' };
@@ -2852,8 +2894,10 @@ async function loadTile(t) {
     rookPlekken();
     nearAt.n = -1;
     rec.state = 'ready';
-    grassAt = -1e9;
-    coverAt = -1e9;
+    // Gras, bloemen en ondergroei staan tot 72 m voor je en 40 m naast de weg. Een tegel verderop verandert daar niets aan;
+    // tot 15.9 werd bij elke tegel alles opnieuw uitgerekend.
+    const hier = posAt(lastDistance ?? state.d);
+    if (tileDist(t, hier.x, hier.z) < 140) grassAt = coverAt = -1e9;
   } catch (e) {
     console.error('tegel', t.id, String(e && e.stack));
     rec.state = 'error';
@@ -3449,54 +3493,17 @@ function afmelden(o) {
 
 // ------------------------------------------------------------------ gras en bloemen rond de fietser
 const GRASS_N = 7000;
-// ruimtelijke index van de weg: ook in haarspeldbochten (waar een ander stuk route vlakbij ligt) geen gras op het asfalt
-let ROADIDX = null;
+// ruimtelijke index van de weg (wegindex.js): ook in haarspeldbochten, waar een ander stuk route vlakbij ligt, geen gras op
+// het asfalt
+let wegindex = null;
+function raaktWeg(x, z, marge, d) {
+  if (wegindex?.net !== W.net)
+    wegindex = { net: W.net, raakt: maakWegindex(W.net.route, d => widthAt(W.net, d), W.omit) };
+  return wegindex.raakt(x, z, marge, d);
+}
+const onRoad = (x, z, marge) => raaktWeg(x, z, marge, null);
 // ligt (x,z) op een ander stuk van de route (heen-en-terug, haarspeld)? dan geen auto of bord neerzetten
-function onOtherPass(x, z, d, margin) {
-  onRoad(x, z, 0); // index opbouwen
-  d = netAfstand(d);
-  const R = W.net.route,
-    cx = Math.floor(x / 10),
-    cz = Math.floor(z / 10);
-  for (let a = -2; a <= 2; a++)
-    for (let b = -2; b <= 2; b++) {
-      const arr = ROADIDX.cells.get(cx + a + ',' + (cz + b));
-      if (!arr) continue;
-      for (const i of arr) {
-        if (Math.abs(i * R.step - d) < 40) continue;
-        const w = widthAt(W.net, i * R.step) / 2 + margin,
-          dx = x - R.x[i],
-          dz = z - R.z[i];
-        if (dx * dx + dz * dz < w * w) return true;
-      }
-    }
-  return false;
-}
-function onRoad(x, z, margin) {
-  const R = W.net.route;
-  if (!ROADIDX || ROADIDX.W !== W) {
-    ROADIDX = { W, cells: new Map() };
-    for (let i = 0; i < R.x.length; i++) {
-      if (W.omit?.[i]) continue; // tweede keer over dezelfde weg
-      const k = Math.floor(R.x[i] / 10) + ',' + Math.floor(R.z[i] / 10);
-      (ROADIDX.cells.get(k) || ROADIDX.cells.set(k, []).get(k)).push(i);
-    }
-  }
-  const cx = Math.floor(x / 10),
-    cz = Math.floor(z / 10);
-  for (let a = -2; a <= 2; a++)
-    for (let b = -2; b <= 2; b++) {
-      const arr = ROADIDX.cells.get(cx + a + ',' + (cz + b));
-      if (!arr) continue;
-      for (const i of arr) {
-        const w = widthAt(W.net, i * R.step) / 2 + margin;
-        const dx = x - R.x[i],
-          dz = z - R.z[i];
-        if (dx * dx + dz * dz < w * w) return true;
-      }
-    }
-  return false;
-}
+const onOtherPass = (x, z, d, marge) => raaktWeg(x, z, marge, netAfstand(d));
 // gras dichtbij als echte 3D-polletjes (MegaKit Grass_Common), verderop de lichte kaartjes
 let grass3d = null,
   GRASS3D = null;
@@ -3547,7 +3554,7 @@ function stripRandom(strip, slot, salt) {
 }
 function updateGrass3D(d) {
   if (!GRASS3D) return;
-  const N = Math.round(1600 * Q.grass * (season === 'winter' ? 0.31 : 1));
+  const N = Math.round(1600 * (profiel.licht ? grasDeel(Q.grass, 0) : Q.grass) * (season === 'winter' ? 0.31 : 1));
   if (!grass3d) {
     grass3d = new THREE.InstancedMesh(GRASS3D.geo, GRASS3D.mat, 1600);
     grass3d.frustumCulled = false;
@@ -3640,8 +3647,12 @@ function updateGrass(d) {
   const dummy = new THREE.Object3D(),
     col = new THREE.Color();
   let n = 0;
-  const want = Math.round(GRASS_N * Q.grass * (season === 'winter' ? 0.26 : 1));
+  // op een laptop krijgt elke strook zijn eigen aantal: dichtbij vol, verderop dunner
+  const licht = profiel.licht && !Q.software,
+    want = Math.round(GRASS_N * (licht ? 1 : Q.grass) * (season === 'winter' ? 0.26 : 1)),
+    over = licht ? Array.from({ length: 8 }, (_, j) => Math.round((want / 8) * grasDeel(Q.grass, j - 2))) : null;
   for (let tries = 0; n < want && tries < want * 2; tries++) {
+    if (over && over[tries % 8] <= 0) continue;
     const strip = Math.floor(d / 12) - 2 + (tries % 8),
       rnd = stripRandom(strip, Math.floor(tries / 8), 45631);
     const dd = strip * 12 + rnd() * 12;
@@ -3675,6 +3686,7 @@ function updateGrass(d) {
       }
     }
     grass.setColorAt(n, col);
+    if (over) over[tries % 8]--;
     n++;
   }
   grass.count = n;
@@ -3734,9 +3746,12 @@ let lastDistance = null,
   afstand = null,
   leun = null,
   kijk = null;
-function loop() {
+const tempo = new Tempo();
+function loop(nu) {
   requestAnimationFrame(loop);
   if (!W || Q.suspended) return;
+  if (!Q.still && !Q.photoState && !Q.voluit && !tempo.mag(nu, schermHz, Q.tempo)) return; // 30 beelden: de rest slaan we over
+  Q.getekend = (Q.getekend || 0) + 1;
   const t0 = performance.now();
   eenBeeld();
   lusTijd.push(performance.now() - t0); // wat de processor per beeld kwijt is, voor de controleronde
@@ -3960,34 +3975,72 @@ let schermHz = 60;
     schermHz = Math.max(30, 1000 / tijden.sort((a, b) => a - b)[30]);
   });
 })(0, []);
+/** Schaalt alleen het 3D-beeld binnen het nieuwe beeld (taa.js), of het hele tekenvenster? */
+const binnenschaal = () => !!(composer?.modern && composer.vloeiend);
+/** Hoogste beeldsnelheid: eigen keuze uit de instellingen, anders die van het profiel. null = zo snel als het scherm. */
+function kiesTempo() {
+  const eigen = +localStorage.getItem('gf3d.tempo');
+  return eigen === 30 || eigen === 60 ? eigen : profiel.tempo;
+}
+/** Waar de regelaar naar streeft: 60, het scherm als dat trager is, of het gekozen tempo. */
+const doelNu = () => Math.min(60, schermHz / deelVoor(schermHz, Q.tempo));
 function maakRegelaar() {
   const eens = (naam, doe) => ({ naam, doe }),
-    doel = Math.min(60, schermHz);
-  if (composer?.modern && composer.vloeiend) {
-    // nieuw beeld: alleen de tekenschaal beweegt mee, het venster blijft op volle scherpte (taa.js)
-    let nu = 1;
+    omlaag = (k, v) => () => (Q[k] = Math.min(Q[k], v)),
+    doel = doelNu(),
+    binnen = binnenschaal();
+  let nu = 1;
+  if (binnen)
     try {
+      // nieuw beeld: alleen de tekenschaal beweegt mee, het venster blijft op volle scherpte (taa.js)
       nu = Math.min(1, Math.max(0.67, +localStorage.getItem(SCHAAL) || 1));
     } catch {}
+  if (profiel.licht && !Q.software) {
+    // Laptop: eerst wat je het minst ziet. Lukt 60 dan nog niet, dan liever 30 rustige beelden (en weer volle scherpte) dan
+    // een haperende 45. Pas daarna gaat er iets af van wat dichtbij is.
+    const top = binnen ? 1 : Q.pixelRatio,
+      zelf = localStorage.getItem('gf3d.tempo') === '60';
+    return new Regelaar({
+      doel,
+      schaal: { min: 0.85 * top, max: top, nu: binnen ? Math.max(0.85, nu) : top },
+      trappen: [
+        eens('verte', () => verteland?.zetVer((Q.ver = Math.min(profiel.ver, 1000)))),
+        eens('zicht', omlaag('drawDist', 460)),
+        ...(Q.tempo > 30 && !zelf
+          ? [
+              eens('30 beelden', () => {
+                Q.tempo = 30;
+                regelaar.doel = doelNu();
+                regelaar.processor = 0;
+              }),
+            ]
+          : []),
+        eens('scherpte', () => (regelaar.schaal.min *= 0.8)),
+        eens('gras', omlaag('grass', 0.4)),
+        eens('bomen', omlaag('density', 0.5)),
+        eens('schaduw', () => !Q.modern && setShadow(0)),
+      ],
+    });
+  }
+  if (binnen)
     return new Regelaar({
       doel,
       schaal: { min: 0.67, max: 1, nu },
       trappen: [
-        eens('gras', () => (Q.grass = 0.6)),
-        eens('zicht', () => (Q.drawDist = 900)),
-        eens('bomen', () => (Q.density = 0.7)),
-        eens('zicht ver', () => (Q.drawDist = 650)),
+        eens('gras', omlaag('grass', 0.6)),
+        eens('zicht', omlaag('drawDist', 900)),
+        eens('bomen', omlaag('density', 0.7)),
+        eens('zicht ver', omlaag('drawDist', 650)),
       ],
     });
-  }
   return new Regelaar({
     doel,
     schaal: { min: 0.7, max: Math.max(0.7, Q.pixelRatio), nu: Q.pixelRatio },
     trappen: [
       eens('hoekschaduw', () => !Q.modern && (Q.ao = false)),
-      eens('gras', () => (Q.grass = Math.min(Q.grass, 0.35))),
-      eens('zicht', () => (Q.drawDist = Math.min(Q.drawDist, 500))),
-      eens('bomen', () => (Q.density = Math.min(Q.density, 0.35))),
+      eens('gras', omlaag('grass', 0.35)),
+      eens('zicht', omlaag('drawDist', 500)),
+      eens('bomen', omlaag('density', 0.35)),
       // alleen het klassieke beeld op een trage laptop, en dan de hele rit: aan en uit springen is erger dan geen schaduw
       eens('schaduw', () => !Q.modern && setShadow(0)),
     ],
@@ -3995,7 +4048,7 @@ function maakRegelaar() {
 }
 function zetSchaal(f) {
   Q.schaal = f;
-  if (composer?.modern && composer.vloeiend) return composer.setScale(f);
+  if (binnenschaal()) return composer.setScale(f);
   Q.pixelRatio = f;
   renderer.setPixelRatio(f);
   composer?.setPixelRatio(f);
@@ -4128,10 +4181,22 @@ export function setPhotoQuality(enabled) {
   renderer.setPixelRatio(Q.pixelRatio);
   resize();
 }
+/** Controleronde: zonder grens tekenen, anders meet je de grens in plaats van de computer. */
+export function voluit(on) {
+  Q.voluit = !!on;
+}
 export function setAuto(on) {
   Q.auto = on;
   regelaar = null; // aan: opnieuw beginnen met meten
-  if (!on) {
+  Q.tempo = kiesTempo();
+  Q.ver = undefined;
+  if (profiel.ver) verteland?.zetVer(profiel.ver);
+  if (!on && profiel.licht) {
+    // de laptopstand houdt zijn eigen waarden; alleen het automatisch bijsturen stopt
+    zetSchaal(binnenschaal() ? 1 : Q.grens);
+    for (const k of ['drawDist', 'grass', 'density']) Q[k] = profiel[k];
+    setShadow(profiel.shadows);
+  } else if (!on) {
     zetSchaal(1);
     Q.drawDist = Q.modern ? 1200 : 1100;
     Q.density = 1;
@@ -4158,6 +4223,11 @@ export function stats() {
     gpu: Q.gpu,
     pending: loading,
     ready: Array.from(tiles.values()).filter(r => r.state === 'ready').length,
+    mislukt: Array.from(tiles.values()).filter(r => r.state === 'error').length,
+    profiel: profiel.naam,
+    hardware: Q.hardware,
+    tempo: Q.tempo,
+    getekend: Q.getekend,
     fps: Q.fps,
     drawDist: Q.drawDist,
     pixelRatio: Q.pixelRatio,
@@ -4291,6 +4361,7 @@ export function schaalProef(f) {
 /** Voor het afstellen van licht en kleur vanuit de browserconsole. */
 export const knoppen = () => ({
   camera,
+  regelaar: (regelaar ||= maakRegelaar()),
   beeld: composer?.uniforms,
   sun,
   hemi,

@@ -168,11 +168,18 @@ export async function maakVerteland({ url, boom, tegel, baksteen, ver = 1e9, dic
       for (const q of deel) q.g.visible = Math.hypot(q.x - x, q.z - z) - q.half < ver && !(q.tegel && klaar(q.tegel));
     },
     stand: () => ({ blokken: deel.length, zichtbaar: deel.filter(q => q.g.visible).length, dingen: d.length / 8 }),
+    /** Tot hoe ver er bomen en dorpen staan; de regelaar kan dit tijdens de rit verlagen. */
+    zetVer(m) {
+      ver = m;
+    },
     weg() {
       groep.removeFromParent();
       groep.traverse(o => {
         if (o.isInstancedMesh) o.dispose();
-        else if (o.isMesh) o.geometry.dispose();
+        else if (o.isMesh) {
+          o.geometry.dispose();
+          o.dispatchEvent({ type: 'dispose' }); // anders houdt three.js zijn tekengegevens vast (zie afmelden in world3d.js)
+        }
       });
       mat.dispose();
     },

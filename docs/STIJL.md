@@ -79,7 +79,7 @@ Alle zeven stappen zijn in 15.0 in een eerste volledige versie gebouwd. *Bouwen*
 
 *Cursief* = net buiten het doel. Dat zijn plekken die bijna helemaal in de schaduw liggen, en een blauwe bestelwagen vlak voor de camera (Bergweide; die is daarna grijs geworden). De kom haalt alle zes waarden.
 
-**Laptop.** Het klassieke beeld krijgt het licht, de weg, het klimbord, een derde van de bloemen en de helft van het publiek. Hoe snel dat op de Iris Xe is, is niet gemeten. Hapert het: zet *Verkeer en mensen* op *Geen*, dan is ook alles uit `sfeer.js` weg.
+**Laptop.** Het klassieke beeld krijgt het licht, de weg, het klimbord, een derde van de bloemen en de helft van het publiek. Sinds 15.10 zijn er een laptopstand en een zuinige stand ([SNELHEID.md](SNELHEID.md)). Hoe snel dat op de Iris Xe is, is niet gemeten. Hapert het: zet *Verkeer en mensen* op *Geen*, dan is ook alles uit `sfeer.js` weg.
 
 ## 4. Kleuren
 

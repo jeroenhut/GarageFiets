@@ -12,6 +12,7 @@ import * as Trainen from './trainen.js';
 import { hellingKleur, toonKlim, vindKlimmen } from './klim.js';
 import * as Training from './trainingbeeld.js';
 import * as Kaart from './routekaart.js';
+import { computer, kiesProfiel } from './profiel.js';
 const seasonMenu = document.querySelector('#season');
 seasonMenu.value = seasonSetting();
 seasonMenu.onchange = () => localStorage.setItem('gf3d.season', seasonMenu.value);
@@ -33,6 +34,29 @@ mode.onchange = () => {
   localStorage.setItem('gf3d.renderer', mode.value);
   location.reload();
 };
+// Soort computer en tempo (profiel.js). Geldt alleen voor deze computer: een desktop en een laptop kiezen elk voor zich.
+const profielMode = $('#profielMode'),
+  tempoMode = $('#tempoMode');
+for (const [el, sleutel] of [
+  [profielMode, 'gf3d.profiel'],
+  [tempoMode, 'gf3d.tempo'],
+]) {
+  const bewaard = localStorage.getItem(sleutel);
+  el.value = [...el.options].some(o => o.value === bewaard) ? bewaard : 'auto';
+  el.onchange = () => {
+    localStorage.setItem(sleutel, el.value);
+    location.reload();
+  };
+}
+setTimeout(async () => {
+  const { soort, naam } = await computer(),
+    nu = kiesProfiel(profielMode.value, soort),
+    herkend = { laptop: 'Herkend als laptop', desktop: 'Herkend als desktop' }[soort] || 'Niet zeker herkend';
+  $('#profielState').textContent =
+    `${herkend}${naam ? ` (${naam})` : ''}. In gebruik: ${profielMode.querySelector(`[value=${nu}]`).textContent.split(',')[0].toLowerCase()}.` +
+    (soort === 'onbekend' && profielMode.value === 'auto' ? ' Loopt het niet soepel, kies dan zelf Laptop.' : '');
+  if (nu !== 'desktop' && !localStorage.getItem('gf3d.effecten')) effectMode.value = 'uit';
+}, 1500);
 const lookMode = $('#lookMode');
 lookMode.value = ['nieuw', 'klassiek'].includes(localStorage.getItem('gf3d.look'))
   ? localStorage.getItem('gf3d.look')
@@ -208,7 +232,7 @@ async function openRide(slug, naam) {
     const s = World.stats();
     Logboek.noteer(
       'rit',
-      `geladen in ${((performance.now() - t0) / 1000).toFixed(1)} s, ${s.backend}, ${s.beeld} beeld, ${s.gpu || ''}`
+      `geladen in ${((performance.now() - t0) / 1000).toFixed(1)} s, ${s.backend}, ${s.beeld} beeld, ${s.gpu || ''}, stand ${s.profiel} (herkend: ${s.hardware}), tempo ${s.tempo || 'vrij'}`
     );
   } catch (e) {
     progress.hidden = true;
@@ -705,7 +729,7 @@ async function eersteOmslag(slug) {
     await new Promise(ok => setTimeout(ok, 1500));
     if (R.slug !== slug) return;
     const s = World.stats();
-    if (i > 1 && s.ready && s.ready === s.tiles && !s.pending) return omslag(true).catch(() => {});
+    if (i > 1 && s.ready && s.ready + s.mislukt === s.tiles && !s.pending) return omslag(true).catch(() => {});
   }
 }
 /** O: beeld, plek en metingen bewaren. Toelichten kan na de rit. */
@@ -714,7 +738,7 @@ async function opmerking() {
   opmerking.bezig = true;
   try {
     const d = D.on ? D.d : R.last?.d || 0,
-      { gpu, backend, fps, schaal, cpu, calls, tris, leven, pending } = World.stats(),
+      { gpu, backend, profiel, tempo, fps, schaal, cpu, calls, tris, leven, pending } = World.stats(),
       beeld = World.snapshot(),
       p = World.posAt(d);
     const n = await Opmerking.bewaar(beeld, {
@@ -725,7 +749,7 @@ async function opmerking() {
       xyz: [p.x, p.y, p.z].map(v => +v.toFixed(1)),
       helling: +(gradeAt(d) * 100).toFixed(1),
       wereld: World.info(),
-      meting: { gpu, backend, fps, schaal, cpu, calls, tris, leven, pending },
+      meting: { gpu, backend, profiel, tempo, fps, schaal, cpu, calls, tris, leven, pending },
       demo: D.on,
     });
     toast(`Bewaard, ${n === 1 ? 'dit is de eerste opmerking' : `dat zijn er nu ${n}`}. Toelichten kan na de rit.`);

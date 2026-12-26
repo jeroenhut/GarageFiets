@@ -73,6 +73,7 @@ let beelden = 0,
   traagste = 0,
   haperingen = 0,
   vorig = 0,
+  getekend = 0, // stand van de teller in world3d.js; op 30 beelden slaat hij de helft van de schermbeelden over
   sinds = performance.now();
 function beeld(nu) {
   requestAnimationFrame(beeld);
@@ -97,11 +98,13 @@ function rit() {
   try {
     const { stats: s, ...q } = stand(),
       geheugen = performance.memory ? `, geheugen ${Math.round(performance.memory.usedJSHeapSize / 1e6)} MB` : '';
+    const echt = Math.max(0, (s.getekend ?? 0) - getekend);
+    getekend = s.getekend ?? 0;
     noteer(
       'rit',
-      `${q.rit} op ${Math.round(q.d)} m (${q.stand}): ${(n / duur).toFixed(0)} beelden/s, traagste ${t} ms, ${h} haperingen, ` +
+      `${q.rit} op ${Math.round(q.d)} m (${q.stand}): ${(echt / duur).toFixed(0)} beelden/s (scherm ${(n / duur).toFixed(0)}), traagste ${t} ms, ${h} haperingen, ` +
         `processor ${s.cpu?.toFixed(1) ?? '?'} ms, ${s.tiles} tegels, ${s.calls} opdrachten, ${Math.round((s.tris || 0) / 1000)}k driehoeken, ` +
-        `schaduw ${s.shadows}, trager gezet: ${tekst(s.stappen ?? [])}${geheugen}`
+        `schaal ${s.schaal?.toFixed(2)}, zicht ${s.drawDist}, schaduw ${s.shadows}, trager gezet: ${tekst(s.stappen ?? [])}${geheugen}`
     );
   } catch (e) {
     noteer('FOUT', 'meting', e);

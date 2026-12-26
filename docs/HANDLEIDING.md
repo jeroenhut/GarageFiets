@@ -29,7 +29,9 @@ Op een NAS: open de share eerst één keer in Verkenner en laat Windows je wacht
 | Atleet | Gewicht, FTP, maximale hartslag, vermogens- en hartslagzones (standaard Coggan) |
 | Fietsen | Je fietsen met gewicht, CdA en banden (race of gravel). In het startscherm kies je welke je rijdt. |
 | Rijden | Wind aan/uit, afremmen voor bochten, automatische rondes, screenshots per km, geluid |
-| Beeldkwaliteit (startscherm) | *Nieuw beeld op een losse videokaart* is standaard. Een laptop met ingebouwde chip krijgt het lichtere klassieke beeld; je kunt het nieuwe daar ook aanzetten. |
+| Soort computer (Instellingen, Beeld) | *Automatisch herkennen* is standaard; eronder staat wat er herkend is. Op een laptop blijft het beeld dichtbij de fietser zoals het was en wordt het verderop eenvoudiger. Loopt het niet soepel of wordt de laptop warm: *Zuinige laptop*. Heeft je laptop een snelle losse videokaart: *Desktop*. Geldt alleen voor deze computer. |
+| Beelden per seconde | *Automatisch* tekent op een laptop 60 beelden en gaat naar rustig 30 als dat niet lukt. Op een desktop is er geen grens. |
+| Beeldkwaliteit | Nieuw beeld op een desktop, het lichtere klassieke beeld op een laptop. Je kunt het nieuwe beeld daar ook aanzetten. |
 | Verkeer en mensen (startscherm) | *Rustig* is standaard. *Druk* geeft ongeveer twee keer zoveel wandelaars, fietsers en auto's, *Geen* laat de weg leeg, zonder publiek, ballonnen en dieren. Hapert het beeld, zet dit dan eerst lager. |
 | Deze computer | Bibliotheekmap, trainer en hartslagmeter, werelden bouwen op deze computer |
 | Luchtfoto's | Optioneel. Een Cesium ion-token geeft wereldwijd scherpere luchtfoto's. |

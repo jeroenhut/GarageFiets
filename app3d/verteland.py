@@ -154,7 +154,11 @@ def binnen(bomen, huizen):
 
 def schrijf(pad: Path, *delen) -> int:
     alles = np.concatenate([d for d in delen if len(d)] or [np.zeros((0, 8))])
-    if len(alles) > MAX:  # heel lange route: gelijkmatig uitdunnen, en wat blijft wat breder
-        alles = alles[np.random.default_rng(5).permutation(len(alles))[:MAX]]
+    if len(alles) > MAX:
+        # Heel lange route: gelijkmatig uitdunnen, maar kerken en huizen gaan voor. Daaraan herken je een dorp; een bos met
+        # minder bomen blijft een bos. Tot 15.9 konden ook kerken wegvallen.
+        soort = alles[:, 0] % 10
+        rang = np.where(soort == 3, 0, np.where(soort == 2, 1, 2)) + np.random.default_rng(5).random(len(alles))
+        alles = alles[np.sort(np.argsort(rang, kind="stable")[:MAX])]
     pad.write_bytes(alles.astype("<f4").tobytes())
     return len(alles)
