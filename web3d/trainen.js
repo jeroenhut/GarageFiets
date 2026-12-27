@@ -1,6 +1,6 @@
 // Tabblad Trainen: kies een workout, zie welke gebieden erbij passen en laat er een rit in ontwerpen. Elk interval ligt op
 // een klim. Het rekenwerk doet de server (app3d/trainen.py, app/training.py); hier staan alleen de kaart en het scherm.
-import { KADER, LAND, plek } from './klimkaart.js';
+import { EUROPA, KADERS, LAND, plek } from './klimkaart.js';
 const $ = s => document.querySelector(s);
 const nl = (x, n = 0) => (+x || 0).toLocaleString('nl-NL', { minimumFractionDigits: n, maximumFractionDigits: n });
 const esc = s =>
@@ -71,7 +71,7 @@ export function begin(functies) {
   $('#tAlles').onclick = () => inKaart({ alle: true });
   $('#tHermeet').onclick = () =>
     inKaart({
-      ids: gebieden.filter(g => g.krom && !['bezig', 'bouwt'].includes(g.stand)).map(g => g.id),
+      ids: gebieden.filter(g => g.krom && !bezet(g)).map(g => g.id),
       opnieuw: true,
     });
   $('#tForm').onsubmit = eigen;
@@ -180,6 +180,8 @@ async function workouts() {
   $('#tTerugTr').hidden = !weg;
   if (error) doe.toast(error);
 }
+/** Wordt er aan dit gebied gewerkt? Ook als de vorige wereld ondertussen gewoon te rijden is (g.bouwt). */
+const bezet = g => ['bezig', 'bouwt'].includes(g.stand) || !!g.bouwt;
 async function haalGebieden() {
   clearTimeout(poll);
   const oud = gebied(keuze)?.stand;
@@ -188,10 +190,10 @@ async function haalGebieden() {
   $('#tFtp').textContent =
     `Berekend met een FTP van ${j.ftp} W en ${nl(j.gewicht, j.gewicht % 1 ? 1 : 0)} kg. Aanpassen kan bij Instellingen.`;
   $('#tAlles').hidden = !gebieden.some(g => g.stand === 'leeg');
-  const krom = gebieden.filter(g => g.krom && !['bezig', 'bouwt'].includes(g.stand)).length;
+  const krom = gebieden.filter(g => g.krom && !bezet(g)).length;
   $('#tHermeet').hidden = !krom;
   $('#tHermeet').textContent = krom === 1 ? 'Eén gebied opnieuw meten' : `${krom} gebieden opnieuw meten`;
-  if (gebieden.some(g => ['bezig', 'bouwt'].includes(g.stand)))
+  if (gebieden.some(bezet))
     poll = setTimeout(async () => {
       if (!$('#train').classList.contains('on')) return;
       const klaar = gebieden.filter(g => g.gemeten).length;
@@ -354,45 +356,111 @@ function teken() {
 }
 
 // ------------------------------------------------------------------ rechts: kaart
-const STEDEN = [
-  ['Haren', 53.172, 6.606],
-  ['Zwolle', 52.516, 6.083],
-  ['Utrecht', 52.091, 5.122],
-  ['Eindhoven', 51.44, 5.478],
-  ['Bremen', 53.079, 8.801],
-  ['Hannover', 52.374, 9.738],
-  ['Dortmund', 51.514, 7.465],
-  ['Köln', 50.937, 6.96],
-  ['Leeuwarden', 53.201, 5.8],
-  ['Kassel', 51.313, 9.481],
-];
+const STEDEN = {
+  dichtbij: [
+    ['Haren', 53.172, 6.606],
+    ['Utrecht', 52.091, 5.122],
+    ['Eindhoven', 51.44, 5.478],
+    ['Brussel', 50.847, 4.352],
+    ['Bremen', 53.079, 8.801],
+    ['Hannover', 52.374, 9.738],
+    ['Dortmund', 51.514, 7.465],
+    ['Köln', 50.937, 6.96],
+    ['Leeuwarden', 53.201, 5.8],
+    ['Frankfurt', 50.11, 8.682],
+  ],
+  europa: [
+    ['Haren', 53.172, 6.606],
+    ['Parijs', 48.857, 2.351],
+    ['Londen', 51.507, -0.128],
+    ['Berlijn', 52.52, 13.405],
+    ['Madrid', 40.417, -3.703],
+    ['Barcelona', 41.385, 2.173],
+    ['Rome', 41.902, 12.496],
+    ['München', 48.137, 11.575],
+    ['Wenen', 48.208, 16.373],
+    ['Lyon', 45.764, 4.836],
+    ['Bordeaux', 44.838, -0.579],
+  ],
+};
+let kaartdeel = 'dichtbij';
+try {
+  kaartdeel = localStorage.getItem('gf3d.kaartdeel') === 'europa' ? 'europa' : 'dichtbij';
+} catch {}
+const maatstaf = () => KADERS[kaartdeel][3] / 744; // letters en spelden blijven op het scherm even groot
 function tekenKaart() {
+  const k = maatstaf(),
+    kader = KADERS[kaartdeel];
   $('#tKaart').innerHTML =
-    `<svg viewBox="${KADER}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Kaart met trainingsgebieden">
-    <g class="land">${LAND.map(([k, d]) => `<path class="${k}" fill-rule="evenodd" d="${d}"/>`).join('')}</g>
-    <g class="steden">${STEDEN.map(([n, a, o]) => {
-      const [x, y] = plek(a, o);
-      return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.8"/><text x="${(x + 5).toFixed(1)}" y="${(y + 3.4).toFixed(1)}">${n}</text>`;
-    }).join('')}</g><g id="tSpelden"></g></svg>
+    `<svg viewBox="${kader.join(' ')}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="Kaart met trainingsgebieden">
+    <g class="land">${(kaartdeel === 'europa' ? EUROPA : LAND)
+      .map(([k, d]) => `<path class="${k}" fill-rule="evenodd" d="${d}"/>`)
+      .join('')}</g>
+    <g class="steden">${STEDEN[kaartdeel]
+      .map(([n, a, o]) => {
+        const [x, y] = plek(a, o);
+        return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(3)})"><circle r="1.8"/><text x="5" y="3.4">${n}</text></g>`;
+      })
+      .join('')}</g><g id="tSpelden"></g></svg>
+    <div id="tDeel" role="group" aria-label="Kaartuitsnede">${[
+      ['dichtbij', 'Dichtbij'],
+      ['europa', 'Heel Europa'],
+    ]
+      .map(([w, t]) => `<button type="button" data-deel="${w}" aria-pressed="${w === kaartdeel}">${t}</button>`)
+      .join('')}</div>
     <ul id="tLegenda">${Object.values(SOORT)
       .map(([k, t]) => `<li style="--k:${k}">${t}</li>`)
       .join('')}</ul>`;
+  for (const b of $('#tDeel').querySelectorAll('button'))
+    b.onclick = () => {
+      kaartdeel = b.dataset.deel;
+      schrijf('gf3d.kaartdeel', kaartdeel);
+      tekenKaart();
+      spelden();
+    };
 }
 function spelden() {
+  const k = maatstaf(),
+    [x0, y0, B, H] = KADERS[kaartdeel],
+    rand = 14 * k,
+    bezet = [];
   const top = new Set(advies ? advies.gebieden.slice(0, 4).map(a => a.id) : []);
-  $('#tSpelden').innerHTML = gebieden
-    .map(g => {
-      let [x, y] = plek(g.lat, g.lon);
-      const buiten = y > 806 || y < 90 || x < 160 || x > 930;
-      if (buiten) [x, y] = [Math.max(170, Math.min(920, x)), Math.max(96, Math.min(800, y))];
-      const a = raad(g.id),
-        r = !a ? 8 : a.score >= 88 ? 11 : a.score >= 76 ? 9 : 6,
-        flets = a && a.score < 60;
-      const naam = g.id === keuze || top.has(g.id) || buiten;
-      return `<g data-id="${esc(g.id)}" tabindex="0" role="button" aria-label="${esc(g.naam)}${a ? ', ' + a.oordeel : ''}" class="${flets ? 'flets' : ''}${g.id === keuze ? ' aan' : ''}${naam ? ' naam' : ''}" style="--k:${SOORT[g.soort][0]}">
-        <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/><text x="${x.toFixed(1)}" y="${(y - r - 5).toFixed(1)}">${esc(g.naam)}${buiten ? (y > 700 ? ' (zuidelijker)' : '') : ''}</text></g>`;
-    })
-    .join('');
+  // de gekozen en de best passende eerst: die krijgen als eerste plek voor hun naam
+  const rij = [...gebieden].sort((a, b) => (b.id === keuze) - (a.id === keuze) || top.has(b.id) - top.has(a.id));
+  const delen = [];
+  for (const g of rij) {
+    let [x, y] = plek(g.lat, g.lon);
+    const buiten = x < x0 + rand || x > x0 + B - rand || y < y0 + rand || y > y0 + H - rand;
+    if (buiten && kaartdeel === 'dichtbij') continue; // staat op de kaart van heel Europa
+    const verder = buiten ? ' (Canarische Eilanden)' : '';
+    x = Math.max(x0 + rand, Math.min(x0 + B - rand, x));
+    y = Math.max(y0 + rand, Math.min(y0 + H - rand, y));
+    const a = raad(g.id),
+      r = !a ? 8 : a.score >= 88 ? 11 : a.score >= 76 ? 9 : 6,
+      flets = a && a.score < 60,
+      naam = g.naam + verder,
+      b = naam.length * 6.6,
+      u = x / k,
+      v = y / k;
+    // naam boven, onder, rechts of links van de speld: waar hij niet over een andere naam heen valt
+    const plekken = [
+      [0, -r - 5, 'middle', u - b / 2],
+      [0, r + 14, 'middle', u - b / 2],
+      [r + 5, 4, 'start', u + r + 5],
+      [-r - 5, 4, 'end', u - r - 5 - b],
+    ];
+    const vrij = plekken.find(([, dy, , l]) => {
+      const vak = [l, v + dy - 11, l + b, v + dy + 3];
+      if (l < x0 / k + 4 || l + b > (x0 + B) / k - 4) return false;
+      return !bezet.some(q => vak[0] < q[2] && vak[2] > q[0] && vak[1] < q[3] && vak[3] > q[1]);
+    });
+    if (vrij) bezet.push([vrij[3], v + vrij[1] - 11, vrij[3] + b, v + vrij[1] + 3]);
+    bezet.push([u - r, v - r, u + r, v + r]);
+    const [dx, dy, anker] = vrij || plekken[0];
+    delen.push(`<g data-id="${esc(g.id)}" tabindex="0" role="button" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${k.toFixed(3)})" aria-label="${esc(g.naam)}${a ? ', ' + a.oordeel : ''}" class="${flets ? 'flets' : ''}${g.id === keuze ? ' aan' : ''}${vrij ? ' naam' : ''}" style="--k:${SOORT[g.soort][0]}">
+        <circle r="${r}"/><text x="${dx}" y="${dy}" style="text-anchor:${anker}">${esc(naam)}</text></g>`);
+  }
+  $('#tSpelden').innerHTML = delen.reverse().join('');
   for (const p of $('#tSpelden').querySelectorAll('g[data-id]')) {
     p.onclick = () => kies(p.dataset.id);
     p.onkeydown = e => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), kies(p.dataset.id));
@@ -465,13 +533,13 @@ const waarom = g =>
       ? '<b>De hoogtes van dit gebied zijn grof.</b> Met het Actueel Hoogtebestand Nederland kloppen de klimmen veel beter.'
       : '<b>Er zijn hier meer klimmen te vinden.</b> Dit gebied is gemeten toen de app klimmen met de top midden op een weg nog miste.';
 const grof = g =>
-  (g.grof || g.oud) && !['bezig', 'bouwt'].includes(g.stand)
+  (g.grof || g.oud) && !bezet(g)
     ? `<p class="mut">${waarom(g)} Opnieuw meten wist de oude wereld; bewaarde ritten in dit gebied kies je daarna opnieuw.</p><div class="row"><button id="tOpnieuw" class="hoofd" type="button">Opnieuw meten</button></div>`
     : '';
 const stappen = (g, kan) =>
   `${grof(g)}<div class="row">${!kan && g.stand !== 'bezig' ? '<button id="tInKaart" class="hoofd" type="button">In kaart brengen</button>' : ''}
    ${['kaart', 'fout'].includes(g.stand) && g.gemeten ? '<button id="tBouw" class="b" type="button">Wereld alvast bouwen</button>' : ''}
-   ${g.stand !== 'leeg' && !['bezig', 'bouwt'].includes(g.stand) ? `<button id="tWeg" class="stil" type="button">${g.eigen ? 'Gebied verwijderen' : 'Kaart en wereld wissen'}</button>` : ''}</div>`;
+   ${g.stand !== 'leeg' && !bezet(g) ? `<button id="tWeg" class="stil" type="button">${g.eigen ? 'Gebied verwijderen' : 'Kaart en wereld wissen'}</button>` : ''}</div>`;
 const klimTabel = g =>
   g.klimmen.length
     ? `<table class="tTabel"><thead><tr><th>Klim</th><th>Lengte</th><th>Hoogte</th><th>Gemiddeld</th><th>Tijd op ${g.watt} W</th><th>Kost</th></tr></thead><tbody>${g.klimmen
@@ -494,7 +562,7 @@ function ritDeel(g, r) {
     .join('')}<button id="tAnders" class="stil" type="button">Andere ritten</button></div>
     <div id="tActie"><p id="tFeiten"><b>${nl(r.duur / 60)} minuten</b>, ${nl(r.lengte / 1000, 1)} km, ${nl(r.stijging)} m klimmen, ${nl(r.kj)} kJ, TSS ${nl(r.tss)}. ${rondje(r)}</p><button id="tFiets" class="hoofd" type="button">${klaar ? 'Fiets deze rit' : 'Bewaar rit en bouw gebied'}</button><span>${klaar ? '' : g.stand === 'bouwt' ? esc(STAND(g)) : 'De pc bouwt het gebied één keer. Daarna staat elke rit hier meteen klaar.'}</span></div>
     <div id="tProfielVak"><canvas id="tProfiel" aria-label="Hoogteprofiel met de intervallen"></canvas><output id="tPunt" hidden></output></div>
-    ${r.glooiend ? '<p class="mut">Geen klim is hier lang genoeg voor je blokken. Daarom liggen ze op glooiende weg; elk blok duurt ongeveer zo lang als gepland.</p>' : ''}
+    ${r.vlak ? '<p class="mut">De tempoblokken liggen op vlakke weg. Klimmen zoekt de app alleen voor zwaardere blokken, zoals VO2max.</p>' : r.glooiend ? '<p class="mut">Geen klim is hier lang genoeg voor je blokken. Daarom liggen ze op glooiende weg; elk blok duurt ongeveer zo lang als gepland.</p>' : ''}
     ${iv.length ? '' : '<p class="mut">Een rustige rit zonder blokken, zo vlak als het hier kan.</p>'}
     <table class="tTabel"${iv.length ? '' : ' hidden'}><thead><tr><th></th><th>${r.glooiend ? 'Weg' : 'Klim'}</th><th>Gepland</th><th>Wordt</th><th>Vermogen</th><th>Kost</th><th>Hoogte</th><th>Rust erna</th></tr></thead><tbody>${iv
       .map((k, i) => {

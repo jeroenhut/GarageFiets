@@ -71,6 +71,8 @@ def soort(t, P, area, n100=99):
     if t.get('power') in ('substation', 'transformer') and area < 60:
         return 'trafo'
     s = TABEL.get(b)
+    if s == 'aanbouw' and (t.get('gf_vorm') or t.get('start_date')):
+        return None  # de kaart loopt achter: het gebouwregister kent het dak al, dus het staat er gewoon
     if s == 'trafo' and area > 45:
         return None
     if s == 'stacaravan' and area > 140 or s == 'blokhut' and area > 160 or s == 'garagebox' and area < 40:

@@ -69,7 +69,7 @@ ruff check .                               # Python-lint
 | Bloemen of hek langs de weg | `web3d/berm.js` | `web3d/gras.js`, `web3d/undergrowth.js` |
 | Klimbord toont geen of een verkeerde klim | `vindKlimmen` in `web3d/klim.js` (`tests/klim.mjs`) | `road.names` in `app3d/world.py` |
 | Training tijdens het rijden (blokken, poorten, ERG, rondes) | `web3d/trainingbeeld.js`, `web3d/poorten.js` | `vliegIn` en de rit in `web3d/app3d.js` |
-| Beeld of beschrijving van een gebied | `lang` en `aard` in `app3d/gebieden.json`; `app3d/gebiedsbeeld.py` | `tools/gebiedsbeelden.py` |
+| Beeld of beschrijving van een gebied | `lang`, `aard` en `beeld` in `app3d/gebieden.json`; `app3d/gebiedsbeeld.py` | `tools/gebiedsbeelden.py` |
 | Vangrail, keermuur of leuning | `app3d/reling.py` | `app3d/omgeving.py` (bruggen) |
 | Strepen op een kruispunt | `_kruispunten` in `app3d/zijwegen.py` (`road.kruis`) | `roadMesh` in `web3d/world3d.js` |
 | Hoogte klopt niet | `app3d/dem.py` (AHN), `app3d/elevation.py` | `hoogtebron` in het blad van de route |
@@ -89,6 +89,7 @@ ruff check .                               # Python-lint
 | Traag, haperingen, geheugen loopt op | `(await import("/static3d/world3d.js")).meting()` in de browserconsole; `drawScene`, `streamTiles`, `disposeTile` in `web3d/world3d.js` | `web3d/nabijebomen.js`, `lagen.js`, `plan()` in `beeld.js` |
 | Zijwegen, kruisingen, stoepen, kades, kier langs de weg | `app3d/straatvlak.py` (vorm), `app3d/grond.py` (terrein), `web3d/wegmasker.js` | `_verge_rows` in `app3d/world.py` (`test_zijwegen`) |
 | Minimap | `web3d/minimap.js` | `app3d/kaart.py` |
+| Bouwen start niet, of de verkeerde computer bouwt | `app3d/builder.py` | `app3d/bouwproces.py` |
 | Controleronde | `web3d/controle.js` | `app3d/controle.py` (`test_controle`) |
 
 **Controleronde-zip** van de eigenaar: lees eerst `LEESMIJ.md` (bovenaan staan de verdachte plekken en zijn oordeel per beeld, onderaan zijn opmerkingen van onderweg) en bekijk `overzicht.jpg`. Open alleen de screenshots van de nummers die hij noemt of die opvallen (lage fps, fouten, laden ⚠). Meetwaarden staan in `logboek.json`. Code: `web3d/controle.js`, `app3d/controle.py`.

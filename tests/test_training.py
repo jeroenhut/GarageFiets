@@ -73,7 +73,7 @@ assert len(_k) == 2 and all(38 < k["m"] < 46 and k["L"] < 900 for k in _k), _k
 _naam = GB.beschrijf(_G, _k[0], {}, [["Dak van Drenthe", 500, 45, 52.78, 6.5]])["naam"]
 assert _naam == "Dak van Drenthe", _naam
 assert GB.beschrijf(_G, _k[0], {})["naam"].startswith("Klim naar 5"), "zonder bekende klim: de hoogte"
-assert len({g["id"] for g in GB.GEBIEDEN}) == len(GB.GEBIEDEN) >= 37
+assert len({g["id"] for g in GB.GEBIEDEN}) == len(GB.GEBIEDEN) >= 27
 
 # twee keer knippen (eerst alle wegen, dan de gekozen wegen) mag geen punt verplaatsen: anders liepen wegen recht door het land
 _W = GB.Graaf.uit_osm(N.wegen(), N.GEBIED["lat"], N.GEBIED["lon"]).grootste().hoogtes(N.NepDEM())
@@ -181,6 +181,21 @@ A = dem_mod.AHN()
 A.client, A.werkt = Dienst(), 0
 assert all(A.cel(190, y) is None for y in range(310, 316)) and A.fouten == 0
 
+# ---- 6b. een groot gebied (15.13): genoeg verschillende weg voor een duurrit van drie uur, en die blijft vlak
+_net, _ = GB.in_kaart(N.GROOT, N.NepDEMGroot(), 285, bike, els=N.wegen_groot())
+_W = T.Net(_net)
+assert 70e3 < _net["lengte"] < 130e3 and len(_net["klimmen"]) >= 4, (_net["lengte"], len(_net["klimmen"]))
+_drie = T.ontwerp(_W, [T.Blok("duur", 10800, 0.63, 0)], 285, bike)
+for _r in _drie:
+    _al = sum(b - a for _, a, b, _ in _r["stukken"])
+    _nieuw = sum(_W.lengte(2 * e) for e in {q[0] // 2 for q in _r["stukken"]})
+    assert abs(_r["duur"] - 10800) < 1100, _r["duur"]
+    assert _nieuw > 0.6 * _al, "een duurrit rijdt te vaak over dezelfde weg"
+assert _drie[0]["stijging"] / _drie[0]["lengte"] * 1000 < 16, "een duurrit hoeft niet steeds omhoog"
+_tempo = [T.Blok("inrijden", 1200, 0.6, 0), T.Blok("interval", 480, 0.84, 1200, "tempo", 0.84)]
+assert T.rustig(_tempo) and not T.rustig([T.Blok("interval", 180, 1.15, 0, "maximaal", 1.15)])
+assert T.raming_duur([("Berg", 12000, 900)], 100, T.Blok("duur", 7200, 0.63, 0), 285, bike, 60)["score"] > 85
+
 # ---- 7. de hele keten: klein gebied bouwen, advies vragen, rit bewaren en uitrijden
 from app import server as gf  # noqa: E402
 from app3d import pipeline, trainen  # noqa: E402
@@ -192,7 +207,7 @@ slug = GB.aanmaken(N.KLEIN)
 GB.voorbereiden(slug, dem=N.NepDEMKlein(), els=N.wegen_klein())
 from app3d import builder  # noqa: E402
 
-assert builder._route(slug, pipeline, gf.load_route).vast, "de bouwer moet de bouwroute van het gebied nemen"
+assert builder.route_van(slug, pipeline, gf.load_route).vast, "de bouwer moet de bouwroute van het gebied nemen"
 out = pipeline.worlds_dir() / slug
 stats = world_mod.build_world(
     GB.bouw_route(slug),
@@ -214,12 +229,14 @@ from app3d.server import app  # noqa: E402
 
 c = TestClient(app)
 g = c.get("/api3d/trainen/gebieden").json()["gebieden"]
-assert len(g) > 30 and g[-1]["id"] == "klein" and g[-1]["stand"] == "klaar" and g[-1]["gemeten"], g[-1]
-assert next(q for q in g if q["id"] == "vam-berg")["stand"] == "leeg"
+assert len(g) == len(GB.GEBIEDEN) + 1 and g[-1]["id"] == "klein" and g[-1]["stand"] == "klaar" and g[-1]["gemeten"], g[
+    -1
+]
+assert next(q for q in g if q["id"] == "drenthe-vam")["stand"] == "leeg"
 ref = {"source": "file", "id": "4 x 1 min (test).zwo"}
 a = c.post("/api3d/trainen/advies", json={"ref": ref}).json()
 assert a["gebieden"][0]["id"] == "klein" and a["workout"]["intervallen"] == 4, a["gebieden"][:2]
-assert c.post("/api3d/trainen/ritten", json={"ref": ref, "gebied": "vam-berg"}).status_code == 409
+assert c.post("/api3d/trainen/ritten", json={"ref": ref, "gebied": "drenthe-vam"}).status_code == 409
 v = c.post("/api3d/trainen/ritten", json={"ref": ref, "gebied": "klein"}).json()
 j = c.post("/api3d/trainen/rit", json={"sleutel": v["sleutel"], "nr": 0}).json()
 assert j["stand"] == "klaar"

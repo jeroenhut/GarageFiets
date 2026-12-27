@@ -34,7 +34,10 @@ def eigen_gebieden() -> list[dict]:
 
 
 def alle() -> list[dict]:
-    return [*gebied.GEBIEDEN, *eigen_gebieden()]
+    """De catalogus, de kleinere gebieden van voor 15.13 waar al een wereld van staat, en je eigen gebieden."""
+    wereld = lambda g: (pipeline.worlds_dir() / gebied.slug_van(g["id"]) / "world.json").is_file()
+    oud = [g | dict(streek="Eerder gebouwd, kleiner") for g in gebied.OUD if wereld(g)]
+    return [*gebied.GEBIEDEN, *oud, *eigen_gebieden()]
 
 
 def vind(gid: str) -> dict:
@@ -80,9 +83,10 @@ def stand(g: dict) -> dict:
     if w and w["stand"] in ("wacht", "bezig"):
         return dict(stand="bezig", bezig=w["tekst"], pct=round(100 * w["f"]))
     s = pipeline.status(slug)
-    if s.get("state") == "done" and (pipeline.worlds_dir() / slug / "world.json").is_file():
-        return dict(stand="klaar", bezig="", pct=100)
-    if s.get("state") == "queued" or (s.get("state") == "building" and time.time() - s.get("updated", 0) < 120):
+    bezig = pipeline.bezig(s)
+    if pipeline.heel(slug, s):  # ook terwijl hij opnieuw gebouwd wordt: tot die klaar is, rijd je door de vorige
+        return dict(stand="klaar", bezig="", pct=100, bouwt=bezig)
+    if bezig:
         wacht = s["state"] == "queued"
         return dict(
             stand="bouwt", bezig="Wacht op de pc" if wacht else s.get("stage") or "bezig", pct=s.get("pct") or 0
@@ -110,11 +114,12 @@ _teken = threading.Lock()
 
 def beeld_van(g: dict) -> str | None:
     """Adres van het beeld van dit gebied. Meegeleverd, of (eigen gebied, of nog een schets) na het meten zelf getekend."""
-    mee = (BEELDEN / f"{g['id']}.jpg").exists()
+    naam = g.get("beeld") or g["id"]  # een nieuw groot gebied leent het beeld van een oud, tot het zelf gemeten is
+    mee = (BEELDEN / f"{naam}.jpg").exists()
     net = gebied._map(gebied.slug_van(g["id"])) / "net.json"
-    if (g.get("schets") or not mee) and net.exists():
+    if (g.get("schets") or g.get("beeld") or not mee) and net.exists():
         return f"/api3d/trainen/gebieden/{g['id']}/beeld.jpg?v={int(net.stat().st_mtime)}"
-    return f"/static3d/gebieden/{g['id']}.jpg" if mee else None
+    return f"/static3d/gebieden/{naam}.jpg" if mee else None
 
 
 @router.get("/gebieden/{gid}/beeld.jpg")
@@ -233,7 +238,7 @@ def weg(gid: str):
     """Kaart en wereld van een gebied weghalen (een eigen gebied verdwijnt helemaal)."""
     g = vind(gid)
     slug = gebied.slug_van(gid)
-    if stand(g)["stand"] in ("bezig", "bouwt"):
+    if stand(g)["stand"] == "bezig" or pipeline.bezig(pipeline.status(slug)):
         raise HTTPException(409, "Dit gebied wordt nu gemaakt")
     for d in (gebied._map(slug), pipeline.worlds_dir() / slug):
         shutil.rmtree(d, ignore_errors=True)
@@ -282,8 +287,8 @@ def in_rij(g: dict):
 def in_kaart(body: dict):
     """{ids: [...]} of {alle: true}: wegen, hoogtes en klimmen ophalen. opnieuw: wat er al was, eerst weg."""
     for g in alle() if body.get("alle") else [vind(i) for i in body.get("ids", [])]:
-        if body.get("opnieuw") and stand(g)["stand"] not in ("bezig", "bouwt"):
-            slug = gebied.slug_van(g["id"])
+        slug = gebied.slug_van(g["id"])
+        if body.get("opnieuw") and stand(g)["stand"] != "bezig" and not pipeline.bezig(pipeline.status(slug)):
             (gebied._map(slug) / "net.json").unlink(missing_ok=True)
             shutil.rmtree(pipeline.worlds_dir() / slug, ignore_errors=True)
             pipeline._LAST_STATUS.pop(slug, None)
@@ -296,11 +301,8 @@ def bouw(gid: str):
     """De 3D-wereld van een gebied laten bouwen (op de pc). Is het nog niet in kaart, dan doet de bouwer dat eerst."""
     g = vind(gid)
     slug = gebied.aanmaken(g)
-    if stand(g)["stand"] != "bouwt":
-        hier = config.local()["render_here"]
-        pipeline.set_status(
-            slug, state="queued", host=None, error=None, pct=0, stage="in wachtrij" if hier else "wacht op de pc"
-        )
+    if not pipeline.bezig(pipeline.status(slug)):
+        pipeline.inplannen(slug)
     return stand(g)
 
 
@@ -339,9 +341,15 @@ def advies(body: dict):
         kl, gemeten = klimmen_van(g)
         n = net_van(gebied.slug_van(g["id"])) if gemeten else None
         km = n.data["lengte"] / 1000 if n else g["km"]
+        vlak = vlakke_weg(n) if n else km * (0.25 if g.get("aard") == "alpen" else 0.6)
+        duur = (
+            training.Blok("duur", wk.duration, sum(b.frac * b.duur for b in bl) / max(1, wk.duration), 0)
+            if bl
+            else None
+        )
         r = (
-            training.raming_duur(kl, km, bl[0], ftp, bike)
-            if bl and bl[0].soort == "duur"
+            training.raming_duur(kl, km, duur, ftp, bike, vlak)
+            if bl and training.rustig(bl)
             else training.raming(kl, bl, ftp, bike, gemeten)
         )
         # bij gelijke score eerst wat al gebouwd of in kaart is
@@ -349,6 +357,12 @@ def advies(body: dict):
         uit.append(dict(id=g["id"], oordeel=training.oordeel(r["score"]), gemeten=gemeten, rang=r["score"] + voor, **r))
     uit.sort(key=lambda r: -r["rang"])
     return dict(workout=_overzicht(wk, bl, ftp), gebieden=uit)
+
+
+def vlakke_weg(n) -> float:
+    """Kilometers weg in dit net die niet of nauwelijks stijgen."""
+    kort = lambda r: abs(r["h"][-1] - r["h"][0]) < 0.022 * r["L"]
+    return sum(r["L"] for r in n.randen if kort(r)) / 1000
 
 
 _voorstel: dict[str, dict] = {}

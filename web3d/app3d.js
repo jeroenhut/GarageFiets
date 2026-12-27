@@ -301,10 +301,10 @@ async function openRide(slug, naam) {
   setLight(savedLight, true);
   if (!Menu.heeftFoto(slug)) eersteOmslag(slug);
 }
-/** Eén stap van het laden, op het laadscherm en in het logboek. */
+/** Eén stap van het laden, op het laadscherm en in het logboek. De eerste helft van de balk; het landschap is de tweede. */
 function laadStap(tekst, deel) {
   $('#laadStap').textContent = tekst;
-  $('#laadBalk').style.width = `${100 * deel}%`;
+  $('#laadBalk').style.width = `${55 * deel}%`;
   if (tekst) Logboek.noteer('rit', `laden: ${tekst}`);
 }
 /** Het landschap om je heen komt binnen terwijl het startscherm al open is. Je mag dan ook al vertrekken. */
@@ -327,7 +327,7 @@ function landschap() {
     vak.querySelector('i').style.width = `${(100 * klaar) / Math.max(1, nodig)}%`;
     if (!$('#larioLoad').hidden) {
       $('#laadStap').textContent = af ? 'Bijna klaar' : `Landschap, ${klaar} van ${nodig} stukken`;
-      $('#laadBalk').style.width = `${88 + (12 * klaar) / Math.max(1, nodig)}%`;
+      $('#laadBalk').style.width = `${50 + (50 * klaar) / Math.max(1, nodig)}%`;
     }
     if (!af || gemeld) {
       if (af && !mislukt) clearInterval(landKlok);

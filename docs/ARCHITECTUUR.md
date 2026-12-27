@@ -61,7 +61,7 @@ Die scheiding is de belangrijkste ontwerpkeuze. Alles wat duur is, gebeurt bij h
 
 ## 3. Bouwen: van route naar wereld
 
-`app3d/pipeline.build(slug)` draait in een achtergronddraad (`app3d/builder.py`). De stappen:
+`app3d/pipeline.build(slug)` draait in een eigen programma (`app3d/bouwproces.py`), gestart door een achtergronddraad van de server (`app3d/builder.py`). Bouwen gebeurt in `data/bouwen` op deze computer; aan het eind wisselt `neerzetten` de oude wereld in de bibliotheek om voor de nieuwe. De stappen:
 
 1. **Route inlezen** (`app/route.py`). De GPX wordt herbemonsterd op vaste afstanden. `remove_backtracks` haalt GPS-heen-en-weertjes eruit: komt de route binnen 40 m (gemeten langs de route) terug binnen 2,5 m van een eerder punt, dan valt de lus weg. Dat is een dubbele weg die anders twee keer getekend wordt.
 2. **OpenStreetMap ophalen** (`osm3d.fetch_corridor`). Overpass levert alles in een corridor van ±300 m rond de route: wegen, gebouwen, landgebruik, water, bomen, heggen, objecten. Het wordt in stukken gevraagd, met wisselende servers bij fouten, en gecachet in de wereldmap. Plaatsnamen in ±4 km komen er apart bij (`fetch_places`).

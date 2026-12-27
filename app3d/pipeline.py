@@ -62,6 +62,77 @@ def set_status(slug: str, **kw):
                 _LAST_STATUS["_warned"] = True
 
 
+def bezig(s: dict) -> bool:
+    """Staat deze wereld in de wachtrij, of wordt hij nu gebouwd?"""
+    return s.get("state") == "queued" or (s.get("state") == "building" and time.time() - s.get("updated", 0) < 120)
+
+
+def heel(slug: str, s: dict | None = None) -> bool:
+    """Kun je in deze wereld rijden? Ja als hij klaar is, en ook als hij opnieuw gebouwd wordt terwijl hij al klaar was: de
+    nieuwe komt pas op zijn plek als hij af is (zie neerzetten)."""
+    s = status(slug) if s is None else s
+    return (s.get("state") == "done" or bool(s.get("heel"))) and (worlds_dir() / slug / "world.json").is_file()
+
+
+def inplannen(slug: str) -> dict:
+    """In de wachtrij; builder.py pakt hem op, op deze computer of op een andere."""
+    s = status(slug)
+    set_status(
+        slug,
+        state="queued",
+        host=None,
+        error=None,
+        pct=0,
+        stage="in wachtrij" if config.local()["render_here"] else "wacht op de pc",
+        heel=s.get("state") == "done" or bool(s.get("heel")),
+        gepland=time.time(),
+    )
+    return status(slug)
+
+
+def _volhouden(doe, *a):
+    """Op een netwerkschijf is een bestand soms even bezet (iemand leest het net). Dan kort wachten en nog eens."""
+    for i in range(12):
+        try:
+            return doe(*a)
+        except PermissionError:
+            if i == 11:
+                raise
+            time.sleep(0.25 * (i + 1))
+
+
+def neerzetten(van: Path, naar: Path):
+    """De gebouwde wereld van deze computer naar de bibliotheek. Eerst alles ernaast, dan omwisselen, world.json als laatste.
+    Tot dat moment staat de vorige wereld er nog en kun je erin rijden."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    nieuw, oud = naar / ".nieuw", naar / ".oud"
+    for d in (nieuw, oud):
+        shutil.rmtree(d, ignore_errors=True)
+    paren = []
+    for p in van.rglob("*"):
+        doel = nieuw / p.relative_to(van)
+        if p.is_dir():
+            doel.mkdir(parents=True, exist_ok=True)
+        else:
+            doel.parent.mkdir(parents=True, exist_ok=True)
+            paren.append((p, doel))
+    with ThreadPoolExecutor(8) as pool:
+        list(pool.map(lambda q: _volhouden(shutil.copyfile, *q), paren))
+    oud.mkdir(parents=True, exist_ok=True)
+    for p in sorted(nieuw.iterdir(), key=lambda p: p.name == "world.json"):
+        doel = naar / p.name
+        if p.is_dir() and doel.exists():
+            try:
+                _volhouden(doel.rename, oud / p.name)
+            except OSError:  # de oude map blijft bezet: dan bestand voor bestand eroverheen
+                shutil.copytree(p, doel, dirs_exist_ok=True)
+                continue
+        _volhouden(p.replace, doel)
+    for d in (nieuw, oud):
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def improve_elevation(slug: str, route, routes_dir: Path, dem, elements):
     """Beter hoogteprofiel en terugschrijven naar de route: dan rijdt ook de videoversie ermee."""
     d = routes_dir / slug
@@ -88,7 +159,12 @@ def route_punten(route, stap=60.0):
 
 def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: False) -> dict:
     sh = config.shared()
-    out = worlds_dir() / slug
+    # Bouwen op de eigen schijf; pas als alles af is naar de bibliotheek (die vaak op een netwerkschijf staat).
+    out = config.LOCAL_FILE.parent / "bouwen" / slug
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True, exist_ok=True)
+    if (worlds_dir() / slug / "cache").is_dir():
+        shutil.copytree(worlds_dir() / slug / "cache", out / "cache", dirs_exist_ok=True)
 
     klok.begin()
 
@@ -179,12 +255,16 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
                 stats["meshopt"] = True
             except (OSError, subprocess.SubprocessError) as exc:
                 print("Compressie overgeslagen, gebruik de gewone GLB-tegels", exc)
+        prog("Wereld klaarzetten", 0.998)
+        neerzetten(out, worlds_dir() / slug)
         stats["tijden"] = klok.overzicht()
         for regel in klok.tekst(stats["tijden"]):
             print(regel)
-        set_status(slug, state="done", stage="klaar", pct=100, stats=stats, built=time.time(), error=None)
+        set_status(slug, state="done", stage="klaar", pct=100, stats=stats, built=time.time(), error=None, heel=True)
     except Exception as e:
         traceback.print_exc()
         set_status(slug, state="error", stage="fout", error=str(e))
         raise
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
     return stats

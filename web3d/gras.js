@@ -118,6 +118,7 @@ export function meadow(scene) {
         over = dd < 0 ? dd : Math.max(0, dd - W.length),
         half = widthAt(W, dd) / 2,
         urban = W.road.urban?.[Math.min(W.road.urban.length - 1, Math.floor(dd / 20))] === 1;
+      if (urban && i % 4) continue; // in het dorp wordt gemaaid: alleen hier en daar een pluk
       // dichtst bij de weg, naar buiten toe ijler en groter
       const out = 0.03 + Math.pow(q, 1.85) * 40 + (urban ? 1.8 : 0),
         lat = side * (half + out),

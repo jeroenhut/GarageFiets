@@ -171,10 +171,7 @@ _draad: threading.Thread | None = None
 
 
 def bouwen(slug: str):
-    hier = config.local().get("render_here")
-    pipeline.set_status(
-        slug, state="queued", host=None, error=None, pct=0, stage="in wachtrij" if hier else "wacht op de pc"
-    )
+    pipeline.inplannen(slug)
 
 
 def _werker():

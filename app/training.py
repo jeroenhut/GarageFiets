@@ -250,6 +250,8 @@ def ontwerp(net: Net, bl: list[Blok], ftp: float, bike: Bike, varianten: int = 3
     iv = [i for i, b in enumerate(bl) if b.soort == "interval"]
     if not iv:
         return duurrit(net, bl, ftp, bike, varianten, zaad)
+    if rustig(bl):  # duurrit met tempoblokken: ook dat gaat prima over vlakke weg
+        return over_de_weg(net, bl, ftp, bike, varianten, zaad, vlak=True)
     if not net.klimmen:
         return []
     alle = {i: opties(net, bl[i], ftp, bike) for i in iv}
@@ -421,6 +423,12 @@ def _ronder(net, bl, r: Rit, ftp, bike, rng):
         r.stukken += [(b, 0.0, net.lengte(b), len(bl) - 1) for b in weg]
 
 
+def rustig(bl: list[Blok]) -> bool:
+    """Een duurrit met hooguit wat tempo erin. Klimmen zoeken we alleen voor blokken vanaf het omslagpunt, zoals VO2max."""
+    iv = [b for b in bl if b.soort == "interval"]
+    return bool(bl) and all(b.kracht == "tempo" and b.hard < 0.86 for b in iv)
+
+
 def duurrit(net: Net, bl: list[Blok], ftp: float, bike: Bike, varianten: int = 3, zaad: int = 1) -> list[dict]:
     """Een rustige training zonder intervallen: rondjes door het gebied, zo vlak mogelijk en liefst niet twee keer over
     dezelfde weg, tot de tijd vol is. Het hele blok is één stuk; het vermogen volgt de workout over de afstand."""
@@ -434,7 +442,7 @@ def duurrit(net: Net, bl: list[Blok], ftp: float, bike: Bike, varianten: int = 3
     return uit[:varianten]
 
 
-def over_de_weg(net: Net, bl: list[Blok], ftp: float, bike: Bike, varianten: int = 3, zaad: int = 1) -> list[dict]:
+def over_de_weg(net: Net, bl, ftp: float, bike: Bike, varianten: int = 3, zaad: int = 1, vlak=False) -> list[dict]:
     """Geen klim is lang genoeg voor deze blokken (20 minuten op de Veluwe). Dan gaan ze over glooiende weg: een rondje van
     de juiste duur, in stukken geknipt waar de blokken beginnen en eindigen. Zo weinig mogelijk afdaling in een blok."""
     duur = sum(b.duur for b in bl)
@@ -470,49 +478,65 @@ def over_de_weg(net: Net, bl: list[Blok], ftp: float, bike: Bike, varianten: int
                 klim += float(np.maximum(0, dh).sum())
         hard = sum(b.duur for b in bl if b.soort == "interval") / 60
         w = uitwerken(net, bl, Rit(k, st), ftp, bike)
-        w["score"] = round(max(60.0, min(75.0, 76 - 3.0 * daal / max(hard, 1) - 4 * k)))
-        w["glooiend"] = True
-        uit.append((daal / max(hard, 1) - 0.3 * klim / max(hard, 1) + 2 * k, w))
+        w["score"] = round(max(60.0, 97 - 5 * k if vlak else min(75.0, 76 - 3.0 * daal / max(hard, 1) - 4 * k)))
+        w["glooiend"], w["vlak"] = True, vlak
+        uit.append((k if vlak else daal / max(hard, 1) - 0.3 * klim / max(hard, 1) + 2 * k, w))
     uit.sort(key=lambda q: q[0])
     return [w for _, w in uit[:varianten]]
 
 
 def _rondjes(net: Net, duur: float, watt: float, bike: Bike, aantal: int, zaad: int) -> list[tuple[float, list[int]]]:
-    """Verschillende rondes van ongeveer `duur` seconden -> [(kosten, bogen)], beste eerst."""
-    steil = np.array([(net.stijging(a) + net.stijging(a ^ 1)) / max(net.lengte(a), 1.0) for a in range(net.n)])
-    vlak = np.argsort(steil + 1e3 * np.array([net.lengte(a) < 60 for a in range(net.n)]))[: max(8, net.n // 5)]
+    """Verschillende rondes van ongeveer `duur` seconden -> [(kosten, bogen)], beste eerst.
+
+    Vanaf een vlakke plek steeds naar een volgend punt dat nog binnen de tijd past, en als de tijd op is terug naar het begin.
+    Over een weg die je al reed of die steil is gaan we alleen als het niet anders kan: een duurrit hoeft niet te klimmen."""
+    L = np.array([net.lengte(2 * e) for e in range(net.n // 2)])
+    op = np.array([net.stijging(2 * e) + net.stijging(2 * e + 1) for e in range(net.n // 2)])
+    pct = op / np.maximum(L, 1.0)
+    steil = 1 + 14 * pct + 60 * np.maximum(0, pct - 0.045)
+    vlak = 2 * np.argsort(pct + 1e3 * (L < 60))[: max(6, net.n // 8)]
+    t = net.tijden(watt, bike)
     kandidaat = []
-    for poging in range(max(12, 3 * aantal)):
+    for poging in range(400):
         rng = np.random.default_rng(7000 * zaad + poging)
-        s = int(rng.choice(vlak))
-        delen = max(1, round(duur / 1200))  # via steeds een andere plek, aan het eind terug bij het begin
-        bogen, gebruikt = [s], tel({}, [s])
-        over = duur - float(net.tijden(watt, bike)[s])
-        for k in range(delen):
-            doel = s if k == delen - 1 else int(rng.choice(vlak))
-            w = [
-                q for q in omweg(net, bogen[-1], doel, over / (delen - k), watt, bike, rng, gebruikt, vers=1.6) if q[0]
-            ]
-            if not w:
-                break
-            nu = [*w[0][0], doel] if k + 1 < delen else w[0][0]
-            bogen += nu
-            over -= float(net.tijden(watt, bike)[nu].sum())
-            gebruikt = tel(gebruikt, nu)
-        L = sum(net.lengte(a) for a in bogen)
-        nieuw = sum(net.lengte(2 * e) for e in {a // 2 for a in bogen}) / max(L, 1.0)
-        keer = sum(q == p ^ 1 for p, q in zip(bogen, [*bogen[1:], bogen[0]]))
-        hoog = sum(net.stijging(a) for a in bogen) / max(L / 1000, 0.1)  # meters per kilometer
-        kandidaat.append(
-            (
-                1.5 * abs(over) / duur
-                + 6 * max(0, abs(over) / duur - 0.05)
-                + 1.6 * (1 - nieuw)
-                + 0.15 * keer
-                + hoog / 40,
-                bogen,
+        s = int(rng.choice(vlak)) + int(rng.integers(2))
+        bogen, gebruikt, over = [s], tel({}, [s]), duur - float(t[s])
+        terug = net.boom(s, watt, bike, terug=True, druk=steil)[1]  # hoe ver is het nog naar het begin?
+        for _ in range(20):
+            druk = net.druk(gebruikt) * steil
+            heen = net.boom(bogen[-1], watt, bike, druk=druk)
+            som = heen[1] + terug
+            past = np.flatnonzero(
+                np.isfinite(som)
+                & (som < 1.04 * over)
+                & (heen[1] > min(480, 0.2 * duur, 0.35 * float(terug[np.isfinite(terug)].max())))
             )
-        )
+            nieuw = [q for q in past if int(q) // 2 not in gebruikt]
+            past = np.array(nieuw) if nieuw else past  # klein gebied: dan nog een rondje over dezelfde wegen
+            if not len(past) or over < 0.12 * duur:
+                break
+            # liefst een punt waarvoor een flink deel van de tijd nodig is, en vlakke weg
+            wil = np.exp(-((heen[1][past] / over - 0.38) ** 2) / 0.05) / steil[past // 2] ** 2 + 1e-9
+            q = int(rng.choice(past, p=wil / wil.sum()))
+            nieuw = net.pad(heen, q)
+            bogen += nieuw
+            over -= float(t[nieuw].sum())
+            gebruikt = tel(gebruikt, nieuw)
+        naar = net.boom(s, watt, bike, terug=True, druk=net.druk(gebruikt) * steil)
+        uit_ = [a for a in net.uit.get(net.eind(bogen[-1]), []) if np.isfinite(naar[1][a])]
+        if not uit_:
+            continue
+        if net.eind(bogen[-1]) != net.kop(s):
+            a = min(uit_, key=lambda a: naar[1][a] + 150 * (a == bogen[-1] ^ 1))
+            slot = [int(a), *net.pad(naar, int(a), True)]
+            bogen += slot
+            over -= float(t[slot].sum())
+        lang = sum(net.lengte(a) for a in bogen)
+        vers = sum(net.lengte(2 * e) for e in {a // 2 for a in bogen}) / max(lang, 1.0)
+        keer = sum(q == p ^ 1 for p, q in zip(bogen, [*bogen[1:], bogen[0]]))
+        hoog = sum(net.stijging(a) for a in bogen) / max(lang / 1000, 0.1)  # meters per kilometer
+        af = abs(over) / duur
+        kandidaat.append((1.5 * af + 6 * max(0, af - 0.05) + 1.6 * (1 - vers) + 0.22 * keer + hoog / 22, bogen))
     kandidaat.sort(key=lambda q: q[0])
     uit, gezien = [], []
     for k, bogen in kandidaat:
@@ -526,14 +550,18 @@ def _rondjes(net: Net, duur: float, watt: float, bike: Bike, aantal: int, zaad: 
     return uit
 
 
-def raming_duur(klimmen: list[tuple], km: float, b: Blok, ftp: float, bike: Bike) -> dict:
-    """Welk gebied past bij een duurtraining? Klimmen die lang duren op duurvermogen maken een rustige rit zwaar."""
+def raming_duur(klimmen: list[tuple], km: float, b: Blok, ftp: float, bike: Bike, vlak: float = 0.0) -> dict:
+    """Welk gebied past bij een duurtraining? Klimmen die lang duren op duurvermogen maken een rustige rit zwaar, tenzij er
+    genoeg vlakke weg is om eromheen te rijden (vlak, in km)."""
     tijden = sorted(klim_ruw(L, m, b.frac * ftp, bike) for _, L, m in klimmen) or [0.0]
     lang = tijden[-1] / 60
     rondes = b.duur / 3600 * 27 / max(km, 1.0)  # hoe vaak je het gebied rondrijdt
-    score = 97 - 2.6 * max(0.0, lang - 3) - 14 * max(0.0, rondes - 1)
+    nodig = max(0.0, 1 - vlak / (0.8 * b.duur / 3600 * 27))  # welk deel van de rit moet over de klimmen?
+    score = 97 - min(60.0, 2.6 * max(0.0, lang - 3)) * nodig - 14 * max(0.0, rondes - 1)
     reden = (
         f"De langste klim duurt hier {tijd(60 * round(lang))} op dit vermogen."
+        if lang > 8 and nodig > 0.3
+        else "Genoeg vlakke weg om de klimmen heen."
         if lang > 8
         else "Klein gebied: je rijdt sommige wegen vaker."
         if rondes > 1.4
@@ -805,7 +833,7 @@ def raming(klimmen: list[tuple], bl: list[Blok], ftp: float, bike: Bike, gemeten
     -> {score, passend: [{naam, tijd, kj, watt, deels}], reden}"""
     iv = [(i, b) for i, b in enumerate(bl) if b.soort == "interval"]
     if not iv or not klimmen:
-        return dict(score=0, passend=[], reden="Geen klimmen bekend.")
+        return dict(score=0, passend=[], reden="Hier zijn nog geen klimmen bekend.")
     fit, rustig, goed = [], [], {}
     kort = lang = 0.0
     al: dict = {}  # gelijke blokken maar één keer rekenen

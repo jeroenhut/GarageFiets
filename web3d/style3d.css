@@ -1913,6 +1913,7 @@ table.laps tr.best td {
   fill: #372a44;
   stroke: #1e1628;
   stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
 }
 #tKaart .land .nl {
   fill: #46364f;
@@ -1962,10 +1963,38 @@ table.laps tr.best td {
   stroke: var(--licht);
   stroke-width: 3;
 }
+#tDeel {
+  position: absolute;
+  right: 26px;
+  bottom: 22px;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #1e1628;
+}
+#tDeel button {
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  color: #a897b4;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#tDeel button[aria-pressed='true'] {
+  background: #46364f;
+  color: var(--licht);
+}
+#tDeel button:focus-visible {
+  outline: 2px solid var(--licht);
+}
 #tLegenda {
   position: absolute;
   left: 26px;
-  bottom: 18px;
+  top: 84px;
   margin: 0;
   padding: 0;
   list-style: none;

@@ -43,22 +43,23 @@ SOORTEN = {
     },
     'amenity': {
         'apotheek': 'pharmacy',
-        'cafe': 'cafe bar pub biergarten',
+        'cafe': 'cafe bar pub biergarten nightclub internet_cafe hookah_lounge',
         'restaurant': 'restaurant food_court',
         'snackbar': 'fast_food',
         'ijssalon': 'ice_cream',
-        'bank': 'bank bureau_de_change',
+        'bank': 'bank bureau_de_change money_transfer payment_centre',
         'post': 'post_office',
         'dokter': 'doctors dentist clinic health_post',
         'dierenarts': 'veterinary',
         'ziekenhuis': 'hospital',
-        'school': 'school college university music_school language_school',
+        'school': 'school college university music_school language_school dancing_school research_institute',
+        'garage': 'car_rental vehicle_inspection car_wash',
         'kinderopvang': 'kindergarten childcare',
         'brandweer': 'fire_station',
         'politie': 'police',
         'gemeentehuis': 'townhall courthouse',
         'bibliotheek': 'library',
-        'theater': 'theatre cinema arts_centre',
+        'theater': 'theatre cinema arts_centre studio events_venue conference_centre',
         'dorpshuis': 'community_centre social_centre',
         'tankstation': 'fuel',
         'zorg': 'nursing_home social_facility',
@@ -69,10 +70,16 @@ SOORTEN = {
         'ziekenhuis': 'hospital',
     },
     'tourism': {'hotel': 'hotel guest_house hostel motel', 'museum': 'museum gallery'},
-    'leisure': {'sporthal': 'sports_centre sports_hall fitness_centre swimming_pool'},
+    'leisure': {'sporthal': 'sports_centre sports_hall fitness_centre swimming_pool dance bowling_alley'},
     'railway': {'station': 'station'},
     'craft': {
         'bakker': 'bakery',
+        'chocolade': 'confectionery',
+        'cafe': 'brewery',
+        'slijter': 'winery distillery',
+        'opticien': 'optician',
+        'schoenen': 'shoemaker',
+        'kleding': 'tailor dressmaker',
         'garage': 'agricultural_engines',
         'werkplaats': 'carpenter joiner blacksmith metal_construction',
     },
@@ -96,6 +103,7 @@ SOORTEN = {
         'museum': 'museum',
     },
 }
+BIJGEBOUW = ('garage', 'garages', 'shed', 'carport', 'roof')
 TABEL = {(k, v): soort for k, d in SOORTEN.items() for soort, vs in d.items() for v in vs.split()}
 # het belangrijkste kenmerk eerst: een hotel met restaurant is een hotel, een gebouw dat 'retail' heet pas als laatste
 VOLGORDE = ('shop', 'tourism', 'amenity', 'healthcare', 'railway', 'leisure', 'craft', 'office', 'building')
@@ -162,7 +170,7 @@ LOS = {
 QUERY = """ nwr({a})["shop"];
  nwr({a})["amenity"~"^(%s|recycling|charging_station|shelter)$"];
  nwr({a})["healthcare"];
- nwr({a})["tourism"~"^(hotel|guest_house|hostel|motel|museum|gallery|information)$"];
+ nwr({a})["tourism"~"^(hotel|guest_house|hostel|motel|apartment|chalet|museum|gallery|information)$"];
  nwr({a})["leisure"~"^(sports_centre|sports_hall|fitness_centre|playground)$"];
  nwr({a})["railway"="station"];
  node({a})["craft"];
@@ -188,6 +196,48 @@ def soort(tags: dict):
         if k == 'shop':
             return 'winkel'
     return None
+
+
+def naam_van(tags: dict) -> str:
+    """De echte naam. Heeft een winkel in de kaart alleen een merk of uitbater, dan staat die op het bord."""
+    for k in ('name', 'brand', 'official_name'):
+        if str(tags.get(k, '')).strip():
+            return str(tags[k]).split(';')[0].strip()
+    if any(k in tags for k in ('shop', 'office', 'craft', 'healthcare')) or tags.get('amenity') in (
+        'bank',
+        'post_office',
+        'fuel',
+    ):
+        return str(tags.get('operator', '')).split(';')[0].strip()
+    return ''
+
+
+def plaatnaam(tags: dict, gebouw=False) -> str:
+    """Naam voor een klein bord aan de gevel: een praktijk of kantoor aan huis, een vakantiehuis, of een huis, boerderij of
+    villa met een eigen naam. Zulke gebouwen krijgen geen pui."""
+    if tags.get('disused') == 'yes' or tags.get('abandoned') == 'yes' or 'power' in tags:
+        return ''
+    if gebouw:
+        if tags.get('building') in (
+            'garage',
+            'garages',
+            'shed',
+            'roof',
+            'carport',
+            'service',
+            'transformer_tower',
+            'bunker',
+        ):
+            return ''
+        naam = str(tags.get('name') or tags.get('addr:housename') or '')
+    elif any(tags.get(k, 'no') not in ('no', 'vacant') for k in ('office', 'craft', 'healthcare', 'club')) or tags.get(
+        'tourism'
+    ) in ('apartment', 'chalet'):
+        naam = naam_van(tags)
+    else:
+        naam = ''
+    naam = naam.strip()
+    return naam if 2 < len(naam) and sum(c.isalpha() for c in naam) > 2 else ''
 
 
 def taal(lat: float, lon: float) -> str:
@@ -249,6 +299,7 @@ class Functies:
 
     def __init__(self, elements, xz):
         self.punten, self.terreinen, self.los, self.speel, self.lijnen, self.knopen = [], [], [], [], [], []
+        self.naamplaten = []
         gezien = set()
         for el in elements:
             t = el.get('tags') or {}
@@ -267,7 +318,9 @@ class Functies:
                     continue
                 s = soort({k: v for k, v in t.items() if k != 'building'})
                 if s:
-                    self.punten.append((s, t.get('name', ''), p))
+                    self.punten.append((s, naam_van(t), p))
+                elif plaatnaam(t):
+                    self.naamplaten.append((plaatnaam(t), p, True))
                 elif t.get('leisure') == 'playground':
                     self.speel.append((p, None, el.get('id', 0)))
                 continue
@@ -282,6 +335,8 @@ class Functies:
                 if t.get('power') == 'line':
                     self.lijnen.append(P)
                     continue
+                if len(P) >= 4 and 'building' in t and not soort(t) and plaatnaam(t, True):
+                    self.naamplaten.append((plaatnaam(t, True), P[:-1].mean(0), False))
                 if len(P) < 4 or 'building' in t:
                     continue
                 if t.get('leisure') == 'playground':
@@ -291,30 +346,44 @@ class Functies:
                 else:
                     s = soort(t)
                     if s:
-                        self.terreinen.append((s, t.get('name', ''), P, el.get('id', 0)))
+                        self.terreinen.append((s, naam_van(t), P, el.get('id', 0)))
 
     def koppel(self, gebouwen):
-        """gebouwen: [(punten, tags, id), ...] -> {index: [(soort, naam, punt), ...]}"""
+        """gebouwen: [(punten, tags, id), ...] -> {index: [(soort, naam, punt), ...]}. Vult ook self.platen: {index: [(naam,
+        punt of None, van een bedrijf), ...]}"""
         from scipy.spatial import cKDTree
 
-        uit = {}
+        uit, self.platen = {}, {}
         vormen = [np.asarray(b[0], float) for b in gebouwen]
         vormen = [v[:-1] if len(v) > 3 and np.allclose(v[0], v[-1]) else v for v in vormen]
         for i, (_, t, _) in enumerate(gebouwen):
             s = soort(t)
             if s and len(vormen[i]) > 2:
-                uit[i] = [(s, t.get('name', ''), None)]
+                uit[i] = [(s, naam_van(t), None)]
+            elif plaatnaam(t, True):
+                self.platen[i] = [(plaatnaam(t, True), None, False)]
         goed = [i for i, v in enumerate(vormen) if len(v) > 2]
         if not goed:
             return uit
         boom = cKDTree(np.array([vormen[i].mean(0) for i in goed]))
-        for s, naam, p in self.punten:
+
+        def bij(p):
             kand = [goed[k] for k in boom.query_ball_point(p, 60)]
             raak = next((i for i in kand if binnen(vormen[i], p)), None)
-            if raak is None:  # punt vlak voor de gevel gezet
-                d = [(_afstand(vormen[i], p), i) for i in kand]
-                if d and min(d)[0] < 7:
+            if raak is None:  # punt voor de gevel gezet, of op de stoep
+                d = [(_afstand(vormen[i], p), i) for i in kand if gebouwen[i][1].get('building') not in BIJGEBOUW]
+                if d and min(d)[0] < 11:
                     raak = min(d)[1]
+            return raak
+
+        for naam, p, zaak in self.naamplaten:
+            raak = bij(p)
+            # de naam van een heel gebouw kan al op het gebouw zelf staan, of op de pui
+            al = [*self.platen.get(raak, ()), *((f[1],) for f in uit.get(raak, ()))]
+            if raak is not None and not any(q[0] == naam for q in al):
+                self.platen.setdefault(raak, []).append((naam, p if zaak else None, zaak))
+        for s, naam, p in self.punten:
+            raak = bij(p)
             if raak is None:
                 continue
             lijst = uit.setdefault(raak, [])
@@ -346,7 +415,9 @@ def gevel(randen, functies, rand_route):
     if not randen or rand_route < 0:
         return []
     per = {}
-    for s, naam, p in functies[:8]:
+    past = lambda k: max(1, int(randen[k][2] // 3.2))  # zoveel puien passen er naast elkaar
+    # met een echte naam eerst: past niet alles, dan vervalt een winkel zonder naam
+    for s, naam, p in sorted(functies, key=lambda f: not f[1])[:24]:
         k = rand_route
         if p is not None:
             # het punt ligt vaak bij de deur: neem die gevel als je hem vanaf de route kunt zien
@@ -357,20 +428,42 @@ def gevel(randen, functies, rand_route):
 
             zicht = [i for i, r in enumerate(randen) if r[4] and r[2] >= 3]
             if zicht and min(map(d, zicht)) < 12:
-                k = min(zicht, key=d)
+                vrij = [i for i in zicht if len(per.get(i, ())) < past(i)]
+                k = min(vrij or zicht, key=d)
         per.setdefault(k, []).append((s, naam, p))
     uit = []
     for k, fs in per.items():
         a, b, L, *_ = randen[k]
         if L < 2.6:
             continue
-        fs = fs[: max(1, int(L // 4))]
+        fs = fs[: past(k)]
         fs.sort(key=lambda f: 0 if f[2] is None else float(np.dot(f[2] - a, b - a)))
         deel = (L - 0.3) / len(fs)
         for n, (s, naam, _) in enumerate(fs):
             m = 0.15 + deel * (n + 0.5)
             half = min(deel - 0.25, 26.0 if s in HEEL else 13.0) / 2
             uit.append((k, s, naam, m - half, m + half))
+    return uit
+
+
+def platen(randen, namen, rand_route, bezet=()):
+    """Kleine naamborden aan de gevel -> [(randnummer, naam, s, van een bedrijf), ...]; bezet: gevels met een pui."""
+    uit, per = [], {}
+    for naam, p, zaak in namen[:4]:
+        k = rand_route
+        zicht = [i for i, r in enumerate(randen) if r[4] and r[2] >= 1.6 and i not in bezet]
+        if not zicht:
+            return uit
+        if p is not None:
+            langs = lambda i: np.clip(np.dot(p - randen[i][0], randen[i][1] - randen[i][0]) / randen[i][2] ** 2, 0, 1)
+            k = min(zicht, key=lambda i: np.linalg.norm(randen[i][0] + (randen[i][1] - randen[i][0]) * langs(i) - p))
+        elif k not in zicht:
+            k = max(zicht, key=lambda i: randen[i][2])
+        per.setdefault(k, []).append((naam, zaak))
+    for k, rij in per.items():
+        L = randen[k][2]
+        rij = rij[: max(1, int(L // 2.6))]
+        uit += [(k, naam, L * (n + 0.5) / len(rij), zaak) for n, (naam, zaak) in enumerate(rij)]
     return uit
 
 

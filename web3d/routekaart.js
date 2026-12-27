@@ -1,6 +1,6 @@
 // De hele route op een grote kaart (15.4): vanuit het pauzemenu, met een klik op de minimap of met de toets J.
 // Slepen en scrollen om te kijken, dubbelklik voor de hele route. Onderin het hoogteprofiel: wijs iets aan en je ziet waar het is.
-import { mapLayers, mapLabels } from './minimap.js';
+import { mapLayers, mapLabels, vakLayers } from './minimap.js';
 import { hellingKleur } from './klim.js';
 
 const el = id => document.getElementById(id);
@@ -72,24 +72,26 @@ function teken() {
   x.fillStyle = '#e8e6df';
   x.fillRect(0, 0, B, H);
   if (M) {
-    // alleen vakken die in beeld zijn
-    const a0 = Math.floor(-K.ox / K.sc / M.CELL),
-      a1 = Math.floor((B - K.ox) / K.sc / M.CELL),
-      b0 = Math.floor(-K.oz / K.sc / M.CELL),
-      b1 = Math.floor((H - K.oz) / K.sc / M.CELL);
-    let lijst = M.feats;
-    if ((a1 - a0 + 1) * (b1 - b0 + 1) < M.grid.size * 0.6) {
-      const gezien = new Set();
-      lijst = [];
-      for (let a = a0; a <= a1; a++)
-        for (let b = b0; b <= b1; b++)
-          for (const f of M.grid.get(a + ',' + b) || [])
-            if (!gezien.has(f.id)) {
-              gezien.add(f.id);
-              lijst.push(f);
-            }
-    }
-    mapLayers(x, dichtbij ? lijst : lijst.filter(f => f.kind !== 'b'), tx, Math.max(0.8, Math.min(3, K.sc * 1.6)));
+    const lw = Math.max(0.8, Math.min(3, K.sc * 1.6));
+    if (K.sc > 0.35) {
+      // dichtbij: alleen de geknipte vakken die in beeld zijn (indexMap)
+      const vakken = [];
+      for (let a = Math.floor(-K.ox / K.sc / M.CELL); a <= (B - K.ox) / K.sc / M.CELL; a++)
+        for (let b = Math.floor(-K.oz / K.sc / M.CELL); b <= (H - K.oz) / K.sc / M.CELL; b++) {
+          const v = M.grid.get(a + ',' + b);
+          if (v) vakken.push(v);
+        }
+      x.save();
+      x.transform(K.sc, 0, 0, K.sc, K.ox, K.oz);
+      vakLayers(x, vakken, K.sc, lw, dichtbij);
+      x.restore();
+    } else
+      mapLayers(
+        x,
+        M.feats.filter(f => f.kind !== 'b'),
+        tx,
+        lw
+      );
   }
   // de route, gekleurd naar helling
   const n = R.x.length,

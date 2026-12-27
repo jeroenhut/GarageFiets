@@ -18,12 +18,94 @@ export function cycleMap() {
   } catch {}
   return mapMode;
 }
-// kaartlaag: veelhoeken per vak van 200 m, zodat dichtbij alleen de omgeving getekend wordt
+// Eén bos of wegennet kan de hele kaart beslaan, met duizenden gaten. Dichtbij tekenen we daarom vakken van 200 m, waar elke
+// veelhoek vooraf in is geknipt (15.13). Eerst werd zo'n veelhoek tien keer per seconde helemaal getekend: dat haperde.
+const VAK = 200,
+  OVER = 4; // m: vakken overlappen iets, anders zie je naden
+/** Ring afknippen op één lijn: punten met waarde[as] kant de goede kant op blijven (Sutherland-Hodgman). */
+function knip(r, as, grens, kant) {
+  const uit = [],
+    n = r.length;
+  let px = r[n - 2],
+    pz = r[n - 1],
+    pb = ((as ? pz : px) - grens) * kant <= 0;
+  for (let i = 0; i < n; i += 2) {
+    const x = r[i],
+      z = r[i + 1],
+      b = ((as ? z : x) - grens) * kant <= 0;
+    if (b !== pb) {
+      const f = (grens - (as ? pz : px)) / ((as ? z : x) - (as ? pz : px));
+      uit.push(as ? px + (x - px) * f : grens, as ? grens : pz + (z - pz) * f);
+    }
+    if (b) uit.push(x, z);
+    px = x;
+    pz = z;
+    pb = b;
+  }
+  return uit;
+}
+/** Ringen verdelen over vakken a0..a1 bij b0..b1: steeds de langste kant halveren. */
+function verdeel(rings, a0, a1, b0, b1, klaar) {
+  if (!rings.length) return;
+  if (a0 === a1 && b0 === b1) return klaar(a0, b0, rings);
+  const as = b1 - b0 > a1 - a0 ? 1 : 0,
+    lo = as ? b0 : a0,
+    hi = as ? b1 : a1,
+    m = (lo + hi) >> 1,
+    lijn = (m + 1) * VAK;
+  const deel = kant => {
+    const uit = [];
+    for (const r of rings) {
+      let mn = Infinity,
+        mx = -Infinity;
+      for (let i = as; i < r.length; i += 2) {
+        if (r[i] < mn) mn = r[i];
+        if (r[i] > mx) mx = r[i];
+      }
+      const g = lijn + OVER * kant;
+      if (kant > 0 ? mx <= g : mn >= g) uit.push(r);
+      else if (kant > 0 ? mn < g : mx > g) {
+        const k = knip(r, as, g, kant);
+        if (k.length >= 6) uit.push(k);
+      }
+    }
+    return uit;
+  };
+  if (as) {
+    verdeel(deel(1), a0, a1, b0, m, klaar);
+    verdeel(deel(-1), a0, a1, m + 1, b1, klaar);
+  } else {
+    verdeel(deel(1), a0, m, b0, b1, klaar);
+    verdeel(deel(-1), m + 1, a1, b0, b1, klaar);
+  }
+}
 export function indexMap(m) {
-  const CELL = 200,
-    grid = new Map(),
+  const grid = new Map(),
     feats = [];
+  const vak = (a, b) => {
+    const k = a + ',' + b;
+    return grid.get(k) || grid.set(k, { vlak: {}, lijn: {}, pad: {} }).get(k);
+  };
+  // een lijn in stukken per vak; dicht: ook van het laatste punt terug naar het eerste
+  const lijnen = (soort, r, dicht) => {
+    let nu = null,
+      sleutel = '';
+    const n = r.length / 2;
+    for (let i = 0; i < (dicht ? n : n - 1); i++) {
+      const j = (i + 1) % n,
+        a = Math.floor((r[2 * i] + r[2 * j]) / 2 / VAK),
+        b = Math.floor((r[2 * i + 1] + r[2 * j + 1]) / 2 / VAK);
+      if (!nu || sleutel !== a + ',' + b) {
+        sleutel = a + ',' + b;
+        nu = [r[2 * i], r[2 * i + 1]];
+        (vak(a, b).lijn[soort] ||= []).push(nu);
+      }
+      nu.push(r[2 * j], r[2 * j + 1]);
+    }
+  };
   const add = (kind, rings) => {
+    feats.push({ kind, rings });
+    if (kind[0] === 'l') return lijnen(kind, rings[0], false);
     let x0 = Infinity,
       x1 = -Infinity,
       z0 = Infinity,
@@ -35,23 +117,66 @@ export function indexMap(m) {
       z0 = Math.min(z0, r[i + 1]);
       z1 = Math.max(z1, r[i + 1]);
     }
-    const f = { kind, rings, id: feats.length };
-    feats.push(f);
-    for (let a = Math.floor(x0 / CELL); a <= Math.floor(x1 / CELL); a++)
-      for (let b = Math.floor(z0 / CELL); b <= Math.floor(z1 / CELL); b++) {
-        const k = a + ',' + b;
-        (grid.get(k) || grid.set(k, []).get(k)).push(f);
-      }
+    const f = q => Math.floor(q / VAK);
+    verdeel(rings, f(x0), f(x1), f(z0), f(z1), (a, b, rs) => (vak(a, b).vlak[kind] ||= []).push(rs));
+    if (kind === 'r') for (const q of rings) lijnen('rand', q, true);
   };
   for (const [k, rings] of m.areas || []) add(k, rings);
   for (const r of m.buildings || []) add('b', [r]);
   for (const rings of m.roads || []) add('r', rings);
   for (const [cls, pts] of m.lines || []) add('l' + cls, [pts]);
   const labels = (m.labels || []).map(([x, z, name, kind, ang]) => ({ x, z, name, kind, ang }));
-  return { CELL, grid, feats, labels };
+  labels.sort((a, b) => (a.kind === 'street') - (b.kind === 'street') || (RANK[a.kind] ?? 9) - (RANK[b.kind] ?? 9));
+  return { CELL: VAK, grid, feats, labels };
 }
 const MAP_COL = { w: '#9cc9e6', g: '#b5d69c', b: '#bdbcb7', r: '#ffffff' },
   MAP_ORDER = ['w', 'g', 'b', 'r'];
+// hoofdwegen uit OpenStreetMap als lijn, zoals Google Maps: geel/oranje met donkere rand
+const LW = { l1: [7, '#f2b33d', '#fcd669'], l2: [6, '#e3c35a', '#fde293'], l3: [5, '#d5d3cc', '#ffffff'] };
+function pad(vak, soort) {
+  if (vak.pad[soort] !== undefined) return vak.pad[soort];
+  const vlak = vak.vlak[soort],
+    lijn = vak.lijn[soort];
+  if (!vlak && !lijn) return (vak.pad[soort] = null);
+  const p = new Path2D();
+  const zet = r => {
+    p.moveTo(r[0], r[1]);
+    for (let i = 2; i < r.length; i += 2) p.lineTo(r[i], r[i + 1]);
+  };
+  for (const rs of vlak || [])
+    for (const r of rs) {
+      zet(r);
+      p.closePath();
+    }
+  for (const r of lijn || []) zet(r);
+  return (vak.pad[soort] = p);
+}
+/** Zelfde kaart als mapLayers, maar uit de geknipte vakken; ctx staat al in wereldmeters (sc = beeldpunten per meter). */
+export function vakLayers(ctx, vakken, sc, lw, huizen = true) {
+  ctx.lineJoin = ctx.lineCap = 'round';
+  const trek = (soort, kleur, breed) => {
+    ctx.strokeStyle = kleur;
+    ctx.lineWidth = breed / sc;
+    for (const v of vakken) {
+      const p = pad(v, soort);
+      if (p) ctx.stroke(p);
+    }
+  };
+  for (const soort of MAP_ORDER) {
+    if (soort === 'b' && !huizen) continue;
+    if (soort === 'r') trek('rand', '#a3a39f', lw);
+    ctx.fillStyle = MAP_COL[soort];
+    for (const v of vakken) {
+      const p = pad(v, soort);
+      if (p) ctx.fill(p, 'evenodd');
+    }
+  }
+  for (const soort of ['l3', 'l2', 'l1']) {
+    const [w, rand, vul] = LW[soort];
+    trek(soort, rand, ((w + 2) * lw) / 2.2);
+    trek(soort, vul, (w * lw) / 2.2);
+  }
+}
 export function mapLayers(ctx, list, tx, lw) {
   ctx.lineJoin = 'round';
   for (const kind of MAP_ORDER) {
@@ -77,8 +202,6 @@ export function mapLayers(ctx, list, tx, lw) {
     ctx.fillStyle = MAP_COL[kind];
     ctx.fill('evenodd');
   }
-  // hoofdwegen uit OpenStreetMap als lijn, zoals Google Maps: geel/oranje met donkere rand
-  const LW = { l1: [7, '#f2b33d', '#fcd669'], l2: [6, '#e3c35a', '#fde293'], l3: [5, '#d5d3cc', '#ffffff'] };
   for (const kind of ['l3', 'l2', 'l1'])
     for (const pass of [1, 2]) {
       ctx.beginPath();
@@ -105,13 +228,11 @@ export function mapLabels(ctx, M2, tx, rot, near, Wd, H) {
   if (!M2?.labels?.length) return;
   const placed = [];
   const free = (x0, y0, x1, y1) => !placed.some(b => x0 < b[2] && x1 > b[0] && y0 < b[3] && y1 > b[1]);
-  const order = [...M2.labels].sort(
-    (a, b) => (a.kind === 'street') - (b.kind === 'street') || (RANK[a.kind] ?? 9) - (RANK[b.kind] ?? 9)
-  );
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.lineJoin = 'round';
-  for (const l of order) {
+  for (const l of M2.labels) {
+    // staat al op volgorde (indexMap)
     if (l.kind === 'street' && !near) continue;
     if (!near && (RANK[l.kind] ?? 9) > 4) continue;
     const [u, v] = tx(l.x, l.z);
@@ -121,7 +242,7 @@ export function mapLabels(ctx, M2, tx, rot, near, Wd, H) {
     ctx.font = street
       ? '500 11px system-ui,sans-serif'
       : `${big ? 800 : 700} ${big ? 16 : l.kind === 'village' ? 14 : 12}px system-ui,sans-serif`;
-    const w = ctx.measureText(l.name).width + 6,
+    const w = (l.breed ||= ctx.measureText(l.name).width + 6),
       h = street ? 12 : 17;
     let a = street ? l.ang + rot : 0;
     a = ((a + Math.PI * 1.5) % Math.PI) - Math.PI / 2; // nooit op zijn kop
@@ -179,20 +300,20 @@ export function drawMinimap(now, W, d, posAt) {
       return [Wd / 2 + dx * ca - dz * sa, H * 0.6 + dx * sa + dz * ca];
     };
     if (M2) {
-      const seen = new Set(),
-        list = [],
-        C = M2.CELL,
-        r = 2;
-      const a0 = Math.floor(p.x / C),
-        b0 = Math.floor(p.z / C);
-      for (let a = a0 - r; a <= a0 + r; a++)
-        for (let b = b0 - r; b <= b0 + r; b++)
-          for (const f of M2.grid.get(a + ',' + b) || [])
-            if (!seen.has(f.id)) {
-              seen.add(f.id);
-              list.push(f);
-            }
-      mapLayers(ctx, list, tx, 2.2);
+      const vakken = [],
+        a0 = Math.floor(p.x / VAK),
+        b0 = Math.floor(p.z / VAK);
+      for (let a = a0 - 2; a <= a0 + 2; a++)
+        for (let b = b0 - 2; b <= b0 + 2; b++) {
+          const v = M2.grid.get(a + ',' + b);
+          if (v) vakken.push(v);
+        }
+      ctx.save();
+      ctx.transform(sc, 0, 0, sc, Wd / 2, H * 0.6);
+      ctx.rotate(-ang);
+      ctx.translate(-p.x, -p.z);
+      vakLayers(ctx, vakken, sc, 2.2);
+      ctx.restore();
     }
   } else {
     // hele route, noorden boven

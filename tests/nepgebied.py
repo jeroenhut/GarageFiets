@@ -160,3 +160,40 @@ ZWO = """<workout_file><name>{naam}</name><workout>
 
 def zwo(naam="5 x 3 min", n=5, aan=180, uit=240, p=1.15):
     return ZWO.format(naam=naam, n=n, aan=aan, uit=uit, p=p)
+
+
+GROOT = dict(id="groot", naam="Groot", streek="Nergens", lat=LAT0, lon=LON0, straal=10.0, km=85, duur=(90, 600))
+
+
+def _heuvels():
+    rng = np.random.default_rng(3)
+    return [(*rng.uniform(-10000, 10000, 2), rng.uniform(45, 120), rng.uniform(600, 1500)) for _ in range(34)]
+
+
+def hoogte_groot(x, y, heuvels=tuple(_heuvels())):
+    return 40 + sum(h * np.exp(-((x - a) ** 2 + (y - b) ** 2) / 2 / s**2) for a, b, h, s in heuvels)
+
+
+class NepDEMGroot:
+    bron = "formule"
+
+    def sample(self, lat, lon):
+        return hoogte_groot((np.asarray(lon) - LON0) * KX, (np.asarray(lat) - LAT0) * KY).astype(np.float32)
+
+
+def wegen_groot(stap=620):
+    """Een rommelig raster van landwegen, 20 bij 20 km, waar een kwart van de verbindingen ontbreekt."""
+    rng = np.random.default_rng(5)
+    n = int(20000 / stap)
+    P = {(i, j): np.array([i, j]) * stap - 10000 + rng.normal(0, 150, 2) for i in range(n + 1) for j in range(n + 1)}
+    soorten, els = ("residential", "unclassified", "tertiary", "secondary"), []
+    for (i, j), p in P.items():
+        for b in ((i + 1, j), (i, j + 1)):
+            if b not in P or rng.random() > 0.74:
+                continue
+            pts = [p + (P[b] - p) * f + rng.normal(0, 15, 2) * (0 < f < 1) for f in np.linspace(0, 1, 6)]
+            ids = [i * 1000 + j, *(10**7 + 10 * len(els) + k for k in range(4)), b[0] * 1000 + b[1]]
+            geo = [dict(lat=LAT0 + y / KY, lon=LON0 + x / KX) for x, y in pts]
+            tags = dict(highway=soorten[int(rng.integers(4))], name=f"Weg {len(els)}")
+            els.append(dict(type="way", id=len(els), nodes=ids, tags=tags, geometry=geo))
+    return els

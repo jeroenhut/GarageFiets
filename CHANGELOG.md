@@ -15,10 +15,39 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
-## [volgende versie]
+## [15.13] · Grote gebieden, voortuinen en vlakke duurritten · 27 december 2026
+Gemaakt door: Claude, na negen testrondes en opmerkingen van Jeroen.
+
+### Trainen
+- **27 grote gebieden in plaats van 37 kleine** (`app3d/gebieden.json`): Zuid-Limburg, Nijmegen, Utrechtse Heuvelrug, VAM-berg, Teutoburgerwoud, Winterberg, Domaso en twintig bekende fietsbestemmingen in Europa. De oude staan in `gebieden_oud.json` en verschijnen alleen nog als er een wereld van gebouwd is. Bewaarde ritten blijven werken.
+- **Genoeg weg voor twee tot drie uur**: een groot gebied krijgt eerst een ronde langs de rand en verbindingen door het midden (`_toerlus` in `gebied.py`), daarna komen de klimmen eraan vast. Samen ongeveer 100 tot 120 km weg.
+- **Duurritten zoeken vlakke, nieuwe wegen** (`_rondjes` in `app/training.py`). Ook tempoblokken in een duurrit gaan over vlakke weg. Klimmen zoekt de app alleen voor zwaardere blokken.
+- De kaart heeft een uitsnede *Dichtbij* en *Heel Europa*, en namen vallen niet meer over elkaar.
+
+### Bouwen
+- **Bouwen gebeurt in een eigen programma** met lagere voorrang (`app3d/bouwproces.py`). De server bouwde zelf, en kwam dan nauwelijks toe aan het versturen van een landschap: routes laadden traag of leken vast te zitten.
+- **De vorige wereld blijft te rijden** terwijl hij opnieuw gebouwd wordt. Bouwen gebeurt op de eigen schijf; pas aan het eind komt de nieuwe wereld in de bibliotheek (`neerzetten` in `pipeline.py`).
+- **Een laptop laat het bouwen aan de pc over**, en bouwt alleen zelf als er geen andere computer is of die het een kwartier laat liggen. Nooit tijdens een rit.
+- De laadbalk verdeelt zich eerlijker: de helft is voor het landschap.
+
+### Kaart
+- **Geen eilanden meer in het Comomeer** (`zelfde_kleur` in `kaart.py`). Water werd herkend aan zijn kleur, en die varieert bij het bouwen een beetje. Bestaande kaarten worden één keer hersteld: gaten kleiner dan 3 ha verdwijnen.
+- **De minimap hapert minder**: grote bossen en wegennetten zijn vooraf in vakken van 200 m geknipt (`indexMap`). Eerst werden ze tien keer per seconde helemaal getekend.
+
+### Beeld
+- **Voortuinen van de gevel tot de stoep** (`tuinen.py`): gazon zonder bermgras, een haag, muurtje of hekje langs de stoep en tussen de buren, soms een oprit of een boompje. Bij flats en scholen een gazon.
+- **Meer echte namen** (`functies.py`, `puien.js`): een merknaam als de kaart geen naam heeft, meer winkels naast elkaar, en kleine borden voor praktijken, werkplaatsen en huizen met een eigen naam.
+- Naast en tussen winkels ligt stoep in plaats van een reepje gras. In het dorp is het gras gemaaid.
+- Een gebouw dat in de kaart nog 'in aanbouw' heet, maar in het gebouwregister al een dak heeft, staat er gewoon. Er staat geen boom meer voor de camera bij de start.
 
 ### Verwijderd
 - `start3d.bat`, de oude naam van `start.bat`. Een oude snelkoppeling daarnaar werkt in de nieuwe map niet meer: draai `install.bat`.
+
+### Opnieuw bouwen nodig?
+Voor tuinen, namen en de nieuwe gebieden wel. Eilanden, minimap, laden en duurritten werken meteen.
+
+### Getest
+Alle tests (nieuw: `test_dorp`; uitgebreid: `test_builder`, `test_training`). Een stuk Bad Iburg gebouwd uit echte kaartgegevens en bekeken. Het bouwprogramma op Linux een hele wereld laten bouwen en neerzetten. Grote gebieden alleen met een nagebootst wegennet: OpenStreetMap is hier niet bereikbaar. Niet getest: het bouwprogramma op Windows, de bouwtijd van een groot gebied en het verschil in beelden per seconde.
 
 ## [15.12.1] · Nieuwe versie start echt · 26 december 2026
 Gemaakt door: Claude, na een logboek en een testronde van Jeroen.

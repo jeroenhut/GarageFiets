@@ -17,7 +17,7 @@ from . import klok, osm3d, straatvlak, vloeiend
 from .bruggen import Bruggen
 
 # meshnamen; 'marks' = belijning, 'shoulders' = grindberm (geen rijvlak)
-SURFACES = ("roads", "tracks", "setts", "pavement", "shoulders", "marks")
+SURFACES = ("roads", "tracks", "setts", "pavement", "shoulders", "marks", "gazon")
 LIFT = {"roads": 0.11, "setts": 0.10, "tracks": 0.085}  # m boven het terrein
 DETAIL = 160.0  # m van de route: tot hier rand, stoep en belijning
 NOT_BUILT = ("proposed", "construction", "razed", "abandoned", "elevator", "corridor", "platform")

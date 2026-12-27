@@ -5,7 +5,7 @@ terrein) en de boomposities, rastert ze op 2 m en zet ze om in eenvoudige veelho
 altijd met wat je in 3D ziet, ook als de wereld met de hand is bijgewerkt.
 
 Uitvoer map2d.json:
-  {"v": 1, "areas": [[soort, [ring, ...]], ...], "buildings": [ring, ...], "roads": [[ring, ...], ...]}
+  {"v": 2, "areas": [[soort, [ring, ...]], ...], "buildings": [ring, ...], "roads": [[ring, ...], ...]}
   soort: 'w' water, 'g' bos.  ring = platte lijst x, z (wereldcoördinaten, meters).
   Wegen en vlakken hebben gaten (binnenringen): tekenen met 'evenodd'.
   Uit OpenStreetMap (als de cache van de bouw er is) daarbij, zoals Google Maps:
@@ -25,6 +25,7 @@ import numpy as np
 RES = 2.0  # meter per rasterpunt
 WATER = np.array([0.20, 0.38, 0.52])
 FOREST = np.array([0.22, 0.36, 0.16])
+VERSIE = 2  # 2 (15.13): geen gaten meer in het water
 _CT = {5126: np.float32, 5125: np.uint32, 5123: np.uint16, 5121: np.uint8}
 _NC = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 
@@ -68,6 +69,30 @@ def read_glb(path: Path) -> dict[str, list[tuple]]:
                 )
             )
     return out
+
+
+def zelfde_kleur(c, kleur, marge):
+    """Is dit de kleur van water of bos? De bouw maakt elk punt tot een kwart lichter of donkerder; dan blijft de verhouding
+    tussen rood, groen en blauw gelijk. Alleen op de kleur zelf letten gaf gaten in het Comomeer die op eilanden leken."""
+    n = np.linalg.norm(kleur)
+    lengte = np.linalg.norm(c, axis=1)
+    richting = c / np.maximum(lengte, 1e-6)[:, None]
+    return (np.linalg.norm(richting - kleur / n, axis=1) < marge / n) & (lengte > 0.68 * n) & (lengte < 1.35 * n)
+
+
+def _opp(r) -> float:
+    q = np.asarray(r, float).reshape(-1, 2)
+    return abs(float(np.dot(q[:, 0], np.roll(q[:, 1], -1)) - np.dot(np.roll(q[:, 0], -1), q[:, 1]))) / 2
+
+
+def zonder_gaten(kaart: dict, eiland: float = 30000.0) -> dict:
+    """Een kaart van voor 15.13 herstellen: gaten in het water kleiner dan drie hectare waren geen eilanden. De tegels zijn
+    dan al ingepakt, dus opnieuw meten kan niet meer."""
+    for soort, ringen in kaart.get("areas", []):
+        if soort == "w":
+            ringen[1:] = [r for r in ringen[1:] if _opp(r) >= eiland]
+    kaart["v"] = VERSIE
+    return kaart
 
 
 def _tris(P, I):
@@ -182,7 +207,7 @@ def build_map2d(
     T = float(W.get("tile", 500))
     tiles = W.get("tiles", [])
     if not tiles:
-        return {"v": 1, "areas": [], "buildings": [], "roads": []}
+        return {"v": VERSIE, "areas": [], "buildings": [], "roads": []}
     x0 = min(t["x"] for t in tiles) - 2 * RES
     z0 = min(t["z"] for t in tiles) - 2 * RES
     x1 = max(t["x"] for t in tiles) + T + 2 * RES
@@ -222,10 +247,10 @@ def build_map2d(
                         fill(blds, P, idx)
                     elif name == "terrain" and C is not None:
                         c = C[:, :3]
-                        w = np.linalg.norm(c - WATER, axis=1) < 0.07
+                        w = zelfde_kleur(c, WATER, 0.07)
                         if lake is not None:
                             w |= P[:, 1] < lake + 0.4
-                        fo = np.linalg.norm(c - FOREST, axis=1) < 0.06
+                        fo = zelfde_kleur(c, FOREST, 0.045)
                         fill(water, P, idx[w[idx].all(1)])
                         fill(forest, P, idx[fo[idx].all(1)])
         j = world_dir / "tiles" / f"{t['id']}.json"
@@ -253,7 +278,7 @@ def build_map2d(
     areas = [["w", r] for r in _rings(water, x0, z0, 1.5, 400, True)]
     areas += [["g", r] for r in _rings(forest, x0, z0, 1.5, 1500, True)]
     out = {
-        "v": 1,
+        "v": VERSIE,
         "res": RES,
         "areas": areas,
         "buildings": [r[0] for r in _rings(blds, x0, z0, 0.6, 12, False)],

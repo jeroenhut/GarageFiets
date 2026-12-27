@@ -900,6 +900,13 @@ def _build_world(
             dq > rw_pt[iq] / 2 + ruimte + 0.35 and not side_roads.on_road(np.array([x]), np.array([z]), ruimte + 0.2)[0]
         )
 
+    def open_grond(X, Z):
+        """Punten zonder route, zijweg of water: hier mag een gazon liggen."""
+        dq, iq = tree_r.query(np.stack([X, Z], 1))
+        ri = np.clip(((Z - zmin) / CELL + 0.5).astype(int), 0, land.shape[0] - 1)
+        ci = np.clip(((X - xmin) / CELL + 0.5).astype(int), 0, land.shape[1] - 1)
+        return (dq > rw_pt[iq] / 2 + 1.0) & (land[ri, ci] != water_id) & ~side_roads.on_road(X, Z, 0.5)
+
     def kas_neer(model, x, y, z, hoek):
         T(x, z)["inst"].setdefault("eu_" + model, []).append(
             [round(float(x), 2), round(y, 2), round(float(z), 2), 1.0, round(hoek, 3)]
@@ -1188,8 +1195,10 @@ def _build_world(
             edges.append((a, b, L, nrm2, facing, dw))
         door_i = max(range(len(edges)), key=lambda k: (edges[k][4], edges[k][2] / max(edges[k][5], 4))) if edges else -1
         met_tuin = False
-        tuin = plan.ontwerp.gebruik in ('vrij', 'rij', 'boerderij') if plan else st['type'] < 8
-        if not voet and door_i >= 0 and dr < 60 and tuin and not st['plain'] and not fs:
+        gebruik = plan.ontwerp.gebruik if plan else 'vrij' if st['type'] < 8 else 'flat'
+        tuin = gebruik in ('vrij', 'rij', 'boerderij')
+        groen = tuin or gebruik in ('flat', 'school')  # hier een gazon voor de deur, geen eigen tuintjes
+        if not voet and door_i >= 0 and dr < 75 and groen and not st['plain'] and not fs:
             a, b, L, normal, facing, dw = edges[door_i]
             if facing:
 
@@ -1210,6 +1219,10 @@ def _build_world(
                         vrij=vrij,
                         inst=inst,
                         strook=pad,
+                        leg=lambda Q: side_roads.kleed("gazon", Q, tuinen.GAZON, 0.035),
+                        open_=open_grond,
+                        buur=lambda q: bij_buren(q, bi),
+                        huis=tuin,
                     )
                 )
                 CHECK["tuinen"] = CHECK.get("tuinen", 0) + met_tuin
@@ -1287,6 +1300,27 @@ def _build_world(
                         if vrij(*q, ruimte):
                             draai = srng.uniform(-0.14, 0.14) + (math.pi / 2 if model == 'fietsenrek' else 0)
                             inst('eu_' + model, *q, 1.0, hoek + draai)
+            for k in puien:  # ook naast en tussen de puien ligt stoep, geen reepje gras
+                a, b, L, normal, _, dw = edges[k]
+                verder = dw - rw_pt[tree_r.query((a + b) / 2)[1]] / 2 - 0.1
+                if 0.4 < verder < 14:
+                    along, uit_ = (b - a) / L, np.linspace(-0.05, verder, max(2, int(verder / 1.6) + 2))
+                    A, B = (a + along * s + normal * uit_[:, None] for s in (-0.3, L + 0.3))
+                    side_roads.kleed("pavement", np.concatenate([A, B[::-1]]), np.array([0.74, 0.73, 0.71]))
+        # --- naambordjes: praktijk of kantoor aan huis, boerderij of villa met een eigen naam
+        if werk.platen.get(bi) and dr < 110 and edges and top - base > 2.3:
+            for k, naam, s, zaak in functies.platen(edges, werk.platen[bi], door_i, puien):
+                a, b, L, normal, _, _ = edges[k]
+                m = a + (b - a) / L * s
+                y = base + 0.2 + min(2.86, top - base - 0.6)
+                if float(h_at(*(m + normal * 0.5))) > y - 1.7:
+                    continue
+                breed = round(min(L - 0.3, 5.6 if area > 260 else 2.5), 2)
+                T(*m)["inst"].setdefault("plaat", []).append(
+                    [round(float(m[0]), 2), round(y, 2), round(float(m[1]), 2), round(math.atan2(*normal), 3), breed]
+                    + [naam[:44], int(zaak)]
+                )
+                CHECK["naamborden"] = CHECK.get("naamborden", 0) + 1
         for k, (a, b, L, nrm2, facing, dw) in enumerate(edges):
             wall_samples.append(np.linspace(a, b, max(2, int(L) + 1)))
             # van ver: alleen ramen in gevels die vanaf de route te zien kunnen zijn
@@ -1852,10 +1886,15 @@ def _build_world(
                     n_rock += 1
     log_extra = {"guardrails": n_rail, "delineators": n_post, "rocks": n_rock, "walls": n_wall}
 
+    # --- achter de start staat de camera: geen boom ervoor
+    terug_ = np.array([rx[0] - rx[min(8, len(rx) - 1)], rz[0] - rz[min(8, len(rz) - 1)]])
+    terug_ = terug_ / max(1e-6, float(np.hypot(*terug_)))
+    camera = np.array([rx[0], rz[0]]) + terug_ * np.arange(-6, 15, 2.0)[:, None]
+
     # --- niets op een zijweg: planten, hekken, muurtjes en vangrails die eroverheen staan vallen weg
     for tl in tiles.values():
         for kind, items in tl["inst"].items():
-            if not items or not isinstance(items, list) or kind in ("pui", "kabel", "knoop"):
+            if not items or not isinstance(items, list) or kind in ("pui", "plaat", "kabel", "knoop"):
                 continue
             a = np.array([[p[0], p[2]] for p in items], float)
             big = kind in ("tree", "conifer") or kind in woodland.KINDS
@@ -1867,6 +1906,8 @@ def _build_world(
                 for sg in (-0.9, 0.9):
                     hit |= side_roads.on_road(a[:, 0] + sg * L * np.cos(ang), a[:, 1] - sg * L * np.sin(ang), 0.1)
             hit |= om.in_water(kind, a[:, 0], a[:, 1])
+            if big or kind == "bush" or kind.startswith("bd_"):
+                hit |= np.hypot(a[:, None, 0] - camera[:, 0], a[:, None, 1] - camera[:, 1]).min(1) < (6.5 if big else 3)
             if hit.any():
                 CHECK["objects_removed"] += int(hit.sum())
                 tl["inst"][kind] = [p for p, h in zip(items, hit) if not h]

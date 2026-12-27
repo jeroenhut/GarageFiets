@@ -153,7 +153,7 @@ def test_side_roads():
     # 3. aansluitingen op de route: residential, track, tertiary (2 kanten), voetpad; heen en terug tellen niet dubbel
     assert st["check"]["junctions"] >= 4, st["check"]
     # 4. elk soort oppervlak is aanwezig
-    for name in zijwegen.SURFACES:
+    for name in (k for k in zijwegen.SURFACES if k != "gazon"):
         assert len(_cover(out, (name,))), f"geen {name}"
     # 5. geen planten, hekken of borden op een zijweg
     for f in (out / "tiles").glob("*.json"):

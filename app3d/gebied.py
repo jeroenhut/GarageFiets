@@ -32,16 +32,20 @@ VERSIE = 1
 REGELS = 4
 STAP = 10.0  # m tussen hoogtepunten
 WEGEN = "trunk primary secondary tertiary unclassified residential living_street road cycleway service track path pedestrian"
+KLEINE = ("service", "track", "path", "pedestrian")
 LINKS = "primary_link secondary_link tertiary_link"
 
 # Kant-en-klare gebieden (gebieden.json, naar de Klimkaart van de eigenaar: github.com/jeroenhut/Klimkaart).
 # `duur` = de intervallen (s) waar het gebied voor bedoeld is; `km` = lengte van het wegennet; `klimmen` = bekende klimmen
 # (naam, lengte m, stijging m, eventueel breedte en lengte van de top) voor advies voordat het gebied in kaart is gebracht. Daarna telt alleen wat er gemeten is.
 GEBIEDEN = json.loads((Path(__file__).parent / "gebieden.json").read_text("utf-8"))
+# De 37 kleinere gebieden van voor 15.13. Ze staan alleen nog in de lijst als je er een kaart of wereld van hebt.
+OUD = json.loads((Path(__file__).parent / "gebieden_oud.json").read_text("utf-8"))
+GROOT = 7.0  # km: vanaf deze straal genoeg weg voor een duurrit van een paar uur (zie _toerlus)
 
 
 def catalogus(gid: str) -> dict | None:
-    return next((g for g in GEBIEDEN if g["id"] == gid), None)
+    return next((g for g in (*GEBIEDEN, *OUD) if g["id"] == gid), None)
 
 
 def slug_van(gid: str) -> str:
@@ -62,10 +66,21 @@ def wegen_ophalen(g: dict, cache: Path | None = None, client=None, sleep=None, m
                 return c["elements"]
         except (ValueError, KeyError):
             pass
-    dlat = g["straal"] * 1000 / 111320
-    dlon = dlat / math.cos(math.radians(g["lat"]))
-    kader = f"{g['lat'] - dlat:.5f},{g['lon'] - dlon:.5f},{g['lat'] + dlat:.5f},{g['lon'] + dlon:.5f}"
-    q = f'[out:json][timeout:180];way["highway"~"^({"|".join((WEGEN + " " + LINKS).split())})$"]({kader});out body geom;'
+
+    def kader(straal):
+        dlat = straal * 1000 / 111320
+        dlon = dlat / math.cos(math.radians(g["lat"]))
+        return f"{g['lat'] - dlat:.5f},{g['lon'] - dlon:.5f},{g['lat'] + dlat:.5f},{g['lon'] + dlon:.5f}"
+
+    def wegen(soorten, straal):
+        return f'way["highway"~"^({"|".join((soorten + " " + LINKS).split())})$"]({kader(straal)});'
+
+    if g["straal"] < GROOT:
+        delen = wegen(WEGEN, g["straal"])
+    else:  # een groot gebied: zonder bospaden en opritten. Ligt de klim aan zo'n pad (VAM-berg), dan daar wel alles
+        delen = wegen(" ".join(w for w in WEGEN.split() if w not in KLEINE), g["straal"])
+        delen += wegen(WEGEN, g["kern"]) if g.get("kern") else ""
+    q = f"[out:json][timeout:180];({delen});out body geom;"
     els = [e for e in vraag(q, client, sleep, melding) if e.get("type") == "way" and "geometry" in e]
     if not els:
         raise RuntimeError("OpenStreetMap kent hier geen wegen")
@@ -506,7 +521,7 @@ def beschrijf(G, k, namen_op: dict | None = None, bekend=()) -> dict:
 def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
     """Uit alle wegen een compact net halen: de klimmen die bij het gebied horen, met verbindingen die rondjes geven."""
     klim = zoek_klimmen(G)
-    if not klim:
+    if not klim and g["straal"] < GROOT:
         raise RuntimeError("Hier zijn geen klimmen gevonden. Kies een ander gebied of een grotere omtrek.")
     lo, hi = g["duur"]
     watt = ftp * (1.12 if hi <= 420 else 1.0 if hi <= 1000 else 0.92)
@@ -551,8 +566,13 @@ def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
         houd.update((k["voet"], k["top"]))
         gekozen.append(k)
 
-    voeg(klim[0])
-    while len(gekozen) < 45:
+    if g["straal"] >= GROOT:
+        net |= _toerlus(G, basis, L, 1000 * g["straal"], 0.72 * budget)
+    if not net and not klim:
+        raise RuntimeError("Hier zijn geen klimmen en geen rondes gevonden. Kies een ander gebied.")
+    if klim:
+        voeg(klim[0])
+    while klim and len(gekozen) < 45:
         lengte = float(L[list(net)].sum())
         if lengte > budget:
             break
@@ -577,6 +597,60 @@ def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
     _ringen(G, net, gekozen, basis, L, budget)
     K = G.deel(net, houd)
     return K, dict(regels=REGELS, gevonden=len(klim), gekozen=len(gekozen), watt=round(watt))
+
+
+def _toerlus(G, basis, L, straal, budget) -> set[int]:
+    """Voor de lange duurrit (15.13): een grote ronde langs de rand van het gebied en een verbinding of vier door het midden,
+    over rustige en zo vlak mogelijke wegen. De klimmen komen daar daarna aan vast. Zo rijd je twee tot drie uur zonder steeds
+    dezelfde wegen. Kan een stuk niet (een bergketen of een meer ertussen), dan slaan we dat over."""
+    omhoog = np.array([float(np.abs(np.diff(r["h"])).sum()) for r in G.randen])
+    kosten = basis + 22 * omhoog  # tien meter klimmen of dalen weegt als 220 m omrijden
+    plek = {k: G.xy[k] for r in G.randen for k in (r["a"], r["b"])}
+    knoop, Q = list(plek), np.array(list(plek.values()))
+
+    def bij(x, y, ver):
+        d = np.hypot(Q[:, 0] - x, Q[:, 1] - y)
+        i = int(d.argmin())
+        return knoop[i] if d[i] < ver else None
+
+    net: set[int] = set()
+    lengte = lambda s: float(sum(L[e] for e in s))
+
+    def verbind(a, b):
+        nu = kosten.copy()
+        nu[list(net)] *= 2.5  # liever een andere weg dan nog eens dezelfde
+        dist, terug = G.kortste([a], nu)
+        if b not in dist:
+            return
+        weg = set(_pad(terug, b))
+        recht = math.dist(plek[a], plek[b])
+        if lengte(weg) < 2.4 * recht + 1500 and lengte(net | weg) < budget:
+            net.update(weg)
+
+    for deel in (0.74, 0.5):
+        rand = [
+            bij(deel * straal * math.sin(t), deel * straal * math.cos(t), 0.22 * straal)
+            for t in np.arange(8) * math.pi / 4
+        ]
+        for i in range(8):
+            if rand[i] is not None and rand[i - 7] is not None:
+                verbind(rand[i], rand[i - 7])
+        if lengte(net) > 0.3 * budget:
+            break
+    midden = bij(0, 0, 0.3 * straal)
+    for i in (0, 4, 2, 6):
+        if midden is not None and rand[i] is not None:
+            verbind(midden, rand[i])
+    if not net:
+        return net
+    # alleen het grootste samenhangende deel
+    groep: list[set] = []
+    for e in net:
+        eigen = {G.randen[e]["a"], G.randen[e]["b"]}
+        raak = [q for q in groep if q & eigen]
+        groep = [q for q in groep if not q & eigen] + [eigen.union(*raak)]
+    beste = max(groep, key=lambda q: sum(L[e] for e in net if G.randen[e]["a"] in q))
+    return {e for e in net if G.randen[e]["a"] in beste}
 
 
 def _ringen(G, net, gekozen, basis, L, budget):

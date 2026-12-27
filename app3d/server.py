@@ -60,10 +60,15 @@ app.include_router(trainen.router)  # tabblad Trainen: gebieden, advies en ritte
 app.include_router(voortgang.router)  # balk met de voortgang van het bouwen
 app.mount("/gf", gf.app)
 
-# Draait Garagefiets 3D op de render-pc, dan bouwt hij zelf ook (de claim voorkomt dubbel werk met Garagefiets).
 from . import builder  # noqa: E402
 
-builder.start(gf.load_route, gf.routes_dir)
+
+def rijdt() -> bool:
+    """Is er een rit bezig op deze computer?"""
+    return any(s.rec.samples and not s.rec.uitslag for s in gf.SESSIES.values())
+
+
+builder.start(rijdt)
 gf.opname.start()  # onderbroken ritten opslaan en naar de bibliotheek brengen
 
 
@@ -72,7 +77,7 @@ def versie():
     """Voor app/start.py: welke versie draait hier, en is er een rit bezig?"""
     return {
         "version": gf.system.version(),
-        "rit": any(s.rec.samples and not s.rec.uitslag for s in gf.SESSIES.values()),
+        "rit": rijdt(),
     }
 
 
@@ -97,7 +102,6 @@ def worlds():
         if r["slug"] in gf.EUROPA_SLUGS:
             continue
         s = pipeline.status(r.get("rit") or r["slug"])  # een trainingsrit gebruikt de wereld van zijn gebied
-        wj = pipeline.worlds_dir() / (r.get("rit") or r["slug"]) / "world.json"
         out.append(
             {
                 "slug": r["slug"],
@@ -107,7 +111,7 @@ def worlds():
                 "rit": r.get("rit"),
                 "gebied": r.get("gebied"),
                 "world": s,
-                "ready": wj.exists() and s.get("state") == "done",
+                "ready": pipeline.heel(r.get("rit") or r["slug"], s),
             }
         )
     for r in out:
@@ -161,16 +165,7 @@ def build(slug: str):
     s = pipeline.status(slug)
     if s.get("state") in ("queued", "building") and time.time() - s.get("updated", 0) < 120:
         return s
-    # Bouwen doet altijd de Garagefiets-server op de render-pc (die start automatisch); hier alleen inplannen.
-    pipeline.set_status(
-        slug,
-        state="queued",
-        host=None,
-        error=None,
-        pct=0,
-        stage="in wachtrij" if config.local()["render_here"] else "wacht op de pc",
-    )
-    return pipeline.status(slug)
+    return pipeline.inplannen(slug)  # builder.py pakt het op, hier of op een andere computer
 
 
 @app.post("/api3d/gebouwen/test")
@@ -272,9 +267,17 @@ def world_map2d(slug: str):
     root = world_root(slug)
     p = root / "map2d.json"
     stale = False
-    if p.exists():  # kaart van 12.10 zonder namen: één keer aanvullen
+    if p.exists():  # kaart van 12.10 zonder namen: één keer aanvullen; van voor 15.13: gaten in het water dichten
         try:
-            stale = "labels" not in json.loads(p.read_text("utf-8"))
+            oud = json.loads(p.read_text("utf-8"))
+            stale = "labels" not in oud
+            if not stale and oud.get("v", 1) < kaart.VERSIE:
+                kaart.zonder_gaten(oud)
+                try:
+                    p.write_text(json.dumps(oud, separators=(",", ":")), "utf-8")
+                except OSError:
+                    pass
+                return oud
         except ValueError:
             stale = True
     if not p.exists() or stale:

@@ -20,14 +20,14 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `server.py` | 1269 | FastAPI-app. Instellingen, routes (opslaan, GPX-import, BRouter, generator, klimmen, Strava-segment), systeem en updates, workouts, sensoren, ritten (lijst, FIT, screenshots, uploads), Strava-OAuth en de **rit-websocket** `ride()`. Klasse `Sessie`: een rit die een weggevallen browser overleeft. `_rijden()`: 10 Hz lus met trainer, fysica, wind, workout en opname. Klasse `Hub`: verbonden sensoren. |
 | `start.py` | 206 | Starten vanuit `start.bat`: poort 8001 vastleggen, een oudere versie sluiten, scherm openen |
 | `opname.py` | 328 | `Recorder`: elke seconde op deze computer bewaren, verder rijden uit het klad, opslaan als FIT en daarna naar de bibliotheek |
-| `config.py` | 200 | Instellingen. `LOCAL_DEFAULT` (deze computer, `local.json`) en `SHARED_DEFAULT` (bibliotheek, `settings.json`). `library()`, `shared()`, `save()`, `write_json()` (atomair schrijven, ook op een NAS). |
+| `config.py` | 209 | Instellingen. `LOCAL_DEFAULT` (deze computer, `local.json`) en `SHARED_DEFAULT` (bibliotheek, `settings.json`). `library()`, `shared()`, `save()`, `write_json()` (atomair schrijven, ook op een NAS). |
 | `route.py` | 220 | `Route`: GPX lezen, herbemonsteren, afstand, richting, helling, `to_local_xy`. `remove_backtracks` haalt GPS-heen-en-weertjes weg. |
-| `physics.py` | 105 | Fietsmodel: snelheid uit vermogen, helling, rolweerstand, luchtweerstand met wind, traagheid. Bochtsnelheid. |
+| `physics.py` | 121 | Fietsmodel: snelheid uit vermogen, helling, rolweerstand, luchtweerstand met wind, traagheid. Bochtsnelheid. |
 | `trainer.py` | 290 | Bluetooth FTMS (bleak): trainer en hartslag verbinden, vermogen en cadans lezen, helling (SIM) of doelvermogen (ERG) sturen. `SimTrainer` voor tests en demo. |
 | `weather.py` | 130 | Actuele wind en windstoten van Open-Meteo op meerdere punten langs de route |
 | `terrain.py` | 325 | Beschutting per 20 m uit OSM: bos, bebouwing, bomenrijen en heggen aan de windkant. Wegdek en rolweerstand. |
 | `standaard.py` | 90 | De standaardtrainingen, als leesbare tekst: een training toevoegen is één regel |
-| `training.py` | 940 | **Trainen**: workout in blokken verdelen, klimtijd en kJ, ritten ontwerpen, advies per gebied, en `Plan` dat tijdens de rit het blok aan de weg koppelt |
+| `training.py` | 975 | **Trainen**: workout in blokken verdelen, klimtijd en kJ, ritten ontwerpen, advies per gebied, en `Plan` dat tijdens de rit het blok aan de weg koppelt |
 | `wegennet.py` | 300 | Het wegennet van een gebied, en wegen ertussen die een ronde maken in plaats van heen en weer (`omweg`, `sluiten`, `rondheid`) |
 | `bijsturen.py` | 190 | Tijdens een training: kom je te vroeg of te laat bij de volgende klim, dan een andere weg ernaartoe |
 | `workout.py` | 215 | Workouts lezen (.zwo, .erg, .mrc), intervals.icu (geplande workouts, upload) |
@@ -42,19 +42,20 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 |---|---:|---|
 | `server.py` | 331 | **Het programma.** Mount `app.server` onder `/gf`, serveert `web3d/` als `/static3d`, werelden (`/worlds/...`), modellen en materialen, `/api3d/worlds` (lijst en bouwopdracht), `map2d.json` (zo nodig achteraf gemaakt). Start de bouwer. |
 | `trainen.py` | 426 | API van het tabblad Trainen (`/api3d/trainen/...`): gebieden, in kaart brengen, advies, voorstellen, rit bewaren |
-| `gebied.py` | 1040 | Trainingsgebied: wegen ophalen, klimmen zoeken, compact wegennet, bouwroute (postbodeprobleem), en de lijn van een rit door de gebouwde wereld |
+| `gebied.py` | 1130 | Trainingsgebied: wegen ophalen, klimmen zoeken, compact wegennet, bouwroute (postbodeprobleem), en de lijn van een rit door de gebouwde wereld |
 | `rondes.py`, `rondes.json` | 240 | Rondes over bekende klimmen bij Vrij fietsen: klimmen op naam terugzoeken in het wegennet en er een ronde van maken |
-| `gebieden.json` | 40 | De catalogus: 37 gebieden met beschrijving, landschapstype en bekende klimmen, naar de Klimkaart van de eigenaar |
+| `gebieden.json` | 29 | De catalogus: 27 grote gebieden met beschrijving, landschapstype en bekende klimmen, naar de Klimkaart van de eigenaar |
+| `gebieden_oud.json` | 40 | De kleinere gebieden van voor 15.13; alleen zichtbaar als er een wereld van staat |
 | `gebiedsbeeld.py` | 372 | Beeld van een trainingsgebied: maquette met de echte hoogtes, wegen en klimmen. De meegeleverde beelden in `web3d/gebieden/` maak je met `tools/gebiedsbeelden.py` |
 | `herhaling.py` | 105 | Twee keer over dezelfde weg of een kruising met zichzelf: één keer tekenen, één hoogte |
 | `controle.py` | 220 | Bewaart een controleronde (screenshots, `logboek.json`, `LEESMIJ.md`) en opmerkingen van onderweg in `<bibliotheek>/controle/`, en maakt er een zip van |
-| `functies.py` | 560 | Wat voor gebouw is het? OSM-punten en -terreinen aan gebouwen koppelen, puien over gevels verdelen, spullen op straat, speeltuinen, vee, masten, knooppunten, fietsstroken |
-| `tuinen.py` | 100 | Voortuinen: muurtje, haag of hekje, tegelpad naar de voordeur, planten, soms een terras |
+| `functies.py` | 650 | Wat voor gebouw is het? OSM-punten en -terreinen aan gebouwen koppelen, puien over gevels verdelen, spullen op straat, speeltuinen, vee, masten, knooppunten, fietsstroken |
+| `tuinen.py` | 201 | Voortuinen tot de stoep: gazon, haag, muurtje of hekje, pad, oprit, planten, soms een boom of terras |
 | `omgeving.py` | 851 | Water op peil, spoor en losse voorwerpen (monumenten, sport, camping, begraafplaats, tuin, dieren) uit OpenStreetMap |
 | `bruggen.py` | 120 | Waar een weg water kruist: hoogte van het dek, landhoofden, pijlers en leuningen |
 | `bijzonder.py` | 540 | Eigen vormen voor gebouwen die geen huis zijn: garageboxen, bouwplaatsen, stacaravans, tanks, tankstations, woonboten enz. |
-| `gebouwdata.py` | 1132 | Echte gebouwen ophalen: 3DBAG, 3D Tiles (Duitsland, Zwitserland), BD TOPO, EUBUCCO en eigen CityGML/CityJSON. Alles naar één vorm, met cache per vakje |
-| `dakvorm.py` | 607 | Echte gebouwen koppelen aan OSM en aankleden: gevels tot de echte daklijn, overstek, goot, dakkapel, schoorsteen, zonnepanelen, bouwjaar |
+| `gebouwdata.py` | 1199 | Echte gebouwen ophalen: 3DBAG, 3D Tiles (Duitsland, Zwitserland), BD TOPO, EUBUCCO en eigen CityGML/CityJSON. Alles naar één vorm, met cache per vakje |
+| `dakvorm.py` | 658 | Echte gebouwen koppelen aan OSM en aankleden: gevels tot de echte daklijn, overstek, goot, dakkapel, schoorsteen, zonnepanelen, bouwjaar |
 | `zijwegen.py` | 689 | Zijwegen: hoogte, aansluitingen, belijning, terrein eronder vlak leggen |
 | `straatvlak.py` | 447 | Alle verharding van een tegel als één vlak: wegen, paden, stoepranden, stoepen, berm en kade, met ronde hoeken en zonder overlap |
 | `grond.py` | 309 | Eén doorlopende grond: aansluiting op de route, terrassen onder huizen, oevers, en het terrein met de verharding eruit gesneden |
@@ -73,30 +74,32 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `../tools/bouwboek.py` | 266 | Optioneel losse modellen plus catalogus exporteren met `python -m tools.bouwboek doelmap --delen` |
 | `../tests/test_pandvorm.py` | 187 | Proeven met kaartvorm, bronkeuze, hoogte, stapeling en open binnenhoven |
 | `../tests/test_streekboek.py` | 108 | Controle over alle streken en typen, keuze in de praktijk en koppeling met voorbeelden |
-| `../tests/test_bouwboek.py` | 182 | Modelkeuze, maatwerk, dakbedekking op gedraaide L-vormen, pui, tuinpad, detail en GLB |
+| `../tests/test_bouwboek.py` | 195 | Modelkeuze, maatwerk, dakbedekking op gedraaide L-vormen, pui, tuinpad, detail en GLB |
+| `../tests/test_dorp.py` | 94 | Water op de kaart, voortuinen en echte namen op gevels |
 | `voortgang.py` | 64 | Alle bouwen bij elkaar voor de balk bovenin (`/api3d/bouw`) |
 | `../app/logboek.py` | 266 | Logboek per dag, sleutels eruit, zip om op te sturen |
-| `builder.py` | 83 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim + hartslag in `status.json`. |
-| `pipeline.py` | 190 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
-| `klok.py` | 90 | Tijd per stap van een bouw, en een schatting van vertrekken na vijf kilometer |
+| `builder.py` | 138 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim in `status.json`; een laptop laat het aan de pc over |
+| `bouwproces.py` | 59 | Het eigen programma waarin één wereld gebouwd wordt, met hartslag en lagere voorrang |
+| `pipeline.py` | 270 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
+| `klok.py` | 96 | Tijd per stap van een bouw, en een schatting van vertrekken na vijf kilometer |
 | `world.py` | 2167 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
-| `overpass.py` | 90 | Een vraag stellen aan OpenStreetMap: welke server, wachten bij drukte |
+| `overpass.py` | 85 | Een vraag stellen aan OpenStreetMap: welke server, wachten bij drukte |
 | `osm3d.py` | 346 | Wat we van OpenStreetMap vragen (in vakken van 6 km, met cache), plaatsnamen, landgebruikklassen, wegstijl, gebouwparameters |
-| `dem.py` | 245 | Hoogte: `Hoogtemodel` gebruikt het AHN (PDOK) in Nederland en Terrarium-tegels (AWS Open Data) daarbuiten |
+| `dem.py` | 293 | Hoogte: `Hoogtemodel` gebruikt het AHN (PDOK) in Nederland en Terrarium-tegels (AWS Open Data) daarbuiten |
 | `elevation.py` | 260 | Hoogteprofiel verbeteren: eigen GeoTIFF's, IGN Frankrijk, bruggen en tunnels, uitschieters, gladmaken |
 | `landcover.py` | 105 | ESA WorldCover (10 m) per stukje lezen via HTTP-range-requests |
 | `ortho.py` | 255 | Luchtfoto's per land (PDOK, IGN, swisstopo, basemap.at, PNOA, Bing via Cesium ion, anders Sentinel-2 cloudless) |
 | `ploeg.py` | 104 | Bouwwerk over meer processen verdelen, en Windows op volle kracht zetten |
 | `verteland.py` | 164 | Bossen, hagen, dorpen en kerken op het verre land, tot ruim 4 km (`verte.pts`) |
 | `far.py` | 340 | Verre omgeving tot ±14 km: één lichte mesh met satellietkleur en bosreliëf, die zonder kier aansluit op het gedetailleerde terrein |
-| `kaart.py` | 305 | Minimapkaart `map2d.json` uit de gebouwde GLB's plus OSM-namen en hoofdwegen |
+| `kaart.py` | 331 | Minimapkaart `map2d.json` uit de gebouwde GLB's plus OSM-namen en hoofdwegen |
 | `buildings.py` | 780 | Huisgeometrie: gevels, ramen met kozijn, deuren, balkons, luiken, daken (zadel, schild, plat), kerken met toren |
 | `europa.py` | 589 | Europese bouwkit: streek bepalen, stijl en kleur per streek, plattegrondtypes |
 | `catalogus.py` | 65 | Modelkeuze uit `web3d/packs/*/catalog.json` per gebouw of object, met spreiding tegen herhaling |
 | `velden.py` | 409 | Percelen en gewassen (tags, Copernicus CTY, streek) |
 | `woodland.py` | 55 | Boomsoort uit OSM-tags vertalen. Onbekend blijft open voor de speler (biome.js). |
 | `bronnen.py` | 190 | Optionele lokale bronnen: gebouwen (GeoJSON), boomhoogte, kaartobjecten (vectortegels), straatbeelden |
-| `analyze.py` | 125 | Kleur en begroeiing uit eigen straatbeelden (OpenCV), objectklassen van vectortegels |
+| `analyze.py` | 148 | Kleur en begroeiing uit eigen straatbeelden (OpenCV), objectklassen van vectortegels |
 | `assets.py`, `models.py` | 160, 140 | CC0-materialen (ambientCG, Poly Haven) en 3D-modellen eenmalig downloaden naar de bibliotheek |
 | `glb.py` | 140 | Minimale GLB-schrijver: posities, normalen, kleuren, uv, indices, instancing |
 | `profiel.py` | 110 | Eén hoogteprofiel voor weg, trainer en HUD (`for_ride`). `repair_lario`: hellingscorrectie, alleen voor Domaso. |
@@ -105,17 +108,17 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 
 | Bestand | Regels | Doet |
 |---|---:|---|
-| `index.html` | 510 | De pagina: navigatie, schermen, HUD, importmap voor three.js |
+| `index.html` | 770 | De pagina: navigatie, schermen, HUD, importmap voor three.js |
 | `style3d.css` | | Opmaak |
 | `klim.js` | 265 | Klimmen uit het hoogteprofiel halen, het klimbord midden boven in beeld (lijn, percentages, resterende tijd), en de kleuren per helling |
-| `menu.js` | 600 | **Hoofdmenu**: routelijst, hoogteprofiel als landschap, omslagfoto, bouwen, GPX toevoegen, 'Over deze wereld' |
-| `trainen.js` | 540 | **Tabblad Trainen**: workout kiezen, kaart en lijst met gebieden, voorgestelde ritten met profiel en tabel |
+| `menu.js` | 633 | **Hoofdmenu**: routelijst, hoogteprofiel als landschap, omslagfoto, bouwen, GPX toevoegen, 'Over deze wereld' |
+| `trainen.js` | 721 | **Tabblad Trainen**: workout kiezen, kaart en lijst met gebieden, voorgestelde ritten met profiel en tabel |
 | `trainingbeeld.js` | 223 | De training tijdens de rit: kaart met doel en meter, blokkenbalk, aftellen, automatische rondes, ERG aan en uit |
 | `poorten.js` | 238 | De training in de wereld: poorten aan begin en eind van een blok, gekleurde lijnen langs de weg, afstandsborden |
 | `routekaart.js` | 267 | De hele route op een kaart (pauzemenu, klik op de minimap of toets J) |
 | `vlucht.js` | 37 | Baan van de openingsvlucht over de wereld (`tests/vlucht.mjs`) |
 | `rijlijn.js` | 120 | De vloeiende lijn die de fietser rijdt: plek, richting en kromming; gedempte veer en afstand voor het beeld |
-| `klimkaart.js` | 50 | Kaartvlakken uit de Klimkaart (Natural Earth) en de omrekening van plek naar kaart |
+| `klimkaart.js` | 95 | Kaartvlakken uit de Klimkaart (Natural Earth) en de omrekening van plek naar kaart |
 | `beheer.js` | 590 | Tabbladen: Route maken (maplibre-kaart, tekenen, rondjes, klimmen, segmenten, GPX-import), Ritten, Instellingen |
 | `app3d.js` | 1260 | Rijscherm: startscherm, omslagfoto maken, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
 | `world3d.js` | 4425 | De scène: wereld laden, tegels streamen, terrein en weg, instances, fietser, camera, licht, weer, kwaliteit, screenshots. `heightAt`, `posAt`. |
@@ -123,16 +126,16 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `opmerking.js` | 140 | Opmerkingen onderweg (toets O) en het blad om beelden te beoordelen |
 | `rondes.js` | 60 | De rondes over bekende klimmen in de lijst bij Vrij fietsen |
 | `wegmasker.js` | 77 | Masker van zijwegen: houdt live geplaatst gras en struiken van de weg |
-| `minimap.js` | 300 | Ronde minimap (toets K) op een 2D-canvas uit `map2d.json` |
+| `minimap.js` | 418 | Ronde minimap (toets K) op een 2D-canvas uit `map2d.json` |
 | `gpu.js` | 772 | WebGPU-materialen in TSL: lucht, water, stam, blad, wind, bergen, oppervlak |
-| `luci.js` | 185 | WebGL-licht: contactschaduw, oppervlaktedetail, nevel in de verte |
+| `luci.js` | 171 | WebGL-licht: contactschaduw, oppervlaktedetail, nevel in de verte |
 | `effecten.js` | 130 | Schuiven per effect, zonrand en lichtbundels. Zie [EFFECTEN.md](EFFECTEN.md) |
 | `afwerking.js` | 3 | Lak en lantaarnglas: alleen ingevuld in het nieuwe beeld |
 | `beeld.js` | 307 | **Nieuw beeld** (WebGPU, losse kaart): schaduwvakken, omgevingsschaduw, gloed, nevel, kleurpalet |
-| `taa.js` | 340 | Vloeiende randen: temporele anti-aliasing met opschaling (nieuw beeld) |
-| `regelaar.js` | 80 | Automatische kwaliteit: tekenschaal op en neer, de rest hooguit één keer omlaag |
+| `taa.js` | 307 | Vloeiende randen: temporele anti-aliasing met opschaling (nieuw beeld) |
+| `regelaar.js` | 93 | Automatische kwaliteit: tekenschaal op en neer, de rest hooguit één keer omlaag |
 | `bomen.js` | 898 | Bomen en struiken voor het nieuwe beeld: groei, blad per seizoen, drie detailniveaus |
-| `gras.js` | 200 | Dicht gras langs de weg voor het nieuwe beeld |
+| `gras.js` | 210 | Dicht gras langs de weg voor het nieuwe beeld |
 | `puien.js` | 1400 | Winkelpuien en ingangen: etalages, opschriften, uithangborden, pictogrammen, knooppuntborden, hoogspanningslijnen |
 | `verteland.js` | 227 | Tekent `verte.pts`: platte bomen en eenvoudige huizen in de verte |
 | `profiel.js` | 134 | Laptop of desktop: videokaart herkennen, grenzen per stand, tempo en beeldpunten ([SNELHEID.md](SNELHEID.md)) |
@@ -151,20 +154,20 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 | `verkeer.js` | 500 | Verkeersregels: afstand houden, inhalen, afslaan, zijstraten, voorrang van rechts en bij haaientanden |
 | `bundel.js` | 235 | Alle voertuigen in één tekenopdracht, met lichte versies voor in de verte; geparkeerde auto's |
 | `bouwdoos/` | 2277 | Hekken, borden, lantaarns, kramen, caravans, tuinspullen en tegemoetkomende renners, in de speler gemaakt. Zie [BOUWDOOS.md](BOUWDOOS.md) |
-| `ambient.js` | 45 | Contactschaduw in schermruimte (WebGPU, klassiek beeld) |
+| `ambient.js` | 43 | Contactschaduw in schermruimte (WebGPU, klassiek beeld) |
 | `reflection.js` | 157 | Spiegeling in water met een tweede camera op lage resolutie; zoekt zelf het dichtstbijzijnde water |
-| `daylight.js` | 35 | Zonnestand per plek, datum en seizoen |
+| `daylight.js` | 44 | Zonnestand per plek, datum en seizoen |
 | `biome.js` | 115 | Vegetatie per streek en hoogte |
 | `streken.js` | 270 | Planten, struiken en graskleur per streek (gemaakt met `tools/streekdata.py`) |
 | `woodland.js` | 233 | Bomen: soortkeuze, dichtbij 3D, verderop kruisvlakken |
 | `undergrowth.js` | 245 | Gras, bloemen, graan en bosbodem rond de fietser, live geplaatst |
-| `europa.js` | 160 | Europese planten, veldmodules en strooiobjecten |
-| `lod.js` | 55 | Detail per afstand (gedeelde indexbuffers) |
+| `europa.js` | 231 | Europese planten, veldmodules en strooiobjecten |
+| `lod.js` | 57 | Detail per afstand (gedeelde indexbuffers) |
 | `lario.js`, `larioStops.js` | 280, 120 | Ongebruikt sinds 15.3 (de rit Domaso is eruit); kan weg |
-| `rider.js` | 150 | Renner op de fiets: trappen, sturen, voeten op de pedalen |
-| `renner.js` | 330 | Het lichaam met skelet, kleding inkleuren (`palet`), jaargetijden (`KLEDING`) |
+| `rider.js` | 107 | Renner op de fiets: trappen, sturen, voeten op de pedalen |
+| `renner.js` | 319 | Het lichaam met skelet, kleding inkleuren (`palet`), jaargetijden (`KLEDING`) |
 | `riderExport.js`, `atelier.js`, `atelier.html` | | Fietsviewer en GLB-export van renner plus fiets |
-| `audio.js` | 155 | Geluid zonder bestanden (Web Audio): wind, banden per wegdek, freewheel, vogels |
+| `audio.js` | 171 | Geluid zonder bestanden (Web Audio): wind, banden per wegdek, freewheel, vogels |
 | `vendor/` | | Meegeleverde bibliotheken: three.js r187, postprocessing, N8AO, maplibre. Niet aanpassen; vervangen door een nieuwere versie mag. |
 | `packs/` | | Modellen en texturen per pakket, elk met `catalog.json` en licentie. `europa/` en `lario/` hebben Python-scripts om de modellen opnieuw te maken en een viewer (`index.html`). `leven/` bevat de bewegende figuren (`maak.py`). |
 

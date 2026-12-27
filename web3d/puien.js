@@ -1300,16 +1300,58 @@ function pui(rij, nr, g, ruit, bord, borden) {
   for (const b of eigen) bord.push([g.o, ...b]);
 }
 
+// klein bord naast de deur of boven het raam (15.13): een praktijk of kantoor aan huis, of een huis met een eigen naam
+const PLAAT = [
+  { k: '#2f2a24', b: '#24402f', l: '#f3e6c4', f: 'serif' },
+  { k: '#efe8d8', b: '#f6f1e4', l: '#3a2c20', f: 'serif' },
+  { k: '#4a3524', b: '#5c4029', l: '#f2e2bf', f: 'serif' },
+];
+const ZAAK = [
+  { k: '#c9ced1', b: '#f7f8f8', l: '#22384c' },
+  { k: '#23282c', b: '#2a3137', l: '#f1f3f3' },
+  { k: '#d8d3c6', b: '#ffffff', l: '#7a2b22' },
+];
+function plaat([x, y, z, hoek, W, naam, zaak], g, bord, borden) {
+  let som = 7;
+  for (const q of naam) som = (som * 31 + q.charCodeAt(0)) >>> 0;
+  const s = (zaak ? ZAAK : PLAAT)[som % 3],
+    h = W > 2.6 ? 0.8 : 0.48,
+    w = Math.min(W, Math.max(0.9, (naam.length * 0.5 + 1.1) * h * 0.72)),
+    px = Math.min(1022, Math.round((72 * w) / h));
+  g.plaats(x, y, z, hoek);
+  g.blok(0, 0, 0.09, w + 0.06, h + 0.06, 0.18, kleur(s.k));
+  const q = borden.nieuw(px, 72, (c, b, d) => {
+    c.fillStyle = s.b;
+    c.fillRect(0, 0, b, d);
+    c.strokeStyle = s.l;
+    c.globalAlpha = 0.55;
+    c.lineWidth = 2;
+    c.strokeRect(5, 5, b - 10, d - 10);
+    c.globalAlpha = 1;
+    let m = 42;
+    const font = () => (c.font = `600 ${m}px ${LETTER[s.f || 'sans']}`);
+    font();
+    const l = c.measureText(naam).width;
+    if (l > b - 34) ((m *= (b - 34) / l), font());
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillStyle = s.l;
+    c.fillText(naam, b / 2, d * 0.53);
+  });
+  bord.push([g.o, q, [-w / 2, -h / 2, 0.192], [w / 2, -h / 2, 0.192], [w / 2, h / 2, 0.192], [-w / 2, h / 2, 0.192]]);
+}
+
 let mat = null,
   draad = null;
 /** Zet de puien, knooppuntborden en hoogspanningslijnen van één tegel neer. Geeft op te ruimen dingen terug. */
 export function puien(group, inst) {
-  const { pui: rijen = [], knoop = [], kabel = [] } = inst;
+  const { pui: rijen = [], knoop = [], kabel = [], plaat: platen = [] } = inst;
   delete inst.pui;
+  delete inst.plaat;
   delete inst.knoop;
   delete inst.kabel;
   const eigen = [];
-  if (rijen.length || knoop.length) {
+  if (rijen.length || knoop.length || platen.length) {
     mat ||= new T.MeshLambertMaterial({ vertexColors: true });
     const g = new Vorm(),
       ruit = new Vorm(),
@@ -1317,6 +1359,7 @@ export function puien(group, inst) {
       borden = new Borden(),
       bord = [];
     rijen.forEach((r, i) => pui(r, i, g, ruit, bord, borden));
+    for (const r of platen) plaat(r, g, bord, borden);
     for (const [x, y, z, a, nr] of knoop) {
       g.plaats(x, y, z, a);
       g.blok(0, 1.05, 0, 0.09, 2.1, 0.09, kleur('#5d6a5f'));

@@ -1,11 +1,13 @@
-"""3D-werelden bouwen op de render-pc. Draait mee in de gewone Garagefiets-server (die op de pc automatisch
-start) én in Garagefiets 3D als die op de render-pc draait. Een claim + hartslag in status.json zorgt dat
-een wereld nooit door twee programma's tegelijk wordt gebouwd, en dat een afgebroken bouw wordt hervat."""
+"""3D-werelden bouwen op de render-pc. Draait mee in de Garagefiets-server. Een claim + hartslag in status.json zorgt dat een
+wereld nooit door twee computers tegelijk wordt gebouwd, en dat een afgebroken bouw wordt hervat. Het bouwen zelf gebeurt in een
+eigen programma (bouwproces.py), zodat de server ondertussen gewoon werelden kan versturen."""
 
 from __future__ import annotations
 
 import os
 import socket
+import subprocess
+import sys
 import threading
 import time
 import traceback
@@ -13,10 +15,9 @@ import uuid
 
 from app import config
 
-from . import ploeg
-
 HOST = socket.gethostname()
 STALE = 120  # zonder hartslag zo lang -> bouw is afgebroken (crash, pc uit)
+GEDULD = 900  # s: zo lang wacht een laptop of een andere computer de bouw oppakt
 _started = False
 
 
@@ -27,14 +28,14 @@ def _claim(pipeline, slug: str) -> bool:
     return pipeline.status(slug).get("claim") == token
 
 
-def _heartbeat(pipeline, slug: str, stop: threading.Event):
+def hartslag(pipeline, slug: str, stop: threading.Event):
     while not stop.wait(30):
         s = pipeline.status(slug)
         if s.get("state") == "building":
             pipeline.set_status(slug)  # alleen 'updated' verversen
 
 
-def _route(slug: str, pipeline, load_route):
+def route_van(slug: str, pipeline, load_route):
     """De route om te bouwen. Een trainingsgebied wordt zo nodig eerst in kaart gebracht (gebied.py)."""
     from . import gebied
 
@@ -48,36 +49,90 @@ def _route(slug: str, pipeline, load_route):
         raise
 
 
-def _loop(load_route, routes_dir):
+def op_accu() -> bool:
+    """Heeft deze computer een accu? Dan is het een laptop."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+
+        stand = (ctypes.c_ubyte * 12)()
+        return bool(ctypes.windll.kernel32.GetSystemPowerStatus(stand)) and stand[1] not in (128, 255)
+    except Exception:
+        return False
+
+
+def aan_de_beurt(s: dict, standen: list[dict], nu: float, laptop: bool, rijdt: bool) -> bool:
+    """Mag deze computer deze wereld nu bouwen? Een laptop laat het aan de pc over: die is veel sneller, en op de laptop wordt
+    gefietst. Alleen als er geen andere computer bouwt, of die het een kwartier laat liggen, doet de laptop het zelf."""
+    if not laptop:
+        return True
+    if rijdt:
+        return False
+    ander = [q for q in standen if q.get("host") not in (None, HOST)]
+    if not any(nu - (q.get("updated") or 0) < 30 * 86400 for q in ander):
+        return True
+    if any(q.get("state") == "building" and nu - (q.get("updated") or 0) < STALE for q in ander):
+        return False
+    return nu - (s.get("gepland") or s.get("updated") or 0) > GEDULD
+
+
+def bouw(slug: str):
+    """Bouwen in een eigen programma, en meelezen wat het zegt."""
+    from . import pipeline
+
+    p = subprocess.Popen(
+        [sys.executable, "-m", "app3d.bouwproces", slug, str(os.getpid())],
+        cwd=config.ROOT,
+        env={
+            **os.environ,
+            "GF_DATA": str(config.LOCAL_FILE.parent),
+            "PYTHONIOENCODING": "utf-8",
+            "PYTHONUNBUFFERED": "1",
+        },
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        encoding="utf-8",
+        errors="replace",
+        creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
+    )
+    for regel in p.stdout:
+        print(regel.rstrip())
+    if p.wait() and pipeline.status(slug).get("state") == "building":
+        pipeline.set_status(
+            slug,
+            state="error",
+            stage="fout",
+            error=f"Het bouwen stopte onverwacht (code {p.returncode}). Zie het logboek.",
+        )
+
+
+def _loop(rijdt):
     from . import pipeline
 
     time.sleep(8)
+    laptop = op_accu()
     while True:
         try:
             loc = config.local()
             if loc.get("render_here") or loc.get("auto_render"):
-                for d in sorted(pipeline.worlds_dir().iterdir()):
-                    s = pipeline.status(d.name)
-                    stale = s.get("state") == "building" and time.time() - s.get("updated", 0) > STALE
-                    if (s.get("state") == "queued" or stale) and _claim(pipeline, d.name):
-                        kracht = "volle kracht" if ploeg.volle_kracht() else "gewone snelheid"
-                        print(f"Bouwen met {ploeg.aantal()} processen, {kracht}")
-                        stop = threading.Event()
-                        threading.Thread(target=_heartbeat, args=(pipeline, d.name, stop), daemon=True).start()
-                        try:
-                            pipeline.build(d.name, _route(d.name, pipeline, load_route), routes_dir(), HOST)
-                        except Exception:
-                            traceback.print_exc()
-                        finally:
-                            stop.set()
+                standen = {d.name: pipeline.status(d.name) for d in sorted(pipeline.worlds_dir().iterdir())}
+                for slug, s in standen.items():
+                    nu = time.time()
+                    stale = s.get("state") == "building" and nu - s.get("updated", 0) > STALE
+                    if not (s.get("state") == "queued" or stale):
+                        continue
+                    if aan_de_beurt(s, list(standen.values()), nu, laptop, rijdt()) and _claim(pipeline, slug):
+                        bouw(slug)
                         break
         except Exception:
             traceback.print_exc()
         time.sleep(10)
 
 
-def start(load_route, routes_dir):
+def start(rijdt=lambda: False):
     global _started
     if not _started:
         _started = True
-        threading.Thread(target=_loop, args=(load_route, routes_dir), daemon=True).start()
+        threading.Thread(target=_loop, args=(rijdt,), daemon=True).start()

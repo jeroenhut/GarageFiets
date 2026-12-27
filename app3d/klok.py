@@ -11,7 +11,13 @@ from contextlib import contextmanager
 
 # Stappen die in principe per tegel kunnen. De rest moet voor de hele route klaar zijn voor je kunt rijden.
 PER_TEGEL = ("terreintegels", "luchtfoto's", "gebouwen", "bomen en groen", "objecten", "vangrails", "tegels schrijven")
-LATER = ("bergen in de verte", "bomen en dorpen in de verte", "Kaart voor", "Kaarttegels")  # mag na het vertrek komen
+LATER = (
+    "bergen in de verte",
+    "bomen en dorpen in de verte",
+    "Kaart voor",
+    "Kaarttegels",
+    "Wereld klaarzetten",
+)  # mag na het vertrek komen
 WEGEN = "wegen per tegel"  # deel van de stap 'wegen'
 START = 5000 + 1200  # m: vijf kilometer rijden plus het verste zicht
 

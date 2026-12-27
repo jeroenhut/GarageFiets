@@ -7,7 +7,8 @@ import { celSleutel } from './wegindex.js';
 
 const CELL = 0.5,
   N = 32; // cellen per blok (32 bits per rij)
-const ROADS = new Set(['roads', 'tracks', 'setts', 'pavement']);
+// gazon: gemaaid gras van een voortuin (15.13), daar groeit geen bermgras of wilde bloem
+const ROADS = new Set(['roads', 'tracks', 'setts', 'pavement', 'gazon']);
 let blocks = new Map();
 
 export const isRoadMesh = name => ROADS.has(name);

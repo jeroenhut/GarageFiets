@@ -2848,7 +2848,15 @@ async function loadTile(t, pogingen = 0) {
           terrainUV(o.geometry, t.ortho && Q.photoGround ? t : null);
           heightGrid(o.geometry, true);
         }
-        if (name === 'terrain' || name === 'shoulders') kleurGras(o.geometry);
+        if (name === 'gazon') {
+          terrainUV(o.geometry, null);
+          if (W.europa)
+            o.geometry.setAttribute(
+              'perceel',
+              new THREE.BufferAttribute(new Float32Array(2 * o.geometry.attributes.position.count), 2)
+            );
+        }
+        if (name === 'terrain' || name === 'shoulders' || name === 'gazon') kleurGras(o.geometry);
         if (name === 'roads')
           terrainUV(o.geometry, t.ortho_hr && Q.photoGround ? t : null); // meters of luchtfoto-tegel
         else if (SIDE.includes(name)) terrainUV(o.geometry, null);
@@ -2886,7 +2894,7 @@ async function loadTile(t, pogingen = 0) {
     const plants = Q.modern ? hedgesToBushes(inst) : inst;
     if (plants !== inst) ((inst.bush = plants.bush), delete inst.hedge);
     grow(rec.group, inst, W, Q.density, deelBij(t.x + W.tile / 2, t.z + W.tile / 2), season);
-    if (inst.pui || inst.knoop || inst.kabel) rec.own = (rec.own || []).concat(puien(rec.group, inst));
+    if (inst.pui || inst.plaat || inst.knoop || inst.kabel) rec.own = (rec.own || []).concat(puien(rec.group, inst));
     await adem();
     // de grote bloemenkaarten zijn vervangen door berm.js; de kleine horen bij de voortuinen
     if (Q.modern && inst.eu_flowers) inst.eu_flowers = inst.eu_flowers.filter(q => q[3] < 0.62);
@@ -2963,6 +2971,14 @@ function materialFor(name) {
       r.needsUpdate = true;
       MATS.roads.map = r;
     }
+  }
+  if (name === 'gazon' && !MATS.gazon) {
+    // zelfde grond als het terrein eronder, een paar centimeter hoger
+    const m = (MATS.gazon = landMaterial());
+    m.color.copy(MATS.terrain.color);
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = m.polygonOffsetUnits = -1;
+    if (W.lario || euLight) finish(m, 'terrain', euLight, A);
   }
   if (SIDE.includes(name) && !MATS[name]) {
     const [cat, bright] = {
