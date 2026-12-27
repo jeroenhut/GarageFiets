@@ -3,6 +3,7 @@
 import * as T from 'three';
 import { buildRider, removeRider, updateLegs } from './rider.js';
 
+/** Maakt een GLB van de renner met de trapbeweging erin, om in Blender of een andere app te openen. */
 export async function exportRide(type, gear = {}) {
   const url = window.bikes?.['Cube_Ride.glb'] || new URL('./packs/rider/Cube_Ride.glb', import.meta.url);
   const buf = await (await fetch(url)).arrayBuffer(),

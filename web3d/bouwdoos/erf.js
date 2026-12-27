@@ -1,3 +1,4 @@
+// Modellen voor tuin en erf: hekken, muren, perken, terrassen, kassen en schuurtjes. Gereedschap: vorm.js.
 import { staal, ijzer, zink, licht, hout, eik, rood, blad, mos, Z, pi } from './vorm.js';
 
 const baksteen = 0xa3654c,
@@ -9,6 +10,7 @@ function penant(b, x, h, k, d) {
   b.blok(k, x, h / 2 - 0.055, 0, d, h + 0.11, d);
   b.blok(k === baksteen ? kalk : lei, x, h + 0.037, 0, d + 0.066, 0.074, d + 0.066);
 }
+/** Hek, muur of poort, in vakken van twee meter die op elkaar aansluiten. */
 function hek(b, naam, k, h, vakken = 1) {
   // Basismodule 2 m. Aan de rechterkant begint het volgende vak. Korte poorten hebben twee stijlen.
   const muur = ['metsel', 'stapel', 'pleister', 'korf', 'siermuur'].includes(naam),
@@ -99,6 +101,7 @@ function hek(b, naam, k, h, vakken = 1) {
     b.blok(zink, 0.79, h * 0.76, 0.096, 0.18, 0.042, 0.055);
   }
 }
+/** Eén plant voor in een bak of perk. */
 function plant(b, x, y, z, r, soort) {
   const bloem = soort === 1 || soort === 2;
   if (soort === 3) {
@@ -124,6 +127,7 @@ function plant(b, x, y, z, r, soort) {
     }
   }
 }
+/** Plantenbak of perk met planten. */
 function bed(b, naam, k, vorm, hoog, soort) {
   const r = vorm === 'pot' ? 0.33 : vorm === 'bak' ? 0.27 : 0.38;
   b.deel('bak');
@@ -159,6 +163,7 @@ function stoel(b, k, laag = false) {
   b.blok(k, 0, h, 0, 0.48, 0.055, 0.44);
   for (let i = 0; i < 2; i++) b.blok(k, 0, h + 0.25 + i * 0.115, -0.207 - i * 0.025, 0.475, 0.095, 0.047, [-0.2, 0, 0]);
 }
+/** Tuintafel, rond of lang. */
 function tafel(b, k, lang, h = 0.74) {
   b.deel('blad');
   if (lang) b.blok(k, 0, h, 0, 1.55, 0.064, 0.78);
@@ -176,6 +181,7 @@ function tafel(b, k, lang, h = 0.74) {
     }
   }
 }
+/** Parasol met een doek in banen. */
 function parasol(b, k, maat) {
   b.deel('parasoldoek');
   b.buis(hout, [0, 0, 0], [0, 2.52, 0], 0.036);
@@ -194,6 +200,7 @@ function parasol(b, k, maat) {
     if (!b.klein) b.buis(eik, [0, 2.32, 0], a, 0.014, 4);
   }
 }
+/** Terras met tafel, zitjes en soms een parasol. */
 function terras(b, k, n, dak, laag) {
   b.deel('vloer');
   b.blok(laag ? grijs : 0xbaab90, 0, -0.021, 0, n === 4 ? 2.36 : 2.1, 0.068, n === 4 ? 2.32 : 1.54);
@@ -207,6 +214,7 @@ function terras(b, k, n, dak, laag) {
       );
   if (dak) parasol(b, k, n === 4 ? 1.46 : 1.18);
 }
+/** Tuinkas met glas en gebinten. */
 function kas(b, k, open) {
   b.deel('fundering');
   b.blok(grijs, 0, 0.09, 0, 2.38, 0.22, 2.95);
@@ -239,6 +247,7 @@ function kas(b, k, open) {
     b.blok(k, 0, 2.329, 0, 0.088, 0.088, 2.9);
   }
 }
+/** Houten schuurtje. */
 function schuur(b, k, plat) {
   b.deel('gepotdekseld');
   b.blok(k, 0, 1, 0, 2.54, 2, 2.42);
@@ -259,6 +268,7 @@ function schuur(b, k, plat) {
   b.blok(licht, 0.59, 1.2, 1.32, 0.052, 0.7, 0.033);
   b.blok(licht, 0.59, 1.2, 1.32, 0.74, 0.052, 0.033);
 }
+/** Meldt hekken, perken, terrassen en schuren aan bij de catalogus. */
 export function erf(reg) {
   for (const [naam, c, h, n] of [
     ['draad', hout, 1.15],

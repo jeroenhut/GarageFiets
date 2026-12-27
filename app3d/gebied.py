@@ -158,6 +158,8 @@ class Graaf:
 
     @classmethod
     def uit_osm(cls, els: list[dict], lat0: float, lon0: float) -> "Graaf":
+        """Maakt een wegennet van de wegen uit OpenStreetMap. Alleen wat je met een fiets mag en wilt rijden. Knopen
+        zonder kruispunt vallen weg, dus een rand loopt van kruispunt naar kruispunt."""
         G = cls(lat0, lon0)
         buur: dict = {}
         for e in els:
@@ -212,6 +214,8 @@ class Graaf:
                 self._rand(pad, info)
 
     def _rand(self, pad, info):
+        """Voegt één weg tussen twee kruispunten toe, met lengte, naam, drukte en rijrichting. `info` hoort bij elk
+        stukje van het pad."""
         P = np.array([self.xy[k] for k in pad])
         s = np.hypot(*np.diff(P, axis=0).T)
         L = float(s.sum())
@@ -481,6 +485,7 @@ def _overlap(G, a, b):
 
 
 def profiel(G, bogen):
+    """Afstand en hoogte over een rij bogen achter elkaar."""
     d, h = [0.0], []
     for b in bogen:
         r = G.randen[b // 2]
@@ -507,6 +512,8 @@ def _zonder_naam(G, k, h, L, bekend):
 
 
 def beschrijf(G, k, namen_op: dict | None = None, bekend=()) -> dict:
+    """Een gevonden klim als gegevens voor het scherm: naam, lengte, hoogtemeters en steilste 100 meter. De naam komt
+    van een bekende klim, anders van de straat."""
     d, h = profiel(G, k["bogen"])
     q = np.arange(0, d[-1] + 1, 10.0)
     z = np.interp(q, d, h)
@@ -951,6 +958,8 @@ def maak_net(G: Graaf, g: dict, info: dict, bron: str) -> tuple[dict, Route]:
 def in_kaart(
     g: dict, dem, ftp: float, bike: Bike, els=None, cache=None, voortgang=lambda t, f: None
 ) -> tuple[dict, Route]:
+    """Brengt een gebied in kaart: wegen ophalen, hoogte meten, klimmen zoeken en het wegennet kiezen. -> (inhoud van
+    net.json, route die de bouwer aflegt). `els` en `dem` zijn te vervangen in een test."""
     voortgang("Wegen ophalen", 0.0)
     els = els if els is not None else wegen_ophalen(g, cache, melding=lambda t: voortgang(t, 0.0))
     G = Graaf.uit_osm(els, g["lat"], g["lon"]).grootste()
@@ -1235,6 +1244,8 @@ def rit_route(slug: str) -> Route:
 
 
 def lijn_als_route(rit: dict, wereld: dict, lijn: dict) -> Route:
+    """Maakt van de lijn door de gebouwde wereld een Route voor de trainer. De hoogte komt uit de wereld, zodat je voelt
+    wat je ziet."""
     o = wereld["origin"]
     k = math.radians(1) * R_EARTH
     d = np.minimum(np.arange(len(lijn["x"])) * 2.0, lijn["length"])

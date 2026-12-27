@@ -119,6 +119,7 @@ export function finish(m, kind, eu = null, A = null) {
   return m;
 }
 
+/** Bergen in de verte in het klassieke beeld (WebGL). */
 export function distant(plain, rock, forest) {
   plain.customProgramCacheKey = () => 'lario2-mountains';
   plain.onBeforeCompile = s => {

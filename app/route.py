@@ -43,6 +43,9 @@ def to_local_xy(lat, lon, lat0, lon0):
 
 @dataclass
 class Route:
+    """Een route als rij punten met hoogte, afstand, richting en helling. Lengtes in meters, helling als fractie (0,05
+    is 5%). De trainer, de wind en het hoogteprofiel gebruiken allemaal dit ene object."""
+
     name: str
     lat: np.ndarray
     lon: np.ndarray
@@ -64,6 +67,8 @@ class Route:
         return float(self.dist[-1])
 
     def _compute_heading_grade(self):
+        """Berekent richting en helling per punt, gladgestreken en begrensd op ±25%. Ruwe GPS-hoogtes geven anders
+        sprongen waar de trainer van schokt."""
         n = len(self.lat)
         if n < 2:
             self.heading = np.zeros(n)
@@ -119,6 +124,8 @@ class Route:
         )
 
     def to_dict(self, step: float = 10.0) -> dict:
+        """De route voor de browser, om de `step` meter. Bij een gebouwde wereld komen hoogte en helling uit die wereld,
+        zodat beeld en trainer gelijk zijn."""
         if getattr(self, "is_world", False):
             d = np.arange(0, self.length, step)
             if not len(d) or self.length - d[-1] > 0.01:
@@ -146,6 +153,7 @@ class Route:
         }
 
     def to_gpx(self) -> str:
+        """De route als GPX-tekst."""
         g = gpxpy.gpx.GPX()
         trk = gpxpy.gpx.GPXTrack(name=self.name)
         seg = gpxpy.gpx.GPXTrackSegment()
@@ -191,6 +199,8 @@ def remove_backtracks(route: "Route", tol: float = 2.5, max_path: float = 40.0, 
 
 
 def route_from_gpx(text: str, name: str = "route") -> Route:
+    """Leest een GPX: een opgenomen track of anders een geplande route. Dubbele punten en ontbrekende hoogtes worden
+    opgelost."""
     g = gpxpy.parse(text)
     pts = [p for t in g.tracks for s in t.segments for p in s.points]
     if not pts:

@@ -157,6 +157,7 @@ def binnen(bomen, huizen):
 
 
 def schrijf(pad: Path, *delen) -> int:
+    """Schrijft de plekken van het verre land als rij kleine getallen (`verte.pts`). -> aantal"""
     alles = np.concatenate([d for d in delen if len(d)] or [np.zeros((0, 8))])
     if len(alles) > MAX:
         # Heel lange route: gelijkmatig uitdunnen, maar kerken en huizen gaan voor. Daaraan herken je een dorp; een bos met

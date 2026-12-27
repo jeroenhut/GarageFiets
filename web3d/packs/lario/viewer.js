@@ -1,3 +1,4 @@
+// Losse viewer (index.html in deze map) om de modellen van Domaso te bekijken. Hoort niet bij de app zelf.
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const $ = id => document.getElementById(id);

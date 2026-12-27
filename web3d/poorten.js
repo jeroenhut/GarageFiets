@@ -19,6 +19,7 @@ const donker = hex => {
     l = 0.3 * c.r + 0.59 * c.g + 0.11 * c.b;
   return l > 0.36 ? '#1e1628' : '#ffffff';
 };
+/** Tekst voor op de poort boven de weg. */
 function bord(kop, regel, kleur) {
   return doek(1024, 200, (x, b, h) => {
     x.fillStyle = kleur;

@@ -1,6 +1,7 @@
 // Omschreven boomvormen naast de regionale bossen uit woodland. De tak begint in de stam.
 import { Z, pi } from './vorm.js';
 const schors = 0x5b4637;
+/** Bouwt één boomvorm (knot, lei, hangend of gewoon) uit stam, takken en blad. */
 function boom(b, o) {
   const { stam, voet, breedte, lengte, takken, groen, vorm, vrucht, zaad, seizoen } = o;
   const knot = vorm === 'knot',
@@ -77,6 +78,7 @@ function boom(b, o) {
     }
   }
 }
+/** Meldt alle boomvormen aan bij de catalogus. */
 export function bomen(reg) {
   const geelgroen = [0x658130, 0x809844, 0x99a354],
     zilver = [0x607341, 0x7d9058, 0x95ac72],

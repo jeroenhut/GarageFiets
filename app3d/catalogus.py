@@ -8,6 +8,8 @@ PACK = Path(__file__).resolve().parents[1] / 'web3d/packs/europa'
 
 
 class Catalog:
+    """De modellen uit `catalog.json` van een pakket, en hoe vaak elk model gekozen is."""
+
     def __init__(self, pack=PACK):
         raw = json.loads((pack / 'catalog.json').read_bytes())
         if raw['version'] != 2:
@@ -22,6 +24,8 @@ class Catalog:
         self.hits = {}
 
     def pick(self, placement, rng, tags, obs, avoid=()):
+        """Kiest een model voor deze plek. Past het bij de kaart, dan telt het vier keer zo zwaar; wat vlakbij al staat
+        (`avoid`) maakt bijna geen kans. None als niets past."""
         pool = self.houses if placement == 'footprint' else self.assets
         choices = []
         scores = []
@@ -46,6 +50,7 @@ class Catalog:
 
 
 def edition(st, variant, t):
+    """Past een huisstijl aan op de gekozen uitvoering (galerij, atelier, ...). `basis` verandert niets."""
     st['edition'] = variant
     if variant != 'basis':
         st['model'] += '_' + variant

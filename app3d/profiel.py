@@ -76,6 +76,8 @@ def repair_lario(w):
 
 
 def report(d, h):
+    """Steilste stukken en hoogtemeters van een profiel. Een fout bij een ongeldige hoogte, want die zou de trainer in
+    de war brengen."""
     grade = np.diff(h) / np.maximum(0.001, np.diff(d))
     if not np.isfinite(grade).all():
         raise ValueError('Ongeldige weghoogte')

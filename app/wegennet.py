@@ -23,6 +23,9 @@ DRUK = 1.4  # een weg waar je al was, telt zo veel zwaarder (per keer)
 
 
 class Net:
+    """Het wegennet van een trainingsgebied als graaf. Elke weg (rand e) heeft twee bogen: 2e heen en 2e+1 terug, dus
+    `boog ^ 1` is dezelfde weg andersom en `boog // 2` de rand."""
+
     def __init__(self, data: dict):
         self.data = data
         self.randen = data["randen"]

@@ -17,6 +17,8 @@ import httpx
 
 @dataclass
 class Step:
+    """Eén stap van een workout. Begin en eind verschillen bij een oplopende stap."""
+
     duration: float  # seconden
     start: float  # fractie FTP aan het begin
     end: float  # fractie FTP aan het eind (ramp)
@@ -28,6 +30,8 @@ class Step:
 
 @dataclass
 class Workout:
+    """Een training als rij stappen, los van waar hij vandaan komt (.zwo, .erg, .mrc, intervals.icu of standaard)."""
+
     name: str
     steps: list[Step]
     description: str = ""
@@ -72,6 +76,8 @@ def _f(el, *names, default=None):
 
 
 def parse_zwo(text: str) -> Workout:
+    """Leest een Zwift-workout (.zwo). Herhalingen worden uitgeschreven tot losse stappen, zodat de rest van het
+    programma alleen rijen kent."""
     root = ET.fromstring(text.encode("utf-8") if isinstance(text, str) else text)
     name = (root.findtext("name") or "Workout").strip()
     desc = (root.findtext("description") or "").strip()
@@ -164,6 +170,7 @@ def icu_auth(api_key: str):
 
 
 def icu_planned(athlete_id: str, api_key: str, days_back: int = 1, days_ahead: int = 7) -> list[dict]:
+    """Geplande trainingen uit de agenda van intervals.icu, standaard van gisteren tot en met volgende week."""
     today = date.today()
     r = httpx.get(
         f"{ICU}/athlete/{athlete_id}/events",
@@ -199,6 +206,7 @@ def icu_workout(athlete_id: str, api_key: str, event_id) -> Workout:
 
 
 def icu_upload(athlete_id: str, api_key: str, fit_path, name: str, description: str = "") -> dict:
+    """Zet een FIT-bestand op intervals.icu. -> {id, url}"""
     with open(fit_path, "rb") as f:
         r = httpx.post(
             f"{ICU}/athlete/{athlete_id}/activities",

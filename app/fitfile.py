@@ -28,6 +28,8 @@ INVALID = {
 
 
 def _crc(data: bytes, crc: int = 0) -> int:
+    """Controlegetal (CRC-16) volgens het FIT-protocol van Garmin. Zonder kloppend getal weigeren Strava en Garmin het
+    bestand."""
     table = [
         0x0000,
         0xCC01,
@@ -65,6 +67,9 @@ def semicircles(deg: float) -> int:
 
 
 class _Writer:
+    """Schrijft de binaire berichten van een FIT-bestand. Eerst beschrijft `define` welke velden een bericht heeft,
+    daarna vult `data` ze in."""
+
     def __init__(self):
         self.buf = bytearray()
         self.defs: dict[int, tuple] = {}  # local -> (global, fields)
@@ -76,6 +81,8 @@ class _Writer:
             self.buf += struct.pack("<BBB", num, SIZES[bt], bt)
 
     def data(self, local: int, values: dict):
+        """Schrijft één bericht. Een ontbrekende of onmogelijke waarde wordt de 'ongeldig'-code van dat veldtype, zoals
+        het protocol vraagt."""
         _, fields = self.defs[local]
         self.buf += bytes([local])
         for num, bt in fields:
@@ -97,6 +104,7 @@ class _Writer:
 
 
 def _range(bt):
+    """Laagste en hoogste waarde die in een veldtype past, zonder de code voor 'ongeldig'."""
     return {
         ENUM: (0, 254),
         SINT8: (-127, 126),
@@ -111,6 +119,8 @@ def _range(bt):
 
 @dataclass
 class Sample:
+    """Eén seconde van een rit, zoals hij in het FIT-bestand komt."""
+
     t: float  # unix-tijd
     lat: float
     lon: float
@@ -124,6 +134,9 @@ class Sample:
 
 
 def summarize(samples: list[Sample], ftp: float | None) -> dict:
+    """Samenvatting van een rit of ronde: tijd, afstand, vermogen, hartslag, cadans. NP, IF en TSS volgen de formules
+    van Coggan (30 s voortschrijdend gemiddelde, vierde macht). Er is één sample per seconde, dus het aantal is ook de
+    tijd."""
     if not samples:
         return {}
     pw = [s.power for s in samples]

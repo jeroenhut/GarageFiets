@@ -37,6 +37,9 @@ def hoogtes(data: bytes) -> np.ndarray:
 
 
 class DEM:
+    """Hoogtekaart uit tegels, met een cache op schijf. De basis: Laser en AHN hieronder gebruiken dezelfde opzet met
+    een betere bron."""
+
     N = 256  # beeldpunten per tegel
 
     def __init__(self, cache: Path | None = None, fetch=None, z: int = Z):
@@ -70,6 +73,7 @@ class DEM:
         return self.tiles[(x, y)]
 
     def sample(self, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
+        """Hoogte in meters op elk punt, vloeiend tussen de meetpunten. NaN waar de bron niets weet."""
         lat, lon = np.asarray(lat, float), np.asarray(lon, float)
         fx, fy = _xy(lat, lon, self.z)
         out = np.zeros(lat.shape, np.float32)
@@ -126,6 +130,8 @@ class Laser(DEM):
         return data or None
 
     def _ruw(self, z, x, y):
+        """Eén tegel van Mapterhorn, of None als hij niet bestaat. Na drie fouten achter elkaar vragen we niets meer,
+        zodat een storing de bouw niet ophoudt."""
         k = (z, x, y)
         if k not in self.ruw and self.fouten < 3:
             try:
@@ -140,6 +146,8 @@ class Laser(DEM):
         return self.ruw.get(k)
 
     def _tile(self, x, y):
+        """Een tegel in de fijnste zoom die er is. Is er hier geen fijne meting, dan rekken we een stuk van een grovere
+        tegel uit."""
         if (x, y) not in self.tiles:
             t = None
             for z in range(self.z, self.GROFST - 1, -1):
@@ -190,6 +198,8 @@ class AHN:
         self.fout = ""  # laatste fout, voor het bouwverslag
 
     def _vragen(self, x, y):
+        """Verschillende manieren om dezelfde tegel bij PDOK te vragen, van licht naar zwaar. De dienst accepteert ze
+        niet altijd allemaal."""
         M, N = self.M, self.N
         basis = {"service": "WCS", "request": "GetCoverage"}
         twee = {
@@ -232,6 +242,7 @@ class AHN:
             return np.squeeze(tifffile.imread(io.BytesIO(d))).astype(np.float32)
 
     def _fetch(self, x: int, y: int) -> np.ndarray:
+        """Haalt een AHN-tegel op met de eerste vraag die werkt, en onthoudt welke dat was."""
         self.client = self.client or httpx.Client(timeout=60, follow_redirects=True)
         fout, nee = None, True
         for i, vraag in enumerate(self._vragen(x, y)):
@@ -384,6 +395,8 @@ class Hoogtemodel(DEM):
         return a
 
     def sample(self, lat, lon):
+        """Hoogte uit de beste bron per punt: in Nederland het AHN, daarbuiten en in gaten de andere bronnen (`grof`).
+        -> meters"""
         lat, lon = np.asarray(lat, float), np.asarray(lon, float)
         z, w, n, o = AHN.KADER
         nl = (lat > z) & (lat < n) & (lon > w) & (lon < o)

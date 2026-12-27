@@ -6,9 +6,16 @@ Je importeert of tekent een route. Garagefiets bouwt er een 3D-wereld van met we
 
 Het programma draait helemaal lokaal op Windows, in de browser (Edge of Chrome). Er is geen account en geen abonnement nodig.
 
-> **Versie 12.12 · schoonmaak en opfrisbeurt.** Deze versie is opgeruimd en gedocumenteerd voor publicatie als open source. Zie [CHANGELOG.md](CHANGELOG.md).
+![Een fietser op de weg langs het Comomeer, met een bloeiende boom en bergen aan de overkant](docs/beelden/comomeer-oever.jpg)
 
-*English: Garagefiets is a local, open-source virtual cycling app. It builds a 3D world for any GPX route from OpenStreetMap, elevation and land-cover data, and drives a smart trainer (Bluetooth FTMS) with real gradient, wind and road surface. Code comments and docs are in Dutch. Contributions in English are welcome. Start with [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md) and [AGENTS.md](AGENTS.md).*
+| | |
+|---|---|
+| ![Rijpe tarwe langs een landweg bij Bad Iburg](docs/beelden/bad-iburg-graan.jpg) | ![Juichend publiek bij de finish op de VAM-berg](docs/beelden/vam-berg-finish.jpg) |
+| ![Bakstenen huizen met voortuinen in Zuid-Limburg](docs/beelden/zuid-limburg-dorp.jpg) | ![Voorstel voor een trainingsronde door het Teutoburgerwoud](docs/beelden/scherm-training.jpg) |
+
+Meer beelden, met bij elk beeld welke code het maakt: [docs/BEELDEN.md](docs/BEELDEN.md). Wat er per versie veranderde: [CHANGELOG.md](CHANGELOG.md).
+
+*English: Garagefiets is a local, open-source virtual cycling app. It builds a 3D world for any GPX route from OpenStreetMap, elevation and land-cover data, and drives a smart trainer (Bluetooth FTMS) with real gradient, wind and road surface. Code comments and docs are in Dutch. Contributions in English are welcome. Start with [docs/RONDLEIDING.md](docs/RONDLEIDING.md) (a guided tour of the code) and [AGENTS.md](AGENTS.md).*
 
 ---
 
@@ -34,6 +41,8 @@ Voor bouwen met meerdere computers (een pc die werelden bouwt, een laptop in de 
 
 | Document | Inhoud |
 |---|---|
+| [docs/RONDLEIDING.md](docs/RONDLEIDING.md) | **Begin hier.** Van kaart tot wereld en van training tot rit, met een woordenlijst |
+| [docs/BEELDEN.md](docs/BEELDEN.md) | Hoe het eruitziet, en welke code dat maakt |
 | [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md) | Hoe de app is opgebouwd, welke modellen en technieken er worden gebruikt, en waarom |
 | [docs/CODEKAART.md](docs/CODEKAART.md) | Wat elk bestand en elke module doet |
 | [docs/ONTWIKKELPAD.md](docs/ONTWIKKELPAD.md) | Roadmap: waar het project naartoe gaat, en hoe je een ander pad voorstelt |

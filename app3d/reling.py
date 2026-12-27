@@ -267,6 +267,7 @@ def los(P, stap=2.0):
 
 
 def railtype(tags):
+    """Welk soort vangrail staat hier volgens de kaart?"""
     if tags.get("motorcycle:protection") == "yes" or tags.get("guard_rail") == "motorcycle":
         return "motor"
     if tags.get("material") in ("wood", "timber"):
@@ -277,6 +278,7 @@ def railtype(tags):
 
 
 def brugtype(wegen, midden):
+    """Wat voor brug ligt er bij `midden` (boog, vakwerk), of van welk materiaal is hij? Kijkt naar de dichtstbijzijnde brug op de kaart."""
     from shapely.geometry import LineString, Point
 
     q = Point(midden)

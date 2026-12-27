@@ -23,6 +23,7 @@ LABELS = {
 
 
 def resolve(tags, default_scale):
+    """Boomsoort en grootte uit de tags van een boom. -> (model, schaal, of de hoogte echt bekend was)"""
     name = None
     for field in ('species', 'genus', 'species:en', 'genus:en', 'species:nl', 'species:de'):
         tokens = re.findall('[a-z]+', str(tags.get(field, '')).lower())
@@ -46,6 +47,8 @@ class Spacing:
         self.cells = {}
 
     def accept(self, x, z, radius):
+        """Mag hier nog een boom, of staat er al een te dichtbij? Onthoudt de plek als het mag. Vakken van 8 meter maken
+        het zoeken snel."""
         a, b = math.floor(x / 8), math.floor(z / 8)
         for i in range(a - 1, a + 2):
             for j in range(b - 1, b + 2):

@@ -20,6 +20,7 @@ function rustig(img) {
   x.drawImage(img, 0, 0, 256, 256);
   return c;
 }
+/** Haalt een kaarttegel op en vraagt om opnieuw te tekenen als hij er is. */
 function haal(sleutel, klaar) {
   const t = { wacht: true };
   tegels.set(sleutel, t);

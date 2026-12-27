@@ -1,9 +1,11 @@
+// Stilstaande voertuigen: caravans, tractors en aanhangers. Gereedschap: vorm.js. Rijdend verkeer staat in leven.js.
 import { staal, ijzer, zink, licht, glas, band, hout, rood, geel, Z, pi } from './vorm.js';
 const rubber = 0x1d2123,
   velg = 0xb3b6b2,
   ruit = 0x284458,
   olijf = 0x537a42,
   roest = 0xa8442c;
+/** Alle wielen van een voertuig, twee per as. */
 function wielen(b, w, r, d, assen, k = velg, groot = false) {
   b.deel(groot ? 'profielband' : 'onderstel');
   for (const z of assen)
@@ -33,6 +35,7 @@ function wielen(b, w, r, d, assen, k = velg, groot = false) {
       }
     }
 }
+/** Carrosserie uit dwarsdoorsneden van achter naar voren. */
 function romp(b, k, profiel) {
   // Dwarsdoorsneden van achter naar voren. Een versmalde neus en schouders vangen het licht.
   const lijnen = profiel.map(([z, w, y, h]) => [
@@ -55,6 +58,7 @@ function romp(b, k, profiel) {
       b.vlak(j === 0 ? ijzer : k, a[j], a[q], d[q], d[j]);
     }
 }
+/** Cabine met ruiten en stijlen. */
 function cabine(b, k, h, w, achter, voor, hoog, helling, staart, pilaren) {
   const l = achter + staart,
     r = voor - helling,
@@ -79,6 +83,7 @@ function cabine(b, k, h, w, achter, voor, hoog, helling, staart, pilaren) {
   b.deel('dak');
   b.blok(k, 0, hoog + 0.02, (l + r) / 2, 2 * x + 0.081, 0.089, r - l + 0.092);
 }
+/** Caravan, met of zonder luifel. */
 function caravan(b, o) {
   const { lengte: L, breedte: B, hoogte: H, streep: k, assen, luifel } = o;
   const w = B * 0.5,
@@ -130,6 +135,7 @@ function caravan(b, o) {
       b.blok(i % 2 ? k : licht, w + 0.9, a - 0.116, 0.38 * i, 1.842, 0.041, 0.378, [0, 0, -0.131]);
   }
 }
+/** Tractor, met of zonder werktuig. */
 function tractor(b, { lak: k, gereedschap, klein }) {
   const w = klein ? 0.782 : 0.972,
     r = klein ? 0.66 : 0.855,
@@ -180,6 +186,7 @@ function tractor(b, { lak: k, gereedschap, klein }) {
     }
   }
 }
+/** Aanhanger achter een tractor. */
 function wagen(b, { lak: k, type }) {
   b.deel('dissel');
   b.lat(staal, [0, 0.495, 0], [0, 0.344, 3.279], 0.117);
@@ -215,6 +222,7 @@ function wagen(b, { lak: k, type }) {
   }
   for (const s of Z) b.blok(rood, s * 0.89, 0.817, -2.329, 0.25, 0.124, 0.065);
 }
+/** Meldt caravans, tractors en wagens aan bij de catalogus. */
 export function voertuigen(reg) {
   for (const [naam, lengte, breedte, hoogte, streep, assen, luifel] of [
     ['weekend', 3.3, 1.922, 2.266, 0xce7d38, 1, false],

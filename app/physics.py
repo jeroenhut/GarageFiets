@@ -15,6 +15,9 @@ G = 9.81
 
 @dataclass
 class Bike:
+    """Renner en fiets samen: gewicht, luchtweerstand (CdA), rolweerstand (Crr) en luchtdichtheid. De bron voor elke
+    berekening van snelheid of klimtijd."""
+
     rider_kg: float = 78.0
     bike_kg: float = 8.5
     cda: float = 0.32  # luchtweerstand (m²), racefiets op de beugels

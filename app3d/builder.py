@@ -109,6 +109,7 @@ def bouw(slug: str):
 
 
 def _loop(rijdt):
+    """De achtergronddraad die wachtende werelden bouwt, één tegelijk. `rijdt` vertelt of er iemand fietst."""
     from . import pipeline
 
     time.sleep(8)

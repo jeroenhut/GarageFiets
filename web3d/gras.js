@@ -22,6 +22,7 @@ function random(seed) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+/** Eén pluk gras uit losse sprieten. */
 function clump(blades = 17, thick = 1) {
   const pos = [],
     info = [], // x: hoogte langs de spriet (0-1), y: tintverschil per spriet
@@ -63,6 +64,7 @@ function clump(blades = 17, thick = 1) {
   g.setIndex(idx);
   return g;
 }
+/** Dicht gras rond de fietser. Elke plek heeft een vaste pluk, dus het gras staat stil terwijl jij rijdt. */
 export function meadow(scene) {
   const groep = new T.Group(),
     dichtbij = clump(),

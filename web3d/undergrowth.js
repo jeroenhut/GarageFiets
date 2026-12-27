@@ -1,3 +1,4 @@
+// Begroeiing vlak langs de weg: plukjes gras, bloemen, blad en graan, rond de fietser gelegd.
 import * as T from 'three';
 // Four small buffers are reused as the rider moves. Seed by strip, never by frame.
 function random(seed) {
@@ -7,6 +8,7 @@ function random(seed) {
     return (a >>> 0) / 4294967296;
   };
 }
+/** Model van een plukje gras, bloemen, blad of graan. */
 function tuft(kind) {
   const pos = [],
     rgb = [],
@@ -121,6 +123,7 @@ const axis = new T.Vector3(0, 1, 0),
   slope = new T.Vector3(),
   rot = new T.Quaternion(),
   tmp = new T.Object3D();
+/** Begroeiing vlak langs de weg: gras, bloemen, blad en graan. */
 export function roadside(scene, windify, plantLit) {
   const parts = {};
   for (const [key, limit] of Object.entries({ grass: 2050, flowers: 225, litter: 450, grain: 270 })) {

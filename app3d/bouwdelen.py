@@ -28,6 +28,7 @@ BEHOUD = (
 
 @lru_cache(maxsize=2048)
 def donors(streek, gebruik, periode):
+    """Ontwerpen uit dezelfde streek en tijd waarvan we een deur of raam mogen lenen."""
     # De entree en het venstertype kunnen van naburige ontwerpen komen. Geen willekeurige kerkdeur in een huis.
     return tuple(
         o
@@ -38,6 +39,8 @@ def donors(streek, gebruik, periode):
 
 
 def kies(p, zone, oid, tags):
+    """Kiest deur, raam, roeden en dakdetails voor een woning, zodat gelijke ontwerpen niet precies gelijk zijn. De
+    keuze hangt vast aan het nummer op de kaart: bij opnieuw bouwen krijgt een huis dezelfde deur."""
     o = p.ontwerp
     if o.gebruik not in WONEN:
         return {}

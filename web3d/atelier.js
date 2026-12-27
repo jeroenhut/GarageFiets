@@ -16,6 +16,7 @@ const scene = new T.Scene(),
 scene.background = new T.Color('#dbe3e5');
 scene.fog = new T.Fog('#dbe3e5', 4.1, 10);
 scene.add(new T.HemisphereLight(0xfffcfa, 0xb7d2ef, 1.52));
+/** Eén studiolamp, met of zonder schaduw. */
 function light(x, y, z, c, p, shadow) {
   const o = new T.DirectionalLight(c, p);
   o.position.set(x, y, z);
@@ -45,6 +46,7 @@ let rider,
   on = true,
   bike = false,
   prev = 0;
+/** Tekent de renner in de gekozen stand van de trapas. */
 function draw() {
   if (!rider) return;
   const phase = Math.floor(((crank * 180) / Math.PI) % 360);
@@ -88,6 +90,7 @@ function focusHead(enabled) {
 }
 $('#detail').onclick = () => focusHead(!portrait);
 let requestId = 0;
+/** Wisselt van renner. Kies je snel achter elkaar, dan telt alleen de laatste. */
 async function choose(kind) {
   const id = ++requestId;
   const r = buildRider({ rider: kind, ...gear() });

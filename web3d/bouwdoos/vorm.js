@@ -27,6 +27,10 @@ function rgb(c) {
   if (!kleuren.has(c)) kleuren.set(c, new T.Color(c).toArray());
   return kleuren.get(c);
 }
+/**
+ * Gereedschap om een model uit eenvoudige vormen op te bouwen. `klein` maakt de versie voor in de verte, met minder
+ * hoeken. `deel` begint een nieuw onderdeel.
+ */
 export class Bouw {
   constructor(klein = false) {
     this.klein = klein;
@@ -71,6 +75,7 @@ export class Bouw {
       r
     );
   }
+  /** Buis of kegel van punt a naar punt b. */
   buis(c, a, b, r, n = 7, e = r) {
     const A = v(a),
       B = v(b),
@@ -87,6 +92,7 @@ export class Bouw {
       new T.Quaternion().setFromUnitVectors(as, as2.normalize())
     );
   }
+  /** Rechte balk van punt a naar punt b. */
   lat(c, a, b, breed, dik = breed) {
     const A = v(a),
       B = v(b),
@@ -132,6 +138,7 @@ export class Bouw {
     return Object.fromEntries([...m].map(([n, l]) => [n, net(l, n)]));
   }
 }
+/** Voegt alle stukken samen tot één model met kleur per hoekpunt: één tekenopdracht in plaats van tientallen. */
 function net(lijst, naam) {
   let nv = 0,
     ni = 0;

@@ -53,6 +53,10 @@ export class Regelaar {
     if (this.hoog >= 5 && this.klok > (this.rust || 0)) return this.omhoog();
     return false;
   }
+  /**
+   * Zet de tekenschaal een stap lager. Was de laatste stap omhoog te veel, dan gaan we terug en proberen we dat
+   * voorlopig niet nog eens. Zo blijft het beeld niet heen en weer gaan.
+   */
   omlaag(snel) {
     this.laag = this.hoog = 0;
     const s = this.schaal;

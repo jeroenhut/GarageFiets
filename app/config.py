@@ -103,6 +103,8 @@ SHARED_DEFAULT = {
 
 
 def _deep_update(base: dict, upd: dict, template: dict):
+    """Neemt waarden over uit `upd`, ook in geneste blokken. Alleen sleutels die in `template` staan: een onbekende
+    sleutel van de browser komt zo nooit in de instellingen."""
     for k, v in upd.items():
         if k not in template:
             continue
@@ -173,6 +175,8 @@ class GeenBibliotheek(OSError):
 
 
 def library() -> Path:
+    """De map met routes, werelden, ritten en gedeelde instellingen. Staat vaak op een NAS; is die weg, dan komt er een
+    GeenBibliotheek met een uitleg voor de gebruiker."""
     d = local()["library_dir"].strip()
     p = Path(d) if d else (ROOT / "data" / "library" if (ROOT / "data" / "library").exists() else DATA / "library")
     try:
@@ -197,6 +201,8 @@ def shared() -> dict:
 
 
 def save(local_upd: dict | None = None, shared_upd: dict | None = None):
+    """Slaat instellingen op: `local_upd` voor deze computer, `shared_upd` voor de bibliotheek (alle computers). Geeft
+    meteen de nieuwe stand terug."""
     if local_upd:
         c = local()
         _deep_update(c, local_upd, LOCAL_DEFAULT)

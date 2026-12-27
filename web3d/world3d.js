@@ -146,6 +146,7 @@ const TEX = {};
 const A = {}; // categorie -> { map, normalMap, roughnessMap, alphaMap, scale }
 let assetsLoaded = false,
   windU = { value: 0 };
+/** Laadt de materialen, één keer. Wat ontbreekt, wordt een eenvoudige getekende textuur. */
 async function loadAssets() {
   if (assetsLoaded) return;
   assetsLoaded = true;
@@ -272,6 +273,7 @@ async function loadAssets() {
 }
 // echte 3D-modellen (Poly Haven, CC0): per soort een paar varianten, geschaald naar een vaste hoogte
 const EXT = {};
+/** Laadt de gedownloade 3D-modellen. Zonder die modellen gebruiken we de eigen eenvoudige vormen. */
 async function loadModels() {
   let man = {};
   try {
@@ -327,6 +329,7 @@ async function loadModels() {
       })
   );
 }
+/** Laat een materiaal meebewegen met de wind. */
 function windify(m, amount = 0.03) {
   if (gpu3.active) return gpu3.wind(m, amount);
   m.onBeforeCompile = sh => {
@@ -426,6 +429,7 @@ async function loadCover() {
   );
 }
 let coverAt = -1e9;
+/** Strooit bodembedekking rond de fietser in het klassieke beeld, elke 12 meter opnieuw. */
 function updateCover(d) {
   if (!COVER.length || Math.floor(d / 12) === Math.floor(coverAt / 12)) return;
   coverAt = d;
@@ -489,6 +493,7 @@ let vakken4 = null; // de vier schaduwvakken van het nieuwe beeld (beeld.js)
 let bomen = null; // nabijebomen.js: kiest per beeld en per schaduwvak welke bomen getekend worden
 let nearAt = { x: 1e9, z: 1e9, n: -1 };
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+/** Kiest welke bomen dichtbij genoeg zijn voor het volledige model; de rest blijft een foto. */
 function updateNearTrees(x, z) {
   if (Math.hypot(x - nearAt.x, z - nearAt.z) < 8 && nearAt.n === tiles.size) return;
   nearAt = { x, z, n: tiles.size };
@@ -733,6 +738,7 @@ function antiTile(m) {
 }
 const TILED = ['asphalt', 'grass', 'paving', 'gravel', 'rock', 'cobble', 'ground', 'forestfloor'];
 const rnd = (a, b) => a + Math.random() * (b - a);
+/** Getekende texturen voor als er geen foto's zijn: gevel, dak, weg en strepen. */
 function textures() {
   // gevel (zonder foto): muur met voegen, ramen met kozijn en vensterbank; vermenigvuldigd met de gevelkleur
   TEX.facade = canvasTex(256, 256, (x, w, h) => {
@@ -926,6 +932,7 @@ function merge(parts) {
 }
 const at = (g, x, y, z) => g.translate(x, y, z);
 let MODELS = null;
+/** Tekent een verkeersbord. */
 function signTex(kind, num) {
   return canvasTex(
     128,
@@ -1008,6 +1015,7 @@ function leafMaterial(tint = 0xffffff) {
 function barkMaterial() {
   return A.bark ? pbr('bark', { side: THREE.FrontSide }) : new THREE.MeshLambertMaterial({ vertexColors: true });
 }
+/** Boomkroon van losse kaartjes blad in een ellips. */
 function crownCards(n, cx, cy, cz, rx, ry, rz, size, seed, full) {
   const geos = [];
   let a = seed;
@@ -1035,6 +1043,7 @@ function crownCards(n, cx, cy, cz, rx, ry, rz, size, seed, full) {
   }
   return geos;
 }
+/** Stam met een paar takken. */
 function branchGeos(h, seed) {
   const out = [],
     col = '#6b5a48';
@@ -1054,6 +1063,7 @@ function branchGeos(h, seed) {
   }
   return out;
 }
+/** De eigen eenvoudige modellen (bomen, lantaarns, bankjes, ...) als er geen beter model geladen is. */
 function models() {
   const L = (c, extra = {}) => new THREE.MeshLambertMaterial({ vertexColors: true, color: c || 0xffffff, ...extra });
   const full = !!(A.leaves && A.leaves.alphaMap);
@@ -1278,6 +1288,7 @@ function models() {
   };
 }
 const signMats = new Map();
+/** Materiaal van een verkeersbord, één per soort en getal. */
 function signMat(kind, num) {
   const k = kind + '|' + (num || '');
   if (!signMats.has(k))
@@ -1595,6 +1606,7 @@ export function suspend() {
 function inform(label) {
   window.dispatchEvent(new CustomEvent('gf-renderer', { detail: label }));
 }
+/** Zet de scène op: WebGPU als het kan, anders WebGL 2. Kiest ook wat deze computer aankan. */
 async function init(canvas) {
   const wantsGPU = localStorage.getItem('gf3d.renderer') !== 'gl';
   let soort = 'onbekend';
@@ -1801,6 +1813,7 @@ export function setLight(mode) {
 // de foto-hemel past alleen bij gewoon daglicht; late middag heeft een rustig verloop met een paar dunne wolken
 const fotoHemel = () =>
   skyMode === 'fair' && !!(W?.lario || W?.europa) && !['avond', 'echt', 'laat'].includes(lightMode);
+/** Zet zon, hemel en nevel op het gekozen moment van de dag en jaargetijde. */
 function setSun() {
   minute = Math.floor(Date.now() / 60000);
   const { dir, elevation, low, night } = solar(W?.origin, lightMode, season);
@@ -1949,6 +1962,9 @@ function pasGrens() {
 // ambient occlusion (N8AO, MIT): donkere hoekjes onder daken, tussen gras en bomen. Valt als eerste weg als het
 // beeld te traag wordt.
 let composer = null;
+/**
+ * Zachte schaduw in hoeken (ambient occlusion) in het klassieke beeld. Lukt het laden niet, dan blijft het zonder.
+ */
 async function initAO() {
   try {
     const [{ N8AOPass }, { EffectComposer }, { OutputPass }] = await Promise.all([
@@ -2442,6 +2458,7 @@ function putdeksel() {
   rond(9, '#33312e');
   return new THREE.CanvasTexture(c);
 }
+/** Putdeksels, zebrapaden en drempels op de route. */
 function roadDetails(W, g, urban) {
   let seed = 1234567;
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
@@ -2665,6 +2682,7 @@ function rookPlekken() {
 // Trainingsrit: aan de voet van elke klim staat de naam op de weg, op de top een lijn. Kleuren als in de Klimkaart.
 let klimLijnen = [];
 const KRACHT = { maximaal: '#007965', omslag: '#355bbe', tempo: '#783e91' };
+/** Lijn over de weg bij de voet en de top van elke klim. */
 function zetKlimLijnen() {
   const gezet = [],
     uit = [];
@@ -2683,6 +2701,7 @@ function zetKlimLijnen() {
   }
   return uit;
 }
+/** Een beschilderde strook op de weg, zoals START of de voet van een klim. */
 function groundBanner(kind, d, tekst = 'START', kleur = '#58c322') {
   const t = canvasTex(
     512,
@@ -2796,6 +2815,7 @@ function planVoor(x, z) {
 }
 // Hooguit acht keer per seconde een nieuw plan, en meteen als er een laadplek vrijkomt of je ver bent gesprongen.
 let vorigPlan = { W: null, nu: 0, x: 0, z: 0, bezig: 0 };
+/** Laadt de tegels rond de fietser, hooguit drie tegelijk, en probeert een mislukte later opnieuw. */
 function streamTiles(x, z) {
   const nu = performance.now(),
     v = vorigPlan;
@@ -2813,6 +2833,10 @@ function streamTiles(x, z) {
   vorigPlan = { W, nu, x, z, bezig: loading };
 }
 const vakje = (x, z) => Math.floor(x / 5) + ',' + Math.floor(z / 5);
+/**
+ * Laadt één tegel en zet hem in de scène: terrein, weg, huizen en alle losse dingen. Mag elk moment afgebroken
+ * worden als je van wereld wisselt.
+ */
 async function loadTile(t, pogingen = 0) {
   const rec = { group: new THREE.Group(), state: 'loading', pogingen };
   rec.group.name = 'tegel ' + t.id;
@@ -2990,6 +3014,7 @@ function vast(groep) {
   groep.updateMatrixWorld = () => {};
 }
 const MATS = {};
+/** Het materiaal bij een naam uit de tegel, één keer gemaakt en daarna gedeeld. */
 function materialFor(name) {
   if (!MATS.terrain) {
     const gd = groundDetail().clone();
@@ -3120,6 +3145,7 @@ function materialFor(name) {
   }
   return MATS[name] || MATS.terrain;
 }
+/** Legt de textuur op het terrein: de luchtfoto over de hele tegel, of een zich herhalend patroon. */
 function terrainUV(geo, tile) {
   // met luchtfoto: uv over de hele tegel (noord = rij 0); anders herhalende detailtextuur
   const p = geo.attributes.position,
@@ -3199,6 +3225,7 @@ function orthoMaterial(tex, detail, hr = false, isRoad = false) {
 const LANDDBG = { value: 0 };
 // gemiddelde kleur van een textuur (lineair), om alleen de structuur over te houden en de kleur van het land te laten
 const AVG = {};
+/** Gemiddelde kleur van een materiaal, om de tint van foto's op elkaar af te stemmen. */
 function avgOf(k) {
   const tex = A[k] ? A[k].map : TEX.ground;
   if (AVG[k]) return AVG[k];
@@ -3238,6 +3265,7 @@ function avgOf(k) {
 export function debugLand(v) {
   LANDDBG.value = v;
 }
+/** Materiaal van de grond, met een mengsel van gras, akker, bos en rots per plek. */
 function landMaterial() {
   const T = k => (A[k] ? A[k].map : TEX.ground);
   const m = new THREE.MeshStandardMaterial({
@@ -3373,6 +3401,7 @@ function kleurGras(geo) {
   c.needsUpdate = true;
 }
 let HSFIX = null;
+/** Neemt de hoogtes van een tegel op in het raster, of haalt ze eruit. */
 function heightGrid(geo, add) {
   const G = W.grid;
   if (!G) return;
@@ -3404,6 +3433,10 @@ function heightGrid(geo, add) {
   }
 }
 const hoek4 = [0, 0, 0, 0].map(() => new Float64Array(6));
+/**
+ * Hoogte van de grond, op de driehoek die je ook echt ziet. Moet gelijk blijven aan `h_at` in app3d/world.py, anders
+ * zweeft het gras.
+ */
 export function heightAt(x, z) {
   const G = W.grid;
   if (!G) return null;
@@ -3431,6 +3464,7 @@ export function heightAt(x, z) {
     nz: (low ? a[0] - c[0] : b[0] - d[0]) / G.cell,
   };
 }
+/** Maakt van een heg een rij struiken. */
 function hedgesToBushes(inst) {
   // heggen als rij struiken in plaats van een groen blok: ziet er veel natuurlijker uit
   if (inst.hedge?.length) {
@@ -3450,6 +3484,7 @@ function hedgesToBushes(inst) {
   }
   return inst;
 }
+/** Zet alle losse dingen van een tegel neer (bomen, borden, lantaarns), gegroepeerd per model. */
 function addInstances(group, inst) {
   const dummy = new THREE.Object3D(),
     tint = new THREE.Color();
@@ -3548,6 +3583,7 @@ function addInstances(group, inst) {
     }
   }
 }
+/** Haalt een tegel weg en geeft het geheugen op de videokaart vrij; dat doet three.js niet vanzelf. */
 function disposeTile(t, houdRaster = false) {
   scene.remove(t.group);
   (t.own || []).forEach(o => o.dispose());
@@ -3589,6 +3625,7 @@ const onOtherPass = (x, z, d, marge) => raaktWeg(x, z, marge, netAfstand(d));
 // gras dichtbij als echte 3D-polletjes (MegaKit Grass_Common), verderop de lichte kaartjes
 let grass3d = null,
   GRASS3D = null;
+/** Laadt het gras voor het klassieke beeld. */
 async function loadGrass3D() {
   try {
     const g = await new GLTFLoader().loadAsync(
@@ -3634,6 +3671,7 @@ function stripRandom(strip, slot, salt) {
     return ((a ^ (a >>> 14)) >>> 0) / 4294967296;
   };
 }
+/** Legt dat gras rond de fietser. */
 function updateGrass3D(d) {
   if (!GRASS3D) return;
   const N = Math.round(1600 * (profiel.licht ? grasDeel(Q.grass, 0) : Q.grass) * (season === 'winter' ? 0.31 : 1));
@@ -3676,6 +3714,7 @@ function updateGrass3D(d) {
 }
 let lawn = null,
   berm = null;
+/** Werkt alles langs de weg bij rond de fietser: gras, bloemen, hek en bodem. */
 function updateGrass(d) {
   if (Q.grass > 0) {
     // op een laptop een derde van de bloemen; het hek staat er altijd
@@ -3787,6 +3826,7 @@ export function chooseRider(colors) {
     return rider.userData.ready;
   }
 }
+/** Zorgt dat de renner de gekozen kleding draagt die bij het jaargetijde past. */
 function ensureRider() {
   const seizoen = W ? season : seasonSetting(); // de renner kleedt zich naar het jaargetijde (renner.js)
   if (!state.colors || (rider?.userData.colors === state.colors && rider.userData.seizoen === seizoen)) return;
@@ -3840,6 +3880,10 @@ function loop(nu) {
   if (lusTijd.length > 240) lusTijd.splice(0, 120);
 }
 const lusTijd = [];
+/**
+ * Alles wat voor één beeld nodig is: fietser en camera plaatsen, tegels bijhouden, verkeer bewegen en tekenen. De
+ * volgorde telt: de camera kijkt naar de fietser van dit beeld.
+ */
 function eenBeeld() {
   const now = performance.now(),
     dt = Math.min(0.1, (now - Q.last) / 1000);
@@ -4011,6 +4055,7 @@ function eenBeeld() {
   }
   if (!Q.still) drawScene(false);
 }
+/** Tekent de scène, met alleen de schaduwvakken die aan de beurt zijn. */
 function drawScene(force) {
   // alleen tekenen wat je ziet, en alleen de schaduwvakken die aan de beurt zijn
   camera.updateMatrixWorld();
@@ -4065,6 +4110,7 @@ function kiesTempo() {
 }
 /** Waar de regelaar naar streeft: 60, het scherm als dat trager is, of het gekozen tempo. */
 const doelNu = () => Math.min(60, schermHz / deelVoor(schermHz, Q.tempo));
+/** Stelt de automatische kwaliteit in voor deze computer: welke stappen er zijn en in welke volgorde. */
 function maakRegelaar() {
   const eens = (naam, doe) => ({ naam, doe }),
     omlaag = (k, v) => () => (Q[k] = Math.min(Q[k], v)),
@@ -4135,6 +4181,7 @@ function zetSchaal(f) {
   composer?.setPixelRatio(f);
   resize();
 }
+/** Laat de regelaar meten en voert zijn besluit uit. Draait elk beeld. */
 function adapt(dt) {
   if (Q.still) return;
   if (!regelaar) {
@@ -4163,6 +4210,7 @@ function adapt(dt) {
         ? `${Q.fps.toFixed(0)} fps · schaal ${Math.round((Q.schaal ?? 1) * 100)}% · zicht ${Math.round(Q.drawDist)} m · gras ${Math.round(Q.grass * 100)}% · schaduw ${Q.shadows ? 'aan' : 'uit'} · randen ${composer?.vloeiend ? 'vloeiend' : 'eenvoudig'} · beeld ${Q.modern ? 'nieuw' : 'klassiek'}`
         : '';
 }
+/** Zet schaduw aan (met de maat van de schaduwkaart) of uit (0). */
 function setShadow(n) {
   // het nieuwe beeld heeft vier eigen schaduwvakken (beeld.js): alleen aan of uit
   if (Q.modern && !!n === !!Q.shadows) return void (Q.shadows = n);
@@ -4219,6 +4267,7 @@ export function probe(d) {
 export function setLook(rad) {
   Q.look = +rad || 0;
 }
+/** Vaste gegevens over wereld en computer, voor het logboek. */
 export function info() {
   // vaste gegevens voor het logboek van de controleronde
   return {
@@ -4241,6 +4290,7 @@ export function toggleFps() {
 export function photoActive() {
   return !!Q.photoState;
 }
+/** Tijdelijk de hoogste kwaliteit voor een foto, en daarna terug naar wat het was. */
 export function setPhotoQuality(enabled) {
   if (!(W?.lario || W?.europa) || !!Q.photoState === enabled) return;
   if (enabled && !Q.photoState) {
@@ -4266,6 +4316,7 @@ export function setPhotoQuality(enabled) {
 export function voluit(on) {
   Q.voluit = !!on;
 }
+/** Zet de automatische kwaliteit aan of uit. */
 export function setAuto(on) {
   Q.auto = on;
   regelaar = null; // aan: opnieuw beginnen met meten
@@ -4285,6 +4336,7 @@ export function setAuto(on) {
     setShadow(2048);
   }
 }
+/** Meetwaarden van dit moment, voor de debugbalk en de controleronde. */
 export function stats() {
   return {
     season,
@@ -4469,6 +4521,7 @@ export function debugHide(key) {
     }
   });
 }
+/** Telt driehoeken per soort object, om te vinden wat zwaar is. */
 export function debugTris() {
   const out = {};
   scene.traverse(o => {

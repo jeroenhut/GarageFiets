@@ -62,6 +62,8 @@ def _stap(t: str, grenzen) -> Step:
 
 
 def _stappen(tekst: str, grenzen) -> list[Step]:
+    """Leest de korte notatie van LIJST, zoals `in 12, 5x(3@Z5 3@50), uit 10`. Na de laatste herhaling vervalt de rust,
+    want dan begint het volgende deel al."""
     uit: list[Step] = []
     delen = [d.strip() for d in tekst.split(",")]
     for i, d in enumerate(delen):
@@ -80,6 +82,7 @@ def _stappen(tekst: str, grenzen) -> list[Step]:
 
 @lru_cache(8)
 def _maak(grenzen: tuple) -> dict[str, tuple[str, Workout]]:
+    """Alle trainingen uit LIJST voor deze zones. Onthouden per set zones, omdat het bij elk verzoek nodig is."""
     uit = {}
     for regel in LIJST.strip().splitlines():
         soort, naam, uitleg, stappen = (q.strip() for q in regel.split("|"))

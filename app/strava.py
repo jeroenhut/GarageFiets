@@ -54,6 +54,7 @@ def exchange(code: str):
 
 
 def _access() -> str:
+    """Geldig toegangsbewijs voor Strava. Verloopt het binnen twee minuten, dan wordt het eerst vernieuwd en bewaard."""
     tok = json.loads(_token_file().read_text("utf-8"))
     if tok.get("expires_at", 0) < time.time() + 120:
         s = config.shared()["strava"]
@@ -74,6 +75,8 @@ def _access() -> str:
 
 
 def upload(fit: Path, name: str, description: str = "") -> dict:
+    """Zet een FIT-bestand op Strava. `external_id` is de naam van de ritmap, zodat terug te vinden is bij welke rit de
+    upload hoort."""
     h = {"Authorization": f"Bearer {_access()}"}
     with fit.open("rb") as f:
         r = httpx.post(

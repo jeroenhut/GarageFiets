@@ -120,6 +120,7 @@ for (const id of ['#riderType', '#pauseRider'])
       setRider(CFG.shared.avatar.rider);
     };
   }
+/** Kiest een renner en past helm, bril en kleding aan in alle keuzelijsten en in de wereld. */
 async function setRider(kind, save = true) {
   CFG.shared.avatar.rider = kind;
   $('#riderType').value = $('#pauseRider').value = kind;
@@ -163,6 +164,7 @@ async function testGebouwen() {
     uit.textContent = 'Testen mislukt: ' + e.message;
   }
 }
+/** Haalt instellingen en routes op voor het startscherm. Draait opnieuw als je terugkomt uit een rit. */
 async function loadList() {
   CFG = await api('/gf/api/config');
   $('#who').textContent = `${CFG.host} · ${CFG.library}`;
@@ -310,6 +312,7 @@ function laadStap(tekst, deel) {
 }
 /** Het landschap om je heen komt binnen terwijl het startscherm al open is. Je mag dan ook al vertrekken. */
 let landKlok = null;
+/** Laat zien hoeveel van het landschap geladen is, tot alles er staat. Meldt het als stukken blijven mislukken. */
 function landschap() {
   clearInterval(landKlok);
   const vak = $('#landLaad'),
@@ -521,6 +524,7 @@ $('#lapBtn').onclick = () => {
   setTimeout(() => send({ cmd: 'lap' }), stil ? 300 : 0);
 };
 $('#shot').onclick = () => shot('handmatig');
+/** Opent of sluit de grote routekaart tijdens het rijden. */
 function kaartAanUit() {
   if (Kaart.isOpen()) return Kaart.sluit();
   if (!R.W || R.state === 'idle') return;
@@ -570,6 +574,7 @@ $('#minimap').addEventListener('wheel', e => {
   e.preventDefault();
   zoomKaart(Math.sign(e.deltaY));
 });
+/** Terug van de rit naar het menu: alles stoppen wat tijdens het rijden loopt. */
 function leave() {
   World.suspend();
   World.stopVlucht();
@@ -681,6 +686,10 @@ function zoneOf(v, ref, bounds) {
     i = bounds.findIndex(b => p <= b);
   return i < 0 ? bounds.length : i;
 }
+/**
+ * Verwerkt een bericht van de server: tien keer per seconde de stand van de rit. Alles op het scherm (HUD, rondes,
+ * training, plek in de wereld) komt hiervandaan. De server is de baas; hier rekenen we niets na.
+ */
 function onState(s) {
   if (R.opnieuw) return; // laatste berichten van de rit die net is afgesloten
   if (s.nieuwe_rit) nieuweRit(s.nieuwe_rit);
@@ -799,6 +808,7 @@ function onState(s) {
   World.state.running = s.running;
 })();
 
+/** Tekent het hoogteprofiel onderin met je plek op `d` meter. */
 function drawProfile(d) {
   const c = $('#prof'),
     p = R.prof;
@@ -888,6 +898,7 @@ async function opmerking() {
 }
 for (const b of document.querySelectorAll('.opmKnop'))
   b.onclick = () => Opmerking.toonOpen(toast).catch(e => toast(e.message));
+/** Maakt een schermafbeelding. In de demo als download, tijdens een rit bewaart de server hem bij die rit. */
 async function shot(label) {
   if (label === 'handmatig') omslag(false).catch(() => {});
   if (D.on) {
@@ -975,6 +986,10 @@ $('#mLicht').onchange = () => {
 
 // ------------------------------------------------------------------ demo: de route rijdt vanzelf (voor foto's en testen)
 const D = { on: false, w: 250, d: 0, t: 0, kj: 0, last: 0, zones: [0, 0, 0, 0, 0, 0, 0], ridden: 0, up: 0 };
+/**
+ * Snelheid (m/s) die je bij dit vermogen en deze helling vasthoudt, alleen voor de demo. Het echte model staat in
+ * app/physics.py.
+ */
 function steadyV(P, grade) {
   const m = (CFG.shared.athlete?.weight || 77) + 8,
     crr = 0.004,
@@ -999,6 +1014,7 @@ function reistijd(P, a, b) {
   }
   return t;
 }
+/** Helling op `d` meter, uit het hoogteprofiel van de wereld. */
 function gradeAt(d) {
   const w = R.W;
   if (w?.profileV2) {
@@ -1021,6 +1037,7 @@ stops.forEach(({ title }, i) =>
 );
 $('#larioKm').append(stopGroup);
 const larioChoices = $('#larioKm').innerHTML;
+/** Springt naar een vast fotopunt van Domaso, met het licht en de camera die erbij horen. */
 function jumpToStop(i) {
   const shot = stops[i];
   if (!shot || !D.on || !R.W?.lario) return;
@@ -1038,6 +1055,10 @@ function jumpToStop(i) {
 // toegestane snelheid per 10 m: bochtstraal uit drie punten (a_lat 3,5 m/s²), terugrekenen met remmen 3 m/s²
 let capFor = null,
   capV = null;
+/**
+ * Hoogste snelheid op `d` meter met het oog op de bochten erna, alleen voor de demo. Zelfde regels als
+ * `corner_profile` in app/physics.py; houd ze gelijk.
+ */
 function cornerCap(d) {
   const w = R.W;
   if (!w || CFG.shared.corners === false) return 99;
@@ -1071,6 +1092,7 @@ function cornerCap(d) {
     t = Math.min(1, f - i);
   return capV[i] + (capV[i + 1] - capV[i]) * t;
 }
+/** Start de demo: rijden zonder trainer en zonder iets te bewaren. */
 function startDemo() {
   D.v = null;
   Object.assign(D, {
@@ -1109,6 +1131,7 @@ fetch('/gf/api/system')
   .then(r => r.json())
   .then(i => (APPV = i.version || '?'))
   .catch(() => {});
+/** Vult de zwarte balk met meetwaarden, hooguit een paar keer per seconde. */
 function debugInfo(now) {
   const el = $('#dbg');
   if (!el || now - (debugInfo.t || 0) < 400) return;
@@ -1125,6 +1148,7 @@ function debugInfo(now) {
     `${(D.d / 1000).toFixed(3)} km · ${lat.toFixed(5)}, ${lon.toFixed(5)} · x ${p.x.toFixed(0)} z ${p.z.toFixed(0)} · ${(gradeAt(D.d) * 100).toFixed(1)}% · weg ${wi} m\n` +
     `${(D.v * 3.6).toFixed(1)} km/u (bocht max ${Math.min(99, cornerCap(D.d) * 3.6).toFixed(0)}${D.braking ? ', remt' : ''}) · ${st.backend || ''} ${st.fps ? st.fps.toFixed(0) + ' fps' : ''} · zicht ${Math.round(st.drawDist)} m · tegels ${st.ready} klaar van ${st.tiles} · ${st.calls} calls · ${(st.tris / 1e6).toFixed(1)} M drieh. · ${st.season} ${st.skyMode || ''}`;
 }
+/** Eén stap van de demo: snelheid uit vermogen en helling, en daarna dezelfde weg als een bericht van de server. */
 function demoTick() {
   if (!D.on) return;
   requestAnimationFrame(demoTick);
@@ -1234,6 +1258,7 @@ function demoTraining() {
     },
   };
 }
+/** Stopt de demo en zet licht en camera terug zoals ze waren. */
 function stopDemo() {
   D.on = false;
   $('#demoTag').hidden = true;

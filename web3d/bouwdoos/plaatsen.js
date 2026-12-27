@@ -18,6 +18,7 @@ const LICHT = [
   [1, 0.84, 0.62],
   [1, 0.72, 0.42],
 ];
+/** Geeft het glas in een model een eigen gloed, herkend aan de kleur. */
 function gloei(g) {
   if (g.attributes.gloei) return g;
   const c = g.attributes.color,
@@ -98,6 +99,10 @@ const wissel = {
   bin: ['afval'],
   rack: ['beugels'],
 };
+/**
+ * Welk model uit de bouwdoos komt op deze plek? De keuze is per vak van 160 meter gelijk, zodat een straat één soort
+ * lantaarn heeft.
+ */
 function kies(kind, p, land, licht) {
   const [x, , z] = p,
     vak = code(Math.floor(x / 160), Math.floor(z / 160));
@@ -136,6 +141,7 @@ function pasIn(oud, nieuw) {
   if (Math.abs(x) > 0.21 || Math.abs(z) > 0.21) return;
   return { x, z, f };
 }
+/** Zet de modellen uit de bouwdoos op de plekken die de bouwer koos. Oude tegels gebruiken dezelfde lijst. */
 export function plaats(groep, inst, W, licht = false, seizoen = 'zomer', modelgrens) {
   if (!W.europa || W.lario) return;
   const batches = new Map();

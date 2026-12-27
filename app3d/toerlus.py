@@ -39,6 +39,7 @@ class _Snel:
         self.rij = sleutel // n
 
     def weg(self, van: int, naar: int, kosten) -> list[int] | None:
+        """Goedkoopste weg van knoop naar knoop, als randen van G. None als het alleen tegen het verkeer in kan."""
         c = kosten[self.e] + 1e7 * self.tegen
         o = np.argsort(-c)  # de goedkoopste van twee wegen naast elkaar komt als laatste, en blijft staan
         w, rand = np.empty(len(self.rij)), np.empty(len(self.rij), int)
@@ -115,6 +116,7 @@ def bruggen(G, net) -> tuple[set[int], dict]:
 
 
 def _delen(aan, weg) -> dict:
+    """Nummert de delen waarin het net uiteenvalt als je de randen in `weg` weghaalt."""
     deel: dict = {}
     for s in aan:
         if s in deel:
@@ -183,6 +185,8 @@ def wiel(G, basis, L, straal: float, budget: float, plat: float = 1.0) -> set[in
 
 
 def _ronde(S, P, kosten, L, budget):
+    """Gesloten ronde langs de punten P. Een weg die al gebruikt is kost zes keer zoveel, dus de terugweg loopt ergens
+    anders. None als er te ver omgereden moet worden of als het budget op is."""
     nu, net = kosten.copy(), set()
     for a, b in zip(P, [*P[1:], P[0]]):
         w = S.weg(a, b, nu)

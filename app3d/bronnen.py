@@ -59,6 +59,8 @@ class Buildings:
             self.index = STRtree([p[0] for p in self.items])
 
     def enrich(self, footprint, tags):
+        """Vult een gebouw zonder hoogte aan uit eigen gegevens, als de omtrekken genoeg overlappen. Anders komen de
+        tags ongewijzigd terug."""
         if self.index is None or tags.get('height') or tags.get('building:levels'):
             return tags
         from shapely import Polygon
@@ -79,6 +81,7 @@ class Buildings:
 
 
 def canopy(folder, frame, tiles):
+    """Past de grootte van bomen aan op gemeten boomhoogtes uit eigen GeoTIFF's. -> aantal aangepaste bomen"""
     if not folder.exists():
         return 0
     from .elevation import LocalDTM

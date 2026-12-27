@@ -33,6 +33,7 @@ const r = 0.34,
   zA = -0.484,
   trap = [0, 0.298, 0],
   heup = [0.094, 0.972, -0.212];
+/** Maten van het frame per soort fiets. */
 function geometrie(o) {
   const [voor, dikte, breed, y, v] = types[o.fiets];
   return {
@@ -51,6 +52,7 @@ function geometrie(o) {
             : 0.325,
   };
 }
+/** Draaipunten van benen en trapas, zodat leven.js de fietser kan laten trappen. */
 export function scharnieren(o) {
   const { voor, v } = geometrie(o);
   return {
@@ -72,6 +74,7 @@ export function scharnieren(o) {
     },
   };
 }
+/** Bouwt het frame met alles wat erop zit. */
 function fiets(b, o) {
   const k = o.lak,
     f = o.fiets,
@@ -178,6 +181,7 @@ function fiets(b, o) {
     }
   }
 }
+/** Wiel met band, velg en spaken. Een los deel, omdat het draait. */
 function wiel(b, o, naam = 'wiel') {
   const { dikte: d } = geometrie(o),
     aero = o.fiets === 'tijdrit',
@@ -202,6 +206,7 @@ function crank(b) {
     b.blok(band, s * 0.115, -0.17 * s, 0, 0.077, 0.014, 0.065);
   }
 }
+/** Bouwt het bovenlijf in de houding die bij de fiets past. */
 function fietser(b, o) {
   const { stuur: z, y, breed: w } = geometrie(o),
     race = ['race', 'tijdrit', 'gravel'].includes(o.fiets),
@@ -293,6 +298,7 @@ function fietser(b, o) {
       4
     );
 }
+/** Boven- en onderbeen als losse delen, omdat ze bewegen. */
 function been(b, o) {
   const [trui, accent, broek] = KITS[o.kleding];
   b.deel('dij');
@@ -323,6 +329,7 @@ export function bewegend(o, klein = false, losseKleding = false) {
     delen: { lijf: lijf.samen().vast, ...los.samen(true) },
   };
 }
+/** Meldt fietsen en fietsers aan bij de catalogus. */
 export function fietsen(reg) {
   for (const [fiets, lak, bagage] of [
     ['race', 0xc4432c],

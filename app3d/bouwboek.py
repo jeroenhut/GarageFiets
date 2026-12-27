@@ -384,6 +384,9 @@ PLAATS = dict(B="buitengebied", D="dorp", W="woonwijk", S="stad")
 
 @dataclass(frozen=True)
 class Ontwerp:
+    """Eén gebouwontwerp uit het bouwboek: voor welke streek, welk gebruik, welke jaren en welke plek het past, en hoe
+    gevel, muur en dak eruitzien."""
+
     naam: str
     streek: str
     gebruik: str
@@ -411,6 +414,7 @@ class Ontwerp:
 
 
 def ontwerpen():
+    """Leest alle ontwerpen uit de tabellen hierboven, plus de families uit streekboek.py."""
     for streek, bron in [*BASIS.items(), ('alle', GEMEEN)]:
         for s in bron.strip().splitlines():
             naam, gebruik, jaren, plek, lagen, daken, gevel, muur, pan = s.split()
@@ -549,6 +553,8 @@ def burcht(t):
 
 
 def gebruik(t, heel, wat, vast, opp, lagen):
+    """Waarvoor wordt dit gebouw gebruikt? Bepaalt uit welke groep ontwerpen we kiezen. Eerst wat de kaart zegt, daarna
+    oppervlak, lagen en of het aan de buren vastzit (`vast`). None: geen ontwerp, dan maakt bijzonder.py de vorm."""
     b = t.get('building', 'yes')
     if burcht(t) and opp > 30:
         return 'klooster'
@@ -608,6 +614,9 @@ def gebruik(t, heel, wat, vast, opp, lagen):
 
 @dataclass(frozen=True)
 class Plan:
+    """Het gekozen ontwerp voor één gebouw, met de maten van die plek. Gevels, dak en model lezen allemaal dit plan,
+    zodat ze bij elkaar passen."""
+
     ontwerp: Ontwerp
     lagen: int
     dak: str

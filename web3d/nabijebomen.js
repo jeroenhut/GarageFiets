@@ -27,6 +27,10 @@ class Groep {
   constructor(scene, laag, schaduw) {
     Object.assign(this, { scene, laag, schaduw, pool: new Map(), vorige: [], aantal: 0 });
   }
+  /**
+   * Legt de bomen klaar voor de videokaart, gegroepeerd per model. Is de lijst gelijk aan de vorige, dan gebeurt er
+   * niets.
+   */
   vul(items, kies, stand = b => b.m) {
     if (items.length && items.length === this.vorige.length && items.every((b, i) => b === this.vorige[i])) return;
     this.vorige = items;
@@ -76,6 +80,7 @@ const zon = new T.Vector3(0, 1, 0);
 export const zetZon = v => zon.copy(v);
 const VAKJE = 12,
   groei = new T.Matrix4();
+/** Hoeveel bomen staan er rond elke boom? In een dicht bos mogen ze eerder eenvoudig getekend worden. */
 export function dichtheid(lijst) {
   const vol = new Map(),
     sleutel = (i, j) => i * 100003 + j;
@@ -103,6 +108,10 @@ export function dichtheid(lijst) {
     b.ms.elements[14] = e[14] - zon.z * b.r * (f - 1);
   }
 }
+/**
+ * De bomen dichtbij, in beeld en in elk schaduwvak apart. Een schaduw mag een eenvoudiger model gebruiken dan de
+ * boom zelf.
+ */
 export class NabijeBomen {
   // vakken: aantal eigen schaduwvakken (nieuw beeld); 0 = één gewone schaduwkaart, dan werpt het zichtbare model de schaduw
   constructor(scene, vakken) {

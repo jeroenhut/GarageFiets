@@ -37,6 +37,7 @@ export function rij(w, hier) {
   else onder = '<p class="bMut">Klaar om te fietsen</p>';
   return `<li class="${w.stand}"><h3>${esc(w.naam)}${w.stand === 'bouwt' ? `<b>${pct}%</b>` : ''}</h3>${onder}</li>`;
 }
+/** Werkt de knop en het paneel met de bouwvoortgang bij. */
 function teken({ werk, bouwt_hier }) {
   const zien = werk.filter(w => !weg.has(w.slug + w.stand)),
     nu = zien.find(w => w.stand === 'bouwt' || w.stand === 'route'),
@@ -86,6 +87,7 @@ export async function kijk() {
   clearTimeout(klok);
   klok = setTimeout(kijk, druk ? 2000 : 15000);
 }
+/** Koppelt de knoppen en begint met vragen hoe ver het bouwen is. */
 export function begin(functies) {
   api = functies.api;
   naKlaar = functies.klaar;

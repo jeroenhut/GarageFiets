@@ -8,6 +8,7 @@ const loader = new GLTFLoader(),
 const plaats = file => window.bikes?.[file] || new URL(file, base).href;
 const V = (...a) => new THREE.Vector3(...a);
 const pi = Math.PI;
+/** Laadt een model één keer. Na een fout mag het opnieuw geprobeerd worden. */
 function source(file) {
   if (!sources.has(file))
     sources.set(

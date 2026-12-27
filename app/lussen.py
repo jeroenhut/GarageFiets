@@ -18,6 +18,9 @@ import numpy as np
 
 
 class Vakken:
+    """De vakken waarin de wegen het land verdelen, en welke vakken naast elkaar liggen. Een doodlopende weg telt niet
+    mee, want die ligt twee keer langs hetzelfde vak."""
+
     def __init__(self, net):
         self.net = net
         rond = np.array([bool(r.get("rond")) for r in net.randen])
@@ -126,6 +129,8 @@ class Vakken:
         return None
 
     def _keten(self, rand, om) -> list[int] | None:
+        """Rijgt de losse randen aan elkaar tot een rit die eindigt waar hij begon. `om` kiest de rijrichting. None als
+        het niet in één keer rond te rijden is of als je ergens tegen het verkeer in zou moeten."""
         net = self.net
         aan: dict = {}
         for e in rand:

@@ -55,6 +55,7 @@ TAGS = {
 
 
 def explicit(t):
+    """Het gewas dat de kaart zelf noemt, of None."""
     if t.get('landuse') == 'vineyard':
         return 'vine'
     for k in ('crop', 'produce', 'trees', 'orchard', 'species'):
@@ -113,12 +114,17 @@ RIJEN = (6.4, 10.9)  # m van de wegrand tot het midden van een rij akkervakken v
 
 
 class Parcels:
+    """Percelen en gewassen. Elk stuk land krijgt één gewas en één rijrichting, zodat een akker er als één akker
+    uitziet."""
+
     def __init__(self, kit):
         self.items = [('', 0, 0.0, 0.0, 'achtergrond', 0, 1.0)]
         self.kit = kit
         self.counts = Counter()
 
     def register(self, t, oid, pts, cls, ir, d, side):
+        """Voegt een stuk land uit de kaart toe en kiest het gewas: eerst de tags, anders wat in de streek gewoon is. ->
+        perceelnummer, 0 als er niets op groeit"""
         if cls not in ('farmland', 'forest', 'meadow', 'heath', 'wetland'):
             return 0
         z = self.kit.zone(ir)
@@ -160,6 +166,9 @@ class Parcels:
         return len(self.items) - 1
 
     def paint(self, C, land, names, ix, mask, dist, nidx, F, GX, GZ, folder):
+        """Kleurt de percelen op het terrein. Landbouwgrond die de kaart niet als perceel kent, wordt in vakken
+        verdeeld."""
+
         def match(c):
             return land == names.index(c) + 1
 
@@ -273,6 +282,8 @@ class Parcels:
                     put(k, x[q], z[q], hoogte, 1.01, math.atan2(-hz[j], hx[j]) % math.pi, normal[r[q], c[q]], True)
 
     def populate(self, ok, dist, half, xs, zs, normal, h_at, T, route=None):
+        """Zet planten en losse dingen (balen, houtstapels, bloemen) op de percelen, dichtbij de weg dichter dan veraf.
+        `route` geeft ook de rand langs de weg."""
         rng = np.random.default_rng(907)
         types = Counter()
 
@@ -377,6 +388,8 @@ class Parcels:
 
 
 def ambient(path, x0, z0, x1, z1, footprints, tiles):
+    """Tekent een zachte schaduwkaart van bovenaf: donker onder huizen, struiken en bomen. -> ligging van de kaart (x,
+    z, breedte, hoogte)"""
     step = max(0.72, (x1 - x0) / 4090, (z1 - z0) / 4090)
     w = math.ceil((x1 - x0) / step) + 1
     h = math.ceil((z1 - z0) / step) + 1

@@ -1,4 +1,6 @@
+// Modellen voor akker en boerenerf. Gereedschap: vorm.js.
 import { staal, ijzer, zink, hout, eik, rood, geel, blad, mos, Z, pi } from './vorm.js';
+/** Rijen gewas op ruggen. */
 function rijen(b, { groen, aantal, lengte }) {
   // Eén strook met een grondanker midden onder het bed. Niet boven water of op de rijbaan.
   b.deel('ruggen');
@@ -30,6 +32,7 @@ function rijen(b, { groen, aantal, lengte }) {
     }
   }
 }
+/** Dingen op een boerenerf, zoals een mestplaat of kuil. */
 function erf(b, { werk }) {
   if (werk === 'mestplaat' || werk === 'kuil') {
     b.deel('beton');

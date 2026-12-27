@@ -15,6 +15,7 @@ const tekst = x => {
     return String(x);
   }
 };
+/** Zet een regel in het logboek van de server. Dezelfde melding komt er hooguit eens per halve minuut in. */
 export function noteer(soort, ...wat) {
   const t = `${soort}: ${wat.map(tekst).join(' ')}`.slice(0, 1500),
     nu = Date.now(),
@@ -27,6 +28,7 @@ export function noteer(soort, ...wat) {
   wacht.push(new Date(nu).toTimeString().slice(0, 8) + ' ' + t + vaker);
   if (wacht.length > 400) wacht.splice(0, 100);
 }
+/** Stuurt de wachtende regels naar de server. */
 async function stuur() {
   if (bezig || !wacht.length) return;
   bezig = true;
@@ -86,6 +88,7 @@ function beeld(nu) {
   }
   vorig = nu;
 }
+/** Meetwaarden van de laatste tijd tijdens het rijden: beelden per seconde, traagste beeld en haperingen. */
 function rit() {
   const nu = performance.now(),
     duur = (nu - sinds) / 1000,

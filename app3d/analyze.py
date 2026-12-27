@@ -41,6 +41,7 @@ def equirect_to_perspective(img, yaw_deg, hfov_deg, out_w, out_h, pitch_deg=0.0)
 
 
 def _masks(img):
+    """Verdeelt een straatbeeld in groen, lucht en bebouwing, op kleur en textuur. -> drie maskers"""
     hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
     h, s, v = hsv[..., 0].astype(int), hsv[..., 1].astype(int), hsv[..., 2].astype(int)
     veg = (h >= 22) & (h <= 95) & (s >= 45) & (v >= 30)
@@ -95,6 +96,8 @@ def road_color(view_fwd: np.ndarray):
 
 
 def _views(img, is_pano, yaw_rel, interp=None):
+    """Haalt uit een straatbeeld wat links, rechts en vooruit te zien is. Een panorama wordt gedraaid naar de
+    rijrichting; een gewone foto wordt in drieën gedeeld."""
     if is_pano or img.shape[1] >= 1.9 * img.shape[0]:
         return (
             equirect_to_perspective(img, yaw_rel - 90, 90, 320, 240),

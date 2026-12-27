@@ -1,3 +1,6 @@
+// De catalogus van de bouwdoos: elk model met zijn bouwer en de regel waar het hoort te staan. Vraag een model op met
+// `maak(id)`.
+// Een nieuw model meld je aan met `reg` in het bestand van zijn soort (straat.js, erf.js, ...). Zie docs/BOUWDOOS.md.
 import { Bouw } from './vorm.js';
 import { bomen } from './bomen.js';
 import { erf } from './erf.js';

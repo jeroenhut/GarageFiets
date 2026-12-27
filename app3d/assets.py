@@ -72,6 +72,8 @@ def neutralize(path: Path, mean: float):
 
 
 def _postprocess(d: Path, man: dict):
+    """Maakt de kleur van gedownloade materialen neutraal, één keer per bestand. De bouwer geeft de tint er zelf bij,
+    dus de foto mag geen eigen tint houden."""
     changed = False
     for cat, mean in NEUTRAL.items():
         e = man.get(cat)

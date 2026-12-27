@@ -45,6 +45,8 @@ TREE_WEIGHT = 0.5
 
 
 def fetch_osm(route: Route, radius: int = 75, client: httpx.Client | None = None) -> list:
+    """Haalt bij OpenStreetMap op wat wind tegenhoudt (bos, huizen, heggen) en welk wegdek er ligt, tot `radius` meter
+    van de route."""
     r = route.resample(80)
     pts = ",".join(f"{la:.5f},{lo:.5f}" for la, lo in zip(r.lat, r.lon))
     a = f"around:{radius},{pts}"
@@ -126,6 +128,8 @@ def surface_of(tags: dict):
 
 
 def compute_surface(route: Route, elements: list) -> dict:
+    """Wegdek per STEP meter: rolweerstand, trilling en naam, van de dichtstbijzijnde weg binnen 12 meter. Onbekend is
+    asfalt."""
     r = route.resample(STEP)
     lat0, lon0 = float(r.lat[0]), float(r.lon[0])
     rx, ry = to_local_xy(r.lat, r.lon, lat0, lon0)
@@ -158,6 +162,8 @@ def compute_surface(route: Route, elements: list) -> dict:
 
 
 class Surface:
+    """Het wegdek langs de route, op te vragen per afstand. Zonder gegevens is alles asfalt."""
+
     def __init__(self, data: dict | None):
         self.data = data
 
@@ -177,6 +183,7 @@ class Surface:
 
 
 def _kind(tags: dict):
+    """Wat voor windscherm is dit in OpenStreetMap: vlak, lijn of losse boom, en hoeveel houdt het tegen (0 tot 1)?"""
     for (k, v), w in AREA_TAGS.items():
         if k in tags and (v == "*" or tags[k] == v):
             return "area", w
@@ -201,6 +208,7 @@ def _points_in_poly(px, py, poly):
 
 
 def _dist_to_polyline(px, py, line):
+    """Kortste afstand (m) van elk punt tot een lijn."""
     best = np.full(len(px), np.inf)
     for (x0, y0), (x1, y1) in zip(line[:-1], line[1:]):
         dx, dy = x1 - x0, y1 - y0
@@ -212,6 +220,9 @@ def _dist_to_polyline(px, py, line):
 
 
 def compute_shelter(route: Route, elements: list) -> dict:
+    """Hoe beschut is de weg links en rechts, en hoe ruw is de omgeving? We leggen op vaste afstanden punten naast de
+    weg en kijken of daar iets staat; dichtbij telt zwaarder. Resultaat per STEP meter, gladgestreken over 60 meter: één
+    gat in een bomenrij is nog geen open veld."""
     r = route.resample(STEP)
     lat0, lon0 = float(r.lat[0]), float(r.lon[0])
     rx, ry = to_local_xy(r.lat, r.lon, lat0, lon0)
@@ -289,6 +300,9 @@ def compute_shelter(route: Route, elements: list) -> dict:
 
 
 class Shelter:
+    """De beschutting langs de route, op te vragen per afstand: (links, rechts, ruwheid). Zonder gegevens is alles
+    open."""
+
     def __init__(self, data: dict | None):
         self.data = data
 
@@ -315,6 +329,8 @@ def exposure(rel_deg: float, left: float, right: float, rough: float) -> float:
 
 
 def describe(rel_deg: float, left: float, right: float, rough: float) -> str:
+    """De beschutting in gewone woorden, voor op het scherm. `rel_deg` = windrichting ten opzichte van de
+    rijrichting."""
     windward = right if math.sin(math.radians(rel_deg)) > 0 else left
     if rough > 0.6:
         return "beschut (bos/bebouwing)"

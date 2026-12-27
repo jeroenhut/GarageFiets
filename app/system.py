@@ -127,6 +127,7 @@ def set_autostart(on: bool) -> bool | None:
 
 
 def info() -> dict:
+    """Versie en eigenschappen van deze computer, voor het scherm Instellingen."""
     gpu = None
     try:  # alleen ter informatie; Garagefiets zelf heeft geen CUDA nodig
         r = subprocess.run(

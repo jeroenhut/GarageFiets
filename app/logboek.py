@@ -108,6 +108,8 @@ class _Mee(io.TextIOBase):
         self.echt, self.rest = echt, threading.local()
 
     def write(self, s):
+        """Geeft tekst door aan het venster en schrijft elke hele regel ook in het logboek. Een halve regel wacht tot de
+        rest komt, per thread apart."""
         try:
             self.echt.write(s)
         except Exception:  # geen venster, of een teken dat het venster niet kent
@@ -139,6 +141,8 @@ class _Rustig(logging.Filter):
     """Gelukte opvragingen weglaten (het menu vraagt tijdens een bouw elke paar tellen de stand)."""
 
     def filter(self, r):
+        """Houdt gewone geslaagde GET-verzoeken uit het logboek. Anders verdwijnt een fout tussen duizenden opgevraagde
+        tegels."""
         try:
             _, methode, pad, _, code = r.args
         except (TypeError, ValueError):
@@ -228,6 +232,7 @@ def regels(b: Regels):
 
 
 def _werelden() -> dict:
+    """Bouwstatus van alle werelden, voor in de zip met het logboek."""
     uit = {}
     for p in sorted((config.library() / "worlds").glob("*/status.json")):
         try:

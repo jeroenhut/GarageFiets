@@ -204,6 +204,8 @@ LAND = {  # klasse -> (kleur RGB 0..1, prioriteit)
 
 
 def land_class(tags: dict) -> str | None:
+    """Vertaalt de tags van een stuk land naar één van onze klassen (bos, weide, akker, water, ...). None als het geen
+    landgebruik is."""
     lu, nat, lei = tags.get("landuse"), tags.get("natural"), tags.get("leisure")
     if nat == "water" or lu in ("reservoir", "basin") or tags.get("waterway") == "riverbank":
         return "water"

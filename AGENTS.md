@@ -1,6 +1,6 @@
 # Wegwijzer voor AI-modellen en ontwikkelaars
 
-De korte ingang. Begin hier. Lees de rest alleen als de taak erom vraagt: [docs/CODEKAART.md](docs/CODEKAART.md) (wat elk bestand doet), [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md) (opbouw en waarom), [docs/ONTWIKKELPAD.md](docs/ONTWIKKELPAD.md) (koers), [docs/STIJL.md](docs/STIJL.md) (hoe het eruit moet zien).
+De korte ingang. Begin hier. Lees de rest alleen als de taak erom vraagt: [docs/RONDLEIDING.md](docs/RONDLEIDING.md) (hoe het samenhangt, met woordenlijst), [docs/CODEKAART.md](docs/CODEKAART.md) (wat elk bestand doet), [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md) (opbouw en waarom), [docs/ONTWIKKELPAD.md](docs/ONTWIKKELPAD.md) (koers), [docs/STIJL.md](docs/STIJL.md) (hoe het eruit moet zien).
 
 **Eerst:** lees [docs/STAND.md](docs/STAND.md). Daar staat waar we gebleven zijn.
 
@@ -12,6 +12,7 @@ De korte ingang. Begin hier. Lees de rest alleen als de taak erom vraagt: [docs/
 - **Elke controle bepaalt de volgende stap.** Stel eerst vast wát er misgaat (bron, geometrie, materiaal, licht) voordat je code vervangt.
 - **Gedeelde onderdelen** (hoogteprofiel, trainer, ritopslag, wereldindeling): onderzoek ook de gevolgen voor de rest.
 - Ben je het oneens met de koers? Zeg het en leg uit waarom ([ONTWIKKELPAD §5](docs/ONTWIKKELPAD.md#5-een-ander-pad-voorstellen)).
+- **Uitleg hoort bij de code.** Nieuwe functie of klasse: docstring of `/** */` met wat eruit komt en waarom. Verandert het gedrag, dan verandert de uitleg mee. Lees de code voordat je haar uitlegt; raad niet op grond van de naam. Afspraken: [CONTRIBUTING.md](CONTRIBUTING.md#codestijl).
 - **Afronden:** commit met een duidelijke beschrijving (wat, waarom, getest, opnieuw bouwen nodig?). Onafgemaakt of overdracht: werk `docs/STAND.md` bij. Een uitgave: `VERSION` verhogen en een blok in `CHANGELOG.md`.
 
 ## Starten en testen

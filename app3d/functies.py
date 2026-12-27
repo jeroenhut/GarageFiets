@@ -278,6 +278,7 @@ def fietsstrook(tags: dict, mee: bool) -> int:
 
 
 def binnen(poly, p) -> bool:
+    """Ligt punt p in de veelhoek? Telt hoe vaak een lijn vanaf p de rand kruist."""
     x, y = p
     a, b = poly, np.roll(poly, -1, 0)
     c = (a[:, 1] > y) != (b[:, 1] > y)

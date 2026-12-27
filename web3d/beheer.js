@@ -26,6 +26,7 @@ let CFG = null;
 
 // ================================================================= tabbladen
 const TABS = ['start', 'lib', 'train', 'make', 'rides', 'settings'];
+/** Opent een tabblad en zet het in het adres, zodat vernieuwen je op dezelfde plek brengt. */
 export function showTab(t) {
   if (document.body.classList.contains('riding')) return;
   $$('#gfnav [data-t]').forEach(b => b.classList.toggle('on', b.dataset.t === t));
@@ -57,6 +58,7 @@ const setInput = (el, v) => {
   else el.value = v ?? '';
 };
 
+/** Vult het scherm Instellingen. `data-l` = instelling van deze computer, `data-s` = gedeeld met alle computers. */
 async function loadCfg() {
   CFG = await api('/gf/api/config');
   $$('#settings [data-l]').forEach(el => setInput(el, CFG.local[el.dataset.l]));
@@ -83,6 +85,7 @@ const TIRE_OPTS = [
   ['allroad', 'allroad 32–35 mm'],
   ['gravel', 'gravel 40 mm+'],
 ];
+/** Tabel met je fietsen. */
 function drawBikes(list) {
   $('#bikesTbl').innerHTML =
     '<tr><th>Naam</th><th>kg</th><th>CdA</th><th>Banden</th><th></th></tr>' +
@@ -117,6 +120,7 @@ $('#bikeAdd').onclick = () => {
   l.push({ id: 'fiets' + Date.now(), name: 'Nieuwe fiets', weight: 9, cda: 0.33, tire: 'race' });
   drawBikes(l);
 };
+/** Versie en eigenschappen van deze computer. */
 async function loadSystem() {
   try {
     const i = await api('/gf/api/system');
@@ -144,6 +148,7 @@ $('#updBtn').onclick = async () => {
     $('#sysMsg').textContent = e.message;
   }
 };
+/** Rekent de zonegrenzen om naar watt en hartslag terwijl je ze aanpast. */
 function zonePreview() {
   const ftp = parseFloat($('[data-s="athlete.ftp"]').value) || 0,
     mhr = parseFloat($('[data-s="athlete.max_hr"]').value) || 0;
@@ -206,6 +211,7 @@ const line = coords => ({
   type: 'Feature',
   geometry: { type: 'LineString', coordinates: coords.map(c => [c[0], c[1]]) },
 });
+/** Laadt de kaartbibliotheek pas als iemand een kaart opent; dat scheelt bij het starten. */
 function loadMaplibre() {
   if (window.maplibregl) return Promise.resolve();
   return (loadMaplibre.p ||= new Promise((ok, fail) => {
@@ -223,6 +229,7 @@ function loadMaplibre() {
     document.head.append(s);
   }));
 }
+/** Maakt de kaart om een route op te tekenen, één keer. */
 async function initMap() {
   if (map) {
     map.resize();
@@ -284,6 +291,7 @@ async function initMap() {
     recalc();
   });
 }
+/** Tekent de versleepbare punten van de route. Rechtsklik haalt een punt weg. */
 function drawWps() {
   markers.forEach(m => m.remove());
   markers = [];
@@ -310,6 +318,7 @@ function unsaved() {
   $('#savedOut').innerHTML = '';
 }
 let recalcToken = 0;
+/** Laat de route opnieuw berekenen na een verandering. Een antwoord dat te laat komt, wordt genegeerd. */
 async function recalc() {
   const t = ++recalcToken;
   unsaved();
@@ -405,6 +414,7 @@ $('#genGo').onclick = async () => {
     out.textContent = 'Fout: ' + e.message;
   }
 };
+/** Lijst met bekende klimmen om als route te openen. */
 async function loadClimbs() {
   const list = await api('/gf/api/climbs');
   $('#climbList').innerHTML = list
@@ -480,6 +490,7 @@ $('#save').onclick = async () => {
     $('#stats').textContent = 'Opslaan mislukt: ' + e.message;
   }
 };
+/** Laat een bewaarde route op de kaart zien. */
 async function showSaved(slug) {
   const d = await api(`/gf/api/routes/${slug}`);
   const coords = d.profile.lon.map((lo, i) => [lo, d.profile.lat[i]]);
@@ -527,6 +538,7 @@ function lapTable(laps) {
     '</table>'
   );
 }
+/** Zet een rit op Strava of intervals.icu en laat het resultaat zien. */
 async function upload(kind, id, el) {
   const nm = kind === 'strava' ? 'Strava' : 'intervals.icu';
   el.textContent = `Uploaden naar ${nm}…`;
@@ -539,6 +551,7 @@ async function upload(kind, id, el) {
     el.textContent = nm + ': ' + e.message;
   }
 }
+/** Lijst met gereden ritten. */
 async function loadRides() {
   const el = $('#rideList');
   let list;

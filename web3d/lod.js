@@ -3,6 +3,7 @@
 // is veranderd (vijf keer per beeld, met de schaduwvakken mee). needsUpdate is genoeg.
 import { BufferAttribute } from 'three';
 const limits = { b_trim: 145, b_shutter: 235, b_metal: 170 };
+/** Verdeelt kleine onderdelen van een tegel in stukken, zodat alleen de stukken dichtbij getekend worden. */
 export function registerDetails(tile, name, mesh) {
   const g = mesh.geometry;
   const limit = limits[name];
@@ -36,6 +37,7 @@ export function registerDetails(tile, name, mesh) {
   g.setIndex(index);
   (tile.details ??= []).push({ parts, limit, g, index, mesh });
 }
+/** Kiest welke stukken er nu getekend worden. Doet pas iets als je tien meter verder bent. */
 export function updateDetails(tile, x, z, quality) {
   if (!tile.details || ((x - tile.dx) ** 2 + (z - tile.dz) ** 2 < 100 && quality === tile.quality)) return;
   tile.dx = x;

@@ -22,6 +22,9 @@ WACHT = 20.0  # s tussen twee aanpassingen
 
 
 class Bijsturen:
+    """Past de route aan terwijl je een training rijdt, zodat het volgende blok op tijd bij zijn klim begint. De server
+    roept in de rust steeds `kijk` aan: haal je de klim te vroeg of te laat, dan zoekt hij een andere weg ernaartoe."""
+
     def __init__(self, net: Net, rit: dict, ftp: float, bike):
         from .workout import Workout
 
@@ -164,6 +167,9 @@ class Bijsturen:
         return [(b, 0.0, net.lengte(b), q) for b in r[0][0]] + staart + verder
 
     def _maak(self, k, begin, o, weg, slot, zelfde):
+        """Zet de nieuwe weg naar klim `o` om in een complete rit vanaf blok k. `begin` = wat je al gereden hebt, `weg`
+        = de bogen tot de voet. Blijft de klim `zelfde`, dan blijven de stukken erna staan; anders komt `slot` ervoor in
+        de plaats. None als de rit niet te rijden is."""
         net, bl = self.net, self.bl
         heel = lambda rij, q: [(b, 0.0, net.lengte(b), q) for b in rij]
         kl = net.klimmen[o.klim]["bogen"][o.boog :]

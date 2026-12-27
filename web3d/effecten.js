@@ -33,6 +33,7 @@ export const toon = uniform(0); // 1 = alleen omgevingsschaduw, 2 = alleen de li
 // Rond de renner vangt de rand licht op dat van achteren komt. Alleen waar de zon er echt bij kan: lightColor bevat de
 // schaduw al. Platte vlakken en de kant die van de zon af ligt, krijgen niets; anders wordt het een omlijning.
 class MetRand extends PhysicalLightingModel {
+  /** Voegt een lichte rand toe waar de zon van achteren komt. */
   direct(d, b) {
     super.direct(d, b);
     const achter = positionViewDirection.dot(d.lightDirection).mul(-0.5).add(0.5),
@@ -48,6 +49,7 @@ class MetRand extends PhysicalLightingModel {
   }
 }
 const klaar = new WeakMap();
+/** Geeft alle materialen in een groep die lichte rand. */
 export function zonrand(groep) {
   groep.traverse(o => {
     if (!o.isMesh || !o.material?.isMeshStandardMaterial) return;

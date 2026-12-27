@@ -25,6 +25,7 @@ const lengte = p => {
   for (let i = 1; i < p.length; i++) s.push(s[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][2] - p[i - 1][2]));
   return s;
 };
+/** Punt en richting op `s` meter langs een baan. */
 export function opBaan(b, s) {
   s = Math.max(0, Math.min(b.L, s));
   let i = 1,
@@ -74,6 +75,10 @@ export function armenOpRit(armen, rit) {
   return uit.sort((a, b) => a.d - b.d);
 }
 
+/**
+ * De verkeersregels: afstand houden, inhalen, voorrang geven en afslaan. Weet niets van three.js en is daardoor los
+ * te testen.
+ */
 export class Verkeer {
   /** env: posAt(d) -> {x, y, z, h}, widthAt(d); lat(w, d) -> zijafstand van de eigen rijstrook of null */
   constructor(armen, L, env, lat, kans = Math.random) {

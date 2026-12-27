@@ -1,3 +1,7 @@
+// Alle materialen voor WebGPU, geschreven in TSL (de shadertaal van three.js): weg, muren, grond, blad, gras, hemel
+// en water.
+// Het klassieke beeld (WebGL) heeft zijn eigen versie in world3d.js en luci.js. Verander je hier iets, kijk dan ook
+// daar.
 import { projection, weight, peil, lakeTexture } from './reflection.js';
 import { fx } from './effecten.js';
 // Three.js r187. Shared meshes, PBR maps and camera, native TSL shading for WebGPU.
@@ -104,6 +108,7 @@ const goud = uniform(0);
 export function setGoud(v) {
   goud.value = v;
 }
+/** Bladkleur met een warme zonkant en een koele schaduwkant, per plek iets anders. */
 const geschilderd = (leaf, n) => {
   const lit = n.dot(cameraViewMatrix.mul(vec4(solar, 0)).xyz),
     zon = smoothstep(-0.3, 0.72, lit),
@@ -122,6 +127,7 @@ const opTakken = () =>
     .mul(smoothstep(-0.3, 0.55, normalLocal.y.add(signal(P.xz.mul(1.9)).sub(0.5).mul(0.7))))
     .mul(boomSneeuw)
     .mul(0.82);
+/** Materiaal voor blad dichtbij. Zon schijnt er een beetje doorheen. */
 export function leaves(m) {
   const n = mix(normalViewGeometry, transformNormalToView(vec3(0, 1, 0)), 0.22).normalize();
   m.normalNode = n;
@@ -149,6 +155,7 @@ const swayTree = (h, flutter) => {
 // golven, met ronde gaten van 2 tot 3 m. Nu is het een getekend bladerdak: veel vlekjes van 5 tot 30 cm in groepen, met
 // bladpunten erdoorheen, en hier en daar een grotere opening.
 let bladerdak = null;
+/** Plaat met gaten waar het zonlicht door het bladerdak valt. */
 function dakplaat() {
   if (bladerdak) return bladerdak;
   const n = 1024, // 9 x 9 m, dus 9 mm per pixel
@@ -203,6 +210,7 @@ const bos = uniform(0); // 0 = open land, 1 = midden in het bos
 export function setBos(v) {
   bos.value = v;
 }
+/** Hoeveel zon komt er op dit punt door de bomen? */
 const sunFlecks = () => {
   const e1 = solar.cross(vec3(0.0, 1.0, 0.001)).normalize(),
     e2 = solar.cross(e1).normalize(),
@@ -223,6 +231,7 @@ export function crown(m, h, bare) {
   m.positionNode = positionLocal.add(swayTree(h, 0.012));
   return m;
 }
+/** Materiaal voor bomen in de verte, die uit een foto bestaan. */
 export function crownFar(m, photo) {
   const s = texture(photo, uv()),
     n = mix(normalViewGeometry, transformNormalToView(vec3(0, 1, 0)), 0.3).normalize(),
@@ -245,6 +254,7 @@ export function bark(m, h) {
   m.emissiveNode = materialColor.rgb.mul(0.05);
   return m;
 }
+/** Materiaal voor losse grassprieten, met wind. */
 export function grassBlades(m) {
   const blade = attribute('blade', 'vec2'),
     h = blade.x;
@@ -287,6 +297,7 @@ export async function create(canvas) {
 // de kleuren van de hemel, ook voor alles wat hem weerspiegelt
 const hemel = { top: uniform(new Color()), mid: uniform(new Color()), hor: uniform(new Color()) };
 const hemelkleur = h => mix(mix(hemel.hor, hemel.mid, smoothstep(0, 0.14, h)), hemel.top, smoothstep(0.13, 0.64, h));
+/** Hemel als verloop met zon en wolken. */
 export function sky() {
   const m = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false });
   m.uniforms = {
@@ -366,6 +377,7 @@ export function pond(m) {
   m.colorNode = mix(diep, beeld, fresnel).add(sunLight.mul(ref.dot(solar).max(0).pow(520)).mul(2.2));
   return m;
 }
+/** Water van het Comomeer met WebGPU: golven en weerspiegeling. */
 export function water(panorama) {
   const m = new MeshBasicNodeMaterial({ side: DoubleSide });
   const q = P.xz,
@@ -444,6 +456,10 @@ export function foliage(m) {
   m.normalNode = transformNormalToView(vec3(0.12, 0.98, 0.14)).normalize();
   m.emissiveNode = vec3(0.014, 0.019, 0.005);
 }
+/**
+ * Laat een materiaal meebewegen met de wind. `strength` bepaalt ook wat het is: gewas en gras krijgen licht van
+ * boven.
+ */
 export function wind(m, strength) {
   if (!active) return m;
   if (strength === 0.047 || strength === 0.12) {
@@ -467,6 +483,7 @@ const signal = q =>
     .mul(cos(q.y.add(cos(q.x.mul(0.52)))))
     .mul(0.5)
     .add(0.5);
+/** Materiaal voor bergen in de verte: rots op steile hellingen, bos en gras op vlakkere. */
 export function mountains(m, rock, grass) {
   m.vertexColors = false;
   const q = P.xz.add(P.y.mul(vec2(0.19, 0.27))),
@@ -569,6 +586,7 @@ const perceel = () => {
     s = sin(a);
   return vec2(P.x.mul(c).add(P.z.mul(s)).div(175), P.z.mul(c).sub(P.x.mul(s)).div(240));
 };
+/** Tekent percelen op het verre land, elk met een eigen tint en een donkere rand. */
 const velden = (c, sterkte) => {
   const l = c.dot(vec3(0.3, 0.6, 0.1)),
     open = smoothstep(0.05, 0.12, l),
@@ -749,6 +767,10 @@ const ruit = m => {
   // zonlicht dat op het gordijn valt
   return weefsel.mul(licht).mul(0.36).mul(F.oneMinus());
 };
+/**
+ * Materiaal per soort oppervlak (weg, muur, dak, grond, streep, ...) in het nieuwe beeld. `k` = naam uit de tegel.
+ * Hier zitten slijtage, nattigheid en sneeuw.
+ */
 export function surface(m, k, shade, A, eu) {
   if (!active) return;
   let c = materialColor.rgb;

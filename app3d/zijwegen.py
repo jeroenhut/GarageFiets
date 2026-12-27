@@ -103,6 +103,7 @@ def ketens(ways) -> list:
 
 
 def densify(P: np.ndarray, step: float) -> np.ndarray:
+    """Zet punten op een lijn om de `step` meter, en haalt dubbele punten weg."""
     seg = np.hypot(*np.diff(P, axis=0).T)
     P = P[np.r_[True, seg > 0.05]]
     if len(P) < 2:
@@ -134,6 +135,8 @@ class Kleur:
         self.weg, self.boom, self.rk = weg, boom, rk
 
     def __call__(self, P, soort):
+        """Kleur van het wegdek op elk punt. Een karrenspoor is begroeid aan de rand; een zijweg loopt over in de
+        kleur van de route."""
         e, j, _ = self.weg.rand(P)
         if soort not in self.boom:
             return self.rk[j]
@@ -150,9 +153,10 @@ class Kleur:
 
 
 class SideRoads:
-    ploeg = None  # hulpprocessen (ploeg.py), gezet door build_world
+    """Alle wegen naast de route: hoogte, aansluitingen, kruispunten, strepen, en het terrein eronder vlak gelegd.
+    `grond` geeft de hoogte van de grond en de lijn van de route (grond.py)."""
 
-    """grond: de hoogte van de grond en de lijn van de route (grond.py)."""
+    ploeg = None  # hulpprocessen (ploeg.py), gezet door build_world
 
     def __init__(self, ways, grond, corridor):
         self.ways = ways

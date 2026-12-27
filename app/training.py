@@ -38,6 +38,9 @@ SOORTEN = {  # ondergrens (deel van FTP) -> (sleutel, naam)
 
 @dataclass
 class Blok:
+    """Een deel van een training dat op één stuk weg hoort: inrijden, een interval, rust of uitrijden. Een blok kan uit
+    meer stappen van de workout bestaan."""
+
     soort: str  # inrijden, interval, rust, uitrijden
     duur: float  # seconden volgens de workout
     frac: float  # gemiddeld deel van FTP
@@ -623,6 +626,8 @@ def uitloop(net, s, b, ftp, bike, rng, gebruikt=None):
 
 
 def _los_eind(net, boom, t, vast, duur, watt, bike, rng, gebruikt, voor):
+    """Zoekt de weg voor het inrijden (`voor`) of uitrijden: één kant ligt vast bij boog `vast`, de andere mag overal
+    liggen. Kiest op tijd, weinig klimmen, weinig dubbele weg en niet keren."""
     tot = boom[1] + (t if voor else 0.0)
     goed = np.flatnonzero(np.isfinite(tot) & (np.arange(net.n) != vast))
     if not len(goed):
@@ -958,6 +963,8 @@ class Plan:
         return False
 
     def _op_de_klok(self, d, dt):
+        """Voor blokken over glooiende weg: is de tijd om, dan begint hier het volgende blok en schuiven alle latere
+        grenzen mee. True als er een nieuw blok begint."""
         self.x += dt
         if self.k + 1 >= len(self.delen) or self.x < self.delen[self.k]["doel"]:
             return False

@@ -178,6 +178,7 @@ def bouwen(slug: str):
 
 
 def _werker():
+    """Achtergronddraad die rondes één voor één klaarzet en laat bouwen."""
     while True:
         rid = _rij.get()
         w = WERK[rid]

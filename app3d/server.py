@@ -92,6 +92,7 @@ def welk_land(lat: float, lon: float):
 
 @app.get("/api3d/worlds")
 def worlds():
+    """Alle routes met de stand van hun wereld, voor de lijst op het beginscherm."""
     import json
 
     out = []
@@ -145,6 +146,7 @@ def omslag(slug: str):
 
 @app.post("/api3d/worlds/{slug}/omslag")
 def omslag_bewaren(slug: str, body: dict):
+    """Bewaart een foto uit de wereld als omslag bij de route. Met `alleen_nieuw` blijft een foto die er al is staan."""
     import base64
     import binascii
 
@@ -166,6 +168,7 @@ def omslag_bewaren(slug: str, body: dict):
 
 @app.post("/api3d/worlds/{slug}/build")
 def build(slug: str):
+    """Zet een wereld in de wachtrij. Het bouwen zelf doet builder.py, op deze of op een andere computer."""
     if slug in gf.EUROPA_SLUGS:
         raise HTTPException(409, "Ingebouwde rit, importeer de GPX voor een eigen kopie")
     if gebied.is_rit(slug):
@@ -196,6 +199,8 @@ def world_root(slug):
 
 @app.get("/worlds/{slug}/world.json")
 def world_json(slug: str):
+    """De beschrijving van een wereld. Een trainingsrit heeft geen eigen wereld: die krijgt de wereld van zijn gebied,
+    met zijn eigen route."""
     p = world_root(slug) / "world.json"
     if not p.exists():
         raise HTTPException(404, "Wereld nog niet gebouwd")
@@ -226,6 +231,7 @@ def world_tile(slug: str, name: str):
 
 
 def _mime(name: str) -> str:
+    """Bestandstype voor de browser, naar de extensie."""
     return (
         "model/gltf-binary"
         if name.endswith(".glb")

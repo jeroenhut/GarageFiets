@@ -106,6 +106,7 @@ const m0 = new T.Matrix4(),
 
 // ------------------------------------------------------------------ modellen laden
 let modellen = null;
+/** Laadt mensen, fietsers en voertuigen, één keer. */
 export async function laadModellen() {
   if (modellen) return modellen;
   const lader = new GLTFLoader(),
@@ -364,6 +365,7 @@ function opnieuw(w, d, eerste, env) {
     w.h?.s.weg(w.h.i);
   }
 }
+/** Zet een voetganger, fietser of auto die uit beeld is op een nieuwe plek langs de route. */
 function plaatsen(w, d, eerste, env) {
   const r = Math.random;
   w.kant = r() < 0.7 ? 1 : -1;
@@ -525,6 +527,7 @@ function opLijn(l, s) {
     b = l.p[i];
   return [0, 1, 2].map(k => a[k] + (b[k] - a[k]) * t);
 }
+/** Laat af en toe een trein rijden als er spoor in de buurt is. */
 function beweegTreinen(dt, d, env) {
   const t = wereld.treinen;
   if (!t) return;

@@ -9,6 +9,7 @@ const assets = new Map(),
   time = { value: 0 },
   light = { value: new T.Vector3() };
 let ready;
+/** Water van het Comomeer in het klassieke beeld. */
 function water(panorama) {
   return new T.ShaderMaterial({
     side: T.DoubleSide,
@@ -63,6 +64,7 @@ function water(panorama) {
       }`,
   });
 }
+/** Laadt de modellen van Domaso, één keer. */
 export async function loadLario(bark, panorama) {
   if (!ready)
     ready = (async () => {
@@ -133,6 +135,7 @@ export async function loadLario(bark, panorama) {
     });
   return ready;
 }
+/** Zet de modellen van Domaso in een tegel. */
 export function placeLario(group, instances) {
   const transform = new T.Object3D();
   for (const [name, rows] of Object.entries(instances)) {

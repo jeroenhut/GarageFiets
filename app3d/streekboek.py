@@ -7,6 +7,8 @@ from typing import NamedTuple
 
 
 class Profiel(NamedTuple):
+    """Hoe er in een streek gebouwd wordt: de gevels, muren, daken en maten per soort plek."""
+
     dorp: str
     stad: str
     erf: str
@@ -315,6 +317,8 @@ nieuwedom 1945-2026 WS 1 asym,afgeknot vrijstaand 26x46 nieuw
 
 
 def uitbreiding(ontwerp):
+    """Maakt van elke familie een ontwerp per streek, door de algemene woorden (dorp, stad, kap) in te vullen met het
+    profiel van die streek."""
     for gebruik, tekst in FAMILIES.items():
         for regel in tekst.strip().splitlines():
             naam, tijd, plek, lagen, vormen, aanzicht, maat, basis = regel.split()

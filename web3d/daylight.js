@@ -6,6 +6,10 @@ export function seasonSetting() {
 }
 const rad = Math.PI / 180,
   bound = (x, min, max) => Math.max(min, Math.min(max, x));
+/**
+ * Stand van de zon voor een plek, jaargetijde en gekozen licht. `echt` volgt de klok; de andere standen zijn een
+ * deel van de daglengte, zodat ook een winterdag een avond heeft.
+ */
 export function solar(origin, mode, season = 'zomer', now = new Date()) {
   const lat = bound(origin?.lat ?? 48, -89, 89) * rad,
     lon = origin?.lon ?? 8;

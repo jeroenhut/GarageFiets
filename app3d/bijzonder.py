@@ -57,6 +57,8 @@ def rondheid(P, area):
 
 
 def soort(t, P, area, n100=99):
+    """Welke bijzondere vorm hoort bij dit gebouw (tank, garagebox, parkeergarage, ...)? None is een gewoon gebouw.
+    `n100` = aantal gebouwen binnen 100 meter: een rond pand in het open veld is een tank."""
     b = t.get('building', '')
     if t.get('amenity') == 'fuel' or t.get('covered') == 'canopy':
         return 'overkapping'
@@ -119,6 +121,8 @@ class Vorm:
         )
 
     def vlak(self, mat, y, k, onder=False, P=None):
+        """Een vlakke plaat op hoogte `y` boven de grond, in de vorm van het grondvlak. `onder` = naar beneden
+        gericht."""
         import mapbox_earcut as earcut
 
         P = self.P if P is None else P
@@ -133,6 +137,7 @@ class Vorm:
         self.o.tri(mat, list(a), [(v[0], v[2]) for v in a], np.asarray(k, float))
 
     def rand(self, P=None):
+        """Loopt langs de randen van het grondvlak. -> (begin, eind, lengte, richting, normaal naar buiten) per rand"""
         P = self.P if P is None else P
         om = np.dot(P[:, 0], np.roll(P[:, 1], -1)) - np.dot(P[:, 1], np.roll(P[:, 0], -1)) > 0
         Q = P[::-1] if om else P
@@ -397,6 +402,7 @@ def _vloeren(v, n, h, mat, k):
 
 
 def _kolommen(v, hoog, k, stap=7.0):
+    """Zet kolommen onder een open gebouw, alleen waar ze binnen het grondvlak vallen."""
     from .functies import binnen
 
     for x in np.arange(-v.L / 2 + 0.7, v.L / 2, stap):
@@ -459,6 +465,7 @@ def aanbouw(v, t):
 
 
 def moskee(v, t):
+    """Moskee: witte zaal met een koepel en minaret."""
     h = 6.0
     v.band('eu_kalkwit', -0.6, h, (0.92, 0.9, 0.84))
     v.vlak('eu_zink', h, (0.5, 0.5, 0.5))
@@ -490,6 +497,7 @@ def moskee(v, t):
 
 
 def schoorsteen(v, t):
+    """Fabrieksschoorsteen, taps naar boven. Hoogte uit de kaart, anders naar de dikte geschat."""
     r = max(0.9, math.sqrt(v.area / math.pi))
     h = float(str(t.get('height', '')).split()[0]) if str(t.get('height', ''))[:1].isdigit() else 24 + 6 * r
     v.draai(

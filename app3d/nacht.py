@@ -227,6 +227,7 @@ def houd_wakker(aan: bool):
 
 @router.get("")
 def stand():
+    """Hoe ver is het bouwen van alles, voor het scherm Training."""
     s = lees()
     lijst = werk(s["wijze"])
     nu = next((q for q in lijst if q["stand"] == "bezig"), None)

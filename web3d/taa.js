@@ -70,6 +70,10 @@ export const ontdruk = c => {
   return v.div(max(v.r, v.g, v.b).oneMinus());
 };
 
+/**
+ * Vloeiende randen: elk beeld wordt een fractie verschoven en gemengd met de vorige. Zo is een lagere tekenschaal
+ * ook bijna niet te zien.
+ */
 class TaaNode extends Node {
   static get type() {
     return 'GfTaaNode';
@@ -140,6 +144,7 @@ class TaaNode extends Node {
   tikUit() {
     this.camera.clearViewOffset();
   }
+  /** Rekent voor elk beeld het nieuwe mengsel uit. Na een andere venstermaat beginnen we opnieuw. */
   updateBefore({ renderer }) {
     bewaard = RendererUtils.resetRendererState(renderer, bewaard);
     renderer.getDrawingBufferSize(maat);
@@ -158,6 +163,10 @@ class TaaNode extends Node {
     renderer.copyTextureToTexture(this.nieuw.texture, this.oud.texture);
     RendererUtils.restoreRendererState(renderer, bewaard);
   }
+  /**
+   * De berekening per beeldpunt: waar was dit punt in het vorige beeld, en is die oude kleur nog te vertrouwen? Zo
+   * niet, dan telt alleen het nieuwe beeld en ontstaan er geen spookranden.
+   */
   setup(builder) {
     this.beeld.build(builder);
     this.diepte.build(builder);

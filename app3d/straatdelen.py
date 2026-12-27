@@ -79,6 +79,7 @@ def herken(waarde):
 
 
 def voorziening(t):
+    """Welk model past bij dit ding op straat (parkeermeter, wegkast, pomp, ...)? None als we er geen hebben."""
     if t.get('access') in ('private', 'no') or t.get('indoor') == 'yes':
         return
     if t.get('amenity') == 'vending_machine' and t.get('vending') == 'parking_tickets':
@@ -115,6 +116,7 @@ GRENZEN = (
 
 
 def grens(tags, oid):
+    """Welk model schutting, hek of muur past bij deze tags? `oid` kiest vast tussen gelijke modellen."""
     if tags.get('barrier') == 'fence':
         soort = tags.get('fence_type')
         if soort in ('wood', 'wooden', 'privacy', 'solid'):
@@ -138,6 +140,8 @@ def grens(tags, oid):
 
 
 def armatuur(zone, weg, kom, straat, positie):
+    """Welke lantaarnpaal staat hier? Hangt af van het soort weg, de bebouwde kom en de streek; één straat krijgt één
+    model."""
     opties = ('dijklicht', 'havenlicht') if not kom else ('wijklicht', 'kegel', 'tuindorp')
     if weg in ('primary', 'secondary', 'trunk'):
         opties = ('dubbellamp', 'wijklicht')

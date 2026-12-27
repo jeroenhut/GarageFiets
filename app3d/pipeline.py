@@ -158,6 +158,8 @@ def route_punten(route, stap=60.0):
 
 
 def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: False) -> dict:
+    """Eén bouw van begin tot eind; de stappen staan in docs/ARCHITECTUUR.md §3. Bouwt op de eigen schijf en zet de
+    wereld pas in de bibliotheek als alles af is, zodat een afgebroken bouw de oude wereld niet stukmaakt."""
     sh = config.shared()
     # Bouwen op de eigen schijf; pas als alles af is naar de bibliotheek (die vaak op een netwerkschijf staat).
     out = config.LOCAL_FILE.parent / "bouwen" / slug

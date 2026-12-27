@@ -17,6 +17,10 @@ let doe, // { api, openRide, toast }
   stap = 0;
 const profielen = new Map();
 
+/**
+ * Koppelt alle knoppen van het beginscherm. `functies` = wat app3d.js uitleent, zodat dit bestand zelf niets van de
+ * rit hoeft te weten.
+ */
 export function begin(functies) {
   doe = functies;
   $('#mFiets').onclick = fiets;
@@ -104,6 +108,7 @@ function stand(r) {
   if (w.state === 'error') return 'Bouwen is mislukt';
   return r.ready ? '' : 'Nog geen wereld';
 }
+/** Tekent de lijst met routes, in groepen. */
 function lijst() {
   const groep = (kop, rij) =>
     rij.length
@@ -137,6 +142,7 @@ function lijst() {
   }
 }
 
+/** Kiest een route: foto, hoogteprofiel en knoppen volgen, en de keuze wordt onthouden. */
 function kies(r, scroll = true) {
   if (!r) return;
   const anders = gekozen?.slug !== r.slug || !!gekozen.nieuw !== !!r.nieuw;
@@ -214,6 +220,7 @@ async function bouw() {
     doe.toast('Bouwen lukt niet: ' + e.message);
   }
 }
+/** Voegt een GPX-bestand toe en kiest die route meteen. */
 async function importeer(e) {
   const file = e.target.files[0];
   if (!file) return;
@@ -247,6 +254,7 @@ async function sensoren() {
     $('#mTrainer').classList.toggle('goed', goed);
   } catch {}
 }
+/** Verbindt met de trainer en laat zien of het gelukt is. */
 async function trainer() {
   const b = $('#mTrainer');
   b.disabled = true;
@@ -261,6 +269,7 @@ async function trainer() {
   b.disabled = false;
   sensoren();
 }
+/** Pijltjes door de routelijst, Esc sluit het blad. */
 function toets(e) {
   if (!$('#lib').classList.contains('on') || document.body.classList.contains('riding')) return;
   if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
@@ -276,6 +285,7 @@ function toets(e) {
 
 // ------------------------------------------------------------------ foto achter het profiel
 const VAST = r => (r.europe ? `/static3d/packs/europa/preview/${r.europe}.jpg` : null);
+/** Zet de foto van de route op de achtergrond, pas als hij geladen is. */
 function foto(r) {
   const url = r.omslag ? `/api3d/worlds/${r.slug}/omslag.jpg?v=${r.omslag}` : VAST(r);
   document.body.style.setProperty('--omslag', url ? `url("${url}")` : 'none');
@@ -337,6 +347,7 @@ function optrekken() {
   };
   f();
 }
+/** Maakt een canvas scherp op elk beeldscherm. -> [tekenvlak, breedte, hoogte] */
 function doek(c) {
   const dpr = Math.min(2, devicePixelRatio || 1),
     w = c.clientWidth,
@@ -350,6 +361,9 @@ function doek(c) {
   x.clearRect(0, 0, w, h);
   return [x, w, h];
 }
+/**
+ * Tekent het hoogteprofiel als landschap. `ook` = ook het decor opnieuw, `groei` = hoe ver de animatie is (0 tot 1).
+ */
 function teken(ook, groei = 1) {
   const r = gekozen,
     p = r && profielen.get(r.nieuw ? r.slug + '?' : r.slug);
@@ -440,6 +454,7 @@ function teken(ook, groei = 1) {
     punt.style.bottom = H - Y(i) + 52 + 'px';
   }
 }
+/** Klein fietsertje op het hoogteprofiel. */
 function fietser(x, px, py, hoek, s) {
   x.save();
   x.translate(px, py);
@@ -550,6 +565,7 @@ const GEWAS = {
   reeds: 'Riet',
   fallow: 'Braakland',
 };
+/** Vult het blad met details over de gebouwde wereld. */
 function vulBlad() {
   const r = gekozen,
     s = r.world?.stats || {},
@@ -599,6 +615,7 @@ function vulBlad() {
   const k = $('#mKeuzes');
   if (k) k.ontoggle = () => k.open && keuzes(k, r);
 }
+/** Laat zien waarop de bouwer zijn keuzes baseerde (keuzes.json). Pas ophalen als iemand het openklapt. */
 async function keuzes(el, r) {
   if (el.dataset.klaar) return;
   const root = el.querySelector('div');

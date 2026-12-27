@@ -40,6 +40,7 @@ const hex = c => {
 };
 const meng = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
+/** Kleuren van de kleding per jaargetijde, met de eigen kleuren van de gebruiker. */
 function palet(c, vrouw) {
   const st = KLEDING[c.seizoen] || KLEDING.zomer;
   const trui = hex(!c.jersey || c.jersey === '#1f6feb' ? (vrouw ? '#d8423f' : '#0a8f9c') : c.jersey),
@@ -86,6 +87,7 @@ function palet(c, vrouw) {
 }
 
 const beelden = new Map();
+/** Laadt een plaatje één keer. */
 function beeld(url) {
   if (!beelden.has(url))
     beelden.set(
@@ -219,6 +221,7 @@ export function knik(A, C, l1, l2, pool) {
     .addScaledVector(dwars, Math.sqrt(Math.max(0, l1 * l1 - a * a)));
 }
 
+/** De renner op de fiets: een skelet dat elke stand van trapas en stuur aankan. */
 export class Renner {
   constructor(bron, materiaal, aero) {
     const skin = bron.getObjectByProperty('isSkinnedMesh', true);
@@ -291,6 +294,10 @@ export class Renner {
     this.zet('Staart', staart, qh.clone().multiply(Q(0.05 * Math.sin(ang * 2), 0.13 * Math.sin(ang + 0.7), 0)));
     return { op, aan };
   }
+  /**
+   * Buigt een arm of been zodat hand of voet precies op zijn plek komt (inverse kinematica): begin en eind liggen
+   * vast, de knie of elleboog volgt.
+   */
   ledemaat(soort, s, A, C, a, b, qc) {
     const r = this.rust,
       been = soort === 'been',

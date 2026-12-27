@@ -110,6 +110,9 @@ class SimTrainer:
 
 
 class FTMSTrainer:
+    """Een slimme trainer via Bluetooth, met het open FTMS-protocol. Leest vermogen, cadans en snelheid, en stuurt een
+    helling (SIM) of een doelvermogen (ERG)."""
+
     def __init__(self, name_hint: str = "KICKR"):
         self.name_hint = name_hint.lower()
         self.name = ""
@@ -123,6 +126,7 @@ class FTMSTrainer:
         self.status = "niet verbonden"
 
     async def scan(self, timeout=8.0):
+        """Zoekt trainers in de buurt, het sterkste signaal eerst."""
         from bleak import BleakScanner
 
         found = await BleakScanner.discover(timeout=timeout, return_adv=True)
@@ -135,6 +139,8 @@ class FTMSTrainer:
         return [d for d, _ in res]
 
     async def connect(self):
+        """Zoekt en verbindt, en vraagt daarna de besturing aan. Zonder die aanvraag negeert een trainer elke helling.
+        `status` is meteen de tekst voor het scherm."""
         from bleak import BleakClient
 
         self.status = "zoeken…"
@@ -179,6 +185,8 @@ class FTMSTrainer:
         self.data.updated = time.time()
 
     async def set_grade(self, grade: float, wind: float = 0.0, crr: float = 0.004, cw: float = 0.39):
+        """Stuurt de helling (fractie), hooguit één keer per seconde. Is er niets veranderd, dan herhalen we elke 5
+        seconden, voor als een bericht verloren ging."""
         if not (self.connected and self.has_control):
             return
         now = time.time()
@@ -254,6 +262,8 @@ class HeartRateMonitor:
         return self.bpm if self.connected and time.time() - self.updated < 5 else None
 
     async def connect(self):
+        """Zoekt en verbindt een hartslagmeter. Met een naam bij Instellingen alleen die, anders het sterkste
+        signaal."""
         from bleak import BleakClient, BleakScanner
 
         self.status = "zoeken…"

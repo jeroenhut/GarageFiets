@@ -32,6 +32,7 @@ class Druk(Exception):
 
 
 def _een(url: str, q: str, client: httpx.Client | None, timeout: float) -> list:
+    """Eén vraag aan één Overpass-server. Druk betekent: straks of ergens anders opnieuw proberen."""
     r = (client or httpx).post(url, data={"data": q}, headers=UA, timeout=timeout)
     if r.status_code in (429, 502, 503, 504):
         raise Druk(f"{r.status_code}")

@@ -4,7 +4,7 @@ Leuk dat je wilt helpen. Dit document beschrijft hoe je werkt aan de code, zodat
 
 ## Voordat je begint
 
-1. Lees [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md) (hoe het werkt en waarom) en [docs/ONTWIKKELPAD.md](docs/ONTWIKKELPAD.md) (waar het naartoe gaat).
+1. Lees [docs/RONDLEIDING.md](docs/RONDLEIDING.md) (de code van begin tot eind), [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md) (waarom het zo gebouwd is) en [docs/ONTWIKKELPAD.md](docs/ONTWIKKELPAD.md) (waar het naartoe gaat).
 2. Voor een groter idee of een andere richting: open eerst een issue met een voorstel. **Leg uit waarom**, zoals beschreven in [ONTWIKKELPAD §5](docs/ONTWIKKELPAD.md#5-een-ander-pad-voorstellen).
 3. Voor een kleine fout of verbetering kun je meteen een pull request maken.
 
@@ -33,6 +33,8 @@ npm install -g prettier eslint                               # JavaScript-opmaak
 - **Python**: `ruff format` en `ruff check` (instellingen in `pyproject.toml`, regelbreedte 120).
 - **JavaScript**: prettier (`.prettierrc.json`, regelbreedte 120), gewone ES-modules, geen bouwstap. Nieuwe bibliotheken als kopie in `web3d/vendor/` met hun licentie.
 - **Elke module begint met een korte uitleg** van wat hij doet en, als dat niet vanzelf spreekt, waarom.
+- **Uitleg bij functies en klassen.** In Python als docstring, in JavaScript als `/** ... */` erboven, zodat een editor hem laat zien. Zeg in één tot drie zinnen wat eruit komt en waarom de functie bestaat, en noem wat je niet aan de naam ziet: eenheden, wat `None` betekent, wat gelijk moet blijven aan een andere plek. Herhaal niet wat de naam al zegt. Bij een functie vanaf 25 regels in `app/` en `app3d/` is het verplicht (`tests/test_uitleg.py`).
+- **Klopt de uitleg niet meer?** Pas hem aan in dezelfde wijziging. Verkeerde uitleg is erger dan geen uitleg.
 - **Commentaar legt het waarom uit**, niet het wat. Bijvoorbeeld `# op de NAS kan het bestand even op slot zitten` en niet `# probeer opnieuw`.
 - **Liever eenvoudig.** Geen abstractie voor één gebruik. Haal code weg die niet meer gebruikt wordt, ook al was het veel werk.
 - **Getallen met een betekenis** krijgen een naam of een commentaar met eenheid: `STEP = 20  # m tussen wegprofielpunten`.
@@ -58,7 +60,7 @@ python -m tests.test_core        # één onderdeel
 - Elke fout die je oplost, krijgt bij voorkeur een test die zonder de oplossing faalt.
 - Tests gebruiken geen internet. Externe diensten worden nagebootst (zie `tests/test_pipeline.py`).
 - `tests/check_pose.py` heeft Playwright met Chromium nodig.
-- **Visuele wijzigingen**: maak schermafbeeldingen vóór en na op vaste punten (demo, Page Down per 250 m) en zet ze in de pull request.
+- **Visuele wijzigingen**: maak schermafbeeldingen vóór en na op vaste punten (demo, Page Down per 250 m) en zet ze in de pull request. Is een beeld bruikbaar als voorbeeld, voeg het dan toe aan [docs/BEELDEN.md](docs/BEELDEN.md); daar staan ook de afspraken.
 
 ## Pull requests
 

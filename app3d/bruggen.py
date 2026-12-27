@@ -14,6 +14,8 @@ RAND = 2.4  # m naast de rijbaan die nog op de brug hoort (stoep, berm)
 
 
 def kruisingen(P, water, langst=LANGST):
+    """Waar loopt lijn P over water? -> [(van, tot)] in meters langs de lijn. Langer dan `langst` is geen brug maar een
+    weg langs het water of een fout in de kaart."""
     from shapely.geometry import LineString
 
     if len(P) < 2:
@@ -37,11 +39,15 @@ def kruisingen(P, water, langst=LANGST):
 
 
 class Bruggen:
+    """Alle bruggen in de wereld: hoe hoog het dek ligt, en de landhoofden, pijlers en leuningen eronder en ernaast."""
+
     def __init__(self):
         self.lijst = []  # dict(P = dek om de halve meter, w, s, L, y0, y1)
         self.boom = None
 
     def erbij(self, P, w, s0, s1):
+        """Voegt een brug toe van s0 tot s1 langs lijn P. Een brug die er al ligt, wordt overgeslagen: de kaart kent hem
+        soms als weg én als fietspad."""
         s = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]
         q = np.linspace(s0, s1, max(3, int((s1 - s0) / 0.5) + 1))
         D = np.stack([np.interp(q, s, P[:, k]) for k in (0, 1)], 1)

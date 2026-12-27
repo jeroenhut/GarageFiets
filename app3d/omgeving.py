@@ -87,6 +87,9 @@ def voorwerp(t: dict):
 
 
 class Omgeving:
+    """Alles uit de kaart dat geen weg of gewoon huis is: water, spoor, begraafplaatsen, sportvelden, campings,
+    monumenten en dieren. Eerst verzamelen, daarna plaatsen waar ruimte is."""
+
     def __init__(self, elements, xz):
         self.punten, self.sport, self.graven, self.camping, self.markt = [], [], [], [], []
         self.spoor, self.overwegen, self.steigers, self.bos, self.nat = [], [], [], [], []
@@ -122,6 +125,8 @@ class Omgeving:
                 self._vlak(P, t, el.get('id', 0))
 
     def _vlak(self, P, t, oid):
+        """Sorteert een lijn of vlak uit de kaart in de goede lijst (spoor, water, sport, ...). `oid` = OSM-nummer, voor
+        vaste keuzes."""
         dicht = len(P) > 3 and np.allclose(P[0], P[-1], atol=0.5)
         if t.get('railway') == 'rail':
             if t.get('tunnel') in (None, 'no') and t.get('bridge') in (None, 'no'):
@@ -741,6 +746,7 @@ class Omgeving:
         return lijnen[:6]
 
     def _water(self, direct, zet, tree_r, naar_weg, Point):
+        """Boten en watervogels op het water, met wat ruimte ertussen. Op een sloot geen boot."""
         from .europa import key
 
         for v, peil in self.peilen:

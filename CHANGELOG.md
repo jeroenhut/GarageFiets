@@ -36,6 +36,12 @@ Gemaakt door: Claude, na drie testrondes met 15.15 (Domaso, Bad Iburg, VAM-berg)
 - Geen houten hek meer waar de grond naast de weg veel hoger of lager ligt.
 - Een zijweg vlak naast de route ligt op een helling veel minder scheef (`level_terrain`): op een helling van 30% en 14 meter van de route van 17 naar 8% dwars.
 
+### Documentatie
+Later op dezelfde dag toegevoegd; aan de werking van de app verandert dit niets.
+- **Uitleg bij bijna 500 functies en klassen** in `app/`, `app3d/` en `web3d/`: wat eruit komt en waarom het er staat. Een script vergeleek de code voor en na: alleen de uitleg verschilt.
+- [RONDLEIDING.md](docs/RONDLEIDING.md): de code van begin tot eind, met een woordenlijst. [BEELDEN.md](docs/BEELDEN.md): beelden uit de app, met welke code ze maakt.
+- `test_uitleg` bewaakt dat nieuwe code ook uitleg krijgt. De afspraken staan in [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ### Opnieuw bouwen nodig?
 Ja, voor de nieuwe rondes moet elk gebied opnieuw gemeten en gebouwd worden. *Alle gebieden bouwen* doet dat vanzelf. Bewaarde trainingsritten horen bij het oude wegennet en moet je daarna opnieuw kiezen. Zones, remmen, gewicht, strepen en hekken werken meteen.
 

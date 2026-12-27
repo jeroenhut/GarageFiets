@@ -40,6 +40,7 @@ function maat() {
   }
   return { c, B, H, dpr };
 }
+/** Zet de hele route in beeld. */
 function heel() {
   const { B, H } = maat(),
     { x, z } = K.W.route,
@@ -63,6 +64,7 @@ const helling = d => {
   return grade[Math.max(0, Math.min(grade.length - 1, Math.round((d / dist.at(-1)) * (grade.length - 1))))];
 };
 
+/** Tekent de grote kaart: ondergrond, wegen, route, klimmen en je plek. */
 function teken() {
   if (!K) return;
   const { c, B, H, dpr } = maat(),
@@ -181,6 +183,7 @@ function teken() {
 // OpenStreetMap onder de route. x en z in de wereld zijn meters oost en zuid van W.origin (app/route.py, to_local_xy).
 const GRAAD = (6371000 * Math.PI) / 180;
 let straks = 0;
+/** Legt OpenStreetMap onder de kaart. False zonder internet of bij een verzonnen wereld. */
 function ondergrond(x, B, H, dpr) {
   const o = K.W.origin;
   if (!o || K.verzonnen || zonderInternet()) return false;
@@ -198,6 +201,7 @@ function ondergrond(x, B, H, dpr) {
   });
 }
 
+/** Hoogteprofiel onder de grote kaart. */
 function profiel(dpr) {
   const c = el('rkProfiel'),
     B = (c.width = Math.round(c.clientWidth * dpr)),

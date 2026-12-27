@@ -125,6 +125,8 @@ def beeld_van(g: dict) -> str | None:
 
 @router.get("/gebieden/{gid}/beeld.jpg")
 def beeld(gid: str):
+    """Plaatje van een gemeten gebied. Wordt getekend bij de eerste keer dat iemand het vraagt en na elke nieuwe
+    meting."""
     from . import gebiedsbeeld
 
     g = vind(gid)
@@ -140,6 +142,7 @@ def beeld(gid: str):
 
 
 def beschrijf(g: dict, ftp: float, bike) -> dict:
+    """Alles wat het scherm over een gebied laat zien, met klimtijden voor deze renner."""
     s = soort(g)
     watt = WATT[s] * ftp
     kl, gemeten = klimmen_van(g)
@@ -185,6 +188,7 @@ def beschrijf(g: dict, ftp: float, bike) -> dict:
 
 @router.get("/gebieden")
 def gebieden():
+    """Alle trainingsgebieden met hun stand."""
     ftp, bike = gebied.fietser()
     return dict(
         ftp=round(ftp),
@@ -259,6 +263,7 @@ _loopt = False
 
 
 def _werker():
+    """Achtergronddraad die gebieden één voor één in kaart brengt."""
     while True:
         g = _rij.get()
         w = WERK[g["id"]]
@@ -273,6 +278,7 @@ def _werker():
 
 
 def in_rij(g: dict):
+    """Zet een gebied in de wachtrij om te meten, als dat nog niet gebeurd is."""
     global _loopt
     if WERK.get(g["id"], {}).get("stand") in ("wacht", "bezig") or net_van(gebied.slug_van(g["id"])):
         return
@@ -320,6 +326,7 @@ def _workout(ref: dict):
 
 
 def _overzicht(wk, bl, ftp):
+    """Samenvatting van een training voor het scherm: duur, blokken en energie."""
     return dict(
         naam=wk.name,
         duur=round(wk.duration),

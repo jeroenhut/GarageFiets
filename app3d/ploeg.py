@@ -74,6 +74,8 @@ class Ploeg:
             self.map_.cleanup()
 
     def verdeel(self, werk, kennis, taken):
+        """Verdeelt taken over meer processen en geeft de uitkomsten in dezelfde volgorde. Kan er geen tweede proces
+        starten, dan gaat het werk gewoon hier door. `kennis` = wat elke taak nodig heeft."""
         taken = list(taken)
         klaar = 0
         if not self.kapot and len(taken) >= MINST:

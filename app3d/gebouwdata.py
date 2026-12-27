@@ -291,6 +291,7 @@ def lees_cityjson(objecten, punten, omzet, epsg, doel, bron):
 
 
 def _plat(v):
+    """Alle getallen uit een geneste lijst, zonder volgorde. Gebruikt om te zien welke punten een gebouw nodig heeft."""
     uit = []
     stapel = [v]
     while stapel:
@@ -461,6 +462,7 @@ def lees_glb(data):
 
 
 def _draco(js, buf, dr, sleutel):
+    """Pakt een met Draco samengeperst model uit. -> (punten, driehoeken, gebouwnummer per punt of None)"""
     try:
         import DracoPy
     except ImportError as e:
@@ -505,6 +507,8 @@ class Net:
         self.fetch, self.client, self.slot = fetch, None, threading.Lock()
 
     def get(self, url, params=None, headers=None):
+        """Haalt een adres op, met drie pogingen bij een drukke dienst. Tests geven hun eigen `fetch` mee en gebruiken
+        zo geen internet."""
         if self.fetch:
             data = self.fetch(url, params)
         else:
@@ -544,6 +548,9 @@ def uitleg(e):
 
 
 class Bron:
+    """Een dienst met echte gebouwen. Een nieuwe bron is een klasse met `haal`, die gebouwen in de gezamenlijke vorm
+    teruggeeft. `soort` zegt of er dakvlakken in zitten of alleen hoogtes."""
+
     soort = 'dak'
 
     def __init__(self, naam, land, gebied, credit, proef, url=''):
@@ -560,6 +567,7 @@ class DrieDBag(Bron):
     """Nederland. API van 3DBAG: gebouwen per rechthoek in Rijksdriehoek, als CityJSON."""
 
     def haal(self, net, cel):
+        """Alle Nederlandse gebouwen in het vak, met dakvlakken. De dienst geeft er 100 per keer."""
         x, y = omreken(4326, 28992, [cel[0], cel[2], cel[0], cel[2]], [cel[1], cel[1], cel[3], cel[3]])
         kader = f'{x.min():.0f},{y.min():.0f},{x.max():.0f},{y.max():.0f}'
         uit, start, stap = [], 1, 100  # de dienst telt vanaf 1; offset=0 geeft een lege lijst zonder foutmelding
@@ -595,6 +603,8 @@ class Tegels(Bron):
 
     @staticmethod
     def _kader(vol, m):
+        """Het gebied (west, zuid, oost, noord) van een 3D-tegel. De standaard kent drie manieren om dat op te
+        schrijven."""
         if 'region' in vol:
             w, z, o, n = np.degrees(vol['region'][:4])
             return w, z, o, n
@@ -611,6 +621,7 @@ class Tegels(Bron):
         return lon.min(), lat.min(), lon.max(), lat.max()
 
     def tegels(self, net, cel):
+        """Loopt de boom van een 3D Tiles-bestand af en geeft de fijnste tegels die het vak raken."""
         from urllib.parse import urljoin
 
         uit = []
@@ -641,6 +652,8 @@ class Tegels(Bron):
         return uit
 
     def haal(self, net, cel):
+        """Alle gebouwen in het vak uit 3D-tegels. Een tegel beslaat vaak meer vakken en blijft daarom even in het
+        geheugen."""
         uit = []
         for url, m, kader in self.tegels(net, cel):
             with self.slot:
@@ -665,6 +678,8 @@ class Tegels(Bron):
         return uit
 
     def _tegel(self, data, url, m, kader):
+        """Maakt van één tegel losse gebouwen. Diensten zijn het niet eens over welke as omhoog wijst; we proberen beide
+        en nemen de stand die op de goede plek uitkomt. Zonder nummers telt wat aan elkaar vastzit als één gebouw."""
         from scipy.sparse import coo_matrix
         from scipy.sparse.csgraph import connected_components
 
@@ -716,6 +731,7 @@ class BdTopo(Bron):
     soort = 'hoogte'
 
     def haal(self, net, cel):
+        """Alle Franse gebouwen in het vak uit BD TOPO, met goot- en nokhoogte."""
         x, y = omreken(4326, 2154, [cel[0], cel[2], cel[0], cel[2]], [cel[1], cel[1], cel[3], cel[3]])
         uit, start, stap = [], 0, 1000
         for _ in range(20):
@@ -742,6 +758,7 @@ class BdTopo(Bron):
         return uit
 
     def _een(self, f, cel):
+        """Eén Frans gebouw in de gezamenlijke vorm. Gesloopt, gepland of licht bouwwerk valt af."""
         geo, p = f.get('geometry') or {}, f.get('properties') or {}
         if p.get('etat_de_l_objet') not in (None, 'En service') or p.get('construction_legere') is True:
             return []
@@ -785,6 +802,8 @@ class BdTopo(Bron):
 
 
 def _omtrek(ident, bron, ring, epsg, doel, **extra):
+    """Een gebouw waarvan we alleen de omtrek en hoogte kennen, in de gezamenlijke vorm: meters rond een eigen
+    middelpunt."""
     if len(ring) < 4:
         return None
     lon, lat = naar_lonlat(epsg, ring[:, 0], ring[:, 1], doel) if epsg != 4326 else ring.T
@@ -819,6 +838,7 @@ class Eubucco(Bron):
         self.kaart, self.open_, self.slot = {}, {}, threading.RLock()
 
     def _streek(self, net, niveau, jaar, lon, lat):
+        """Naam van de Europese streek (NUTS) waarin dit punt ligt. Zo heet het bestand dat we nodig hebben."""
         from shapely import Point, STRtree
         from shapely.geometry import shape
 
@@ -832,6 +852,8 @@ class Eubucco(Bron):
         return namen[int(i[0])] if len(i) else None
 
     def _bestand(self, net, streek):
+        """Opent het bestand van een streek op afstand, zonder het helemaal te downloaden (zie _Ver). Ook een fout wordt
+        onthouden."""
         import pyarrow.parquet as pq
 
         if streek not in self.open_:
@@ -844,6 +866,7 @@ class Eubucco(Bron):
         return self.open_[streek]
 
     def haal(self, net, cel):
+        """Alle gebouwen in het vak uit EUBUCCO, voor landen zonder betere bron."""
         try:
             import pyarrow  # noqa: F401
         except ImportError as e:
@@ -868,6 +891,7 @@ class Eubucco(Bron):
             return self._lees(net, f, cel, lon, lat)
 
     def _lees(self, net, f, cel, lon, lat):
+        """Leest alleen de delen van het bestand die het vak raken. Een heel streekbestand is honderden megabytes."""
         import shapely
 
         x, y = omreken(4326, 3035, [cel[0], cel[2], cel[0], cel[2]], [cel[1], cel[1], cel[3], cel[3]])
@@ -933,6 +957,8 @@ class Eubucco(Bron):
         return uit
 
     def _een(self, r, geo, cel):
+        """Eén gebouw in de gezamenlijke vorm. Een geschatte hoogte telt alleen als de schatting op 3 meter nauwkeurig
+        is."""
         h, lagen = r.get('height'), r.get('floors')
         gok = lambda k: str(r.get(k) or '').startswith('est') or str(r.get(k) or '') in ('ml', 'predicted')
         if gok('height_source'):  # geschat: alleen gebruiken als de schatting scherp is
@@ -989,6 +1015,7 @@ class _Ver(io.RawIOBase):
         return self.pos
 
     def read(self, n=-1):
+        """Leest het volgende stuk van een bestand op internet, alsof het op de eigen schijf staat."""
         n = self.maat - self.pos if n is None or n < 0 else min(n, self.maat - self.pos)
         if n <= 0:
             return b''

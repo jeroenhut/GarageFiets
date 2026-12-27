@@ -1,3 +1,4 @@
+// Welke bomen en planten horen bij een plek? Kiest op streek, hoogte en jaargetijde, met de gegevens uit streken.js.
 import { STREKEN } from './streken.js';
 import { floraOp } from './karakter.js';
 // OSM species are authoritative. Infer unknown vegetation at local altitude.
@@ -27,6 +28,7 @@ const zones = {
     ['pine', 'spruce'],
   ],
 };
+/** Welke begroeiing hoort bij deze plek? Hangt af van streek, hoogte en breedtegraad. */
 export function regionFor(w, relative = 0) {
   const style = (w.europa?.styles || []).join(' ');
   const height = (w.origin?.ele ?? 0) + relative;

@@ -38,6 +38,7 @@ class Vorm:
 
     @classmethod
     def van(cls, g, F):
+        """Maakt van een gemeten gebouw (zie gebouwdata.py) dakvlakken in de meters van deze wereld."""
         from shapely import Polygon
 
         x0, z0 = F.xz(np.array([g['o'][1]]), np.array([g['o'][0]]))

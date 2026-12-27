@@ -15,6 +15,7 @@ let manifest,
   ras = () => null;
 const grass = /^(wheat|barley|roots|maize|sunflower|rape|meadow|heather|reeds|flowers|vine|fern)$/;
 const trees = /^(oak|beech|poplar|birch|apple|olive)$/;
+/** Laadt de planten en texturen die deze wereld nodig heeft, en niet meer. */
 export async function setupEurope(w, A, plantLit, windify) {
   manifest ||= await (await fetch(new URL('textures/assets.json', pack))).json();
   const rules = (await (await fetch(new URL('catalog.json', pack))).json()).assets;
@@ -85,6 +86,7 @@ export async function setupEurope(w, A, plantLit, windify) {
 }
 /** Vlaggenmast met de vlag van het land: de mast uit het model, met een nieuw doek eraan (vlaggen.js). */
 let mast = null;
+/** Geeft de vlaggenmast de vlag van het land waar je rijdt. */
 async function vlag(w) {
   if (!plants.vlaggenmast) return;
   mast ||= plants.vlaggenmast.geo;
@@ -205,6 +207,10 @@ export function modelgrens(naam) {
   if (!geo.boundingBox) geo.computeBoundingBox();
   return geo.boundingBox;
 }
+/**
+ * Zet planten en losse dingen uit een tegel in de wereld. Wat hier getekend is, verdwijnt uit `inst`, zodat het niet
+ * dubbel komt.
+ */
 export function scatter(group, inst, season, modern) {
   const tracking = (group.userData.europe ||= []);
   for (const [key, items] of Object.entries(inst)) {
@@ -274,6 +280,7 @@ export function europeRange(group, x, z, scale) {
     mesh.visible = (c.x - x) ** 2 + (c.z - z) ** 2 < (scale * range + r) ** 2;
   }
 }
+/** Voegt gewassen toe aan het materiaal van de grond, in het klassieke beeld (WebGL). */
 export function fields(sh, A) {
   Object.assign(sh.uniforms, {
     grainMap: { value: A.eu_stro.map },

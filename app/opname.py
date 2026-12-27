@@ -51,6 +51,9 @@ def _vrij(naam: str) -> str:
 
 
 class Recorder:
+    """Neemt een rit op. Elke seconde gaat meteen naar een kladbestand op deze computer, zodat een storing of een NAS
+    die wegvalt geen rit kost. Pas bij `finish` wordt het een FIT-bestand."""
+
     def __init__(self, slug: str, name: str, rid: str | None = None):
         self.slug, self.name = slug, name
         with _slot:
@@ -129,6 +132,7 @@ class Recorder:
 
     @classmethod
     def uit_klad(cls, rid: str) -> Recorder | None:
+        """Opent een onderbroken rit opnieuw uit het klad. None als er niets te lezen valt of als de rit al open is."""
         rec = None
         with _slot:  # nooit twee keer dezelfde rit openen (opruimer en verder rijden tegelijk)
             if rid in _bezig:
@@ -218,6 +222,8 @@ class Recorder:
             _na(d)
 
     def _rondes(self, laps, ftp):
+        """Samenvatting per ronde, voor de lijst met ritten. Afstand telt vanaf het laatste punt van de vorige ronde,
+        zodat er geen meters tussen vallen."""
         uit = []
         for n, (a, b, kind) in enumerate(laps, 1):
             L = summarize(self.samples[a : b + 1], ftp)
@@ -317,6 +323,9 @@ def ruim_op(alles=False):
 
 
 def start(elke=60):
+    """Ruimt elke `elke` seconden op de achtergrond ritten op die nog op deze computer staan, bijvoorbeeld omdat de NAS
+    uit stond."""
+
     def lus():
         while True:
             try:

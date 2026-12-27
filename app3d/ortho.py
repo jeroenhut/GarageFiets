@@ -97,6 +97,9 @@ def leeg(img: np.ndarray) -> np.ndarray:
 
 
 class Ortho:
+    """Luchtfoto's van de beste gratis bron per land, als vakjes van 256 beeldpunten. Heeft een bron hier niets, dan
+    vult de volgende aan."""
+
     def __init__(self, cache: Path | None, fetch=None):
         self.cache = cache
         self.fetch = fetch or self._fetch
@@ -110,6 +113,7 @@ class Ortho:
         self._bing = None
 
     def bronnen(self, lat, lon) -> list:
+        """De bronnen die dit punt dekken en nog antwoorden, de beste eerst."""
         return [
             s
             for s in SOURCES
@@ -185,6 +189,7 @@ class Ortho:
         )
 
     def _fetch(self, src, z, x, y):
+        """Eén vakje foto, uit de cache of van internet. Mag een fout geven; `_tile` vangt die op."""
         p = self.cache / src[0] / f"{z}_{x}_{y}.jpg" if self.cache else None
         if p is not None and p.exists():
             data = p.read_bytes()
@@ -208,6 +213,8 @@ class Ortho:
         return img
 
     def _tile(self, src, z, x, y):
+        """Eén vakje foto, of None na een fout. Geeft een bron zes keer niets en nooit iets goeds, dan slaan we hem
+        verder over."""
         key = (src[0], z, x, y)
         if key not in self.tiles:
             if len(self.tiles) > 400:

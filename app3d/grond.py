@@ -66,6 +66,9 @@ class Weglijn:
 
 
 class Grond:
+    """De hoogte van de grond, overal in de wereld. Voegt het raster, de weg, terrassen onder huizen en oevers samen,
+    zodat alles wat op de grond staat dezelfde hoogte gebruikt."""
+
     def __init__(self, x0, z0, cel, H, weg: Weglijn):
         self.x0, self.z0, self.cel, self.H, self.weg = x0, z0, cel, H, weg
         self.water = None
@@ -100,6 +103,7 @@ class Grond:
         return y
 
     def raster(self, P):
+        """Hoogte op het raster, per driehoek. Moet gelijk zijn aan `heightAt` in world3d.js, anders zweeft het gras."""
         P = np.atleast_2d(np.asarray(P, float))
         H = self.H
         fx, fz = (P[:, 0] - self.x0) / self.cel, (P[:, 1] - self.z0) / self.cel

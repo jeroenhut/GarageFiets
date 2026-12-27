@@ -1,3 +1,4 @@
+// Modellen voor op straat: lantaarns, verkeersborden, banken en voorzieningen. Gereedschap: vorm.js.
 import { staal, ijzer, zink, licht, band, hout, eik, rood, geel, blad, Z, pi } from './vorm.js';
 const blauw = 0x1856a3,
   wit = 0xfff9ed,
@@ -12,6 +13,7 @@ function mast(b, k, h, d = 0.076) {
   b.buis(k, [0, 0.49, 0], [0, h, 0], d, 8, d * 0.65);
   if (!b.klein) b.blok(staal, 0, 0.91, d * 0.86, d, 0.37, 0.022);
 }
+/** Lantaarnpaal met arm en kap. */
 function lamp(b, { k, h, arm, kap }) {
   mast(b, k, h, kap === 'gas' ? 0.094 : 0.079);
   const kroon = kap === 'gas' || kap === 'melk';
@@ -74,6 +76,7 @@ function lamp(b, { k, h, arm, kap }) {
     }
   }
 }
+/** Verkeersbord: de vorm van de plaat met het teken erop. */
 function bord(b, { vorm, teken }) {
   mast(b, zink, 2.4, 0.039);
   const y = 2.31;
@@ -205,6 +208,7 @@ function bord(b, { vorm, teken }) {
     streep(-0.058, 0.078, -0.058, -0.088, wit, 0.023);
   }
 }
+/** Straatbank. */
 function bank(b, { k, rug, frame, lang }) {
   const w = lang ? 2.36 : 1.75;
   b.deel('poten');
@@ -233,6 +237,7 @@ function bank(b, { k, rug, frame, lang }) {
   if (rug)
     for (let i = 0; i < 3; i++) b.blok(k, 0, 0.643 + i * 0.128, -0.223 - i * 0.028, w, 0.109, 0.057, [-0.216, 0, 0]);
 }
+/** Afvalbak, glasbak, wegkast en andere voorzieningen. */
 function service(b, { type, k }) {
   b.deel('kast');
   if (type === 'afval' || type === 'glasbak') {
@@ -348,6 +353,7 @@ function service(b, { type, k }) {
     b.blok(staal, 0, h + 0.023, 0, 0.438, 0.073, 0.316);
   }
 }
+/** Meldt lantaarns, borden, banken en voorzieningen aan bij de catalogus. */
 export function straat(reg) {
   for (const [naam, k, h, arm, kap] of [
     ['gracht', groen, 3.54, 'top', 'gas'],

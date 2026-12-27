@@ -402,6 +402,10 @@ function drawVeren(spec, tone, seed) {
   }
   return leafTexture(c.getImageData(0, 0, CELL * 2, CELL * 2), new T.Color().setHSL(H / 360, S, L * 0.8));
 }
+/**
+ * Tekent de takjes met blad van een boomsoort op een plaat van twee bij twee vakken. De boom bestaat uit honderden
+ * kaartjes met zo'n vak erop.
+ */
 function drawTwigs(spec, tone, bare, seed, bloei) {
   if (spec.palm) return drawVeren(spec, tone, seed);
   const cv = document.createElement('canvas');
@@ -567,6 +571,10 @@ function drawTwigs(spec, tone, bare, seed, bloei) {
 // Kleur doorlopend achter het blad (geen zwarte randjes) en per verkleining evenveel dekking (bomen worden in de verte
 // anders kaal: gemiddelde doorzichtigheid zakt onder de snijgrens).
 const CUT = 0.42;
+/**
+ * Maakt van die plaat een textuur met verkleiningen waarin het blad even dicht blijft. Anders worden bomen in de
+ * verte doorzichtig.
+ */
 function leafTexture(img, back) {
   const n = img.width,
     d = img.data,
@@ -625,6 +633,7 @@ function leafTexture(img, back) {
   return t;
 }
 let barkMap = null;
+/** Textuur van boomschors, één voor alle soorten; de kleur komt van de stam. */
 function barkTexture() {
   if (barkMap) return barkMap;
   const n = 256,
@@ -674,6 +683,7 @@ const VLAK = [
     [0, 1],
     [-0.5, 1],
   ];
+/** Verzamelt punten en driehoeken en maakt er aan het eind één model van. */
 class Mesh {
   constructor() {
     this.p = [];
@@ -718,6 +728,7 @@ class Mesh {
         this.i.push(o, o + 1, o + w + 1, o, o + w + 1, o + w);
       }
   }
+  /** Het model voor three.js, met kleine getallen (bytes in plaats van floats) om geheugen te sparen. */
   geometry() {
     const g = new T.BufferGeometry(),
       norm = new Int8Array((this.n.length / 3) * 4),
@@ -821,6 +832,10 @@ function palm(spec, seed) {
     laag: { leaf: blad(14, 2), wood: hout(3) },
   };
 }
+/**
+ * Laat een boom groeien: eerst trossen blad in de vorm van de kroon, dan takken ernaartoe. Hetzelfde `seed` geeft
+ * altijd dezelfde boom.
+ */
 function grow(spec, seed, bare) {
   if (spec.palm) return palm(spec, seed);
   const r = random(seed),
@@ -995,6 +1010,7 @@ function grow(spec, seed, bare) {
 // ------------------------------------------------------------------ verre bomen: foto van de eigen boom
 // uitsnede van de foto: bladkaartjes steken buiten de kroonmaat uit; te krap geeft platte toppen
 const kader = s => ({ w: s.w * 0.5 + s.size * 1.2, lo: -0.05 * s.h, hi: s.h + s.size * 1.25 });
+/** Fotografeert een boom van opzij. Die foto is de boom in de verte. */
 function portrait(renderer, geos, leafMat, spec) {
   const px = 384,
     rt = new T.RenderTarget(px, px, {
@@ -1029,6 +1045,7 @@ function portrait(renderer, geos, leafMat, spec) {
   wood.dispose();
   return rt.texture;
 }
+/** Twee gekruiste vlakken voor de foto van de boom. */
 function cross(spec) {
   const g = new Mesh(),
     p = new T.Vector3(),
@@ -1053,6 +1070,10 @@ function cross(spec) {
 }
 
 const made = new Map();
+/**
+ * Een boomsoort in een seizoen, in verschillende vormen en met drie niveaus van detail. Wordt één keer gemaakt en
+ * daarna hergebruikt.
+ */
 export function tree(name, season, renderer) {
   const spec = SPECIES[name];
   if (!spec) return null;

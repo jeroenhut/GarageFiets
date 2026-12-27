@@ -249,6 +249,7 @@ def key(*xs):
 
 @lru_cache(None)
 def borders():
+    """Landsgrenzen, één keer ingelezen en klaargezet om snel te kunnen vragen of een punt erin ligt."""
     from shapely.geometry import shape
     from shapely.prepared import prep
 
@@ -269,6 +270,8 @@ def land(lat, lon):
 
 
 def region(lat, lon, elev):
+    """In welke bouwstreek ligt dit punt? Land gaat voor; binnen Frankrijk en andere grote landen telt ook de ligging en
+    hoogte."""
     cc = land(lat, lon)
     if cc == 'FRA':
         if lat < 44.4 and lon > 2.6 and elev < 690:
@@ -302,6 +305,7 @@ def region(lat, lon, elev):
 
 
 def rgb(v):
+    """Kleur uit een OSM-tag (naam of hexcode) als drie getallen. None als hij niet te lezen is."""
     v = str(v).lower().split(';')[0].strip().lstrip('#')
     v = dict(
         red='a83b2a',
@@ -340,6 +344,8 @@ def tag(t, *ks):
 
 
 def style(zone, i, t, rng, obs=None, ortho=None, flavour=0):
+    """De complete stijl van een huis: vormtype `i` met de materialen, kleuren en daken van streek `zone`. Tags van de
+    kaart gaan altijd voor. `flavour` kiest het detail."""
     _, reg, mats, pal, roofs, angle, details, _ = STYLES[zone]
     _, _, _, spacing, ww, detail = SHAPES[i]
     accent = details.split()[flavour % 3] if i < 8 and flavour < 3 else detail
@@ -441,6 +447,9 @@ from .catalogus import Catalog, edition
 
 
 class Kit:
+    """Geeft elk gebouw langs de route een stijl die bij de streek past, en onthoudt wat er al staat zodat buren niet te
+    veel op elkaar lijken."""
+
     def __init__(self, rt, samples):
         self.zones = [region(la, lo, h) for la, lo, h in zip(rt.lat[::100], rt.lon[::100], rt.ele[::100])]
         self.used = defaultdict(list)
@@ -453,6 +462,8 @@ class Kit:
         return self.zones[min(len(self.zones) - 1, max(0, int(index) // 100))]
 
     def observe(self, d, side, radius=45):
+        """Gemiddelde van de straatbeelden rond deze plek, aan deze kant van de weg. Dichtbij en betrouwbaar telt
+        zwaarder. Leeg zonder beelden."""
         if not len(self.sd):
             return {}
         group = []
@@ -489,6 +500,8 @@ class Kit:
         return obs
 
     def choose(self, zone, t, oid, cen, area, width, d, side, dr, ortho=None):
+        """Kiest vorm en stijl voor één gebouw. Van de vormen die bij het gebruik passen, wint die het minst op de buren
+        lijkt. De keuze hangt vast aan het OSM-nummer, zodat een huis bij opnieuw bouwen niet verandert."""
         b = t.get('building', 'yes')
         rng = np.random.default_rng(key('huis', oid if oid else tuple(np.round(cen, 1)), zone))
         if t.get('shop') and t.get('shop') not in ('no', 'vacant'):
@@ -572,6 +585,7 @@ class Kit:
         return st
 
     def report(self):
+        """Verantwoording van alle keuzes, voor `keuzes.json`: wat is er gekozen en waarop was dat gebaseerd?"""
         return dict(
             version=2,
             catalog=self.catalog.hits,

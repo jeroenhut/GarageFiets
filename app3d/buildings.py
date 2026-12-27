@@ -143,6 +143,8 @@ class Out:
 
 
 def style_for(reg: str, tags: dict, fac: np.ndarray, rng) -> dict:
+    """Kleur, muur, dak en indeling van een eenvoudig gebouw. Eerst de tags van de kaart, dan de kleur van de luchtfoto
+    of het straatbeeld (`fac`), en anders wat in de streek gewoon is."""
     b = tags.get("building", "yes")
     mat_tag = (tags.get("building:material") or tags.get("building:facade:material") or "").lower()
     r, g, bl = fac
@@ -595,6 +597,8 @@ def church(o: Out, P, base: float, rect, rng, reg: str, plaster_col, roof_col, c
 
 
 def architecture(o, a, t, n, base, top, L, st, street, door, fh, floors):
+    """Versieringen op één gevel die bij het accent van de stijl horen, zoals hoekblokken, vakwerk of een erker. a =
+    linkeronderhoek, t = langs de gevel, n = naar buiten."""
     up = np.array([0.0, 1.0, 0.0])
 
     def p(x, y, d=0.06):
@@ -672,6 +676,7 @@ def architecture(o, a, t, n, base, top, L, st, street, door, fh, floors):
 
 
 def roof_detail(o, box, top, st):
+    """Details op een dak, zoals een trapgevel of een dakkapel. Alleen op daken met een normale maat."""
     u = box[1] - box[0]
     v = box[2] - box[1]
     w = np.linalg.norm(u)

@@ -132,6 +132,7 @@ class RouteReq(BaseModel):
 
 @app.post("/api/brouter")
 async def brouter(req: RouteReq):
+    """Laat BRouter een fietsroute zoeken langs de punten die de gebruiker op de kaart zette."""
     if len(req.points) < 2:
         raise HTTPException(400, "Minstens twee punten nodig")
     profile = req.profile or config.shared()["brouter_profile"]
@@ -176,6 +177,7 @@ def climbs():
 
 @app.post("/api/climbs/{cid}")
 async def climb(cid: str, profile: str | None = None):
+    """Een bekende klim uit de lijst als route, met lengte en gemiddelde helling."""
     c = next((x for x in gen.CLIMBS if x["id"] == cid), None)
     if not c:
         raise HTTPException(404)
@@ -200,6 +202,7 @@ class SegReq(BaseModel):
 
 @app.post("/api/strava/segment")
 async def strava_segment(req: SegReq):
+    """Een Strava-segment als route. Alleen met een gekoppeld Strava-account."""
     if not strava.connected():
         raise HTTPException(400, "Koppel eerst Strava bij Instellingen")
     try:
@@ -232,6 +235,7 @@ async def import_gpx(file: UploadFile = File(...)):
 
 
 def _store(rt: Route) -> dict:
+    """Bewaart een route in de bibliotheek onder een vrije mapnaam (naam, naam-2, ...)."""
     slug = base = slugify(rt.name)
     k = 2
     while (routes_dir() / slug).exists() or slug in EUROPA_SLUGS:
@@ -246,6 +250,7 @@ def _store(rt: Route) -> dict:
 
 @app.get("/api/routes")
 def list_routes():
+    """Alle routes in de bibliotheek, de laatst gewijzigde bovenaan."""
     out = []
     for d in sorted(routes_dir().iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
         if (d / "route.gpx").exists():
@@ -360,6 +365,8 @@ def workouts_dir() -> Path:
 
 @app.get("/api/workouts")
 def list_workouts():
+    """Alle trainingen: eigen bestanden, geplande trainingen van intervals.icu en de standaardtrainingen. Eén onleesbaar
+    bestand of geen internet houdt de rest niet tegen."""
     ftp = float(config.shared()["athlete"]["ftp"])
     out, err = [], None
     for p in sorted(workouts_dir().iterdir()):
@@ -416,6 +423,7 @@ def standaard_terug():
 
 @app.post("/api/workouts/upload")
 async def upload_workout(file: UploadFile = File(...)):
+    """Bewaart een workoutbestand, maar pas als het echt te lezen is."""
     name = Path(file.filename or "workout.zwo").name
     text = (await file.read()).decode("utf-8", errors="replace")
     try:
@@ -427,6 +435,7 @@ async def upload_workout(file: UploadFile = File(...)):
 
 
 def load_workout(ref: dict) -> "wo.Workout":
+    """Haalt een training op uit de bron die in `ref` staat: intervals.icu, standaard of een bestand."""
     ftp = float(config.shared()["athlete"]["ftp"])
     if ref.get("source") == "icu":
         icu = config.shared()["intervals"]
@@ -445,11 +454,16 @@ def load_workout(ref: dict) -> "wo.Workout":
 
 
 class Hub:
+    """De verbonden sensoren: trainer en hartslagmeter. Er is er één voor het hele programma, zodat de verbinding blijft
+    als je van scherm wisselt."""
+
     def __init__(self):
         self.trainer = SimTrainer()
         self.hr = HeartRateMonitor()
 
     async def connect_trainer(self, sim: bool):
+        """Verbindt met de trainer. Lukt het niet, dan staat de simulator klaar; de rest van het programma hoeft dan
+        niets te controleren."""
         await self.trainer.disconnect()
         if sim:
             self.trainer = SimTrainer()
@@ -465,6 +479,7 @@ class Hub:
         return {"ok": ok, "status": t.status}
 
     async def connect_hr(self):
+        """Verbindt met de hartslagmeter. Zonder hartslag kun je gewoon rijden."""
         await self.hr.disconnect()
         self.hr = HeartRateMonitor(config.local()["hr_name"])
         try:
@@ -474,6 +489,7 @@ class Hub:
         return {"ok": ok, "status": self.hr.status}
 
     def status(self):
+        """Stand van beide sensoren voor het scherm."""
         t = self.trainer
         return {
             "trainer": t.status if not isinstance(t, SimTrainer) else "simulator",
@@ -509,6 +525,7 @@ def _ride_title(name: str) -> str:
 
 
 def _ride_desc(s: dict) -> str:
+    """Omschrijving onder de rit op Strava en intervals.icu."""
     txt = (
         f"Virtuele rit ({s['distance'] / 1000:.1f} km, NP {s['np']:.0f} W"
         + (f", TSS {s['tss']:.0f}" if s.get("tss") else "")
@@ -522,6 +539,8 @@ def _ride_desc(s: dict) -> str:
 
 
 def _upload_to(d: Path, target: str) -> dict:
+    """Zet een rit op Strava of intervals.icu en onthoudt het resultaat bij de rit. De samenvatting wordt na het
+    uploaden opnieuw gelezen, omdat een andere upload hem intussen kan hebben veranderd."""
     s = json.loads((d / "summary.json").read_text("utf-8"))
     if target == "strava":
         res = strava.upload(d / "ride.fit", _ride_title(s["name"]), _ride_desc(s))
@@ -559,6 +578,7 @@ opname.na_opslaan = auto_upload
 
 @app.post("/api/rides/{rid}/intervals")
 def ride_to_intervals(rid: str):
+    """Zet een bewaarde rit op intervals.icu."""
     icu = config.shared()["intervals"]
     if not (icu["athlete_id"] and icu["api_key"]):
         raise HTTPException(400, "Vul eerst je intervals.icu Athlete ID en API key in bij Instellingen")
@@ -575,6 +595,7 @@ def ride_summary(rid: str):
 
 @app.get("/api/rides")
 def list_rides():
+    """Alle ritten in de bibliotheek, de nieuwste bovenaan."""
     out = []
     for d in sorted(rides_dir().iterdir(), reverse=True):
         p = d / "summary.json"
@@ -602,6 +623,7 @@ class Shot(BaseModel):
 
 @app.post("/api/rides/{rid}/shot")
 def add_shot(rid: str, shot: Shot):
+    """Bewaart een schermafbeelding bij een rit."""
     try:
         d = rides_dir() / safe(rid) / "shots"
         d.mkdir(parents=True, exist_ok=True)
@@ -656,6 +678,8 @@ def strava_status():
 
 
 def workout_state(W: dict, target, ftp: float, d: float = 0.0):
+    """De training zoals het scherm hem laat zien: huidige stap, resterende tijd, doelvermogen en wat er hierna komt.
+    Het hele profiel gaat maar één keer mee, bij het eerste bericht."""
     wk = W["wk"]
     if not wk:
         return {"error": W["err"]} if W["err"] else None
@@ -699,6 +723,8 @@ def workout_state(W: dict, target, ftp: float, d: float = 0.0):
 
 
 def zone_index(val, ref, bounds) -> int:
+    """In welke zone valt deze waarde? `bounds` = bovengrenzen in % van `ref` (FTP of maximale hartslag). 0 is zone
+    1."""
     if not ref or val is None:
         return 0
     pct = val / ref * 100
@@ -753,6 +779,7 @@ class Sessie:
             self.ws, self.weg_sinds = None, time.perf_counter()
 
     async def stuur(self, msg: dict) -> bool:
+        """Stuurt een bericht naar de browser. False als er niemand luistert; de rit loopt dan gewoon door."""
         ws = self.ws
         if ws is None:
             return False
@@ -797,6 +824,8 @@ async def _sessie_voor(slug: str, rit: str) -> Sessie:
 
 @app.websocket("/ws/ride/{slug}")
 async def ride(ws: WebSocket, slug: str, rit: str = ""):
+    """De verbinding tussen browser en rit. Een browser die opnieuw verbindt met een rit die al loopt, haakt aan in
+    plaats van een nieuwe te beginnen."""
     await ws.accept()
     s = await _sessie_voor(slug, rit)
     if not s.loopt:
@@ -813,6 +842,7 @@ async def ride(ws: WebSocket, slug: str, rit: str = ""):
 
 
 async def rijden(ses: Sessie):
+    """Voert een rit uit en ruimt altijd op, ook na een fout."""
     try:
         await _rijden(ses)
     except Exception:

@@ -264,6 +264,10 @@ function balk(delen) {
   return uit;
 }
 
+/**
+ * Maakt de bloemenberm en het hek langs de weg. `update(d, omgeving)` legt ze rond de fietser; alles heeft een vaste
+ * plek langs de route en verspringt dus niet.
+ */
 export function wildeBerm(scene, buigzaam) {
   const groep = new T.Group();
   groep.name = 'Wilde berm';

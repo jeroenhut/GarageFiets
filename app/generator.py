@@ -241,6 +241,7 @@ CLIMBS = [
 
 
 def geocode(q: str, client: httpx.Client) -> tuple[float, float]:
+    """Zoekt een plaatsnaam op bij Nominatim (OpenStreetMap). -> (breedtegraad, lengtegraad)"""
     r = client.get(NOMINATIM, params={"q": q, "format": "json", "limit": 1}, headers=UA)
     r.raise_for_status()
     js = r.json()
@@ -251,6 +252,8 @@ def geocode(q: str, client: httpx.Client) -> tuple[float, float]:
 
 
 def _street_ends(name: str, lat: float, lon: float, client: httpx.Client):
+    """Begin en eind van een straat, als [lon, lat]. Nodig om van een klim met alleen een straatnaam een route te
+    maken."""
     q = f'[out:json][timeout:60];way(around:3000,{lat},{lon})["highway"]["name"="{name}"];out geom;'
     r = client.post(OVERPASS, data={"data": q}, headers=UA)
     r.raise_for_status()
@@ -269,6 +272,7 @@ def _street_ends(name: str, lat: float, lon: float, client: httpx.Client):
 
 
 def climb_route(c: dict, profile: str = "fastbike", route_fn=brouter) -> list:
+    """Route over een klim uit CLIMBS, altijd in de richting bergop. `route_fn` is te vervangen in een test."""
     with httpx.Client(timeout=60) as cl:
         if c["kind"] == "street":
             lat, lon = geocode(c["near"], cl)

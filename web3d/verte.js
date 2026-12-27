@@ -17,6 +17,7 @@ const LAGEN = [
   [17200, 330, 0.9, 0.8],
   [15800, 225, 0.84, 1],
 ];
+/** Tekent een rij boomkruinen als silhouet. */
 function silhouet(maat, zaad) {
   const w = 2048,
     h = 128,
@@ -54,6 +55,7 @@ function silhouet(maat, zaad) {
   t.anisotropy = 4;
   return t;
 }
+/** Drie ringen bosrand aan de horizon. */
 export function bosrand(scene) {
   const groep = new T.Group();
   groep.name = 'Verre bosrand';

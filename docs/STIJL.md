@@ -51,7 +51,7 @@ Alle zeven stappen zijn in 15.0 in een eerste volledige versie gebouwd. *Bouwen*
 - [ ] Olijfbomen en ander licht blad worden in de zon iets te geel.
 
 ### Stap 4. De weg
-- [x] Reparatievakken met teernaad, dichtgesmeerde scheuren, haarscheurtjes, vlekken en versleten strepen (`gebruikt` in `gpu.js`).
+- [x] Reparatievakken met teernaad, dichtgesmeerde scheuren, haarscheurtjes, vlekken en versleten strepen (`wegOud` in `gpu.js`).
 - [ ] Trottoirband met een duidelijke schaduw.
 
 ### Stap 5. Dorpen (*bouwen*)

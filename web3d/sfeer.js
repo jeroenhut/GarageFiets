@@ -29,6 +29,7 @@ const DOEK = [
   [0x2f6fae, 0xf6efe0, 0x9dab45],
   [0xe3a92f, 0xb8432f, 0x33263f],
 ];
+/** Model van een luchtballon. */
 function ballon([a, b, c]) {
   // omwenteling van een druppelvorm in twaalf banen, met een band om het midden; mand eronder
   const vorm = [
@@ -154,6 +155,7 @@ function plekken(W) {
 }
 
 let sfeer = null;
+/** Haalt alle sfeer weg en geeft het geheugen vrij. */
 export function ruimSfeer(scene) {
   if (!sfeer) return;
   scene.remove(sfeer.groep);
@@ -167,6 +169,7 @@ export function ruimSfeer(scene) {
   });
   sfeer = null;
 }
+/** Zet ballonnen, vogels, dieren, rook en publiek klaar voor deze route. */
 export async function zetSfeer(scene, W, env) {
   ruimSfeer(scene);
   if (levenStand() === 'uit') return;
@@ -467,6 +470,7 @@ function weiVoor(S, zaad, van, d, env, hoog) {
   if (geladen) S.wei.set(zaad, null);
   return null;
 }
+/** Laat het publiek langs een zware klim juichen als je langskomt. */
 function publiek(S, d, t, env) {
   if (!S.plek?.length) return;
   const nabij = S.plek.some(p => Math.abs(p.d - d) < 420);

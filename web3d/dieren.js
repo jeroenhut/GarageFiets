@@ -49,6 +49,7 @@ function erbij(uit, geo, hex) {
   for (const n of ['position', 'normal']) uit[n].push(...g.attributes[n].array);
   for (let i = 0; i < g.attributes.position.count; i++) uit.color.push(...k);
 }
+/** Gebogen, spits toelopende buis voor hoorns en geweien. */
 const boog = (punten, dik, spits = 0.35) => {
   const lijn = new T.CatmullRomCurve3(punten.map(p => new T.Vector3(...p))),
     g = new T.TubeGeometry(lijn, 9, dik, 5),
@@ -69,6 +70,7 @@ const klaar = uit => {
   g.computeBoundingSphere();
   return g;
 };
+/** Marmot, rechtop op de uitkijk. */
 function marmot() {
   const uit = { position: [], normal: [], color: [] },
     bol = (x, y, z, a, b, c, hex) => erbij(uit, new T.SphereGeometry(1, 9, 7).scale(a, b, c).translate(x, y, z), hex);
@@ -186,6 +188,10 @@ export function vogelNu(naam, seizoen) {
   return VOGELS[naam] ? naam : 'kraai';
 }
 export const vogelSoorten = Object.keys(VOGELS);
+/**
+ * Halve vogel: vleugel met een half lijf en een halve staart. Twee gespiegelde helften maken een vogel die kan
+ * klappen.
+ */
 function vleugel(smal, breed) {
   // binnenvleugel, buitenvleugel met een knik, een half lijf en een halve staart
   const a = smal ? 0.09 : breed ? 0.21 : 0.15,
@@ -212,6 +218,7 @@ function vleugel(smal, breed) {
   return g;
 }
 const o = new T.Object3D();
+/** Een groep vogels van één soort, met de manier van vliegen die erbij hoort. */
 export class Vogels {
   constructor(naam, vast, toeval) {
     const s = (this.s = VOGELS[naam]);
@@ -234,6 +241,7 @@ export class Vogels {
       };
     });
   }
+  /** Zet de vogels op hun plek voor tijd t. Er wordt niets onthouden: de plek volgt uit de tijd en de afstand. */
   beweeg(t, d, env, W, aan) {
     for (const m of this.deel) m.visible = aan;
     if (!aan) return;

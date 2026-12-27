@@ -20,6 +20,10 @@ const THUMB = [320, 180]; // miniaturen op het overzichtsblad
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const frame = () => new Promise(r => requestAnimationFrame(r));
 
+/**
+ * Kiest de plekken voor een controleronde: start, einde, vaste afstanden en alles waar vaak iets misgaat, zoals
+ * bochten, bruggen en kruisingen.
+ */
 function pickPoints(ctx, extraKm) {
   const W = ctx.R.W,
     L = W.length,
@@ -81,6 +85,7 @@ function pickPoints(ctx, extraKm) {
   return out;
 }
 
+/** Verkleint een schermafbeelding, zodat de zip te versturen blijft. */
 function scaleJpeg(dataUrl, w, h, q = 0.85) {
   return new Promise(res => {
     const img = new Image();
@@ -225,6 +230,7 @@ function latLon(W, p) {
   ];
 }
 
+/** Toont of vervangt het venster midden in beeld tijdens een controleronde. */
 function overlay(html) {
   let el = document.getElementById('tourBox');
   if (!el) {

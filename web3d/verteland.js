@@ -29,10 +29,12 @@ const BAKSTEEN = [
     [0.09, 0.085, 0.09],
   ];
 
+/** Verzamelt alle verre huizen in één model: één tekenopdracht voor een heel dorp. */
 class Huizen {
   constructor(muren) {
     Object.assign(this, { muren, p: [], n: [], c: [], i: [] });
   }
+  /** Eén vlak met de goede normaal en kleur. */
   vlak(punten, kleur) {
     const [a, b, d] = punten,
       k = this.p.length / 3,
@@ -67,6 +69,7 @@ class Huizen {
     this.vlak([q(B + e, h - e, L + e), q(B + e, h - e, -L - e), q(0, N, -L - e), q(0, N, L + e)], dak);
     this.vlak([q(-B - e, h - e, -L - e), q(-B - e, h - e, L + e), q(0, N, L + e), q(0, N, -L - e)], dak);
   }
+  /** Eenvoudige kerk met toren, zodat je een dorp in de verte herkent. */
   kerk(x, y, z, m, hoek) {
     const steen = this.muren[0],
       co = Math.cos(hoek),

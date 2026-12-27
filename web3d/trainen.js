@@ -54,6 +54,7 @@ const ref = () => {
 const gebied = id => gebieden.find(g => g.id === id);
 const raad = id => advies?.gebieden.find(g => g.id === id);
 
+/** Koppelt de knoppen van het tabblad Training. `functies` = wat app3d.js uitleent. */
 export function begin(functies) {
   doe = functies;
   $('#tWorkout').onchange = () => {
@@ -96,6 +97,7 @@ function toonLijst(welke) {
   if (welke === 'bewaard') bewaarde().catch(e => doe.toast(e.message));
   else staaf();
 }
+/** Lijst met bewaarde trainingsritten. */
 async function bewaarde() {
   const rij = (await doe.api('/api3d/worlds')).filter(r => r.rit && !r.ronde);
   $('#tSoort [data-lijst="bewaard"]').textContent = rij.length ? `Bewaarde ritten (${rij.length})` : 'Bewaarde ritten';
@@ -155,6 +157,7 @@ async function trainingWeg() {
   await workouts();
   await vraagAdvies();
 }
+/** Vult de keuzelijst met trainingen, in groepen. */
 async function workouts() {
   const { workouts: rij, error, standaard_weg: weg } = await doe.api('/gf/api/workouts');
   const oud = $('#tWorkout').value || lees('gf3d.training') || '';
@@ -184,6 +187,7 @@ async function workouts() {
 }
 /** Wordt er aan dit gebied gewerkt? Ook als de vorige wereld ondertussen gewoon te rijden is (g.bouwt). */
 const bezet = g => ['bezig', 'bouwt'].includes(g.stand) || !!g.bouwt;
+/** Haalt de gebieden met hun stand op, en vraagt het opnieuw zolang er een bezig is. */
 async function haalGebieden() {
   clearTimeout(poll);
   const oud = gebied(keuze)?.stand;
@@ -209,6 +213,7 @@ async function haalGebieden() {
 let nacht = null,
   nachtPoll = null;
 const uren = u => (u < 1.5 ? `${Math.max(10, Math.round((u * 60) / 10) * 10)} minuten` : `${nl(Math.round(u))} uur`);
+/** Haalt op hoe ver *Alle gebieden bouwen* is. */
 async function haalNacht() {
   clearTimeout(nachtPoll);
   try {
@@ -235,6 +240,7 @@ async function haalNacht() {
       if ($('#train').classList.contains('on')) haalNacht();
     }, 15000);
 }
+/** Opent het venster *Alle gebieden bouwen*, of zet het uit als het al loopt. */
 async function nachtKnop() {
   if (nacht?.aan) {
     await doe.api('/api3d/nacht', { method: 'POST', body: '{"aan": false}' }).catch(e => doe.toast(e.message));
@@ -257,6 +263,7 @@ async function nachtKeuze() {
   await haalNacht();
   setTimeout(() => haalGebieden().catch(() => {}), 12000);
 }
+/** Voegt een eigen workoutbestand toe en kiest het. */
 async function toevoegen(e) {
   const file = e.target.files[0];
   if (!file) return;
@@ -276,6 +283,10 @@ async function toevoegen(e) {
     e.target.value = '';
   }
 }
+/**
+ * Vraagt welke gebieden bij de gekozen training passen. Kies je intussen iets anders, dan telt het antwoord niet
+ * meer.
+ */
 async function vraagAdvies() {
   const r = ref();
   if (!r) advies = null;
@@ -309,6 +320,7 @@ async function inKaart(body) {
   await haalGebieden();
   teken();
 }
+/** Zoekt een plaats op en maakt er een eigen gebied van. */
 async function eigen(e) {
   e.preventDefault();
   const knop = e.target.querySelector('button');
@@ -362,6 +374,7 @@ function staaf() {
     t += duur;
   }
 }
+/** De stand van een gebied in gewone woorden. */
 const STAND = g =>
   g.stand === 'bezig'
     ? g.bezig
@@ -379,6 +392,7 @@ function volgorde() {
   const v = Object.keys(SOORT);
   return [...gebieden].sort((a, b) => v.indexOf(a.soort) - v.indexOf(b.soort));
 }
+/** Tekent de lijst met gebieden. */
 function teken() {
   $('#tKop').textContent = advies ? 'Gebieden, best passend eerst' : 'Gebieden';
   let vorige = null;
@@ -473,6 +487,7 @@ function tekenKaart() {
       spelden();
     };
 }
+/** Zet de gebieden op de kaart, met namen die elkaar niet overlappen. */
 function spelden() {
   const k = maatstaf(),
     [x0, y0, B, H] = KADERS[kaartdeel],
@@ -528,6 +543,7 @@ function kies(id) {
   teken();
   $('#tLijst [aria-current="true"]')?.scrollIntoView({ block: 'nearest' });
 }
+/** Paneel van het gekozen gebied: klimmen, knoppen en ritten. */
 function paneel() {
   const g = gebied(keuze),
     el = $('#tGebied');
@@ -625,6 +641,7 @@ function ritKeus(g, r) {
     .join('')}<button id="tAnders" class="stil" type="button">Andere ritten</button></div>
     <div id="tActie"><p id="tFeiten"><b>${nl(r.duur / 60)} minuten</b>, ${nl(r.lengte / 1000, 1)} km, ${nl(r.stijging)} m klimmen, ${nl(r.kj)} kJ, TSS ${nl(r.tss)}. ${rondje(r)}</p><button id="tFiets" class="hoofd" type="button">${klaar ? 'Fiets deze rit' : 'Bewaar rit en bouw gebied'}</button><span>${klaar ? '' : g.stand === 'bouwt' ? esc(STAND(g)) : 'De pc bouwt het gebied één keer. Daarna staat elke rit hier meteen klaar.'}</span></div>`;
 }
+/** Beschrijving van een voorgestelde rit, met een tabel van de intervallen. */
 function ritDeel(r) {
   const iv = r.intervallen;
   return `<div id="tProfielVak"><canvas id="tProfiel" aria-label="Hoogteprofiel met de intervallen"></canvas><output id="tPunt" hidden></output></div>
@@ -637,6 +654,7 @@ function ritDeel(r) {
       })
       .join('')}</tbody></table>`;
 }
+/** Laat de server ritten ontwerpen. Een ander `zaad` geeft andere ritten. */
 async function ontwerp(zaad) {
   const id = keuze;
   bezig = true;
@@ -668,6 +686,7 @@ async function weg(g) {
   await haalGebieden();
   await vraagAdvies();
 }
+/** Bewaart de gekozen rit en zet het gebied zo nodig in de wachtrij om te bouwen. */
 async function bewaar(g) {
   $('#tFiets').disabled = true;
   try {
@@ -704,6 +723,7 @@ function doek(c) {
   x.clearRect(0, 0, w, h);
   return [x, w, h];
 }
+/** Hoogteprofiel van een voorgestelde rit, met de blokken in kleur. */
 function profiel() {
   const c = $('#tProfiel'),
     r = voorstel?.ritten?.[voorstel.nr];

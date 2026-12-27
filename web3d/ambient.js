@@ -1,3 +1,5 @@
+// Zachte schaduw in hoeken (ambient occlusion) met WebGPU, uit de diepte van het beeld. Goedkoper dan een aparte
+// schaduwpas.
 import { RenderPipeline } from 'three/webgpu';
 import { pass, screenUV, screenSize, vec2, vec4, uniform, perspectiveDepthToViewZ, smoothstep } from 'three/tsl';
 

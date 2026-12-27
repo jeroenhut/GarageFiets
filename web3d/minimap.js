@@ -105,6 +105,7 @@ function verdeel(rings, a0, a1, b0, b1, klaar) {
     verdeel(deel(-1), m + 1, a1, b0, b1, klaar);
   }
 }
+/** Verdeelt de kaart in vakken, zodat we alleen tekenen wat in beeld is. */
 export function indexMap(m) {
   const grid = new Map(),
     feats = [];
@@ -159,6 +160,7 @@ const MAP_COL = { w: '#9cc9e6', g: '#b5d69c', b: '#bdbcb7', r: '#ffffff' },
   MAP_ORDER = ['w', 'g', 'b', 'r'];
 // hoofdwegen uit OpenStreetMap als lijn, zoals Google Maps: geel/oranje met donkere rand
 const LW = { l1: [7, '#f2b33d', '#fcd669'], l2: [6, '#e3c35a', '#fde293'], l3: [5, '#d5d3cc', '#ffffff'] };
+/** Het tekenpad van één soort in één vak. Bewaard, want het verandert nooit. */
 function pad(vak, soort) {
   if (vak.pad[soort] !== undefined) return vak.pad[soort];
   const vlak = vak.vlak[soort],
@@ -203,6 +205,7 @@ export function vakLayers(ctx, vakken, sc, lw, huizen = true) {
     trek(soort, vul, (w * lw) / 2.2);
   }
 }
+/** Tekent de lagen van de kaart in de goede volgorde: eerst land, dan water, wegen en huizen. */
 export function mapLayers(ctx, list, tx, lw) {
   ctx.lineJoin = 'round';
   for (const kind of MAP_ORDER) {
@@ -293,6 +296,9 @@ let routeMap = null; // hele route: eenmalig getekend
 // tussendoor hoeft hij alleen te draaien en te schuiven. Zo kost uitzoomen niets extra.
 const RUIM = 0.85; // halve breedte van die kaart, in delen van de cirkel; je ziet tot 0,6 ver
 let rondom = null;
+/**
+ * Kaart rond de fietser, iets groter getekend dan nodig. Pas als je bij de rand komt, wordt hij opnieuw gemaakt.
+ */
 function rondomKaart(R, M2, p, Wd, step) {
   const o = rondom;
   if (
@@ -347,6 +353,7 @@ function rondomKaart(R, M2, p, Wd, step) {
   }
   return (rondom = { R, M2, breed, Wd, x: p.x, z: p.z, c });
 }
+/** Tekent de minimap: kaart, route, je plek en het noorden. */
 export function drawMinimap(now, W, d, posAt) {
   const c = document.getElementById('minimap');
   if (!c || !W) return;

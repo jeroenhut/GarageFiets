@@ -3,6 +3,7 @@
 // plek de rijrichting en de kromming. Fietser, stuur, hellen en camera gebruiken allemaal deze ene lijn.
 const STAP = 1; // m
 
+/** Maakt een rij getallen glad (Gauss, `sigma` in punten) zonder dat begin en eind verschuiven. */
 function glad(a, sigma) {
   const w = Math.ceil(sigma * 3),
     kern = Array.from({ length: w + 1 }, (_, i) => Math.exp(-0.5 * (i / sigma) ** 2)),
@@ -19,6 +20,7 @@ function glad(a, sigma) {
   }
   return uit;
 }
+/** Rijrichting per punt, zonder sprong van 360 graden. */
 function richting(x, z) {
   const n = x.length,
     h = new Float64Array(n);

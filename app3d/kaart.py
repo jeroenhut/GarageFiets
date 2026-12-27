@@ -202,6 +202,8 @@ def osm_layers(W: dict, elements: list, places: list | None = None) -> tuple[lis
 def build_map2d(
     world_dir: Path, write: bool = True, osm_cache: Path | None = None, places_cache: Path | None = None
 ) -> dict:
+    """Maakt de kaart voor de minimap uit de gebouwde tegels zelf, zodat kaart en wereld altijd gelijk zijn.
+    OpenStreetMap geeft alleen de namen en de grote wegen erbuiten."""
     world_dir = Path(world_dir)
     W = json.loads((world_dir / "world.json").read_text("utf-8"))
     T = float(W.get("tile", 500))

@@ -58,6 +58,7 @@ def profielen(dak, w, l):
 
 
 def vlakken(dak, w, l, omtrek, eenvoudig):
+    """De dakvlakken van een kap, bijgesneden op de echte omtrek van het gebouw."""
     for vlak in profielen(dak, w, l):
         q = np.array(vlak, float)
         if eenvoudig:
@@ -77,6 +78,7 @@ def vlakken(dak, w, l, omtrek, eenvoudig):
 
 
 def topgevel(v, w, h, st, stijl):
+    """De punt van een gevel boven de goot: trapgevel, halsgevel of gewoon met een lijst."""
     trim = st['trim']
     if stijl in ('trap', 'hals'):
         stappen = 5 if stijl == 'trap' else 3
@@ -368,6 +370,8 @@ def torens(assen, st, kleur, dicht):
 
 
 def toren(v, basis, top, r, st, kleur, dicht):
+    """Een kerktoren van `basis` tot `top`, in de stijl van het ontwerp, met spits en kruis. `dicht` = van dichtbij te
+    zien, dus met details."""
     stijl = st['plan'].ontwerp.gevel
     h = top - basis
     kruis = min(0.078 * h, 1.42)

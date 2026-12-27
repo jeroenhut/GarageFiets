@@ -1,3 +1,4 @@
+// Spiegeling in het water: de wereld nog een keer getekend, ondersteboven, voor één water tegelijk.
 import * as T from 'three';
 // Reproject the last low-resolution capture as the cyclist moves.
 const view = new T.PerspectiveCamera(),
@@ -53,6 +54,10 @@ function punten(mesh) {
   plekken.set(mesh, uit);
   return uit;
 }
+/**
+ * Zoekt het dichtstbijzijnde water in beeld. Alleen dat ene vlak krijgt een echte spiegeling, want die kost een extra
+ * tekenbeurt.
+ */
 export function zoekWater(vlakken, materiaal, camera, tijd, nu = false) {
   if (!nu && tijd - gezocht < 400) return;
   gezocht = tijd;
@@ -90,6 +95,10 @@ export function attachLake(mesh) {
   last = -Infinity;
   weight.value = 0;
 }
+/**
+ * Tekent de wereld ondersteboven voor de spiegeling in het water. Van hoog bekeken verdwijnt hij, want dan zie je
+ * hem niet.
+ */
 export function reflectLake(renderer, scene, camera, quality, time, force = false) {
   if (!water || !water.visible || !(water.isMaterial || water.parent?.parent)) return;
   const height = camera.position.y - level,

@@ -58,6 +58,7 @@ export function bijgewerkt({ rit, lengte }) {
   }));
 }
 
+/** Tekent de balk met alle blokken van de training. `f` = hoe ver je bent (0 tot 1). */
 function tekenBalk(f, kracht) {
   const c = el('woLijn');
   c.hidden = !balk;
@@ -95,6 +96,7 @@ function meld(kop, regel, kleur, ms = 4200) {
   m.className = 'aan';
   meldTot = performance.now() + ms;
 }
+/** Laat groot het aftellen naar het volgende blok zien. */
 function tel(n, kleur) {
   if (n === telling) return;
   telling = n;
@@ -108,6 +110,7 @@ function tel(n, kleur) {
     if (typeof Sound !== 'undefined') Sound.tik(n === 1);
   }
 }
+/** Voegt een gereden blok toe aan de lijst, met hoe dicht je bij het doel zat. */
 function ronde(L) {
   const li = document.createElement('li'),
     doel = L.kind === 'workout' ? laatst.doel : null,

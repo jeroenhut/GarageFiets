@@ -64,6 +64,10 @@ const stof = {
     }),
 };
 
+/**
+ * Bundelt veel kleine bewegende dingen tot een paar tekenopdrachten. Eerst meldt iedereen zijn plekken aan (`plek`),
+ * daarna maakt `maak` er één model per laag van.
+ */
 export class Bundel {
   constructor(groep) {
     this.groep = groep;
@@ -76,6 +80,7 @@ export class Bundel {
     this.wacht[laag].push(p);
     return p;
   }
+  /** Maakt van alles wat is aangemeld één BatchedMesh per laag. Elke plek begint onzichtbaar. */
   maak() {
     for (const [laag, rij] of Object.entries(this.wacht)) {
       if (!rij.length) continue;
@@ -123,6 +128,7 @@ export class Bundel {
     this.mesh = {};
   }
 }
+/** Zet ding `i` op zijn plek en maakt het zichtbaar. `ver` = teken de grovere vorm. */
 export function zet(p, i, matrix, ver = false) {
   const id = p.id[i];
   p.mesh.setMatrixAt(id, matrix);

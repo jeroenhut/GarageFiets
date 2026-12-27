@@ -63,6 +63,8 @@ def aandeel(naam: str, start: int, alles: int):
 
 
 def overzicht() -> dict:
+    """Hoeveel tijd kostte elke stap van de bouw, en na hoeveel seconden had je de eerste vijf kilometer kunnen
+    rijden?"""
     stap(None)
     deel_van = lambda n: (lambda a: a[0] / a[1] if a and a[1] else 1.0)(_aandeel.get(n))
     vooraf = eerst = 0.0
@@ -86,6 +88,7 @@ def overzicht() -> dict:
 
 
 def tekst(o: dict) -> list[str]:
+    """Het overzicht als regels voor het logboek."""
     t = lambda d: ", ".join(f"{k} {v:.0f} s" for k, v in sorted(d.items(), key=lambda q: -q[1]) if v >= 1) or "niets"
     van = ", ".join(f"{a} van {b} {k}" for k, (a, b) in o["start"].items())
     return [

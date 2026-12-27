@@ -44,6 +44,8 @@ class LocalDTM:
                 print("Hoogtebestand overgeslagen:", p.name, e)
 
     def _open(self, p: Path):
+        """Opent een GeoTIFF. Liefst met rasterio; zonder dat pakket met tifffile, en dan alleen voor eenvoudige
+        bestanden."""
         try:
             import rasterio
             from rasterio.warp import transform_bounds
@@ -75,6 +77,8 @@ class LocalDTM:
             }
 
     def sample(self, lat, lon):
+        """Hoogte uit de eigen bestanden. Het eerste bestand dat een punt kent, geldt; NaN als geen enkel bestand het
+        kent."""
         out = np.full(len(lat), np.nan)
         for f in self.files:
             w, s, e, n = f["bbox"]
@@ -183,6 +187,7 @@ def structures(route: Route, elements: list[dict], d: np.ndarray, lat, lon) -> l
 
 
 def _smooth(z, sigma_pts):
+    """Maakt een rij waarden glad met een Gauss-venster van `sigma_pts` punten. De randen blijven op hun plek."""
     k = int(3 * sigma_pts)
     if k < 1:
         return z

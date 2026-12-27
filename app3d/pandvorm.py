@@ -41,6 +41,8 @@ def aantal(v):
 
 
 def normaliseer(tags):
+    """Hoogtes uit de kaart in meters. Sommige mensen schrijven `building:height` in plaats van `height`; daarna hoeft
+    niemand dat meer te weten."""
     t = dict(tags)
     for k, extra in [
         ('height', 'building:height'),
@@ -92,6 +94,7 @@ def maatvoering(tags, gemeten=False):
 
 
 def geometrie(g, F):
+    """Punten uit OpenStreetMap in meters van deze wereld, zonder dubbele. None als er iets niet klopt."""
     if not g or len(g) < 2 or any(not v or 'lat' not in v or 'lon' not in v for v in g):
         return None
     try:
@@ -106,6 +109,7 @@ def geometrie(g, F):
 
 
 def vlakken(g):
+    """Alle losse veelhoeken uit een vorm van Shapely, groter dan een vierkante meter."""
     if g is None or g.is_empty:
         return
     if g.geom_type == 'Polygon':
@@ -117,6 +121,8 @@ def vlakken(g):
 
 
 def relatie(el, F):
+    """Gebouwen uit een OSM-relatie: buitenringen met hun binnenplaatsen. -> (vormen, nummers van de gebruikte lijnen),
+    zodat die niet nog eens getekend worden."""
     lijnen = defaultdict(list)
     refs = set()
     for lid in el.get('members', ()):
@@ -288,6 +294,7 @@ def verrijk(panden, gegevens, F, dakvorm):
 
 
 def lokaal(bron, P, t):
+    """Vult een gebouw aan uit eigen gegevens (`bron`), maar alleen als er nog geen echte hoogte bekend is."""
     if t.get('height') or 'gf_vorm' in t:
         return t
     if t.get('building:levels'):
@@ -313,6 +320,7 @@ def sluitvlak(out, P, hoven, y, mat, kleur, omhoog):
 
 
 def hofmuren(out, hoven, base, top, st, rng, gevel, dicht):
+    """Muren rond een binnenplaats, naar het hof gericht."""
     for ring in hoven:
         # Naar de open ruimte toe. De linkernormaal wijst bij deze volgorde naar het hof.
         p = np.asarray(ring, float)
@@ -327,6 +335,7 @@ def hofmuren(out, hoven, base, top, st, rng, gevel, dicht):
 
 
 def dakrichting(t):
+    """Richting van het dak in graden, uit een getal of een windstreek (`NNE`). None als het er niet staat."""
     richting = str(t.get('roof:direction', '')).strip().upper()
     richtingen = 'N NNE NE ENE E ESE SE SSE S SSW SW WSW W WNW NW NNW'.split()
     if richting in richtingen:
@@ -339,6 +348,7 @@ def dakrichting(t):
 
 
 def meting(t, P, hoven, vorm, verschuiving, plan, voet, goot, oppervlak):
+    """Verantwoording per gebouw: waar komen omtrek en hoogte vandaan, en hoe hoog is het geworden?"""
     bron = vorm.bron if vorm else t.get('gf_source', 'OSM' if t.get('height') or t.get('building:levels') else 'model')
     nok = vorm.top() if vorm else voet + (plan.hoogte or plan.goot + plan.stijging)
     return dict(

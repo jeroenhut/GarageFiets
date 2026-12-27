@@ -54,6 +54,7 @@ class Vlak:
         self.o.quad('trim', a - r, b - r, b + r, a + r, kleur)
 
     def schijf(self, x, y, r, d, kleur, n=16, mat='trim'):
+        """Een ronde schijf op de gevel."""
         p = self.p(x, y, d)
         voor = self.p(x + r, y, d)
         for k in range(1, n + 1):
@@ -79,6 +80,7 @@ class Vlak:
 
 
 def vakken(lengte, st):
+    """Verdeelt een gevel in gelijke vakken met elk een raam of de deur. -> (aantal, vak van de deur, breedte)"""
     plan = st['plan']
     ontwerp = plan.ontwerp
     aantal = max(1, min(48, int((lengte - 0.27) / st['spacing'] + 0.46)))
@@ -89,6 +91,7 @@ def vakken(lengte, st):
 
 
 def entree(v, x, y, b, h, st, stijl):
+    """De voordeur met omlijsting, in de stijl van het ontwerp."""
     trim, kleur = st['trim'], st['shutter_col']
     w = min(1.17, b * 0.61)
     h = min(h - 0.32, 2.4)
@@ -155,6 +158,7 @@ def erker(v, x, y, b, h, st):
 
 
 def balkon(v, x, y, b, stijl, st):
+    """Een balkon voor een raam. Een Frans balkon is alleen een hek."""
     hout = stijl in ('houtbalkon', 'chalet')
     frans = stijl == 'fransbalkon'
     d = 0.24 if frans else 1.04
@@ -220,6 +224,7 @@ def raamdetail(v, x, y, w, h, st, stijl):
 
 
 def streekgevel(v, L, H, fh, st):
+    """Details die een gevel bij zijn streek laten horen, zoals een boeiboord, houtsnijwerk of tandlijst. Vooral op gebouwen van voor 1960."""
     plan = st['plan']
     o = plan.ontwerp
     detail = st['streekdetail']
@@ -261,6 +266,8 @@ def streekgevel(v, L, H, fh, st):
 
 
 def venster(v, x, y, b, fh, st, stijl, verdieping, voor, k):
+    """Eén raam met kozijn, roeden en wat erbij hoort (luiken, balkon, bloembak). `voor` = straatkant, `k` = hoeveelste
+    vak."""
     plan = st['plan']
     oud = plan.jaar < 1946
     trim = st['trim']
@@ -362,6 +369,7 @@ def venster(v, x, y, b, fh, st, stijl, verdieping, voor, k):
 
 
 def bedrijfsgevel(v, L, H, st, voor, puien):
+    """Gevel van een werkplaats, garage, kazerne of loods: grote deuren en ramen op gelijke afstand."""
     o = st['plan'].ontwerp
     k = st['shutter_col']
     v.blok(L / 2, H - 0.22, L, 0.2, 0.13, k)
@@ -615,6 +623,8 @@ def gevel(out, a, b, base, top, outward, st, rng, *, detailed, street, door, pui
 
 
 def kerkmuur(v, L, H, st, deur):
+    """Kerkmuur met vensters en steunberen, passend bij de stijl van de toren. Met `deur` komt er een portaal in het
+    midden."""
     plan = st['plan']
     stijl = plan.ontwerp.gevel
     spits = stijl in ('naald', 'dubbelspits', 'kantelen', 'dakruiter', 'spitskrans')

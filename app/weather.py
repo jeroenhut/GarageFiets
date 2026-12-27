@@ -23,6 +23,9 @@ URL = "https://api.open-meteo.com/v1/forecast"
 
 
 class Wind:
+    """De wind langs de route: actuele metingen van Open-Meteo op een paar plekken, met beschutting en vlagen. Zonder
+    internet waait het niet en rijd je gewoon door."""
+
     def __init__(self, route: Route, start: float, end: float, shelter: Shelter | None = None):
         self.route = route
         self.start, self.end = start, end
@@ -36,6 +39,8 @@ class Wind:
         self._busy = False
 
     async def refresh(self, force=False):
+        """Haalt de wind opnieuw op, hooguit elk kwartier en op 1 tot 6 plekken langs de route. Na een fout proberen we
+        het na vijf minuten weer."""
         if self._busy or (not force and time.time() - self.fetched < 900):
             return
         self._busy = True

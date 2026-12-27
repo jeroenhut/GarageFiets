@@ -4,6 +4,7 @@ const blauw = 0x345268,
   donker = 0x315347,
   kalk = 0xdbc692,
   steen = 0xa35032;
+/** Bloempot met plant. */
 function pot(b, x, y, z, kleur, hoog, soort) {
   const r = hoog * 0.56,
     a = y + hoog;
@@ -45,6 +46,7 @@ function pot(b, x, y, z, kleur, hoog, soort) {
     }
   }
 }
+/** Marktkraam; `waar` bepaalt wat erop ligt. */
 function stal(b, { waar, kleur }) {
   b.deel('frame');
   for (const s of Z)
@@ -109,6 +111,7 @@ function stal(b, { waar, kleur }) {
     }
   }
 }
+/** Rek met bloemen voor een winkel. */
 function bloemen(b, { soort, kleur }) {
   b.deel('stelling');
   for (const s of Z) {
@@ -125,6 +128,7 @@ function bloemen(b, { soort, kleur }) {
     for (let j = -1; j < 2; j++) pot(b, j * 0.477, y + 0.03, z, i ? steen : kleur, 0.274, j === 0 ? 'gras' : soort);
   }
 }
+/** Tafeltjes en stoelen voor een café. */
 function terrasje(b, { kleur, rond, stoelen }) {
   for (let i = 0; i < 2; i++) {
     const x = (i - 0.5) * 1.58;
@@ -150,6 +154,7 @@ function terrasje(b, { kleur, rond, stoelen }) {
     }
   }
 }
+/** Dingen in een tuin, zoals een regenton of houtrek. */
 function tuin(b, { werk, kleur }) {
   if (werk === 'waterton' || werk === 'houtrek' || werk === 'stalling') {
     b.deel('juk');
@@ -243,6 +248,7 @@ function tuin(b, { werk, kleur }) {
     }
   }
 }
+/** Meldt marktkramen, terrassen en tuinspullen aan bij de catalogus. */
 export function buurt(reg) {
   for (const [id, waar, kleur] of [
     ['groentekraam', 'fruit', donker],

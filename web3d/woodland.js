@@ -59,6 +59,7 @@ const BIJ_NAAM = {
 /** Struik van de streek (streken.js): hazelaar als bouwplan, met eigen maat, blad en bloei. Geeft de soortnaam. */
 // Deze bloeien wel, maar dat zie je vanaf de fiets niet: katjes en stuifmeel
 const ONOPVALLEND = ['hazelaar', 'jeneverbes', 'duindoorn', 'mastiekboom', 'blauwe bosbes'];
+/** Maakt van een regel uit de streekgegevens een struiksoort. */
 function struik([naam, , , , laag, hoog, blad, bloei, maanden], seizoen) {
   const k = 'struik ' + naam;
   if (!SPECIES[k]) {
@@ -156,6 +157,7 @@ function bast(entry, tint) {
     nu.needsUpdate = true;
   }
 }
+/** Laadt of maakt de boomsoorten die in deze wereld voorkomen. */
 export async function prepareWoodland(w, season, plantLit, windify, renderer) {
   library ||= await (await fetch(new URL('catalog.json', pack))).json();
   const eigen = w.karakter?.flora ? strekenVan(w).flatMap(s => s.boom.map(b => b[2])) : null,
@@ -241,6 +243,7 @@ export function verreBoom(w, naald, x, z, deel = 0, y = 0) {
     n = noise(Math.floor(x / 700), Math.floor(z / 700)) + (noise(z, x) < 0.35 ? 0.37 : 0);
   return trees.get(soortNu(pool[Math.floor((n % 1) * pool.length)])) || trees.get(soortNu(pool[0]));
 }
+/** Zet de bomen van een tegel in de wereld, met de soorten die bij de streek passen. */
 export function grow(group, inst, w, density, deel = 0, seizoen = 'zomer') {
   const batches = new Map();
   for (const [k, [soort, maat]] of Object.entries(BIJ_NAAM)) {

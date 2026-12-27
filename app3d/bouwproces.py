@@ -33,6 +33,8 @@ def _waak(leeft):
 
 
 def main(slug: str, pid: int) -> int:
+    """Bouwt één wereld in een eigen programma. Zo blijft de server vloeiend, en een bouw die vastloopt neemt hem niet
+    mee. Stopt vanzelf als de server (`pid`) er niet meer is."""
     threading.Thread(target=_waak, args=(_server_leeft(pid),), daemon=True).start()
     if sys.platform != "win32":
         os.nice(5)  # op Windows geeft builder.py de lagere voorrang mee

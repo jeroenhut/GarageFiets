@@ -383,6 +383,7 @@ Object.assign(PICTO, {
   werkplaats: PICTO.bouwmarkt,
 });
 let palet = null;
+/** Tekent een pictogram op een winkelbord. */
 function picto(c, soort, x, y, s, kleur) {
   // apart tekenvel: 'uitsnijden' mag niet door het bord heen gaan
   palet ||= Object.assign(document.createElement('canvas'), { width: 200, height: 200 });
@@ -414,6 +415,7 @@ function planken(c, r, n, teken, hout = '#8b6a48', start = 70, dicht = 1) {
 }
 const vak = (c, k, x, y, w, h) => ((c.fillStyle = k), c.fillRect(x, y, w, h));
 const bol = (c, k, x, y, r, q) => ((c.fillStyle = k), rond(c, x, y, r, q));
+/** Tafeltjes achter het raam van een café. */
 function tafels(c, r, wit) {
   for (let i = 0; i < 4; i++) {
     const x = 60 + i * 130 + r() * 16;
@@ -948,6 +950,7 @@ const ETALAGE = {
 const VAKKEN = Object.keys(ETALAGE),
   RIJ = 4;
 let etalageMat = null;
+/** Alle etalages op één plaat, zodat elke winkel dezelfde textuur kan gebruiken. */
 function etalages() {
   if (etalageMat) return etalageMat;
   const cv = document.createElement('canvas'),
@@ -999,6 +1002,7 @@ class Vorm {
   plaats(x, y, z, a) {
     this.o = [x, y, z, Math.cos(a), Math.sin(a)];
   }
+  /** Een vierhoek in maten van de gevel, omgezet naar de wereld. */
   vlak(a, b, c, d, kleur, uv = null) {
     // a linksonder, b rechtsonder, c rechtsboven, d linksboven (van buiten gezien), in gevelmaten
     const [ox, oy, oz, cs, sn] = this.o,
@@ -1019,6 +1023,7 @@ class Vorm {
     const [u0, v0, u1, v1] = uv || [0, 0, 1, 1];
     this.u.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1);
   }
+  /** Een blok in maten van de gevel. */
   blok(x, y, z, w, h, d, kleur) {
     const x0 = x - w / 2,
       x1 = x + w / 2,
@@ -1052,6 +1057,7 @@ class Borden {
     this.x = 0;
     this.h = 0;
   }
+  /** Reserveert ruimte voor een bord op de plaat met alle opschriften. */
   nieuw(w, h, teken) {
     // w × h in pixels -> uv-rechthoek (pas bekend na afronden: hoogte van het plaatje)
     if (this.x + w > 1024) {
@@ -1065,6 +1071,7 @@ class Borden {
     this.r.push(q);
     return q;
   }
+  /** Tekent alle gereserveerde borden in één keer op de plaat. */
   klaar() {
     const cv = document.createElement('canvas');
     cv.width = 1024;
@@ -1089,6 +1096,7 @@ const kl = {},
   kleur = h => (kl[h] ||= new T.Color(h)),
   wit = new T.Color(1, 1, 1);
 const LETTER = { serif: 'Georgia, "Times New Roman", serif', sans: '"Segoe UI", "Helvetica Neue", Arial, sans-serif' };
+/** Tekst op een winkelbord, kleiner tot hij past. */
 function bordtekst(s, tekst, soort) {
   return (c, w, h) => {
     c.fillStyle = s.b;
@@ -1110,6 +1118,7 @@ function bordtekst(s, tekst, soort) {
 const HOUT = kleur('#6f6a62'),
   DEUR = kleur('#20282c'),
   STEEN = kleur('#8b867c');
+/** Ruit met de etalage die bij de winkel past. */
 function etalage(g, ruit, s, x0, x1, y0, y1, nr) {
   const i = Math.max(0, VAKKEN.indexOf(s.e)),
     rijen = Math.ceil(VAKKEN.length / RIJ),
@@ -1133,6 +1142,7 @@ function deur(g, ruit, s, x, b, h, nr) {
   for (const o of b > 1.5 ? [-0.13, 0.13] : [b * 0.36]) g.blok(x + o, 1.12, 0.14, 0.035, 0.5, 0.035, kleur('#c9ccca'));
   g.blok(x, 0.02, 0.35, b + 0.5, 0.05, 0.6, STEEN);
 }
+/** Gestreepte luifel boven de pui. */
 function luifel(g, x, w, y, diep, doek) {
   const n = Math.max(3, Math.round(w / 0.42)),
     val = 0.42;
@@ -1152,6 +1162,7 @@ function luifel(g, x, w, y, diep, doek) {
     );
   }
 }
+/** Uithangbord dwars op de gevel. Een apotheek krijgt een groen kruis. */
 function uithang(g, bord, borden, s, soort, x, y) {
   const m = 0.72;
   g.blok(x, y + m / 2 + 0.05, 0.5, 0.035, 0.035, 0.95, DEUR);
@@ -1177,6 +1188,7 @@ function uithang(g, bord, borden, s, soort, x, y) {
   bord.push([q, [x + 0.03, y - d, b], [x + 0.03, y - d, a], [x + 0.03, y + d, a], [x + 0.03, y + d, b]]);
   bord.push([q, [x - 0.03, y - d, a], [x - 0.03, y - d, b], [x - 0.03, y + d, b], [x - 0.03, y + d, a]]);
 }
+/** Bord met de naam van de zaak boven de pui. */
 function naambord(g, bord, borden, s, soort, tekst, x, y, w, h, z) {
   if (!tekst) tekst = ' ';
   const px = Math.min(1022, Math.round((72 * w) / h)),
@@ -1191,6 +1203,7 @@ function naambord(g, bord, borden, s, soort, tekst, x, y, w, h, z) {
     [x - w / 2, y + h / 2, d],
   ]);
 }
+/** Bouwt een hele pui of ingang uit één regel van de bouwer: plek, breedte, soort, naam en taal. */
 function pui(rij, nr, g, ruit, bord, borden) {
   const [x, y, z, hoek, W, H0, soort, naam, taal, top = 9] = rij,
     s = SOORT[soort] || SOORT.winkel,
@@ -1311,6 +1324,7 @@ const ZAAK = [
   { k: '#23282c', b: '#2a3137', l: '#f1f3f3' },
   { k: '#d8d3c6', b: '#ffffff', l: '#7a2b22' },
 ];
+/** Naambord aan een gebouw zonder winkelpui, zoals een school of hotel. */
 function plaat([x, y, z, hoek, W, naam, zaak], g, bord, borden) {
   let som = 7;
   for (const q of naam) som = (som * 31 + q.charCodeAt(0)) >>> 0;
