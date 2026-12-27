@@ -15,6 +15,11 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [volgende versie]
+
+### Verwijderd
+- `start3d.bat`, de oude naam van `start.bat`. Een oude snelkoppeling daarnaar werkt in de nieuwe map niet meer: draai `install.bat`.
+
 ## [15.12.1] · Nieuwe versie start echt · 26 december 2026
 Gemaakt door: Claude, na een logboek en een testronde van Jeroen.
 

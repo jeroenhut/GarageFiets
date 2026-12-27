@@ -8,7 +8,6 @@ Wat elk bestand doet, per map. Voor het grote plaatje zie [ARCHITECTUUR.md](ARCH
 |---|---|
 | `install.bat` → `install.ps1` | Windows-installatie: Python 3.12 (winget), virtuele omgeving in `%LOCALAPPDATA%\Garagefiets\venv`, pakketten, snelkoppeling, optioneel automatisch starten (`-AutoStart`) |
 | `start.bat` | Start de server via `app/start.py` (poort 8001), die ook Edge opent als los venster. `start.bat server` = zonder venster. Exitcode 3 = bijgewerkt, opnieuw starten. |
-| `start3d.bat` | Oude naam, roept `start.bat` aan |
 | `gfenv.bat` | Zet de paden (`PY`, `GF_DATA`) en verhuist eenmalig een oude `.venv` |
 | `requirements.txt` | Python-pakketten |
 | `VERSION` | Versienummer. Komt in de app, het debugpaneel en `world.json` (`built.app`). |
