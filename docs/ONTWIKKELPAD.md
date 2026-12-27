@@ -24,27 +24,51 @@ Deze principes wegen zwaar. Wie er een wil veranderen, moet dat extra goed onder
 
 ## 3. Volgende stappen
 
-Gerangschikt op wat de gebruiker het meest merkt. De nummers zijn een volgorde, geen belofte.
+De volgorde en versienummers zijn een voorstel. Kies per stap de eenvoudigste aanpak die het probleem oplost. Behoud de beeldkwaliteit op de desktop en de herkenbare details dicht bij de fietser op de laptop.
 
 ### Roadmap na 15.16 (27 december 2026)
 
-Eerst zorgen dat alles goed werkt tijdens echte ritten, daarna pas nieuwe dingen bouwen. De laatste versies kwamen snel achter elkaar en een deel heeft nog nooit op de pc van de eigenaar gedraaid. De versienummers zijn een plan, geen belofte.
+#### 15.17 · Betrouwbaar starten en hervatten
 
-**1. Controleren wat er staat (15.17)**
-- [ ] Een of twee gebieden bouwen met 15.16 en er een training rijden. Letten op de rondes van 1,5 uur, de laserhoogtes, de verre heuvels en het bouwen in de nacht.
-- [ ] Bekende foutjes: de startboog midden op een kruising, een beek die omhoog loopt, asfalt van zijwegen dat nog scheef ligt.
+De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressietest.
 
-**2. Soepeler in het bos (15.18)**
-- [ ] Bossen lichter maken voor de processor. Domaso was met 15.15 op 19 punten trager dan met 15.12.1; Bielefeld en de Veluwezoom waren het traagst van de eerdere testrondes. Eerst meten, zie [SNELHEID.md](SNELHEID.md).
+- [ ] **Dezelfde training opnieuw kiezen na een nieuwe meting.** [`rit_bewaren`](../app3d/gebied.py) kan de oude rit teruggeven, waarna `rit_data` vraagt opnieuw te kiezen. Controleer bij voorstellen én bewaarde ritten bij welk wegennet ze horen. Na opnieuw meten moet dezelfde route in één keer starten.
+- [ ] **Nachtbouw eerlijk afronden.** In [`volgende`](../app3d/nacht.py) kan een gebied na twee pogingen met de status `open` uit de wachtrij vallen. De proef eindigde met ‘Alles staat klaar’ bij 0 van 1. Meld welke gebieden ontbreken en maak hervatten mogelijk.
+- [ ] **Wereld en wegennet bij elkaar houden.** Test wat er gebeurt als [opnieuw meten](../app3d/nacht.py) lukt en [het bouwen](../app3d/pipeline.py) daarna stopt. Houd de vorige combinatie van wereld, bouwroute en `net.json` bruikbaar tot de nieuwe compleet is. Laat ook bestaande werelden laden.
+- [ ] **Controleronde laten rijden.** [`rijden`](../web3d/controle.js) verplaatst de fietser met 32 km/u terwijl [`demoTick`](../web3d/app3d.js) bij `D.hold` de snelheid op nul zet. Laat afstand, snelheid en cadans tijdens de rijproef overeenkomen, ook voor verkeer en bochten. Maak bij de rapportage onderscheid tussen onbeperkt tekenen en rijden met het normale beeldprofiel.
+- [ ] Bouw één of twee gebieden opnieuw. Controleer bij een training van 90 minuten of de ronde sluit, de laserhoogtes en verre heuvels kloppen en de nachtelijke bouw goed afloopt.
 
-**3. Trainingen die beter passen (15.19)**
-- [ ] Na de rit per blok: doel gehaald of niet, met vermogen en hartslag.
-- [ ] De training van vandaag uit intervals.icu klaarzetten in een gebied dat al gebouwd is.
+#### 15.18 · Sneller bouwen en soepeler fietsen
 
-**4. Mooier onderweg (16)**
-- [ ] Wandelaars net zo goed als de renner (`tools/mensen`).
-- [ ] Tuinen en open plekken in dorpen, nu nog een glad grasveld.
-- [ ] Geploegde akkers met echte ruggen, en stoepranden met schaduw.
+**Bouwen en laden**
+
+- [ ] **Luchtfoto’s eerst.** Probeer in [`Ortho.render`](../app3d/ortho.py) bij gewone wereldtegels de bronvakken per rij en kolom te bepalen en rechthoeken te verwerken. Controleer gelijke pixels en bronkeuze, ook bij witte stukken langs landsgrenzen. Behoud de algemene methode voor afwijkende rasters.
+- [ ] **Geheugen vrijgeven.** Elke foto van 1024 × 1024 kost ongecomprimeerd 3 MiB. Bewaar in [`_build_world`](../app3d/world.py) alleen beelden die nog nodig zijn voor dakkleuren. Onderzoek bij grote geheugenpieken ook hoeveel taken [`Ploeg.verdeel`](../app3d/ploeg.py) tegelijk klaarzet.
+- [ ] **Minder schijfcontroles op de NAS.** Deel de status per gebied tussen [Trainen](../app3d/trainen.py) en [nachtbouw](../app3d/nacht.py). Haal voor het overzicht zo mogelijk alleen de samenvatting op. Controleer dat een gebied dat op de andere pc klaar is vanzelf verschijnt.
+
+**Tijdens de rit**
+
+- [ ] **Begin bij het bos.** Werk in [`Groep.vul`](../web3d/nabijebomen.js) alleen gewijzigde boomvarianten bij. Controleer ook schaduw en bomen die terug in beeld komen. Laat [`updateNearTrees`](../web3d/world3d.js) bij laden én lossen alleen opnieuw kiezen als de tegel de nabije bomen kan beïnvloeden.
+- [ ] **Gebouwdetails.** Houd in [`updateDetails`](../web3d/lod.js) per groep bij of die volledig, vereenvoudigd of verborgen is. Werk de indexbuffer alleen bij als de selectie verandert.
+- [ ] **Laptop.** Controleer in [`Tempo.mag`](../web3d/profiel.js) de afweging tussen gelijkmatige beelden en stroomverbruik op 75, 90 en 144 Hz. Streef naar stabiele 30 beelden/s en waar haalbaar 60. Gebruik het [logboek](../web3d/logboek.js) om haperingen tussen werkelijk getekende beelden te herkennen. Overweeg lichtere schaduwen voor het nieuwe beeld als daar aanleiding voor is.
+
+**Waarom deze volgorde?** In [15.16](https://github.com/jeroenhut/GarageFiets/commit/936383e9e2eee7da804b68037ef86783ecc32245) kostte het omrekenen van een nagebootste luchtfoto in een CPU-proef mediaan 555 ms. De proef met rechthoeken kostte 168 ms met dezelfde pixels. Over 90 m daalde het aantal matrixschrijfacties voor zichtbare bomen met 62% in Bergweide, 73% in Marktdorp en 9% in Veldzoom. Deze deelproeven zeggen nog niets over de totale bouwtijd of de beeldsnelheid. Gebruik voor de praktijk de bestaande [bouwtijden en ritlogboeken](SNELHEID.md), met bijzondere aandacht voor Bielefeld, Veluwezoom en Domaso.
+
+#### 15.19 · Trainingen die beter passen
+
+- [ ] Geef bij gelijkwaardige rondes voorrang aan wegen en rijrichtingen die de fietser lokaal minder recent reed. Houd duur, trainingsblokken en toegestane rijrichting leidend. Zorg dat het ook zonder ritgeschiedenis werkt.
+- [ ] Laat na de rit per blok zien of het doel gehaald is, met vermogen en hartslag.
+- [ ] Zet de training van vandaag uit intervals.icu klaar in een gebied dat al gebouwd is.
+
+#### 15.20 · Geloofwaardige overgangen langs de weg
+
+- [ ] Herstel de startboog op de kruising bij Groesbeek (punt 1), de oplopende beek bij Rosier (10) en scheve zijwegen op hellingen bij Domaso (35) en Groesbeek (4). Gebruik de [bekende testplekken](STAND.md) om de algemene regels te controleren.
+- [ ] Laat berm, stoep, oprit, tuin en gevel op elkaar aansluiten. Houd de toegang vrij, onderbreek heggen bij opritten en vul gladde grasvelden met passende onderdelen uit de [bouwdoos](BOUWDOOS.md).
+
+#### 16 · Mensen en landschap
+
+- [ ] Werk wandelaars uit op het niveau van de renner (`tools/mensen`). Varieer de houding van publiek en de beweging van tegemoetkomende fietsers.
+- [ ] Geef geploegde akkers ruggen en stoepranden schaduw.
 
 **Voorlopig niet**
 - Vertrekken terwijl de rest nog wordt gebouwd ([voorstel](VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md)). Dat is een grote verbouwing, en als alle gebieden klaarstaan is het nauwelijks nodig. Voor nieuwe eigen routes kan het later alsnog zinvol zijn.
@@ -65,9 +89,9 @@ Uitgewerkt in [STIJL.md](STIJL.md), met meetbare doelen per stap (`tools/stijl.p
 - [ ] De open punten in STIJL.md hoofdstuk 3, na beelden van de eigenaar.
 
 ### A. Eerst: controleren op echte hardware
-- [ ] Windows-installatie van 12.12 op een schone pc (install.bat, start.bat, bijwerken via de bibliotheek).
+- [ ] Windows-installatie van de actuele versie op een schone pc (install.bat, start.bat, bijwerken via de bibliotheek).
 - [ ] Echte trainer (KICKR CORE) en hartslagmeter: verbinden, helling, ERG, FIT-bestand in Strava.
-- [ ] Frametijden meten op de laptop (Iris Xe) en de pc (RTX), WebGPU tegen WebGL 2, op vaste punten: Veldzoom-bos, een eigen route.
+- [ ] Gebruik de automatische logboeken van gewone ritten op laptop en desktop. Vergelijk bij terugkerende haperingen hetzelfde traject met WebGPU en WebGL 2.
 - [ ] De Bad Iburg-route opnieuw bouwen en vergelijken met de feedback (rijlijn, huizen, water, minimap).
 - [x] **Twee hoogtes op dezelfde weg** (14.0, `herhaling.py`).
 
@@ -144,3 +168,4 @@ Wordt een voorstel aangenomen, zet het dan in het besluitenlog hieronder en pas 
 | 13.4 | Eigen temporele anti-aliasing in plaats van die van three.js | Geen extra tekengang voor beweging, geen spook achter de fietser, en meteen opschaling. |
 | 14.0 | Eén wereld per trainingsgebied, met losse ritten erdoorheen | Een wereld bouwen duurt lang, een rit ontwerpen een paar seconden. Zo krijgt elke workout een eigen rit zonder opnieuw te bouwen. |
 | 14.0 | Het interval hoort bij de weg, niet bij de klok | Een blok dat halverwege een klim stopt of in een afdaling begint, rijdt niet. Een paar tellen verschil met het schema is niet erg. |
+| Na 15.16 | Eerst betrouwbare ritten en nachtbouw, daarna de bestaande wereld efficiënter verwerken | Twee fouten zijn nagebootst. Proeven met luchtfoto’s en bomen laten zien waar werk kan vervallen met behoud van dezelfde pixels en boomposities. |
