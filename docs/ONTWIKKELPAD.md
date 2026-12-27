@@ -56,16 +56,22 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 
 **Waarom deze volgorde?** In [15.16](https://github.com/jeroenhut/GarageFiets/commit/936383e9e2eee7da804b68037ef86783ecc32245) kostte het omrekenen van een nagebootste luchtfoto in een CPU-proef mediaan 555 ms. De proef met rechthoeken kostte 168 ms met dezelfde pixels. Over 90 m daalde het aantal matrixschrijfacties voor zichtbare bomen met 62% in Bergweide, 73% in Marktdorp en 9% in Veldzoom. Deze deelproeven zeggen nog niets over de totale bouwtijd of de beeldsnelheid. Gebruik voor de praktijk de bestaande [bouwtijden en ritlogboeken](SNELHEID.md), met bijzondere aandacht voor Bielefeld, Veluwezoom en Domaso.
 
-#### 15.19 · Trainingen die beter passen
+#### 15.19 · Vrij fietsen
+
+- [ ] Kies bij een kruising in een trainingsgebied zelf waar je heen gaat, met toetsen of een knop in beeld. Toon wat er komt: een klim, een vlakke weg of een plaats. Alle wegen liggen er al, en [`bijsturen.py`](../app/bijsturen.py) en `anderePlannen` in [`world3d.js`](../web3d/world3d.js) kunnen de route tijdens de rit al veranderen.
+- [ ] Stel een terugweg voor die past bij de tijd die je nog hebt.
+
+#### 15.20 · Trainingen die beter passen
 
 - [ ] Geef bij gelijkwaardige rondes voorrang aan wegen en rijrichtingen die de fietser lokaal minder recent reed. Houd duur, trainingsblokken en toegestane rijrichting leidend. Zorg dat het ook zonder ritgeschiedenis werkt.
 - [ ] Laat na de rit per blok zien of het doel gehaald is, met vermogen en hartslag.
 - [ ] Zet de training van vandaag uit intervals.icu klaar in een gebied dat al gebouwd is.
 
-#### 15.20 · Geloofwaardige overgangen langs de weg
+#### 15.21 · Geloofwaardige overgangen langs de weg
 
 - [ ] Herstel de startboog op de kruising bij Groesbeek (punt 1), de oplopende beek bij Rosier (10) en scheve zijwegen op hellingen bij Domaso (35) en Groesbeek (4). Gebruik de [bekende testplekken](STAND.md) om de algemene regels te controleren.
 - [ ] Laat berm, stoep, oprit, tuin en gevel op elkaar aansluiten. Houd de toegang vrij, onderbreek heggen bij opritten en vul gladde grasvelden met passende onderdelen uit de [bouwdoos](BOUWDOOS.md).
+- [ ] Proef in Groesbeek met de [BGT](https://api.pdok.nl/lv/bgt/ogc/v1) (PDOK, CC0): de echte vorm van rijbaan, stoep, berm, inrit en sloot. Vergelijk met het beeld uit OpenStreetMap voordat andere Nederlandse gebieden volgen. Buiten Nederland verandert er niets.
 
 #### 16 · Mensen en landschap
 
@@ -75,6 +81,19 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 **Voorlopig niet**
 - Vertrekken terwijl de rest nog wordt gebouwd ([voorstel](VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md)). Dat is een grote verbouwing, en als alle gebieden klaarstaan is het nauwelijks nodig. Voor nieuwe eigen routes kan het later alsnog zinvol zijn.
 - Meer trainingsgebieden. Eerst moeten de huidige 27 goed zijn.
+
+**Andere open projecten: bekeken op 27 december 2026** (voorstel van ChatGPT, beoordeeld door Claude)
+
+| Project | Besluit |
+|---|---|
+| KTX2 / Basis Universal | Alleen na een meting op de laptop. De 72 Europese texturen vragen onverpakt hooguit 216 MB; in de zware testrondes was de processor de rem |
+| osm2streets | Leren van de kruispunten, niet inbouwen: de koppeling kan nog veranderen |
+| 3dfier | Niet inbouwen: werkt met puntenwolken. Het terrein uitsnijden langs wegen doet `grond.py` al |
+| PyOsmium, PMTiles | Niet nu: veel opslag, terwijl elk gebied maar een keer wordt opgehaald |
+| GoldenCheetah | Niet inbouwen: uitgebreide analyse kan in intervals.icu |
+| EZ-Tree, meshoptimizer (vereenvoudigen) | Niet nu: eigen bomen bestaan al, en meer varianten kosten meer tekenopdrachten |
+| PyCycling, Incyclist | Naslag als iemand met een andere trainer komt |
+| Straight Skeleton, OSM2World | Later: daken zonder gemeten vorm, en een lijst van kaartobjecten die we nog missen |
 
 Hieronder staat de langere lijst per onderwerp.
 
