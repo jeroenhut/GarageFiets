@@ -1,6 +1,7 @@
 // Tabblad Trainen: kies een workout, zie welke gebieden erbij passen en laat er een rit in ontwerpen. Elk interval ligt op
 // een klim. Het rekenwerk doet de server (app3d/trainen.py, app/training.py); hier staan alleen de kaart en het scherm.
 import { EUROPA, KADERS, LAND, plek } from './klimkaart.js';
+import * as Ritkaart from './ritkaart.js';
 const $ = s => document.querySelector(s);
 const nl = (x, n = 0) => (+x || 0).toLocaleString('nl-NL', { minimumFractionDigits: n, maximumFractionDigits: n });
 const esc = s =>
@@ -68,7 +69,8 @@ export function begin(functies) {
   };
   for (const b of $('#tSoort').querySelectorAll('button')) b.onclick = () => toonLijst(b.dataset.lijst);
   $('#tBestand').onchange = toevoegen;
-  $('#tAlles').onclick = () => inKaart({ alle: true });
+  $('#tAlles').onclick = nachtKnop;
+  $('#tNacht').addEventListener('close', nachtKeuze);
   $('#tHermeet').onclick = () =>
     inKaart({
       ids: gebieden.filter(g => g.krom && !bezet(g)).map(g => g.id),
@@ -83,7 +85,7 @@ export function begin(functies) {
 }
 
 export async function laad() {
-  await Promise.all([workouts(), haalGebieden(), bewaarde()]);
+  await Promise.all([workouts(), haalGebieden(), bewaarde(), haalNacht()]);
   await vraagAdvies();
 }
 /** Links: een nieuwe rit maken, of een bewaarde rit pakken. */
@@ -95,7 +97,7 @@ function toonLijst(welke) {
   else staaf();
 }
 async function bewaarde() {
-  const rij = (await doe.api('/api3d/worlds')).filter(r => r.rit);
+  const rij = (await doe.api('/api3d/worlds')).filter(r => r.rit && !r.ronde);
   $('#tSoort [data-lijst="bewaard"]').textContent = rij.length ? `Bewaarde ritten (${rij.length})` : 'Bewaarde ritten';
   $('#tBewaard').innerHTML = rij.length
     ? rij
@@ -189,7 +191,6 @@ async function haalGebieden() {
   gebieden = j.gebieden;
   $('#tFtp').textContent =
     `Berekend met een FTP van ${j.ftp} W en ${nl(j.gewicht, j.gewicht % 1 ? 1 : 0)} kg. Aanpassen kan bij Instellingen.`;
-  $('#tAlles').hidden = !gebieden.some(g => g.stand === 'leeg');
   const krom = gebieden.filter(g => g.krom && !bezet(g)).length;
   $('#tHermeet').hidden = !krom;
   $('#tHermeet').textContent = krom === 1 ? 'Eén gebied opnieuw meten' : `${krom} gebieden opnieuw meten`;
@@ -198,10 +199,63 @@ async function haalGebieden() {
       if (!$('#train').classList.contains('on')) return;
       const klaar = gebieden.filter(g => g.gemeten).length;
       await haalGebieden().catch(() => {});
+      haalNacht();
       if (gebieden.filter(g => g.gemeten).length !== klaar) await vraagAdvies();
       else teken();
     }, 2500);
   if (oud && oud !== gebied(keuze)?.stand) teken();
+}
+// ------------------------------------------------------------------ alles in één keer (app3d/nacht.py)
+let nacht = null,
+  nachtPoll = null;
+const uren = u => (u < 1.5 ? `${Math.max(10, Math.round((u * 60) / 10) * 10)} minuten` : `${nl(Math.round(u))} uur`);
+async function haalNacht() {
+  clearTimeout(nachtPoll);
+  try {
+    nacht = await doe.api('/api3d/nacht');
+  } catch {
+    return;
+  }
+  const n = nacht,
+    regel = $('#tNachtStand');
+  $('#tAlles').textContent = n.aan ? 'Stoppen met bouwen' : 'Alles in één keer bouwen';
+  regel.hidden = !n.aan && !n.melding;
+  regel.textContent = !n.aan
+    ? n.melding
+    : `${n.klaar} van de ${n.totaal} klaar. ` +
+      (n.nu
+        ? `Nu ${n.nu.naam}${n.nu.pct ? `, ${Math.round(n.nu.pct)}%` : ''}. `
+        : n.slaapt
+          ? 'Gaat om 23.00 uur verder. '
+          : '') +
+      `Nog ongeveer ${uren(n.uren[n.wijze] || 0)}.` +
+      (n.mislukt.length ? ` Lukte niet: ${n.mislukt.join(', ')}.` : '');
+  if (n.aan)
+    nachtPoll = setTimeout(() => {
+      if ($('#train').classList.contains('on')) haalNacht();
+    }, 15000);
+}
+async function nachtKnop() {
+  if (nacht?.aan) {
+    await doe.api('/api3d/nacht', { method: 'POST', body: '{"aan": false}' }).catch(e => doe.toast(e.message));
+    return haalNacht();
+  }
+  await haalNacht();
+  const n = nacht;
+  $('#tNachtUitleg').textContent = n
+    ? `Alle ${n.totaal} gebieden, rondes en eigen routes komen aan de beurt, één voor één. Er zijn er ${n.klaar} klaar. De rest duurt ongeveer ${uren(n.uren.door)}, of ${uren(n.uren.kaart)} als je alleen de kaarten maakt.${n.bouwt_hier ? '' : ' De pc doet het werk, zodra Garagefiets daar aan staat.'}`
+    : '';
+  $('#tNacht').returnValue = '';
+  $('#tNacht').showModal();
+}
+async function nachtKeuze() {
+  if ($('#tNacht').returnValue !== 'start') return;
+  const wijze = $('#tNacht [name="wijze"]:checked').value;
+  await doe
+    .api('/api3d/nacht', { method: 'POST', body: JSON.stringify({ aan: true, wijze }) })
+    .catch(e => doe.toast(e.message));
+  await haalNacht();
+  setTimeout(() => haalGebieden().catch(() => {}), 12000);
 }
 async function toevoegen(e) {
   const file = e.target.files[0];
@@ -489,8 +543,8 @@ function paneel() {
   el.innerHTML = `
     <button id="tTerug" class="stil" type="button">Terug naar de kaart</button>
     ${g.beeld ? `<img id="tBeeld" src="${esc(g.beeld)}" alt="Maquette van ${esc(g.naam)} met de wegen en, in oranje, de klimmen" width="1440" height="540">` : ''}
-    <header><h2>${esc(g.naam)}</h2><p>${esc([g.lang || g.tekst || g.streek, a?.oordeel ? `Dit gebied ${a.oordeel} bij je training.` : '', a?.reden].filter(Boolean).join(' '))}</p></header>
-    ${rit ? grof(g) + ritDeel(g, rit) : `<p id="tMelding" role="status">${esc(melding(g, r, kan))}</p>${stappen(g, kan)}${klimTabel(g)}`}`;
+    <div id="tBoven"${rit?.lijn ? ' class="metkaart"' : ''}><div><header><h2>${esc(g.naam)}</h2><p>${esc([g.lang || g.tekst || g.streek, a?.oordeel ? `Dit gebied ${a.oordeel} bij je training.` : '', a?.reden].filter(Boolean).join(' '))}</p></header>
+    ${rit ? grof(g) + ritKeus(g, rit) + '</div>' + (rit.lijn ? '<canvas id="tRitkaart" aria-label="Kaart van deze rit"></canvas>' : '') + '</div>' + ritDeel(rit) : `<p id="tMelding" role="status">${esc(melding(g, r, kan))}</p>${stappen(g, kan)}</div></div>${klimTabel(g)}`}`;
   $('#tTerug').onclick = () => kies(null);
   const klik = (id, f) => $(id) && ($(id).onclick = f);
   klik('#tInKaart', () => inKaart({ ids: [g.id] }));
@@ -514,6 +568,16 @@ function paneel() {
       wijs = null;
       profiel();
     };
+    const m = $('#tRitkaart');
+    if (m) {
+      m.onpointermove = e => {
+        const nu = m._zoek?.(e.offsetX, e.offsetY) ?? null;
+        if (nu === wijs) return;
+        wijs = nu;
+        profiel();
+      };
+      m.onpointerleave = p.onpointerleave;
+    }
     profiel();
   }
 }
@@ -551,19 +615,21 @@ const klimTabel = g =>
       <p class="mut">${g.gemeten ? `Gemeten met ${esc(g.bron)}. ${nl(g.km)} km weg in dit gebied.` : 'Bekende klimmen. Na het in kaart brengen komen er meer bij.'}</p>`
     : '';
 
-function ritDeel(g, r) {
-  const iv = r.intervallen,
-    klaar = g.stand === 'klaar';
+function ritKeus(g, r) {
+  const klaar = g.stand === 'klaar';
   return `<div id="tKeus" role="group" aria-label="Voorgestelde ritten">${voorstel.ritten
     .map(
       (q, i) =>
         `<button data-nr="${i}" aria-pressed="${i === voorstel.nr}"><b>Rit ${i + 1}</b> ${esc([...new Set(q.intervallen.map(k => k.naam))].slice(0, 3).join(', ') || `${nl(q.lengte / 1000)} km, ${nl(q.stijging)} m klimmen`)}</button>`
     )
     .join('')}<button id="tAnders" class="stil" type="button">Andere ritten</button></div>
-    <div id="tActie"><p id="tFeiten"><b>${nl(r.duur / 60)} minuten</b>, ${nl(r.lengte / 1000, 1)} km, ${nl(r.stijging)} m klimmen, ${nl(r.kj)} kJ, TSS ${nl(r.tss)}. ${rondje(r)}</p><button id="tFiets" class="hoofd" type="button">${klaar ? 'Fiets deze rit' : 'Bewaar rit en bouw gebied'}</button><span>${klaar ? '' : g.stand === 'bouwt' ? esc(STAND(g)) : 'De pc bouwt het gebied één keer. Daarna staat elke rit hier meteen klaar.'}</span></div>
-    <div id="tProfielVak"><canvas id="tProfiel" aria-label="Hoogteprofiel met de intervallen"></canvas><output id="tPunt" hidden></output></div>
+    <div id="tActie"><p id="tFeiten"><b>${nl(r.duur / 60)} minuten</b>, ${nl(r.lengte / 1000, 1)} km, ${nl(r.stijging)} m klimmen, ${nl(r.kj)} kJ, TSS ${nl(r.tss)}. ${rondje(r)}</p><button id="tFiets" class="hoofd" type="button">${klaar ? 'Fiets deze rit' : 'Bewaar rit en bouw gebied'}</button><span>${klaar ? '' : g.stand === 'bouwt' ? esc(STAND(g)) : 'De pc bouwt het gebied één keer. Daarna staat elke rit hier meteen klaar.'}</span></div>`;
+}
+function ritDeel(r) {
+  const iv = r.intervallen;
+  return `<div id="tProfielVak"><canvas id="tProfiel" aria-label="Hoogteprofiel met de intervallen"></canvas><output id="tPunt" hidden></output></div>
     ${r.vlak ? '<p class="mut">De tempoblokken liggen op vlakke weg. Klimmen zoekt de app alleen voor zwaardere blokken, zoals VO2max.</p>' : r.glooiend ? '<p class="mut">Geen klim is hier lang genoeg voor je blokken. Daarom liggen ze op glooiende weg; elk blok duurt ongeveer zo lang als gepland.</p>' : ''}
-    ${iv.length ? '' : '<p class="mut">Een rustige rit zonder blokken, zo vlak als het hier kan.</p>'}
+    ${iv.length ? '' : '<p class="mut">Een rustige rit zonder blokken. Heuvels mogen, maar je rijdt niet steeds dezelfde klim op.</p>'}
     <table class="tTabel"${iv.length ? '' : ' hidden'}><thead><tr><th></th><th>${r.glooiend ? 'Weg' : 'Klim'}</th><th>Gepland</th><th>Wordt</th><th>Vermogen</th><th>Kost</th><th>Hoogte</th><th>Rust erna</th></tr></thead><tbody>${iv
       .map((k, i) => {
         const na = r.delen[r.delen.indexOf(r.delen.find(d => d.van === k.van && d.soort === 'interval')) + 1];
@@ -642,6 +708,11 @@ function profiel() {
   const c = $('#tProfiel'),
     r = voorstel?.ritten?.[voorstel.nr];
   if (!c || !r) return;
+  if ($('#tRitkaart'))
+    Ritkaart.teken($('#tRitkaart'), r, {
+      wijs,
+      kleur: nr => (r.delen[nr]?.soort === 'interval' ? KRACHT[r.delen[nr].kracht] : null),
+    });
   const [x, W, H] = doek(c);
   if (!W) return;
   const { d, h } = r.profiel,

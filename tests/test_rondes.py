@@ -61,3 +61,39 @@ slug = R.klaarzetten("proef", dem=N.NepDEM(), els=N.wegen())
 q = next(x for x in R.lijst() if x["id"] == "proef")
 assert q["stand"] == "route" and q["ontbreekt"] == ["Bestaat niet"] and q["slug"] == slug
 print("rondes ok", len(R.RONDES) - 1)
+
+# ---- 4. een ronde die in een trainingsgebied ligt, loopt door de wereld van dat gebied (15.14)
+from app3d import rondenet as RN  # noqa: E402
+
+past = {x["id"]: (RN.gebied_voor(x) or {}).get("id") for x in R.RONDES[:-1]}
+eigen = {k for k, v in past.items() if not v}
+assert eigen == {"kemmelberg", "hoei", "faucons", "haussire"}, eigen
+assert past["groot-limburg"] == "zuid-limburg" and past["muur-bosberg"] == "vlaamse-ardennen", past
+groot = N.GEBIED | dict(id="proefgebied", straal=7.5, km=40)
+GB.GEBIEDEN.append(groot)
+r2 = r | dict(id="proef2", naam="Proefronde door het gebied", streek="Proef", straal=4, km=10, tekst="Proef.")
+R.RONDES.append(r2)
+R.KLIMMEN.pop("Bestaat niet")
+R.KLIMMEN["Bestaat niet"] = dict(weg="xyz", top=[N.GEBIED["lat"], N.GEBIED["lon"]], L=900, m=60, zeker=False)
+assert RN.gebied_voor(r2)["id"] == "proefgebied" and RN.klaar(r2, groot) is None, "nog niet in kaart"
+q = next(x for x in R.lijst() if x["id"] == "proef2")
+assert q["stand"] == "leeg" and q["gebied"] == groot["naam"], q
+GB.aanmaken(groot)
+GB.voorbereiden(GB.slug_van("proefgebied"), dem=N.NepDEM(), els=N.wegen())
+net = GB.net_van(GB.slug_van("proefgebied"))
+assert set(net["info"]["bekend"]) == {"Noordweg", "Zuidweg", "Oostweg"}, net["info"]["bekend"].keys()
+q = next(x for x in R.lijst() if x["id"] == "proef2")
+assert q["stand"] == "route" and q["slug"] == "ronde-proef2-gebied" and q["ontbreekt"] == ["Bestaat niet"], q
+rit = config.read_json_retry(config.library() / "routes" / q["slug"] / "rit.json", None)
+assert [d["naam"] for d in rit["delen"] if d["soort"] == "klim"] == ["Noordweg", "Zuidweg", "Oostweg"], rit["delen"]
+nt = RN.Net(net)
+bg = [s[0] for s in rit["stukken"]]
+assert all(nt.eind(a) == nt.kop(b) for a, b in zip(bg, bg[1:])) and nt.eind(bg[-1]) == nt.kop(bg[0]), (
+    "een gat in de ronde"
+)
+for nr, deel in enumerate(rit["delen"]):
+    if deel["soort"] == "klim":
+        op = sum(nt.stijging(s[0]) for s in rit["stukken"] if s[3] == nr)
+        assert abs(math.log(op / echt[deel["naam"]][3])) < 0.4, (deel, op, echt[deel["naam"]])
+assert rit["nieuw"] >= 55 and rit["keren"] <= 2, rit
+print("door het gebied ok", round(rit["lengte"]), rit["nieuw"], rit["keren"], rit["ontbreekt"])

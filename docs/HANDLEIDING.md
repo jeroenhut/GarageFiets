@@ -139,19 +139,21 @@ Een workout uit het startscherm loopt op de klok: je sprint kan dus in een afdal
 
 ### Rondes over bekende klimmen
 
-Bij **Vrij fietsen** staan onder je eigen routes rondes in Zuid-Limburg, Vlaanderen en de Ardennen. Kies er een en klik **Ronde maken en bouwen**. De app zoekt eerst de wegen en klimmen op de kaart (een paar minuten), daarna bouwt de pc de wereld. Staat er *Niet gevonden op de kaart*, dan is die klim overgeslagen.
+Bij **Vrij fietsen** staan onder je eigen routes rondes in Zuid-Limburg, Vlaanderen en de Ardennen. De meeste liggen in een trainingsgebied. Bouwt de pc dat gebied één keer, dan zijn alle rondes daar meteen klaar. Vier rondes liggen erbuiten en krijgen een eigen wereld: de Kemmelberg, Hoei, Esneux en La Roche. Staat er *Niet gevonden op de kaart*, dan is die klim overgeslagen.
 
 ### Trainen: een rit die bij je workout past
 
 1. Open **Training** en kies een van de standaardtrainingen, of voeg een .zwo-bestand toe. Wat je niet gebruikt, haal je weg met **Training verwijderen**. Controleer eerst je FTP en gewicht bij **Instellingen**, want daar hangt alles van af.
 2. Je ziet welke gebieden passen, de beste bovenaan. De kleur zegt waar een gebied voor bedoeld is: oranje tot 2 minuten, groen 2 tot 5, blauw 5 tot 15, paars langer.
-3. Kies een gebied en klik **In kaart brengen**. Dat haalt wegen en hoogtes op en zoekt alle klimmen. Het duurt een paar minuten en kan op elke computer. Met **Alle gebieden in kaart brengen** doe je ze in één keer.
+3. Kies een gebied en klik **In kaart brengen**. Dat haalt wegen en hoogtes op en zoekt alle klimmen. Het duurt een paar minuten en kan op elke computer. Wil je alles tegelijk klaar hebben, gebruik dan **Alles in één keer bouwen** (zie hieronder).
 4. Je krijgt drie ritten. In de tabel staat per interval de klim, wat je gepland had, wat het wordt, en hoeveel kJ het kost. **Andere ritten** zoekt verder.
 5. Klik **Bewaar rit en bouw gebied**. De pc bouwt het gebied één keer. Daarna staat elke volgende rit in dat gebied meteen klaar, met **Fiets deze rit**.
 
 Tijdens de rit telt het venster af in meters: tot de top of tot de volgende klim. Het doelvermogen blijft staan tot je boven bent, ook als dat 4:40 of 5:20 is in plaats van 5:00. Bij de start kies je of de trainer je vermogen vasthoudt of de echte helling volgt.
 
 **De route past zich aan.** Rijd je in de rust harder of zachter dan gepland, dan wordt de weg naar de volgende klim langer of korter, zodat je blok op tijd begint. Soms wordt het een andere klim die even goed past. Je krijgt er een melding van en ziet het op de kaart. Wil je dat niet, zet *Route* op de startkaart dan op **Blijft zoals gepland**.
+
+**Alles in één keer bouwen.** Links onderaan bij Training. Kies *elke nacht van 23.00 tot 7.00 uur*, *nu, tot alles klaar is* of *alleen de kaarten*. Laat de pc en Garagefiets aan staan; de pc valt dan niet in slaap. Je kunt het ook op de laptop aanzetten: de pc doet het werk. Onder de knop zie je hoe ver het is. Wat om 7 uur nog bezig is, wordt afgemaakt.
 
 Met **Eigen gebied toevoegen** zoek je zelf een plaats of berg op. Bewaarde trainingen staan in het hoofdmenu onder *Trainingen*.
 

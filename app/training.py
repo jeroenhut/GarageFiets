@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from collections import Counter
 from dataclasses import asdict, dataclass, field
 
 import numpy as np
@@ -489,11 +490,14 @@ def _rondjes(net: Net, duur: float, watt: float, bike: Bike, aantal: int, zaad: 
     """Verschillende rondes van ongeveer `duur` seconden -> [(kosten, bogen)], beste eerst.
 
     Vanaf een vlakke plek steeds naar een volgend punt dat nog binnen de tijd past, en als de tijd op is terug naar het begin.
-    Over een weg die je al reed of die steil is gaan we alleen als het niet anders kan: een duurrit hoeft niet te klimmen."""
+    Hoogteverschil mag: een heuvel op en over hoort bij een duurrit. Wat niet mag is steeds dezelfde klim. Een klim die al in
+    de rit zit, is daarom bijna afgesloten, en erg steile wegen kiezen we alleen als het niet anders kan."""
     L = np.array([net.lengte(2 * e) for e in range(net.n // 2)])
     op = np.array([net.stijging(2 * e) + net.stijging(2 * e + 1) for e in range(net.n // 2)])
     pct = op / np.maximum(L, 1.0)
-    steil = 1 + 14 * pct + 60 * np.maximum(0, pct - 0.045)
+    steil = 1 + 4 * pct + 45 * np.maximum(0, pct - 0.06)
+    klimt = (op > 12) & (pct > 0.025)
+    slot_ = lambda gebruikt: np.array([1 + 5 * min(3, gebruikt.get(e, 0)) * klimt[e] for e in range(len(L))])
     vlak = 2 * np.argsort(pct + 1e3 * (L < 60))[: max(6, net.n // 8)]
     t = net.tijden(watt, bike)
     kandidaat = []
@@ -503,7 +507,7 @@ def _rondjes(net: Net, duur: float, watt: float, bike: Bike, aantal: int, zaad: 
         bogen, gebruikt, over = [s], tel({}, [s]), duur - float(t[s])
         terug = net.boom(s, watt, bike, terug=True, druk=steil)[1]  # hoe ver is het nog naar het begin?
         for _ in range(20):
-            druk = net.druk(gebruikt) * steil
+            druk = net.druk(gebruikt) * steil * slot_(gebruikt)
             heen = net.boom(bogen[-1], watt, bike, druk=druk)
             som = heen[1] + terug
             past = np.flatnonzero(
@@ -515,14 +519,14 @@ def _rondjes(net: Net, duur: float, watt: float, bike: Bike, aantal: int, zaad: 
             past = np.array(nieuw) if nieuw else past  # klein gebied: dan nog een rondje over dezelfde wegen
             if not len(past) or over < 0.12 * duur:
                 break
-            # liefst een punt waarvoor een flink deel van de tijd nodig is, en vlakke weg
+            # liefst een punt waarvoor een flink deel van de tijd nodig is, en geen muur
             wil = np.exp(-((heen[1][past] / over - 0.38) ** 2) / 0.05) / steil[past // 2] ** 2 + 1e-9
             q = int(rng.choice(past, p=wil / wil.sum()))
             nieuw = net.pad(heen, q)
             bogen += nieuw
             over -= float(t[nieuw].sum())
             gebruikt = tel(gebruikt, nieuw)
-        naar = net.boom(s, watt, bike, terug=True, druk=net.druk(gebruikt) * steil)
+        naar = net.boom(s, watt, bike, terug=True, druk=net.druk(gebruikt) * steil * slot_(gebruikt))
         uit_ = [a for a in net.uit.get(net.eind(bogen[-1]), []) if np.isfinite(naar[1][a])]
         if not uit_:
             continue
@@ -536,7 +540,20 @@ def _rondjes(net: Net, duur: float, watt: float, bike: Bike, aantal: int, zaad: 
         keer = sum(q == p ^ 1 for p, q in zip(bogen, [*bogen[1:], bogen[0]]))
         hoog = sum(net.stijging(a) for a in bogen) / max(lang / 1000, 0.1)  # meters per kilometer
         af = abs(over) / duur
-        kandidaat.append((1.5 * af + 6 * max(0, af - 0.05) + 1.6 * (1 - vers) + 0.22 * keer + hoog / 22, bogen))
+        weer = sum(
+            (k - 1) * net.stijging(a) for a, k in Counter(bogen).items()
+        )  # meters die je voor de tweede keer klimt
+        kandidaat.append(
+            (
+                1.5 * af
+                + 6 * max(0, af - 0.05)
+                + 1.6 * (1 - vers)
+                + 0.22 * keer
+                + max(0.0, hoog - 13) / 22
+                + weer / max(lang / 1000, 0.1) / 3.5,
+                bogen,
+            )
+        )
     kandidaat.sort(key=lambda q: q[0])
     uit, gezien = [], []
     for k, bogen in kandidaat:

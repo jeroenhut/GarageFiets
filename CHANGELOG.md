@@ -15,6 +15,34 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.14] · Elk gebied zijn eigen karakter, en alles in één keer bouwen · 27 december 2026
+Gemaakt door: Claude, na opmerkingen van Jeroen.
+
+### Karakter per gebied
+- **Elk van de 27 gebieden heeft eigen kenmerken** (`web3d/karakter.json`): muren, daken, luiken en vakwerk, planten per hoogte, wegdek, kleur van rots en grond, vee, wild en vogels. Ook een route die je zelf toevoegt krijgt ze, als hij in zo'n gebied ligt. Hoe het werkt staat in [STREKEN.md](docs/STREKEN.md).
+- **Sneeuw en boomgrens volgen de hoogte en het jaargetijde.** In de Dolomieten ligt er in de winter sneeuw vanaf ongeveer 1050 meter, in de zomer pas boven 3050. Onder de boomgrens worden bomen lager en krommer, erboven groeit niets hoogs meer en wordt gras puin. De weg is geveegd en nat. Buiten de gebieden volgt dit uit de breedtegraad.
+- **Zeven nieuwe bomen**: lariks, steeneik, parasolden, Canarische den, sinaasappelboom, amandelboom en palm.
+- **Zes koeienrassen, geiten, heideschapen en haflingers**, en boven de boomgrens marmotten, gemzen en steenbokken (`dieren.js`). In de winter staan de koeien op stal. Boven de Pyreneeën cirkelen gieren, langs de Rivièra vliegen meeuwen, en over Drenthe trekken in lente en herfst kraanvogels.
+- Waar niemand met baksteen bouwt, staan ook geen bakstenen flats en garages meer.
+
+### Trainen
+- **Een kaart naast de voorgestelde rit** (`ritkaart.js`), met de blokken in dezelfde kleur als in het profiel. Wijs iets aan op de kaart en het profiel loopt mee, en andersom.
+- **Alles in één keer bouwen** (`nacht.py`): alle gebieden, losse rondes en eigen routes achter elkaar. Elke nacht van 23.00 tot 7.00 uur, of meteen tot alles klaar is, of alleen de kaarten. De pc valt niet in slaap. Na een herstart gaat het verder. Wat mislukt, krijgt één herkansing.
+- **Duurritten mogen weer over heuvels**, maar niet steeds over dezelfde klim (`_rondjes` in `training.py`). Gemeten in vier bestaande gebieden: de meters die je voor de tweede keer klimt, gaan van gemiddeld 190 naar 90 per rit.
+
+### Vrij fietsen
+- **Rondes over bekende klimmen rijden door het trainingsgebied** (`rondenet.py`), zodat je niets dubbel bouwt. Dat geldt voor 16 van de 20 rondes. De Kemmelberg, Hoei, Esneux en La Roche liggen te ver weg en houden een eigen wereld. Een ronde die al een eigen wereld had, houdt die tot het gebied klaar is.
+- De Vlaamse Ardennen lopen nu van de Kluisberg tot Geraardsbergen, de Ardennen van Remouchamps tot Stavelot. De bekende klimmen zitten altijd in het wegennet van hun gebied.
+
+### Kaart
+- **De grote kaart is nu OpenStreetMap** met je route erop (`osmkaart.js`), en ruimer uitgesneden. Zonder internet zie je de kaart uit de wereld zelf, zoals eerst.
+
+### Opnieuw bouwen nodig?
+Voor de huizen wel. Planten, dieren, sneeuw, boomgrens, wegdek, kleuren en de kaarten werken meteen in bestaande werelden. Gebieden die met 15.13 in kaart zijn gebracht, missen soms een bekende klim: klik bij zo'n ronde op *bouwen*, dan wordt het gebied opnieuw gemeten.
+
+### Getest
+Alle tests (nieuw: `test_karakter`, `test_nacht`, `karakter.mjs`, `osmkaart.mjs`; uitgebreid: `test_rondes`, `test_training`). Eén dorp aangekleed als de Dolomieten in de winter en als Mallorca in de zomer, en bekeken. De kaarten met nagemaakte kaartstukken, want OpenStreetMap is hier niet bereikbaar. Niet getest: een echt gebied met echte kaartgegevens, het wakker houden van Windows, een hele nacht bouwen, en de kleuren van de andere 25 gebieden in beeld.
+
 ## [15.13] · Grote gebieden, voortuinen en vlakke duurritten · 27 december 2026
 Gemaakt door: Claude, na negen testrondes en opmerkingen van Jeroen.
 

@@ -1,6 +1,7 @@
 // Europese bouwkit in de speler: losse planten, veldmodules en strooiobjecten uit web3d/packs/europa.
 import { isTree } from './woodland.js';
 import { MIDDEN } from './lagen.js';
+import { buiten, dier, dierNu, vervang } from './dieren.js';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const pack = new URL('./packs/europa/', import.meta.url),
@@ -8,7 +9,8 @@ const pack = new URL('./packs/europa/', import.meta.url),
   pending = {};
 const gl = new GLTFLoader(),
   tl = new T.TextureLoader();
-let manifest;
+let manifest,
+  ras = () => null;
 const grass = /^(wheat|barley|roots|maize|sunflower|rape|meadow|heather|reeds|flowers|vine|fern)$/;
 const trees = /^(oak|beech|poplar|birch|apple|olive)$/;
 export async function setupEurope(w, A, plantLit, windify) {
@@ -22,6 +24,9 @@ export async function setupEurope(w, A, plantLit, windify) {
     )
   );
   for (const k of used) if (isTree(k)) used.delete(k);
+  // vee van de streek: dezelfde plek in de wei, een ander ras
+  const vee = [...used].map(k => vervang(w.karakter, k)).filter(Boolean);
+  ras = k => vervang(w.karakter, k);
   const required = new Set([
     ...(w.europa.materials || Object.keys(manifest)),
     'eu_kassei',
@@ -37,6 +42,7 @@ export async function setupEurope(w, A, plantLit, windify) {
     return t;
   }
   await Promise.all([
+    ...vee.map(dier),
     ...Array.from(
       used,
       k =>
@@ -144,8 +150,10 @@ export function scatter(group, inst, season, modern) {
     if (!key.startsWith('eu_')) continue;
     delete inst[key];
     const k = key.slice(3),
-      p = plants[k];
-    if (!p) continue;
+      soort = ras(k),
+      eigen = soort && dierNu(soort),
+      p = eigen && plants[k] ? { geo: eigen, mat: plants[k].mat } : plants[k];
+    if (!p || (soort && !buiten(soort, season))) continue;
     const tree = trees.test(k),
       low = grass.test(k);
     if (modern && k === 'meadow') continue; // het nieuwe beeld heeft eigen gras (gras.js); deze pollen werden donkere blokken

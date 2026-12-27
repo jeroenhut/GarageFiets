@@ -89,6 +89,10 @@ ruff check .                               # Python-lint
 | Traag, haperingen, geheugen loopt op | `(await import("/static3d/world3d.js")).meting()` in de browserconsole; `drawScene`, `streamTiles`, `disposeTile` in `web3d/world3d.js` | `web3d/nabijebomen.js`, `lagen.js`, `plan()` in `beeld.js` |
 | Zijwegen, kruisingen, stoepen, kades, kier langs de weg | `app3d/straatvlak.py` (vorm), `app3d/grond.py` (terrein), `web3d/wegmasker.js` | `_verge_rows` in `app3d/world.py` (`test_zijwegen`) |
 | Minimap | `web3d/minimap.js` | `app3d/kaart.py` |
+| Grote kaart, kaart bij een trainingsrit, OpenStreetMap | `web3d/osmkaart.js` | `web3d/routekaart.js`, `web3d/ritkaart.js` |
+| Huizen, planten, sneeuw, wegdek of dieren van één gebied | `web3d/karakter.json` ([STREKEN.md](docs/STREKEN.md)) | `web3d/karakter.js`, `app3d/karakter.py`, `web3d/dieren.js` |
+| Alles in één keer bouwen | `app3d/nacht.py` (`test_nacht`) | `_loop` in `app3d/builder.py`, `web3d/trainen.js` |
+| Bekende ronde door een trainingsgebied | `app3d/rondenet.py` (`test_rondes`) | `bekende_klimmen` in `app3d/gebied.py` |
 | Bouwen start niet, of de verkeerde computer bouwt | `app3d/builder.py` | `app3d/bouwproces.py` |
 | Controleronde | `web3d/controle.js` | `app3d/controle.py` (`test_controle`) |
 

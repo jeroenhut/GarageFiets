@@ -14,6 +14,22 @@ Wat de kaart niet weet, vult de app aan met schattingen per streek: bouwjaar, da
 
 `world.json` bewaart in `europa.traject` waar langs de route welke streek begint. Een oude wereld heeft dat niet: ligt die in één streek, dan werkt de begroeiing toch; anders blijven de grove mengsels van `biome.js` gelden.
 
+## Karakter per gebied (15.14)
+
+`web3d/karakter.json` geeft de 27 trainingsgebieden hun eigen gezicht. Het geldt voor elke route waarvan het midden in zo'n gebied ligt. `ook` noemt andere plekken met hetzelfde karakter, zoals Hoei bij de Ardennen. Deze gegevens gaan vóór de streek; een tag op de kaart en een dakkleur uit de luchtfoto gaan daar weer vóór.
+
+| Veld | Wat | Gebruikt in |
+|---|---|---|
+| `bouw` | muren en daken met kans, luiken, vakwerk; `kans` = welk deel van de oude huizen meedoet | `app3d/karakter.py` (bij het bouwen) |
+| `flora` | beplanting tot een hoogte in meters; de mengsels staan onderin het bestand | `biome.js`, `woodland.js` |
+| `boomgrens`, `kaal` | hoogte waarop bomen en waarop gras ophoudt | `groeikracht` in `karakter.js`, `gpu.js` |
+| `sneeuw` | hoogte waar de helft wit is, voor lente, zomer, herfst en winter; `null` = nooit | `sneeuwgrens` in `karakter.js`, `gpu.js` |
+| `weg` | kleur, leeftijd (0 tot 1) en deel betonplaten | `wegdek` in `gpu.js` |
+| `rots`, `aarde` | kleur van steile hellingen en akkers | `gpu.js` |
+| `wei`, `hoog`, `vogel` | vee, dieren boven de boomgrens, vogels | `dieren.js`, `sfeer.js` |
+
+De waarden zijn schattingen van Claude, geen metingen. Klopt er iets niet, verander dan het getal; de speler gebruikt het meteen, alleen `bouw` vraagt opnieuw bouwen. Tests: `tests/karakter.mjs`, `tests.test_karakter`.
+
 ## Bijwerken
 
 De drie gegevensbestanden zijn gemaakt met `python -m tools.streekdata <bronbestand.json>`. Verander ze niet met de hand. Tests: `tests.test_streken`, `tests/biome.mjs`.

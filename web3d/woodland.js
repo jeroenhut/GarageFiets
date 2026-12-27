@@ -1,6 +1,7 @@
 // Bomen uit web3d/packs/woodland: soortkeuze per plek (biome.js), dichtbij 3D-takken, verderop kruisvlakken.
 import { mixFor, streekOp, strekenVan, bloeit } from './biome.js';
 import * as T from 'three';
+import { groeikracht } from './karakter.js';
 import { modern } from './gpu.js';
 import { tree, SPECIES } from './bomen.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -22,7 +23,25 @@ const names = [
   'cypress',
   'plane',
   'hazel',
+  'lork',
+  'steeneik',
+  'parasolden',
+  'canarischeden',
+  'palm',
+  'citrus',
+  'amandel',
 ];
+// Zonder WebGPU zijn er alleen de bomen uit packs/woodland: dan de soort die er het meest op lijkt.
+const LIJKT_OP = {
+  lork: 'fir',
+  steeneik: 'olive',
+  parasolden: 'pine',
+  canarischeden: 'pine',
+  palm: 'cypress',
+  citrus: 'apple',
+  amandel: 'apple',
+};
+const soortNu = k => (modern ? k : LIJKT_OP[k] || k);
 // bomen die de bouwdoos bij naam kent, getekend zoals de andere: [soort, maat]. Knotwilg, leilinde en treurwilg
 // bestaan alleen in het nieuwe beeld (bomen.js).
 const BIJ_NAAM = {
@@ -104,8 +123,13 @@ function distant(h, w) {
 }
 export async function prepareWoodland(w, season, plantLit, windify, renderer) {
   library ||= await (await fetch(new URL('catalog.json', pack))).json();
-  const active = new Set([...mixFor(w).flat(), ...mixFor(w, 2000).flat(), ...mixFor(w, -2000).flat(), 'hazel']);
-  for (const [d] of w.europa?.traject || []) for (const k of mixFor(w, 0, d).flat()) active.add(k);
+  const eigen = w.karakter?.flora ? strekenVan(w).flatMap(s => s.boom.map(b => b[2])) : null,
+    active = new Set(
+      [...(eigen || [...mixFor(w).flat(), ...mixFor(w, 2000).flat(), ...mixFor(w, -2000).flat()]), 'pine', 'hazel'].map(
+        soortNu
+      )
+    );
+  for (const [d] of w.europa?.traject || []) for (const k of mixFor(w, 0, d).flat()) active.add(soortNu(k));
   if (modern) for (const s of strekenVan(w)) for (const p of s.struik) active.add(struik(p, season));
   for (const tile of w.tiles)
     for (const k of Object.keys(tile.n || {}))
@@ -176,10 +200,10 @@ function kiesStruik(s, q, seizoen) {
   return null;
 }
 /** Een platte boom voor in de verte: dezelfde soorten als dichtbij, per stuk land van 700 m twee of drie door elkaar. */
-export function verreBoom(w, naald, x, z, deel = 0) {
-  const pool = mixFor(w, 0, deel)[naald ? 1 : 0],
+export function verreBoom(w, naald, x, z, deel = 0, y = 0) {
+  const pool = mixFor(w, y, deel)[naald ? 1 : 0],
     n = noise(Math.floor(x / 700), Math.floor(z / 700)) + (noise(z, x) < 0.35 ? 0.37 : 0);
-  return trees.get(pool[Math.floor((n % 1) * pool.length)]) || trees.get(pool[0]);
+  return trees.get(soortNu(pool[Math.floor((n % 1) * pool.length)])) || trees.get(soortNu(pool[0]));
 }
 export function grow(group, inst, w, density, deel = 0, seizoen = 'zomer') {
   const batches = new Map();
@@ -196,7 +220,10 @@ export function grow(group, inst, w, density, deel = 0, seizoen = 'zomer') {
 
     for (const row of inst[k]) {
       const [x, y, z] = row;
-      const pool = mixFor(w, y, deel)[k === 'conifer' ? 1 : 0];
+      // naar de boomgrens toe worden bomen ijler en krom; erboven staan ze niet meer
+      const kracht = groeikracht(w.karakter, (w.origin?.ele ?? 0) + y - (k === 'bush' ? 280 : 0), noise(x * 1.7, z));
+      if (kracht <= 0 || (k !== 'bush' && kracht < 0.75 && noise(z * 2.1, x) > kracht + 0.25)) continue;
+      const pool = mixFor(w, y, deel)[k === 'conifer' ? 1 : 0].map(soortNu);
       if (!species && noise(z, x) > Math.max(0.38, density)) continue;
       const n = (noise(Math.floor(x / 36), Math.floor(z / 36)) + 0.29 * noise(z, x)) % 1;
       let name = species || (k === 'bush' ? 'hazel' : pool[Math.floor(n * pool.length)]);
@@ -209,7 +236,7 @@ export function grow(group, inst, w, density, deel = 0, seizoen = 'zomer') {
       }
       const profile = trees.get(name) || trees.get(pool[0]);
       if (!batches.has(profile)) batches.set(profile, []);
-      batches.get(profile).push(row);
+      batches.get(profile).push(kracht < 1 ? [x, y, z, row[3] * kracht, ...row.slice(4)] : row);
     }
     delete inst[k];
   }

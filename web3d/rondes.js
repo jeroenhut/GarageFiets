@@ -27,10 +27,16 @@ export function erbij(routes, rondes) {
         world: {},
       });
   }
+  // De losse wereld van een ronde die nu door een trainingsgebied loopt, blijft als eigen route staan tot je hem weghaalt.
+  for (const r of uit)
+    if (r.ronde === true) {
+      r.ronde = null;
+      r.name += ' (losse wereld)';
+    }
   return uit;
 }
 export function stand(q) {
-  if (q.stand === 'bezig') return `Route maken: ${q.bezig || 'bezig'}`;
+  if (q.stand === 'bezig') return q.gebied ? `Gebied bouwt: ${q.bezig}` : `Route maken: ${q.bezig || 'bezig'}`;
   if (q.stand === 'fout') return `Route maken is mislukt: ${q.bezig}`;
   return '';
 }

@@ -53,10 +53,11 @@ from . import controle  # noqa: E402
 
 app.include_router(controle.router)  # controleronde: screenshots + logboek (web3d/controle.js)
 
-from . import gebied, rondes, trainen, voortgang  # noqa: E402
+from . import gebied, nacht, rondes, trainen, voortgang  # noqa: E402
 
 app.include_router(rondes.router)  # Vrij fietsen: rondes over bekende klimmen
 app.include_router(trainen.router)  # tabblad Trainen: gebieden, advies en ritten bij een workout
+app.include_router(nacht.router)  # alle gebieden en routes achter elkaar bouwen
 app.include_router(voortgang.router)  # balk met de voortgang van het bouwen
 app.mount("/gf", gf.app)
 
@@ -109,6 +110,7 @@ def worlds():
                 "length": r.get("length"),
                 "climb": r.get("climb"),
                 "rit": r.get("rit"),
+                "ronde": bool(r.get("ronde")),  # een bekende ronde; met rit erbij loopt hij door een trainingsgebied
                 "gebied": r.get("gebied"),
                 "world": s,
                 "ready": pipeline.heel(r.get("rit") or r["slug"], s),

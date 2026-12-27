@@ -1,0 +1,89 @@
+"""Alles in één keer bouwen (app3d/nacht.py): de juiste volgorde, één tegelijk, stoppen, verdergaan, 's nachts, en fouten."""
+
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from app import config
+from tests import nepgebied as N
+
+tmp = Path(tempfile.mkdtemp())
+config.LOCAL_FILE = tmp / "local.json"
+config.save({"library_dir": str(tmp / "lib"), "image_cache": str(tmp / "cache"), "render_here": True}, None)
+
+from app import server as gf
+from app3d import gebied, nacht, pipeline, rondes, trainen
+
+# een kleine wereld van werk: twee gebieden, één losse ronde en één eigen route
+ruim = N.GEBIED | dict(straal=7.5, km=40)
+gebied.GEBIEDEN[:] = [ruim | dict(id="een", naam="Een"), ruim | dict(id="twee", naam="Twee")]
+rondes.RONDES[:] = [next(r for r in rondes.RONDES if r["id"] == "hoei")]
+klaargezet = []
+rondes.klaarzetten = lambda rid, **k: klaargezet.append(rid)
+d = config.library() / "routes" / "mijn-rondje"
+d.mkdir(parents=True)
+(d / "route.gpx").write_text("<gpx/>")
+config.write_json(d / "meta.json", dict(name="Mijn rondje", length=30000))
+nacht.vrij = lambda: 1e12
+
+
+def af(slug, **kw):
+    w = pipeline.worlds_dir() / slug
+    w.mkdir(parents=True, exist_ok=True)
+    (w / "world.json").write_text("{}")
+    pipeline.set_status(slug, state="done", heel=True, app="15.14", **kw)
+
+
+assert nacht.volgende() is None, "uit is uit"
+q = nacht.zet(dict(aan=True, wijze="door"))
+assert (q["totaal"], q["klaar"], q["aan"]) == (4, 0, True) and q["uren"]["door"] > 0.5, q
+
+# ---- 1. één voor één, eigen routes eerst; tijdens een rit begint er niets
+assert nacht.volgende(rijdt=True) is None
+assert nacht.volgende() == "mijn-rondje" and nacht.volgende() is None, "er staat al iets in de wachtrij"
+af("mijn-rondje")
+assert nacht.volgende() == "gebied-een" and (config.library() / "routes" / "gebied-een" / "gebied.json").is_file()
+assert nacht.stand()["nu"]["naam"] == "Een"
+
+# ---- 2. mislukt: later nog één keer, daarna overslaan en noemen
+pipeline.set_status("gebied-een", state="error", error="kaart onbereikbaar")
+assert nacht.volgende() == "gebied-twee"
+af("gebied-twee")
+assert nacht.volgende() == "ronde-hoei" and klaargezet == ["hoei"]
+af("ronde-hoei")
+assert nacht.volgende() == "gebied-een", "de mislukte krijgt nog een kans"
+pipeline.set_status("gebied-een", state="error", error="nog steeds")
+assert nacht.volgende() is None
+q = nacht.stand()
+assert not q["aan"] and q["mislukt"] == ["Een"] and "Een" in q["melding"] and q["klaar"] == 3, q
+
+# ---- 3. alleen 's nachts, en een gebied van een oudere versie komt opnieuw aan de beurt
+af("gebied-een")
+pipeline.set_status("gebied-twee", app="15.13")
+dag, laat, vroeg = (time.mktime((2026, 12, 27, u, 30, 0, 0, 0, -1)) for u in (14, 23, 5))
+assert not nacht.nacht_nu(dag) and nacht.nacht_nu(laat) and nacht.nacht_nu(vroeg)
+nacht.zet(dict(aan=True, wijze="nacht"))
+assert nacht.volgende(nu=dag) is None and nacht.lees()["aan"], "overdag wacht hij"
+assert nacht.volgende(nu=laat) == "gebied-twee", "die is van voor 15.14"
+af("gebied-twee")
+assert nacht.volgende(nu=vroeg) is None and nacht.stand()["melding"] == "Alles staat klaar."
+
+# ---- 4. schijf vol, en stoppen
+pipeline.set_status("gebied-twee", app="15.13")
+nacht.zet(dict(aan=True, wijze="door"))
+nacht.vrij = lambda: 1e9
+assert nacht.volgende() is None and "ruimte" in nacht.stand()["melding"] and not nacht.stand()["aan"]
+nacht.vrij = lambda: 1e12
+nacht.zet(dict(aan=True))
+nacht.zet(dict(aan=False))
+assert nacht.volgende() is None
+
+# ---- 5. alleen de kaarten
+inrij = []
+trainen.in_rij = lambda g: inrij.append(g["id"])
+nacht.zet(dict(aan=True, wijze="kaart"))
+assert nacht.volgende() == "gebied-een" and inrij == ["een"] and nacht.stand()["totaal"] == 2
+assert gf.list_routes(), "de bibliotheek is nog heel"
+print("OK alles in één keer")

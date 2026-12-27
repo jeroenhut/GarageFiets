@@ -1877,6 +1877,46 @@ table.laps tr.best td {
 #tLijst .w {
   color: #ffd27a;
 }
+#tNacht {
+  width: min(620px, 92vw);
+  padding: 30px 34px 28px;
+  border: 1px solid #5d4b6c;
+  border-radius: 10px;
+  background: #2a1f35;
+  color: var(--licht);
+  font-size: 18px;
+  line-height: 1.45;
+}
+#tNacht::backdrop {
+  background: #120c18c4;
+}
+#tNacht h2 {
+  margin: 0 0 10px;
+  font-size: 30px;
+  font-weight: 800;
+}
+#tNacht label {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 0;
+  cursor: pointer;
+}
+#tNacht input {
+  accent-color: #e3a92f;
+  transform: scale(1.25);
+}
+#tNacht .row {
+  align-items: center;
+  gap: 22px;
+  margin-top: 18px;
+}
+#tNachtStand {
+  margin: 8px 0 0;
+  color: #ffd27a;
+  font-size: 15px;
+  line-height: 1.4;
+}
 #tOnder {
   padding-top: 10px;
   border-top: 1px solid var(--line);
@@ -2019,7 +2059,7 @@ table.laps tr.best td {
 #tBeeld {
   display: block;
   width: calc(100% + clamp(20px, 3vw, 54px) + clamp(20px, 4vw, 72px));
-  height: clamp(190px, 34vh, 400px);
+  height: clamp(160px, 28vh, 360px);
   margin: -84px 0 0 calc(-1 * clamp(20px, 3vw, 54px));
   max-width: none;
   object-fit: cover;
@@ -2043,6 +2083,29 @@ table.laps tr.best td {
   margin: 0.8em 0 0;
   font-size: clamp(16px, 1vw, 20px);
   line-height: 1.45;
+}
+/* naast de beschrijving: waar loopt de rit? */
+#tBoven.metkaart {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(320px, 1fr);
+  gap: 0 clamp(24px, 3vw, 56px);
+}
+#tRitkaart {
+  width: 100%;
+  height: clamp(300px, 44vh, 620px);
+  margin-top: 14px;
+  border-radius: 8px;
+  cursor: crosshair;
+}
+.metkaart #tActie {
+  grid-template-columns: 1fr;
+  justify-items: start;
+  gap: 14px;
+}
+@media (max-width: 1250px) {
+  #tBoven.metkaart {
+    grid-template-columns: 1fr;
+  }
 }
 #tMelding {
   margin: 22px 0 0;

@@ -151,7 +151,8 @@
           <h2 id="tKop">Gebieden</h2>
           <div id="tLijst"></div>
           <div id="tOnder">
-            <button id="tAlles" class="stil" type="button">Alle gebieden in kaart brengen</button>
+            <button id="tAlles" class="b" type="button">Alles in één keer bouwen</button>
+            <p id="tNachtStand" role="status" hidden></p>
             <button
               id="tHermeet"
               class="b"
@@ -182,6 +183,27 @@
         <div id="tGebied" hidden></div>
       </div>
     </section>
+
+    <dialog id="tNacht" aria-labelledby="tNachtKop">
+      <h2 id="tNachtKop">Alles in één keer bouwen</h2>
+      <p id="tNachtUitleg"></p>
+      <form method="dialog">
+        <label><input type="radio" name="wijze" value="nacht" checked /> Elke nacht van 23.00 tot 7.00 uur</label>
+        <label><input type="radio" name="wijze" value="door" /> Nu beginnen, en doorgaan tot alles klaar is</label>
+        <label
+          ><input type="radio" name="wijze" value="kaart" /> Nu, maar alleen de kaarten: wegen, hoogtes en
+          klimmen</label
+        >
+        <p class="mut">
+          Laat de pc en Garagefiets aan staan. De pc valt dan niet in slaap; het scherm mag uit. Na een herstart gaat
+          het verder waar het was, en fietsen kan tussendoor gewoon.
+        </p>
+        <div class="row">
+          <button class="hoofd" type="submit" value="start">Beginnen</button>
+          <button class="stil" type="submit" value="weg">Annuleren</button>
+        </div>
+      </form>
+    </dialog>
 
     <!-- ======================= route maken ======================= -->
     <section id="make" class="mgmt">

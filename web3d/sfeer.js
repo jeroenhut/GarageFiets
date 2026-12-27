@@ -3,14 +3,13 @@
 // Alles ontstaat in de speler. Alleen de schoorstenen (inst.rook) komen uit een nieuw gebouwde wereld. Namen en teksten
 // zijn van onszelf; er staan geen merken op.
 import * as T from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { levenStand, laadModellen, Soort } from './leven.js';
 import { Bundel } from './bundel.js';
 import { vindKlimmen } from './klim.js';
 import { MIDDEN } from './lagen.js';
+import { HOEVEEL, RASSEN, Vogels, buiten, dier, isKoe, vogelNu } from './dieren.js';
 
-const TAU = Math.PI * 2,
-  pack = new URL('./packs/europa/models/', import.meta.url).href;
+const TAU = Math.PI * 2;
 function toeval(zaad) {
   let a = zaad | 0;
   return () => {
@@ -131,7 +130,7 @@ function plekken(W) {
     R = W.route,
     s = R.step,
     n = R.y.length;
-  if (W.rit) {
+  if (W.rit?.blokken?.length) {
     const gezien = new Set();
     for (const b of W.rit.blokken)
       if (b.soort === 'interval' && !gezien.has(b.naam) && gezien.size < 4) {
@@ -193,22 +192,9 @@ export async function zetSfeer(scene, W, env) {
     groep.add(m);
     return m;
   });
-  // --- vogels: per vleugel een InstancedMesh, twee zwermen
-  const veer = new T.BufferGeometry();
-  veer.setAttribute(
-    'position',
-    new T.Float32BufferAttribute(
-      [0, 0, 0.16, 0, 0, -0.14, 0.46, 0.02, 0.02, 0, 0, 0.16, 0.46, 0.02, 0.02, 0, 0, 0.4],
-      3
-    )
-  );
-  veer.computeVertexNormals();
-  const zwart = new T.MeshBasicMaterial({ color: 0x2b2633, side: T.DoubleSide });
-  mijn.vogels = Array.from({ length: 26 }, (_, i) => {
-    const r = toeval(i * 91 + 5);
-    return { zwerm: i % 2, x: r() * 9 - 4.5, y: r() * 4, z: r() * 9 - 4.5, f: r() * TAU, v: 7 + r() * 2.4 };
-  });
-  mijn.vleugel = [vast(veer, zwart, 26), vast(veer, zwart, 26)];
+  // --- vogels en vee horen bij het gebied (dieren.js)
+  const K = W.karakter;
+  mijn.vogels = new Vogels(vogelNu(K?.vogel || 'kraai', env.seizoen), vast, toeval);
   // --- rook: zachte bolletjes, altijd naar de camera gekeerd
   const c = document.createElement('canvas');
   c.width = c.height = 64;
@@ -301,19 +287,19 @@ export async function zetSfeer(scene, W, env) {
       });
   }
   // --- modellen die uit een bestand komen
-  const lader = new GLTFLoader();
-  const [M, schaap, koe] = await Promise.all([
-    n ? laadModellen() : null,
-    lader.loadAsync(pack + 'schaap.glb'),
-    lader.loadAsync(pack + 'koe.glb'),
-  ]);
+  const soorten = [
+    ...(K?.wei || ['schaap', 'koe_bont']).map(naam => ({ naam })),
+    ...(K?.hoog || []).map(naam => ({ naam, hoog: true })),
+  ].filter(q => buiten(q.naam, env.seizoen));
+  const [M, ...vormen] = await Promise.all([n ? laadModellen() : null, ...soorten.map(q => dier(q.naam))]);
   if (sfeer !== mijn) return; // intussen een andere route
-  mijn.kudde = [
-    [schaap, 11],
-    [koe, 7],
-  ].map(([b, k]) => {
-    const m = vast(b.scene.children[0].geometry, kleurig(), k, true);
-    m.userData.dier = Array.from({ length: k }, (_, i) => ({ i, f: i * 1.3 }));
+  mijn.kudde = soorten.map(({ naam, hoog }, soort) => {
+    const k = HOEVEEL[isKoe(naam) ? 'koe' : naam.split('_')[0]],
+      m = vast(vormen[soort], kleurig(), k, true),
+      tint = RASSEN[naam].tinten,
+      r = toeval(soort * 37 + 11);
+    if (tint) for (let i = 0; i < k; i++) m.setColorAt(i, new T.Color('#' + tint[Math.floor(r() * tint.length)]));
+    Object.assign(m.userData, { naam, hoog, dier: Array.from({ length: k }, (_, i) => ({ i, f: i * 1.3 })) });
     return m;
   });
   if (n) {
@@ -372,37 +358,11 @@ export function beweegSfeer(dt, d, env, weer) {
     );
     m.rotation.y = t * 0.03 + i;
   });
-  // vogels cirkelen voor de fietser uit
-  if (vlieg)
-    for (let i = 0; i < S.vogels.length; i++) {
-      const v = S.vogels[i],
-        deel = Math.floor((d + v.zwerm * 260) / 520),
-        r = toeval(deel * 311 + v.zwerm * 97),
-        at = env.posAt(Math.min(W.length, deel * 520 + 330 - v.zwerm * 130)),
-        R = 34 + r() * 26,
-        w = t * 0.17 * (v.zwerm ? -1 : 1) + r() * TAU,
-        x = at.x + Math.cos(w) * R + v.x,
-        z = at.z + Math.sin(w) * R + v.z,
-        y = at.y + 22 + r() * 16 + v.y + Math.sin(t * 0.6 + v.f) * 1.2,
-        slag = Math.sin(t * v.v + v.f) * (Math.sin(t * 0.8 + v.f) > -0.3 ? 0.75 : 0.12),
-        kijk = Math.atan2(-Math.sin(w), Math.cos(w)) * (v.zwerm ? -1 : 1) + (v.zwerm ? Math.PI : 0);
-      for (const k of [0, 1]) {
-        o.position.set(x, y, z);
-        o.rotation.set(0, kijk + (k ? Math.PI : 0), k ? slag : slag, 'YXZ');
-        o.scale.set(1.5, 1.5, k ? -1.5 : 1.5);
-        o.updateMatrix();
-        S.vleugel[k].setMatrixAt(i, o.matrix);
-        S.vleugel[k].userData.midden = [x, y, z].map(Math.round);
-      }
-    }
-  for (const m of S.vleugel) {
-    m.visible = vlieg;
-    m.instanceMatrix.needsUpdate = vlieg;
-  }
+  S.vogels.beweeg(t, d, env, W, vlieg);
   // kudde: grazen en af en toe een paar stappen, in de wei achter het hek
   S.kudde?.forEach((m, soort) => {
     const vak = Math.floor((d + 90) / 640),
-      at = weiVoor(S, vak * 2 + soort, vak * 640 + 40 + soort * 320, d, env);
+      at = weiVoor(S, vak * 4 + soort, vak * 640 + 40 + soort * 170, d, env, m.userData.hoog);
     m.visible = !!at;
     if (!at) return;
     for (const a of m.userData.dier) {
@@ -460,8 +420,15 @@ export function beweegSfeer(dt, d, env, weer) {
   }
   publiek(S, d, t, env);
 }
+/** Vee loopt tot in de alpenweiden, maar niet in puin of sneeuw. Wilde bergdieren alleen rond en boven de boomgrens. */
+function hoogte(W, y, hoog) {
+  const K = W.karakter;
+  if (!K) return true;
+  if (!hoog) return y < Math.min(K.sneeuwY - 40, K.kaalY + 100);
+  return y > Math.min(K.boomgrens - 150, K.kaal - 300) - (W.origin?.ele ?? 0);
+}
 // Een wei voor de kudde: open gras zonder graan, bos, weg of dorp. Tien plekken proberen; het antwoord blijft bewaard.
-function weiVoor(S, zaad, van, d, env) {
+function weiVoor(S, zaad, van, d, env, hoog) {
   S.wei ||= new Map();
   if (S.wei.has(zaad)) {
     const w = S.wei.get(zaad);
@@ -475,7 +442,7 @@ function weiVoor(S, zaad, van, d, env) {
       dd = van + r() * 280,
       p = env.posAt(Math.max(0, dd)),
       lat = kant * (env.widthAt(S.W, Math.max(0, Math.min(S.W.length, dd))) / 2 + 15 + r() * 7);
-    if (dd > S.W.length || dd < 5 || env.urban(dd)) continue;
+    if (dd > S.W.length || dd < 5 || env.urban(dd) || !hoogte(S.W, p.y, hoog)) continue;
     const goed = [
       [0, 0],
       [-16, 0],
@@ -487,7 +454,9 @@ function weiVoor(S, zaad, van, d, env) {
         z = p.z + Math.sin(p.h) * (lat + opzij) - Math.cos(p.h) * langs,
         h = env.heightAt(x, z);
       if (!h) geladen = false;
-      return h?.green && !h.wood && !env.akker(x, z) && !env.opWeg(x, z) && Math.hypot(h.nx, h.nz) < 0.45;
+      return (
+        h?.green && !h.wood && !env.akker(x, z) && !env.opWeg(x, z) && Math.hypot(h.nx, h.nz) < (hoog ? 0.62 : 0.45)
+      );
     });
     if (goed) {
       const w = { d: dd, lat, kant, zaad };
@@ -591,7 +560,7 @@ export const sfeerStand = () =>
     plekken: sfeer.plek?.map(p => Math.round(p.d)),
     schoorstenen: sfeer.rook.length,
     ballonnen: sfeer.ballon.filter(b => b.visible).map(b => b.position.toArray().map(Math.round)),
-    kudde: sfeer.kudde?.map(m => m.visible && m.userData.midden),
-    vogels: sfeer.vleugel?.[0].visible && sfeer.vleugel[0].userData.midden,
+    kudde: sfeer.kudde?.map(m => m.visible && [m.userData.naam, ...(m.userData.midden || [])]),
+    vogels: sfeer.vogels?.deel[0].visible && [sfeer.vogels.naam, ...(sfeer.vogels.midden || [])],
     rook: (sfeer.dichtbij || []).slice(0, 4),
   };

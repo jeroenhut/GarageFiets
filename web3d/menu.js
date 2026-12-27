@@ -50,7 +50,7 @@ export async function laad() {
   } catch {}
   // gebieden en trainingsritten staan bij Training
   routes = erbij(
-    alles.filter(r => !r.gebied && !r.rit),
+    alles.filter(r => !r.gebied && (!r.rit || r.ronde)),
     rondes
   );
   const eigen = routes.filter(r => !r.builtin && !r.nieuw);
@@ -58,7 +58,7 @@ export async function laad() {
     routes.find(r => r.slug === (gekozen?.slug || onthouden)) || eigen.find(r => r.ready) || eigen[0] || routes[0];
   lijst();
   kies(wie, false);
-  begin2(alles.filter(r => r.rit));
+  begin2(alles.filter(r => r.rit && !r.ronde));
   if (routes.some(bezig)) poll = setTimeout(() => laad().catch(() => {}), 3000);
   doe
     .api('/gf/api/rides')
@@ -153,13 +153,16 @@ function kies(r, scroll = true) {
   $('#mKeuze').classList.toggle('lang', naam(r).length > 14);
   $('#mFiets').hidden = !r.ready;
   $('#mBouw').hidden = bezig(r) || (r.ready && !r.builtin) || r.builtin;
-  $('#mBouw').textContent = r.nieuw ? 'Ronde maken en bouwen' : 'Wereld bouwen';
+  const door = r.ronde?.gebied;
+  $('#mBouw').textContent = door ? `${door} bouwen` : r.nieuw ? 'Ronde maken en bouwen' : 'Wereld bouwen';
   $('#mOver').hidden = !r.ready && r.world?.state !== 'error';
   if ($('#mOver').hidden) blad(false);
   const s = stand(r);
   $('#mStand').textContent =
     r.nieuw && !s
-      ? 'Eerst zoekt de app de route op de kaart, daarna bouwt de pc de wereld.'
+      ? door
+        ? `Deze ronde loopt door het trainingsgebied ${door}. Dat bouwt de pc één keer; daarna zijn alle rondes en trainingen daar klaar.`
+        : 'Eerst zoekt de app de route op de kaart, daarna bouwt de pc de wereld.'
       : r.world?.state === 'error'
         ? 'Bouwen is mislukt: ' + r.world.error
         : s && !r.ready

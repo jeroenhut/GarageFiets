@@ -68,8 +68,8 @@ def wegen_ophalen(g: dict, cache: Path | None = None, client=None, sleep=None, m
             pass
 
     def kader(straal):
-        dlat = straal * 1000 / 111320
-        dlon = dlat / math.cos(math.radians(g["lat"]))
+        dlon = straal * 1000 / 111320 / math.cos(math.radians(g["lat"]))
+        dlat = min(straal, g.get("smal", straal)) * 1000 / 111320  # smal: halve hoogte van een langwerpig gebied
         return f"{g['lat'] - dlat:.5f},{g['lon'] - dlon:.5f},{g['lat'] + dlat:.5f},{g['lon'] + dlon:.5f}"
 
     def wegen(soorten, straal):
@@ -518,6 +518,20 @@ def beschrijf(G, k, namen_op: dict | None = None, bekend=()) -> dict:
 # ------------------------------------------------------------------ het net kiezen
 
 
+def bekende_klimmen(G: Graaf, g: dict) -> list[tuple[str, dict]]:
+    """De klimmen uit de bekende rondes (rondes.json) die in dit gebied liggen. Die horen altijd in het net, zodat zo'n ronde
+    door dit gebied kan lopen en geen eigen wereld nodig heeft."""
+    from . import rondenet, rondes
+
+    uit = []
+    for naam, k in rondes.KLIMMEN.items():
+        if rondenet.ligt_in(g, k["top"]):
+            q = rondes.vind_klim(G, naam)
+            if q:
+                uit.append((naam, q))
+    return uit
+
+
 def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
     """Uit alle wegen een compact net halen: de klimmen die bij het gebied horen, met verbindingen die rondjes geven."""
     klim = zoek_klimmen(G)
@@ -567,10 +581,16 @@ def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
         gekozen.append(k)
 
     if g["straal"] >= GROOT:
-        net |= _toerlus(G, basis, L, 1000 * g["straal"], 0.72 * budget)
+        straal = 1000 * g["straal"]
+        net |= _toerlus(
+            G, basis, L, straal, 0.72 * budget, 1000 * min(g["straal"], g.get("smal", g["straal"])) / straal
+        )
     if not net and not klim:
         raise RuntimeError("Hier zijn geen klimmen en geen rondes gevonden. Kies een ander gebied.")
-    if klim:
+    vast = bekende_klimmen(G, g) if g["straal"] >= GROOT else []
+    for _, q in vast:
+        voeg(q)
+    if klim and not vast:
         voeg(klim[0])
     while klim and len(gekozen) < 45:
         lengte = float(L[list(net)].sum())
@@ -596,10 +616,14 @@ def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
     _vlakke_lus(G, net, basis, L, budget)
     _ringen(G, net, gekozen, basis, L, budget)
     K = G.deel(net, houd)
-    return K, dict(regels=REGELS, gevonden=len(klim), gekozen=len(gekozen), watt=round(watt))
+    bekend = {}  # de lijn van elke bekende klim, van voet naar top: zo vindt rondenet.py hem terug in het net
+    for naam, q in vast:
+        lijn = [(la, lo) for b in q["bogen"] for lo, la, *_ in zip(*_punten(G, b))]
+        bekend[naam] = [[round(float(la), 6), round(float(lo), 6)] for la, lo in lijn]
+    return K, dict(regels=REGELS, gevonden=len(klim), gekozen=len(gekozen), watt=round(watt), bekend=bekend)
 
 
-def _toerlus(G, basis, L, straal, budget) -> set[int]:
+def _toerlus(G, basis, L, straal, budget, plat=1.0) -> set[int]:
     """Voor de lange duurrit (15.13): een grote ronde langs de rand van het gebied en een verbinding of vier door het midden,
     over rustige en zo vlak mogelijke wegen. De klimmen komen daar daarna aan vast. Zo rijd je twee tot drie uur zonder steeds
     dezelfde wegen. Kan een stuk niet (een bergketen of een meer ertussen), dan slaan we dat over."""
@@ -629,7 +653,7 @@ def _toerlus(G, basis, L, straal, budget) -> set[int]:
 
     for deel in (0.74, 0.5):
         rand = [
-            bij(deel * straal * math.sin(t), deel * straal * math.cos(t), 0.22 * straal)
+            bij(deel * straal * math.sin(t), deel * straal * plat * math.cos(t), 0.22 * straal)
             for t in np.arange(8) * math.pi / 4
         ]
         for i in range(8):
@@ -999,6 +1023,37 @@ def rit_lijn(net: dict, wereld: dict, stukken: list) -> dict:
     return dict(step=2, length=L, x=x, y=y, z=z, b=A[dicht, 3], grens=[[b, round(float(s[i]), 1)] for b, i in grens])
 
 
+def stuk_punten(net: dict, stukken: list):
+    """Per stuk van een rit de punten uit het wegennet -> (blok, lat, lon, hoogte)."""
+    n = training.Net(net)
+    for boog, s0, s1, blok in stukken:
+        r = net["randen"][boog // 2]
+        P = np.array(r["p"])[:: -1 if boog & 1 else 1]
+        s = np.r_[0, np.cumsum(haversine(P[:-1, 1], P[:-1, 0], P[1:, 1], P[1:, 0]))]
+        s *= r["L"] / max(s[-1], 1e-6)
+        q = np.unique(np.r_[s0, s[(s > s0) & (s < s1)], s1])
+        d, z = n.profiel(boog)
+        yield blok, np.interp(q, s, P[:, 1]), np.interp(q, s, P[:, 0]), np.interp(q, d, z)
+
+
+def rit_kaart(net: dict, stukken: list) -> list[dict]:
+    """De rit om op een kaart te tekenen: per blok [[lat, lon], ...], zonder punten die er niet toe doen (binnen 4 m)."""
+    from shapely.geometry import LineString
+
+    uit = []
+    for blok, la, lo, _ in stuk_punten(net, stukken):
+        if not uit or uit[-1]["blok"] != blok:
+            uit.append(dict(blok=blok, p=[]))
+        uit[-1]["p"] += np.stack([lo, la], 1).tolist()
+    for q in uit:
+        P = np.array(q["p"])
+        k = np.array([math.cos(math.radians(P[0, 1])), 1.0]) * 111320
+        if len(P) > 1:
+            P = np.array(LineString(P * k).simplify(4.0).coords) / k
+        q["p"] = [[round(float(la), 5), round(float(lo), 5)] for lo, la in P]
+    return uit
+
+
 def rit_bewaren(basis: str, rit: dict) -> str:
     """Rit als route in de bibliotheek zetten. De GPX (uit het wegennet) is voor de lijst en voor export."""
     slug, k = basis, 2
@@ -1008,19 +1063,9 @@ def rit_bewaren(basis: str, rit: dict) -> str:
             return slug  # precies deze rit staat er al
         slug = f"{basis}-{k}"
         k += 1
-    net = net_van(rit["gebied"])
-    n = training.Net(net)
     lat, lon, h = [], [], []
-    for boog, s0, s1, _ in rit["stukken"]:
-        r = net["randen"][boog // 2]
-        P = np.array(r["p"])[:: -1 if boog & 1 else 1]
-        s = np.r_[0, np.cumsum(haversine(P[:-1, 1], P[:-1, 0], P[1:, 1], P[1:, 0]))]
-        s *= r["L"] / max(s[-1], 1e-6)
-        q = np.unique(np.r_[s0, s[(s > s0) & (s < s1)], s1])
-        d, z = n.profiel(boog)
-        lon += np.interp(q, s, P[:, 0]).tolist()
-        lat += np.interp(q, s, P[:, 1]).tolist()
-        h += np.interp(q, d, z).tolist()
+    for _, la, lo, z in stuk_punten(net_van(rit["gebied"]), rit["stukken"]):
+        lat, lon, h = lat + la.tolist(), lon + lo.tolist(), h + z.tolist()
     ver = np.r_[True, haversine(np.array(lat[:-1]), np.array(lon[:-1]), np.array(lat[1:]), np.array(lon[1:])) > 0.3]
     rt = Route(rit["naam"], np.array(lat)[ver], np.array(lon)[ver], np.array(h)[ver])
     d = _map(slug)
@@ -1083,8 +1128,12 @@ def voor_speler(rit: dict, lijn: dict, blokken: list[dict]) -> dict:
         z=[round(float(q), 2) for q in lijn["z"]],
         b=[round(float(q), 1) for q in lijn["b"]],
         blokken=[
-            {k: b.get(k) for k in ("soort", "naam", "van", "tot", "doel", "duur", "watt", "kracht")} for b in blokken
+            {k: b.get(k) for k in ("soort", "naam", "van", "tot", "doel", "duur", "watt", "kracht")}
+            for b in blokken
+            if rit.get("workout")
         ],
+        # een bekende ronde heeft geen blokken, maar wel klimmen met een naam (rondenet.py)
+        klimmen=[{k: b.get(k) for k in ("naam", "van", "tot")} for b in blokken if b["soort"] == "klim"],
     )
 
 

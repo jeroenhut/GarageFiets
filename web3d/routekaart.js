@@ -2,12 +2,14 @@
 // Slepen en scrollen om te kijken, dubbelklik voor de hele route. Onderin het hoogteprofiel: wijs iets aan en je ziet waar het is.
 import { mapLayers, mapLabels, vakLayers } from './minimap.js';
 import { hellingKleur } from './klim.js';
+import { bron, nogEens, tekenOsm, zonderInternet } from './osmkaart.js';
 
 const el = id => document.getElementById(id);
 let K = null; // { W, prof, klimmen, blokken, sc, ox, oz, d, wijs }
 
 export function open(gegevens) {
   K = { ...gegevens, wijs: null };
+  nogEens();
   el('routekaart').hidden = false;
   el('rkNaam').textContent = gegevens.naam;
   heel();
@@ -39,12 +41,12 @@ function maat() {
   return { c, B, H, dpr };
 }
 function heel() {
-  const { B, H, dpr } = maat(),
+  const { B, H } = maat(),
     { x, z } = K.W.route,
     kader = a => a.reduce(([l, h], v) => [Math.min(l, v), Math.max(h, v)], [Infinity, -Infinity]),
     [x0, x1] = kader(x),
     [z0, z1] = kader(z),
-    marge = 70 * dpr;
+    marge = 0.24 * Math.min(B, H); // ruim: je wilt ook zien wat er naast de route ligt
   K.sc = Math.min((B - marge) / Math.max(200, x1 - x0), (H - marge) / Math.max(200, z1 - z0));
   K.ox = B / 2 - ((x0 + x1) / 2) * K.sc;
   K.oz = H / 2 - ((z0 + z1) / 2) * K.sc;
@@ -71,7 +73,9 @@ function teken() {
     dichtbij = K.sc > 0.35 * dpr;
   x.fillStyle = '#e8e6df';
   x.fillRect(0, 0, B, H);
-  if (M) {
+  const osm = ondergrond(x, B, H, dpr);
+  // zonder internet, of in een verzonnen wereld: de kaart uit de wereld zelf, die alleen de strook langs de route kent
+  if (M && !osm) {
     const lw = Math.max(0.8, Math.min(3, K.sc * 1.6));
     if (K.sc > 0.35) {
       // dichtbij: alleen de geknipte vakken die in beeld zijn (indexMap)
@@ -120,7 +124,7 @@ function teken() {
   }
   const cur = Math.min(n - 1, Math.floor((K.d || 0) / R.step));
   if (cur > 2) lijn(0, cur, 'rgba(30,22,40,0.62)', dik * 0.55);
-  if (M) mapLabels(x, M, tx, 0, dichtbij, B, H);
+  if (M && !osm) mapLabels(x, M, tx, 0, dichtbij, B, H);
   // genummerde klimmen of blokken
   const bol = (d, tekst, kleur, r = 11) => {
     const [u, v] = tx(...plek(d));
@@ -171,7 +175,27 @@ function teken() {
   };
   pijl(K.d || 0, '#e3a92f');
   if (K.wijs !== null) bol(K.wijs, '', '#2f7fe0', 7);
+  if (osm) bron(x, B, H, dpr);
   profiel(dpr);
+}
+// OpenStreetMap onder de route. x en z in de wereld zijn meters oost en zuid van W.origin (app/route.py, to_local_xy).
+const GRAAD = (6371000 * Math.PI) / 180;
+let straks = 0;
+function ondergrond(x, B, H, dpr) {
+  const o = K.W.origin;
+  if (!o || K.verzonnen || zonderInternet()) return false;
+  const kx = GRAAD * Math.cos((o.lat * Math.PI) / 180),
+    lat = v => o.lat - (v - K.oz) / K.sc / GRAAD,
+    lon = u => o.lon + (u - K.ox) / K.sc / kx;
+  return tekenOsm(x, B, H, {
+    naar: (la, lo) => [K.ox + (lo - o.lon) * kx * K.sc, K.oz - (la - o.lat) * GRAAD * K.sc],
+    hoeken: { n: lat(0), z: lat(H), w: lon(0), o: lon(B) },
+    dpr,
+    opnieuw: () => {
+      cancelAnimationFrame(straks);
+      straks = requestAnimationFrame(teken);
+    },
+  });
 }
 
 function profiel(dpr) {

@@ -266,7 +266,7 @@ async function openRide(slug, naam) {
   $('#dT').textContent = km2(W.length) + ' km';
   $('#cT').textContent = Math.round(R.cum.at(-1)) + ' m';
   const atleet = CFG.shared.athlete;
-  World.zetTraining(Training.begin({ rit: W.rit, lengte: W.length, atleet, zonekleuren: ZC }));
+  World.zetTraining(Training.begin({ rit: metPlan(W) ? W.rit : null, lengte: W.length, atleet, zonekleuren: ZC }));
   await setRider(CFG.shared.avatar.rider === 'vrouw' ? 'vrouw' : 'man', false);
   World.state.d = 0;
   $('#bike').innerHTML = (CFG.shared.bikes || []).map(b => `<option value="${b.id}">${esc(b.name)}</option>`).join('');
@@ -283,8 +283,8 @@ async function openRide(slug, naam) {
         )
         .join('');
   } catch {}
-  $('#woRij').hidden = !!W.rit;
-  $('#sturingRij').hidden = $('#bijsturenRij').hidden = !W.rit;
+  $('#woRij').hidden = metPlan(W);
+  $('#sturingRij').hidden = $('#bijsturenRij').hidden = !metPlan(W);
   $('#bijsturen').value = localStorage.getItem('gf3d.bijsturen') === 'uit' ? 'uit' : 'aan';
   $('#sturing').value = localStorage.getItem('gf3d.sturing') === 'helling' ? 'helling' : 'vermogen';
   R.klim = [];
@@ -360,6 +360,8 @@ function nieuweRit({ rit, profile, tekst, vanaf }) {
   World.zetTraining(Training.bijgewerkt({ rit, lengte: R.W.length }));
   toast(tekst);
 }
+/** Hoort er een training bij deze weg? Een bekende ronde door een trainingsgebied is ook een rit (W.rit), maar zonder blokken. */
+const metPlan = W => !!W?.rit?.blokken?.length;
 /** De rit staat op de server en overleeft een weggevallen verbinding: met hetzelfde nummer rijd je verder. */
 function connect(slug) {
   ws = new WebSocket(`ws://${location.host}/gf/ws/ride/${slug}${R.ritId ? '?rit=' + R.ritId : ''}`);
@@ -367,7 +369,7 @@ function connect(slug) {
     Logboek.noteer('rit', 'verbonden met de server');
     send({ cmd: 'wind', value: $('#windOn').checked });
     send({ cmd: 'bike', id: $('#bike').value });
-    if (R.W?.rit) {
+    if (metPlan(R.W)) {
       send({ cmd: 'sturing', value: $('#sturing').value });
       send({ cmd: 'bijsturen', value: $('#bijsturen').value === 'aan' });
     } else if (R.wo) send({ cmd: 'workout', ref: R.wo, begin: true });
@@ -488,14 +490,21 @@ $('#shot').onclick = () => shot('handmatig');
 function kaartAanUit() {
   if (Kaart.isOpen()) return Kaart.sluit();
   if (!R.W || R.state === 'idle') return;
-  Kaart.open({ W: R.W, prof: R.prof, klimmen: R.klimmen, naam: R.naam, d: D.on ? D.d : R.last?.d || 0 });
+  Kaart.open({
+    W: R.W,
+    verzonnen: R.slug.startsWith('eu-'),
+    prof: R.prof,
+    klimmen: R.klimmen,
+    naam: R.naam,
+    d: D.on ? D.d : R.last?.d || 0,
+  });
 }
 Kaart.maak();
 $('#kaartKnop').onclick = $('#minimap').onclick = kaartAanUit;
 /** Trainer houdt het vermogen vast (ERG), of volgt de helling. */
 function zetErg(aan) {
   $('#sturing').value = aan ? 'vermogen' : 'helling';
-  if (R.W?.rit) localStorage.setItem('gf3d.sturing', $('#sturing').value);
+  if (metPlan(R.W)) localStorage.setItem('gf3d.sturing', $('#sturing').value);
   D.erg = aan;
   send({ cmd: 'sturing', value: $('#sturing').value });
   toast(
@@ -1117,7 +1126,7 @@ function demoTick() {
 /** Demo van een trainingsrit: de blokken komen uit de rit, en met ERG aan rijdt de demo precies het gevraagde vermogen. */
 function demoTraining() {
   const blokken = R.W.rit?.blokken;
-  if (!blokken) return null;
+  if (!blokken?.length) return null;
   const i = blokken.findIndex(b => D.d < b.tot),
     b = blokken[i],
     n = blokken.filter(q => q.soort === 'interval').length;

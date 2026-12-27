@@ -4,6 +4,9 @@ rondes.json   klimmen (wegnaam, plek van de top, lengte, hoogte) en rondes (star
 maak(...)     wegen (OpenStreetMap) + hoogte -> de klimmen opzoeken in het echte wegennet en er een ronde van maken
 klaarzetten   een gekozen ronde wordt een gewone route in de bibliotheek, en daarna een gewone 3D-wereld
 
+Ligt een ronde in een trainingsgebied, dan loopt hij door de wereld van dat gebied (rondenet.py, 15.14). Alleen wat daarbuiten
+valt, krijgt nog een eigen wereld: Hoei, de Kemmelberg, La Roche en Esneux.
+
 De lijn staat niet in de app: hij wordt bij de eerste keer uit de kaart gehaald, zodat hij precies op de weg ligt. Een klim
 die niet terug te vinden is, wordt overgeslagen en genoemd in het verslag (meta.json, veld `ronde`)."""
 
@@ -26,7 +29,7 @@ from fastapi import APIRouter, HTTPException
 from app import config
 from app.route import Route, haversine
 
-from . import pipeline
+from . import gebied, pipeline, rondenet
 from .gebied import Graaf, _pad, _punten, wegen_ophalen, zoek_klimmen
 
 DATA = json.loads((Path(__file__).parent / "rondes.json").read_text("utf-8"))
@@ -191,11 +194,23 @@ def _werker():
 @router.get("")
 def lijst():
     """Alle rondes, met hoe ver elke is: leeg, bezig (route maken), fout of route (staat bij Mijn routes)."""
-    uit = []
+    from . import trainen
+
+    uit, hoe_ver = [], {}
     for r in RONDES:
         slug = slug_van(r["id"])
         w = WERK.get(r["id"], {})
         m = config.read_json_retry(config.library() / "routes" / slug / "meta.json", None)
+        g = rondenet.gebied_voor(r)
+        door = rondenet.klaar(r, g) if g else None
+        if g and g["id"] not in hoe_ver:
+            hoe_ver[g["id"]] = trainen.stand(g)
+        # een ronde die al een eigen wereld heeft, houdt die tot het gebied gebouwd is
+        if door and (not m or hoe_ver[g["id"]]["stand"] == "klaar"):
+            slug, w = door, {}
+            m = config.read_json_retry(config.library() / "routes" / slug / "meta.json", None)
+        elif g and not m and hoe_ver[g["id"]]["stand"] in ("bezig", "bouwt"):
+            w = dict(stand="bezig", tekst=f"{g['naam']}, {hoe_ver[g['id']]['bezig']}")
         stand = "route" if m else "bezig" if w.get("stand") in ("wacht", "bezig") else w.get("stand") or "leeg"
         uit.append(
             dict(
@@ -203,6 +218,7 @@ def lijst():
                 slug=slug,
                 streek=r["streek"],
                 naam=r["naam"],
+                gebied=g["naam"] if g else None,
                 start=r["start"][2],
                 km=round(m["length"] / 1000) if m else r["km"],
                 hm=m["climb"] if m else round(1.15 * sum(KLIMMEN[k]["m"] for k in r["klimmen"])),
@@ -216,6 +232,20 @@ def lijst():
     return uit
 
 
+def door_gebied(rid: str, g: dict) -> dict:
+    """Deze ronde ligt in een trainingsgebied: bouw dat gebied, daarna is de ronde er vanzelf (zie lijst)."""
+    from . import trainen
+
+    gslug = gebied.slug_van(g["id"])
+    net = gebied.net_van(gslug)
+    if net and "bekend" not in (net.get("info") or {}) and not pipeline.bezig(pipeline.status(gslug)):
+        # in kaart gebracht door 15.13 of ouder: toen lagen de bekende klimmen er niet vanzelf in
+        (gebied._map(gslug) / "net.json").unlink(missing_ok=True)
+    if trainen.stand(g)["stand"] not in ("klaar", "bouwt") or not gebied.net_van(gslug):
+        trainen.bouw(g["id"])
+    return dict(slug=rondenet.klaar(ronde(rid), g) or slug_van(rid), stand="bezig")
+
+
 @router.post("/{rid}")
 def kies(rid: str):
     """Deze ronde maken en de 3D-wereld laten bouwen."""
@@ -223,6 +253,9 @@ def kies(rid: str):
     if not ronde(rid):
         raise HTTPException(404, "Onbekende ronde")
     slug = slug_van(rid)
+    g = rondenet.gebied_voor(ronde(rid))
+    if g and not (config.library() / "routes" / slug / "route.gpx").is_file() and rid not in rondenet._mislukt:
+        return door_gebied(rid, g)
     if (config.library() / "routes" / slug / "route.gpx").is_file():
         s = pipeline.status(slug)
         if s.get("state") not in ("queued", "building", "done"):

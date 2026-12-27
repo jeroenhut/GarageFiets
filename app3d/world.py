@@ -25,25 +25,26 @@ from scipy.spatial import cKDTree
 from app.route import R_EARTH, Route, to_local_xy
 
 from . import (
-    klok,
-    osm3d,
     bijzonder,
-    bouwstijl,
     bouwboek,
-    pandvorm,
-    rijen,
     bouwdelen,
-    straatdelen,
-    gevels,
-    kappen,
+    bouwstijl,
+    bronnen,
     europa,
     functies,
+    gevels,
     herhaling,
+    kappen,
+    karakter,
+    klok,
     omgeving,
+    osm3d,
+    pandvorm,
+    reling,
+    rijen,
+    straatdelen,
     tuinen,
     velden,
-    bronnen,
-    reling,
     vloeiend,
     woodland,
 )
@@ -1057,6 +1058,8 @@ def _build_world(
         doel = heel
         if not doel and fs and t.get('building') in ('retail', 'yes', 'commercial'):
             doel = 'horeca' if fs[0][0] in ('restaurant', 'cafe', 'ijssalon', 'snackbar') else 'winkel'
+        eigen_ = karakter.bij(*F.latlon(*cen))
+        t = karakter.vakwerk(eigen_, t, jaar, wat, oid)
         plan = bouwboek.kies(
             t, kit.zone(ir), cen, oid, wat, doel, jaar, bekend, n100, vast, area, min(rw_, rh_), vorm, rij
         )
@@ -1073,6 +1076,7 @@ def _build_world(
             st = bouwboek.stijl(
                 st, plan, t, med, straatbeeld, streek if kit.zone(ir) in bouwstijl.BEKEND else None, straatje
             )
+            st = karakter.stijl(eigen_, st, t, plan, straatje, oid, med)
             st['afwerking'] = bouwdelen.kies(plan, kit.zone(ir), oid, t)
             st['kapmaat'] = bool(t.get('roof:height'))
             if st['afwerking']:

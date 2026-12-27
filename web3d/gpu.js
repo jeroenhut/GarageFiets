@@ -43,6 +43,7 @@ import {
   dFdx,
   dFdy,
   normalWorld,
+  normalLocal,
   normalViewGeometry,
   vertexColor,
   luminance,
@@ -57,6 +58,41 @@ const sunLight = uniform(new Color(1, 0.9, 0.7)); // kleur × sterkte van de zon
 export function setSunLight(color, strength) {
   sunLight.value.copy(color).multiplyScalar(strength);
 }
+// --- karakter van het gebied (15.14, karakter.js). Hoogtes in meters van de wereld, dus ten opzichte van de start.
+const NOOIT = 1e6,
+  sneeuwY = uniform(NOOIT), // hier ligt de helft onder de sneeuw
+  boomSneeuw = uniform(0), // blijft er sneeuw op de takken liggen? alleen in de winter
+  kaalY = uniform(NOOIT), // hier neemt rots en puin het over van gras
+  rots = uniform(new Color(0.79, 0.75, 0.69)),
+  aarde = uniform(new Color(0.26, 0.17, 0.09)),
+  wegTint = uniform(new Color(1, 1, 1)),
+  wegOud = uniform(0.4), // 0 = pas gelegd, 1 = vol scheuren en lappen
+  beton = uniform(0); // deel van de weg dat uit betonplaten bestaat
+export function setKarakter(k) {
+  sneeuwY.value = Number.isFinite(k.sneeuwY) ? k.sneeuwY : NOOIT;
+  boomSneeuw.value = k.winter ? 1 : 0.12;
+  kaalY.value = k.kaalY ?? NOOIT;
+  rots.value.set('#' + k.rots);
+  aarde.value.set('#' + k.aarde);
+  wegTint.value.set('#' + k.weg.tint);
+  wegOud.value = k.weg.oud;
+  beton.value = k.weg.beton;
+}
+const vlekjes = () =>
+  ruis(P.xz.mul(0.017))
+    .sub(0.5)
+    .mul(190)
+    .add(ruis(P.xz.mul(0.11)).sub(0.5).mul(70))
+    .add(ruis(P.xz.mul(0.9)).sub(0.5).mul(26));
+/** Hoeveel sneeuw ligt hier (0 tot 1)? Op steile wanden blijft hij niet liggen, en de rand is een lappendeken. */
+const sneeuwdek = (omhoog, van = 0.42, tot = 0.72) =>
+  smoothstep(-70, 80, P.y.sub(sneeuwY).add(vlekjes())).mul(smoothstep(van, tot, omhoog));
+// vers wit met blauwige kuilen, korrelig van dichtbij
+const sneeuwKleur = () =>
+  vec3(0.66, 0.71, 0.79)
+    .mul(ruis(P.xz.mul(0.42)).mul(0.13).add(0.9))
+    .mul(ruis(P.xz.mul(7.3)).mul(0.06).add(0.97));
+const besneeuwd = (c, deel) => mix(c, sneeuwKleur(), deel);
 // Hoeveel zonlicht komt er van achteren door een blad? Alleen als je naar de zon toe kijkt.
 const through = () => {
   const look = P.sub(cameraPosition).normalize();
@@ -81,10 +117,15 @@ const geschilderd = (leaf, n) => {
   return leaf.mul(mix(vec3(1), verf, goud.mul(grijs.mul(-0.6).add(1))));
 };
 // Boomkroon en struik: normalen van de kroon als bol (gezet in woodland.js), deels omhoog gericht.
+const opTakken = () =>
+  smoothstep(-20, 150, P.y.sub(sneeuwY))
+    .mul(smoothstep(-0.3, 0.55, normalLocal.y.add(signal(P.xz.mul(1.9)).sub(0.5).mul(0.7))))
+    .mul(boomSneeuw)
+    .mul(0.82);
 export function leaves(m) {
   const n = mix(normalViewGeometry, transformNormalToView(vec3(0, 1, 0)), 0.22).normalize();
   m.normalNode = n;
-  const leaf = geschilderd(materialColor.rgb, n);
+  const leaf = besneeuwd(geschilderd(materialColor.rgb, n), opTakken());
   m.colorNode = vec4(leaf, materialColor.a);
   m.emissiveNode = leaf
     .mul(vec3(0.95, 1.0, 0.36))
@@ -185,7 +226,7 @@ export function crown(m, h, bare) {
 export function crownFar(m, photo) {
   const s = texture(photo, uv()),
     n = mix(normalViewGeometry, transformNormalToView(vec3(0, 1, 0)), 0.3).normalize(),
-    leaf = geschilderd(s.rgb.div(s.a.max(0.04)), n);
+    leaf = besneeuwd(geschilderd(s.rgb.div(s.a.max(0.04)), n), opTakken());
   // Van ver is de foto van de boom verkleind tot een paar beeldpunten en wordt hij doorschijnend; zonder deze ophoging
   // verdwijnen bomen voorbij een kilometer.
   const ver = cameraPosition.distance(P).sub(250).div(900).clamp(0, 1.6);
@@ -470,10 +511,12 @@ const wegdek = (A, q, a, tint) => {
     l1 = sample(A.asphalt.leven, (a || q).div(16)),
     l2 = sample(A.asphalt.leven, g.div(41).add(0.37)),
     vlek = l1.r.sub(0.5).add(l2.r.sub(0.5).mul(1.3)),
-    slecht = smoothstep(0.5, 0.72, l2.b),
+    // wegOud: van af en toe een scheur tot een weg vol lappen
+    slecht = smoothstep(wegOud.mul(-0.55).add(0.72), wegOud.mul(-0.5).add(0.92), l2.b),
     scheur = l1.g.mul(slecht);
   let c = vec3(0.112, 0.109, 0.105)
     .mul(tint)
+    .mul(wegTint)
     .mul(mix(float(1), steen, 0.8))
     .mul(vlek.mul(0.95).add(1).clamp(0.6, 1.4));
   if (a) {
@@ -483,7 +526,7 @@ const wegdek = (A, q, a, tint) => {
     c = c.mul(spoor.mul(0.1).add(0.97)).mul(mix(vec3(1), vec3(0.93, 0.88, 0.79), rand.mul(l2.b)));
     // reparatievak: strak gezaagd, donkerder als het nieuw is; een op de zes stukken van 17 m
     const vak = floor(a.y.div(17)),
-      aan = los(vak, 3.7).greaterThan(0.83).select(float(1), float(0)),
+      aan = los(vak, 3.7).greaterThan(wegOud.mul(-0.34).add(0.965)).select(float(1), float(0)),
       lang = los(vak, 9.1).mul(7).add(1.6),
       breed = los(vak, 5.5).mul(1.4).add(0.9),
       kant = los(vak, 1.3).lessThan(0.5).select(float(-1), float(1)),
@@ -494,8 +537,27 @@ const wegdek = (A, q, a, tint) => {
       naad = smoothstep(0.03, 0.008, abs(r)).mul(aan);
     c = c.mul(mix(float(1), los(vak, 7.7).mul(0.3).add(0.68), vlak)).mul(naad.mul(-0.3).add(1));
     c = c.mul(scheur.mul(vlak.oneMinus()).mul(-0.62).add(1));
+    // betonplaten, zoals op Belgische wegen: lichtgrijs, met om de 5,5 m een naad en een naad in het midden
+    const deel = los(floor(a.y.div(540)), 4.4)
+        .lessThan(beton)
+        .select(float(1), float(0)),
+      plaat = a.y.div(5.5),
+      dwars = abs(fract(plaat).sub(0.5)).sub(0.5).abs().mul(5.5),
+      voeg = smoothstep(0.045, 0.015, dwars.min(lat)),
+      grijs = vec3(0.215, 0.207, 0.19)
+        .mul(steen.mul(0.18).add(0.82))
+        .mul(los(floor(plaat), 2.9).mul(0.2).add(0.88))
+        .mul(vlek.mul(0.7).add(1).clamp(0.7, 1.3))
+        .mul(spoor.mul(-0.1).add(1));
+    c = mix(c, mix(grijs, vec3(0.045, 0.043, 0.04), voeg), deel);
   } else c = c.mul(scheur.mul(-0.62).add(1));
-  return c;
+  // De weg is geveegd: nat en donker, met hier en daar een waas aangestoven sneeuw
+  const wit = smoothstep(-40, 160, P.y.sub(sneeuwY).add(vlekjes().mul(0.4)));
+  c = c.mul(wit.mul(-0.3).add(1));
+  const waas = ruis(q.mul(1.7))
+    .mul(0.5)
+    .add(ruis(q.mul(9.3)).mul(0.5));
+  return besneeuwd(c, wit.mul(smoothstep(0.35, 0.95, waas)).mul(0.16));
 };
 // Land in de verte: percelen met elk hun eigen kleur gras, en boomkruinen in het bos. perceel() staat ook in
 // app3d/verteland.py: daar staan de hagen op dezelfde grenzen.
@@ -533,8 +595,14 @@ export function verLand(m) {
   const kaart = m.map ? texture(m.map, uv()).rgb : null,
     bron = kaart || vertexColor().rgb;
   const vol = mix(vec3(luminance(bron)), bron, kaart ? 1.25 : 1).max(0);
-  m.colorNode = velden(vol, float(kaart ? 0.5 : 0.95));
-  if (kaart) m.emissiveNode = velden(vol, float(0.5)).mul(m.emissiveIntensity);
+  // boven de boomgrens rots en puin, daarboven sneeuw. Het wit dat ooit bij het bouwen in de kleur kwam, gaat eruit.
+  const oudWit = smoothstep(0.55, 0.75, vol.r.min(vol.b)),
+    land = kaart ? vol : mix(vol, rots.mul(0.6), oudWit),
+    bloot = smoothstep(-120, 330, P.y.sub(kaalY).add(vlekjes())).mul(kaart ? 0.45 : 0.85),
+    op = c =>
+      besneeuwd(mix(c, rots.mul(ruis(P.xz.mul(0.05)).mul(0.5).add(0.5)), bloot), sneeuwdek(normalWorld.y, 0.45, 0.8));
+  m.colorNode = op(velden(land, float(kaart ? 0.5 : 0.95)));
+  if (kaart) m.emissiveNode = op(velden(land, float(0.5))).mul(m.emissiveIntensity);
   m.vertexColors = false;
   return m;
 }
@@ -681,6 +749,12 @@ const ruit = m => {
 export function surface(m, k, shade, A, eu) {
   if (!active) return;
   let c = materialColor.rgb;
+  // Muren, daken en stoepen: de kleur per hoekpunt hier zelf erin. Anders kleurt three.js ook de sneeuw bruin als het dak.
+  const eigenKleur = m.vertexColors && ((k.startsWith('b_') && k !== 'b_glass') || k === 'pietra');
+  if (eigenKleur) {
+    c = c.mul(vertexColor().rgb);
+    m.vertexColors = false;
+  }
   if (k === 'terrain') {
     const q = P.xz.add(P.y.mul(vec2(0.31, -0.23)));
     const raw = vertexColor().rgb;
@@ -719,10 +793,24 @@ export function surface(m, k, shade, A, eu) {
     const wet = smoothstep(0.08, 0.14, raw.b.sub(raw.g)),
       flatW = smoothstep(0.985, 0.996, normalWorld.y);
     const raw2 = mix(raw, vec3(0.42, 0.62, 0.27), wet.mul(flatW.oneMinus()));
-    c = mix(raw2.pow(2.2).mul(tint).mul(d).mul(variation), vec3(0.82, 0.77, 0.69).mul(rock), steep.mul(0.86));
+    // akkers laten de grond van de streek zien: rood op Mallorca, licht in de Provence, zwart op Tenerife
+    const akker = smoothstep(0.88, 0.96, raw.x.div(raw.y.max(0.01))).mul(
+        smoothstep(0.75, 0.55, raw.b.div(raw.y.max(0.01)))
+      ),
+      kluit = aarde.mul(ruis(P.xz.mul(1.9)).mul(0.5).add(0.75)),
+      veld = mix(raw2.pow(2.2).mul(tint), kluit, akker.mul(ruis(P.xz.mul(0.008)).mul(0.75).add(0.1)));
+    c = mix(veld.mul(d).mul(variation), rots.mul(1.04).mul(rock), steep.mul(0.86));
+    // boven de boomgrens wint puin het van gras, eerst in plekken
+    const puin = rots
+        .mul(rock.mul(1.1).add(0.12))
+        .mul(ruis(P.xz.mul(1.3)).mul(0.35).add(0.8))
+        .mul(ruis(P.xz.mul(5.1)).mul(0.3).add(0.85)),
+      kaal = smoothstep(-90, 260, P.y.sub(kaalY).add(vlekjes().mul(1.2)));
+    c = mix(c, puin, kaal.mul(0.94));
     // verderop houdt de grastekening op; daar komen vlekken en percelen in de plaats
     if (modern)
       c = mix(c, velden(c, float(0.62)), smoothstep(45, 170, P.distance(cameraPosition)).mul(steep.oneMinus()));
+    c = besneeuwd(c, sneeuwdek(normalWorld.y).mul(wet.mul(flatW).oneMinus()));
     c = mix(c, vec3(0.032, 0.118, 0.165), wet.mul(flatW));
   } else if (k === 'asfalto' && A.asphalt?.leven) {
     c = wegdek(A, P.xz, uv(), vertexColor().rgb);
@@ -762,7 +850,15 @@ export function surface(m, k, shade, A, eu) {
       mos = smoothstep(0.6, 0.82, ruis(P.xz.mul(0.62).add(P.y.mul(0.4)))).mul(0.5),
       dak = smoothstep(0.2, 0.4, normalWorld.y);
     c = mix(c.mul(muur), mix(c.mul(pan), vec3(0.075, 0.082, 0.03), mos), dak);
+    c = besneeuwd(c, sneeuwdek(normalWorld.y, 0.3, 0.55).mul(0.95));
   }
+  if (k === 'pietra')
+    c = besneeuwd(
+      c,
+      sneeuwdek(normalWorld.y)
+        .mul(smoothstep(0.35, 0.65, ruis(P.xz.mul(0.8))))
+        .mul(0.85)
+    );
   if (shade?.texture && ['asfalto', 'terrain', 'pietra', 'zijweg', 'strisce'].includes(k)) {
     const b = shade.box;
     const occ = sample(shade.texture, P.xz.sub(vec2(b.x, b.y)).div(vec2(b.z, b.w))).r;

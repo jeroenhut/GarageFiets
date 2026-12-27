@@ -126,6 +126,11 @@ def _loop(rijdt):
                     if aan_de_beurt(s, list(standen.values()), nu, laptop, rijdt()) and _claim(pipeline, slug):
                         bouw(slug)
                         break
+                else:  # niets meer in de wachtrij: gaan we alles in één keer bouwen? (nacht.py)
+                    if not laptop:
+                        from . import nacht
+
+                        nacht.volgende(rijdt())
         except Exception:
             traceback.print_exc()
         time.sleep(10)

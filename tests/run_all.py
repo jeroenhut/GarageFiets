@@ -36,12 +36,14 @@ PY = [  # (module, langzaam?)
     ("tests.test_elevation", False),
     ("tests.test_builder", False),
     ("tests.test_dorp", False),
+    ("tests.test_karakter", False),
     ("tests.test_server", False),
     ("tests.test_opname", False),
     ("tests.test_start", False),
     ("tests.test_verre_ramen", False),
     ("tests.test_training", False),
     ("tests.test_rondes", False),
+    ("tests.test_nacht", False),
     ("tests.test_world", True),
     ("tests.test_pipeline", True),
     ("tests.check_bronnen", True),
@@ -52,6 +54,8 @@ PY = [  # (module, langzaam?)
 ]
 NODE = [
     "tests/biome.mjs",
+    "tests/karakter.mjs",
+    "tests/osmkaart.mjs",
     "tests/daylight.mjs",
     "tests/verkeer.mjs",
     "tests/raster.mjs",

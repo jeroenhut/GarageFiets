@@ -25,6 +25,7 @@ import { afwerking } from './afwerking.js';
 import { ambientPass } from './ambient.js';
 import { prepareWoodland, grow, verreBoom } from './woodland.js';
 import { grasTint, streekOp } from './biome.js';
+import { groeikracht, karakterVan, laadKarakter, sneeuwgrens } from './karakter.js';
 import { solar, seasonSetting } from './daylight.js';
 let season = 'zomer',
   minute = -1,
@@ -1292,6 +1293,41 @@ function signMat(kind, num) {
   return signMats.get(k);
 }
 
+// ------------------------------------------------------------------ karakter van het gebied (karakter.js)
+async function zetKarakter(w) {
+  w.karakter = null;
+  if (w.lario)
+    return (
+      gpu3.active && gpu3.setKarakter({ rots: 'C9BFB1', aarde: '8A7355', weg: { tint: 'FFFFFF', oud: 0.4, beton: 0 } })
+    );
+  try {
+    const data = await laadKarakter(),
+      K = (w.karakter = karakterVan(data, w)),
+      zee = w.origin?.ele ?? 0;
+    K.sneeuwY = sneeuwgrens(K, season) - zee;
+    K.kaalY = K.kaal - zee;
+    K.winter = season === 'winter';
+    const bouw = data.gebieden.find(g => g.id === K.id)?.bouw;
+    K.muur = bouw?.muur
+      .slice(0, 3)
+      .map(m =>
+        new THREE.Color('#' + m[1])
+          .toArray()
+          .map(v => v * (['kalkwit', 'pleister', 'crepi', 'kalk'].includes(m[0]) ? 0.86 : 0.7))
+      );
+    if (gpu3.active) gpu3.setKarakter(K);
+  } catch (e) {
+    console.warn('Gebiedskenmerken', e); // zonder kan ook: dan de gewone streek
+  }
+}
+/** Groeit hier gras? Niet onder de sneeuw en niet in het puin boven de boomgrens. */
+function begroeid(gi, gj, y) {
+  const K = W.karakter;
+  if (!K) return true;
+  const n = Math.sin(gi * 12.9898 + gj * 78.233) * 43758.5453,
+    wissel = (n - Math.floor(n) - 0.5) * 120;
+  return y + wissel < Math.min(K.sneeuwY - 25, K.kaalY + 90);
+}
 // ------------------------------------------------------------------ wereld laden
 /** Wereld laden. stap(tekst, deel) komt bij elk onderdeel langs; deel loopt van 0 tot 1. */
 export async function loadWorld(s, canvas, stap = () => {}) {
@@ -1325,6 +1361,7 @@ export async function loadWorld(s, canvas, stap = () => {}) {
     }[streekOp(w) ? 'zomer' : season] // met streekgegevens kleurt heightGrid het gras zelf
   );
   stap('Bomen en struiken', 0.5);
+  await zetKarakter(w);
   await prepareWoodland(w, season, plantLit, windify, renderer);
   if (euLight) {
     euLight.texture.dispose();
@@ -1465,7 +1502,11 @@ export async function loadWorld(s, canvas, stap = () => {}) {
   if (W.verte)
     maakVerteland({
       url: `/worlds/${slug}/verte.pts?v=${encodeURIComponent(W.europa?.revision || '')}`,
-      boom: (naald, x, z) => verreBoom(w, naald, x, z),
+      boom: (naald, x, z, y) =>
+        groeikracht(w.karakter, (w.origin?.ele ?? 0) + y, (Math.abs(x * 7 + z * 13) % 17) / 17) > 0.25
+          ? verreBoom(w, naald, x, z, 0, y)
+          : null,
+      muur: w.karakter?.muur,
       tegel: W.tile,
       baksteen: ['nl', 'uk', 'gb'].includes(W.land) || /Britse|Lage Landen|Noordzee/.test(W.europa?.styles?.[0] || ''),
       ver: Q.ver ?? profiel.ver ?? (Q.modern ? 1e9 : Q.software ? 1800 : 3000),
@@ -3346,9 +3387,10 @@ function heightGrid(geo, add) {
       W.hs.c.forEach((cc, n) => HSFIX.set(cc * 1e6 + W.hs.r[n], W.hs.h[n]));
     }
     const hf = HSFIX && HSFIX.get(gi * 1e6 + gj); // onder de berm: de hoogte van de berm, niet van het verlaagde raster
-    const green = g >= r && g > b * 1.1;
+    const grond = hf ?? p.getY(i),
+      green = g >= r && g > b * 1.1 && begroeid(gi, gj, grond);
     const [kr, kg, kb] = green && g - r < 0.235 ? tint : GEEN;
-    HG.zet(gi, gj, hf ?? p.getY(i), green, green && r < 0.325 && g < 0.49, r * kr, g * kg, b * kb);
+    HG.zet(gi, gj, grond, green, green && r < 0.325 && g < 0.49, r * kr, g * kg, b * kb);
   }
 }
 const hoek4 = [0, 0, 0, 0].map(() => new Float64Array(6));

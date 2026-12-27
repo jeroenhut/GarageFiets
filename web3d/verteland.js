@@ -105,13 +105,13 @@ class Huizen {
  * url: verte.pts. boom(naald, x, z) -> { geo, mat } van een platte boom (woodland.js). tegel: grootte van een tegel.
  * ver: hoe ver in meters; dicht: deel van de bomen dat getekend wordt.
  */
-export async function maakVerteland({ url, boom, tegel, baksteen, ver = 1e9, dicht = 1 }) {
+export async function maakVerteland({ url, boom, tegel, baksteen, muur, ver = 1e9, dicht = 1 }) {
   const r = await fetch(url);
   if (!r.ok) return null;
   const d = new Float32Array(await r.arrayBuffer()),
     groep = new T.Group(),
     blokken = new Map(),
-    muren = baksteen ? BAKSTEEN : PLEISTER;
+    muren = muur || (baksteen ? BAKSTEEN : PLEISTER);
   groep.name = 'Verre aankleding';
   const in_ = (waar, key, i, v) => {
     let b = waar.get(key);
@@ -127,7 +127,7 @@ export async function maakVerteland({ url, boom, tegel, baksteen, ver = 1e9, dic
       x = d[i + 1],
       z = d[i + 3];
     if (soort < 2 && los(x, z) > dicht) continue;
-    const v = soort < 2 ? boom(soort === 1, x, z) : null;
+    const v = soort < 2 ? boom(soort === 1, x, z, d[i + 2]) : null;
     if (soort < 2 && !v) continue;
     const vak = m => Math.floor(x / m) + '_' + Math.floor(z / m),
       grof = vak(BLOK);

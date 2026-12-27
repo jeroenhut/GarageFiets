@@ -1,4 +1,5 @@
 import { STREKEN } from './streken.js';
+import { floraOp } from './karakter.js';
 // OSM species are authoritative. Infer unknown vegetation at local altitude.
 const zones = {
   alpine: [
@@ -44,6 +45,7 @@ export function regionFor(w, relative = 0) {
  */
 export function streekOp(w, deel = 0, relatief = 0) {
   if (!w?.europa || w.lario) return null;
+  if (w.karakter?.flora) return floraOp(w.karakter, (w.origin?.ele ?? 0) + relatief); // eigen gebied (karakter.json)
   const traject = w.europa.traject,
     namen = w.europa.styles || [];
   let naam = traject ? traject[0]?.[1] : namen.length === 1 ? namen[0] : null; // oude wereld: alleen als er één streek is
@@ -53,10 +55,17 @@ export function streekOp(w, deel = 0, relatief = 0) {
 }
 /** Alle streken waar de route doorheen kan komen. */
 export function strekenVan(w) {
+  if (w.karakter?.flora && w.europa && !w.lario) {
+    // alleen de hoogtes waar je langs komt, en wat je daarvandaan ziet liggen
+    const y = w.route?.y || [0],
+      laag = y.reduce((a, b) => Math.min(a, b), Infinity) + (w.origin?.ele ?? 0) - 150,
+      hoog = y.reduce((a, b) => Math.max(a, b), -Infinity) + (w.origin?.ele ?? 0) + 350;
+    return w.karakter.flora.filter(([tot], i, r) => tot > laag && (i ? r[i - 1][0] : -1e9) < hoog).map(f => f[1]);
+  }
   const t = w.europa?.traject || [[0]];
   return [...new Set([...t.map(([d]) => streekOp(w, d)), streekOp(w, 0, 2000), streekOp(w, 0, -2000)])].filter(Boolean);
 }
-const NAALD = ['spruce', 'fir', 'pine', 'cypress'],
+const NAALD = ['spruce', 'fir', 'pine', 'cypress', 'lork', 'parasolden', 'canarischeden'],
   ELDERS = { waterkant: 0.5, laan: 0.5, vochtig: 0.8 }, // de speler weet niet waar het nat is of waar een laan staat
   mengsels = new Map();
 /** [loofbomen, naaldbomen], elk een lijst waarin een soort vaker staat naarmate hij meer voorkomt. */
@@ -64,6 +73,19 @@ export function mixFor(w, y = 0, deel = 0) {
   const s = streekOp(w, deel, y),
     grof = zones[regionFor(w, y)];
   if (!s) return grof;
+  if (w.karakter?.flora) {
+    // een eigen gebied mengt geen soorten van elders bij: in het Canarische dennenbos staan alleen Canarische dennen
+    if (!mengsels.has(s)) {
+      const lijst = naald =>
+        s.boom
+          .filter(b => NAALD.includes(b[2]) === naald)
+          .flatMap(b => Array(Math.max(1, Math.round((b[1] * (ELDERS[b[3]] || 1)) / 6))).fill(b[2]));
+      const loof = lijst(false),
+        naald = lijst(true);
+      mengsels.set(s, [loof.length ? loof : naald, naald.length ? naald : grof[1]]);
+    }
+    return mengsels.get(s);
+  }
   if (!mengsels.has(s))
     mengsels.set(
       s,

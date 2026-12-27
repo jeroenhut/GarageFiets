@@ -1,0 +1,239 @@
+"""Alles in één keer (15.14): alle trainingsgebieden, losse rondes en eigen routes achter elkaar in kaart brengen en bouwen.
+
+De opdracht staat in de bibliotheek (nacht.json), dus je kunt hem op de laptop aanzetten en de pc doet het werk. De bouwer
+(builder.py) vraagt `volgende()` zodra er niets meer in de wachtrij staat. Er staat dus nooit meer dan één ding tegelijk in de
+rij, en een wereld die je tussendoor zelf laat bouwen, gaat voor. Na een herstart gaat het verder waar het was.
+
+wijze   door   nu beginnen en doorgaan tot alles klaar is
+        nacht  alleen tussen 23.00 en 7.00 uur; wat om 7 uur bezig is, wordt nog afgemaakt
+        kaart  alleen wegen, hoogtes en klimmen; geen werelden (paar uur)"""
+
+from __future__ import annotations
+
+import shutil
+import sys
+import time
+import traceback
+
+from fastapi import APIRouter, HTTPException
+
+from app import config
+from app import server as gf
+
+from . import gebied, pipeline, rondenet, rondes, trainen
+
+router = APIRouter(prefix="/api3d/nacht")
+VAN, TOT = 23, 7  # uur
+SINDS = (
+    15,
+    14,
+)  # een gebied van voor deze versie komt opnieuw aan de beurt. Verhoog dit als bouwen iets nieuws oplevert
+POGINGEN = 2  # zo vaak proberen we iets; daarna slaan we het over en staat het in de lijst
+SCHIJF = 12e9  # bytes die minstens vrij moeten blijven
+PER_KM = 28.0  # s bouwtijd per km bouwroute, zolang er nog niets gemeten is (Zuid-Limburg: 63,7 km in 29 min)
+VASTE_TIJD = 240.0  # s: kaartgegevens ophalen, los van de lengte
+_wakker = False
+
+
+def _bestand():
+    return config.library() / "nacht.json"
+
+
+def lees() -> dict:
+    q = config.read_json_retry(_bestand(), None) or {}
+    return dict(aan=False, wijze="door", pogingen={}, melding="", begonnen=None) | q
+
+
+def _schrijf(**kw) -> dict:
+    s = lees() | kw
+    config.write_json(_bestand(), s)
+    return s
+
+
+def nacht_nu(t: float | None = None) -> bool:
+    u = time.localtime(t).tm_hour
+    return u >= VAN or u < TOT
+
+
+# ------------------------------------------------------------------ wat is er te doen?
+
+
+def _versie(t) -> tuple:
+    return tuple(int(q) for q in str(t or "0").split(".") if q.isdigit())
+
+
+def werk(wijze: str = "door") -> list[dict]:
+    """Alles wat bij de opdracht hoort: [{id, soort, naam, slug, km, stand}]. stand: klaar, bezig, fout of open."""
+    uit = []
+
+    def erbij(soort, id_, naam, slug, km, vernieuw=False):
+        s = pipeline.status(slug)
+        heel, bezig = pipeline.heel(slug, s), pipeline.bezig(s)
+        oud = vernieuw and heel and _versie(s.get("app")) < SINDS
+        stand = "bezig" if bezig else "fout" if s.get("state") == "error" else "klaar" if heel and not oud else "open"
+        uit.append(dict(id=id_, soort=soort, naam=naam, slug=slug, km=km, stand=stand, oud=oud))
+
+    for g in gebied.GEBIEDEN + trainen.eigen_gebieden():
+        slug = gebied.slug_van(g["id"])
+        n = trainen.net_van(slug)
+        if wijze == "kaart":
+            w = trainen.WERK.get(g["id"], {}).get("stand")
+            stand = "klaar" if n else "bezig" if w in ("wacht", "bezig") else "fout" if w == "fout" else "open"
+            uit.append(dict(id=g["id"], soort="gebied", naam=g["naam"], slug=slug, km=g["km"], stand=stand, oud=False))
+            continue
+        erbij("gebied", g["id"], g["naam"], slug, n.data["bouwlengte"] / 1000 if n else 1.25 * g["km"], True)
+    if wijze == "kaart":
+        return uit
+    for r in rondes.RONDES:  # wat niet in een gebied ligt
+        if not rondenet.gebied_voor(r) or r["id"] in rondenet._mislukt:
+            erbij("ronde", r["id"], r["naam"], rondes.slug_van(r["id"]), r["km"])
+    for r in gf.list_routes():
+        if r["slug"] in gf.EUROPA_SLUGS or r.get("rit") or r.get("gebied") or r.get("ronde"):
+            continue
+        erbij("route", r["slug"], r.get("name") or r["slug"], r["slug"], (r.get("length") or 0) / 1000)
+    return uit
+
+
+def tempo() -> float:
+    """Seconden per km, uit de gebieden die hier al gebouwd zijn."""
+    t = km = 0.0
+    for g in gebied.GEBIEDEN:
+        s, n = pipeline.status(gebied.slug_van(g["id"])), trainen.net_van(gebied.slug_van(g["id"]))
+        duur = (s.get("built") or 0) - (s.get("begonnen") or 0)
+        if s.get("state") == "done" and n and 120 < duur < 6 * 3600:
+            t, km = t + max(60.0, duur - VASTE_TIJD), km + n.data["bouwlengte"] / 1000
+    return t / km if km > 40 else PER_KM
+
+
+def resterend(lijst: list[dict], wijze: str) -> float:
+    """Geschatte tijd (s) voor wat nog open staat."""
+    per = 150.0 if wijze == "kaart" else None
+    s = 0.0
+    snel = tempo()
+    for q in lijst:
+        if q["stand"] in ("open", "bezig"):
+            deel = 1.0
+            if q["stand"] == "bezig" and not per:
+                deel = 1 - (pipeline.status(q["slug"]).get("pct") or 0) / 100
+            s += (per or VASTE_TIJD + snel * q["km"]) * deel
+    return s
+
+
+def kan(q: dict, pogingen: dict) -> bool:
+    return q["stand"] in ("open", "fout") and pogingen.get(q["soort"] + ":" + q["id"], 0) < POGINGEN
+
+
+def volgorde(lijst: list[dict], pogingen: dict) -> list[dict]:
+    """Eerst je eigen routes, dan nieuwe gebieden, dan rondes; wat al te rijden is maar ouder, en wat mislukte, als laatste."""
+    rang = {"route": 0, "gebied": 1, "ronde": 2}
+    open_ = [q for q in lijst if kan(q, pogingen)]
+    return sorted(
+        open_,
+        key=lambda q: (pogingen.get(q["soort"] + ":" + q["id"], 0), q["oud"], q["stand"] == "fout", rang[q["soort"]]),
+    )
+
+
+# ------------------------------------------------------------------ de bouwer vraagt om werk
+
+
+def vrij() -> float:
+    return min(shutil.disk_usage(p).free for p in (config.library(), config.LOCAL_FILE.parent))
+
+
+def volgende(rijdt: bool = False, nu: float | None = None) -> str | None:
+    """Het volgende op de lijst in de wachtrij zetten -> slug, of None. Alleen aanroepen op de pc die bouwt."""
+    s = lees()
+    houd_wakker(s["aan"])
+    if not s["aan"] or rijdt or (s["wijze"] == "nacht" and not nacht_nu(nu)):
+        return None
+    lijst = werk(s["wijze"])
+    if any(q["stand"] == "bezig" for q in lijst):
+        return None
+    if s["wijze"] != "kaart" and vrij() < SCHIJF:
+        _schrijf(aan=False, melding="Gestopt: er is te weinig ruimte op de schijf. Maak ruimte en zet het weer aan.")
+        return None
+    rij = volgorde(lijst, s["pogingen"])
+    if not rij:
+        mis = [q["naam"] for q in lijst if q["stand"] == "fout"]
+        _schrijf(
+            aan=False, melding="Alles staat klaar." if not mis else f"Klaar, maar dit lukte niet: {', '.join(mis)}."
+        )
+        houd_wakker(False)
+        return None
+    q = rij[0]
+    sleutel = q["soort"] + ":" + q["id"]
+    _schrijf(pogingen=s["pogingen"] | {sleutel: s["pogingen"].get(sleutel, 0) + 1}, melding="")
+    print(f"Alles in één keer: nu {q['naam']}, nog {len(rij) - 1} daarna")
+    if q["soort"] == "gebied":
+        g = trainen.vind(q["id"])
+        if s["wijze"] == "kaart":
+            trainen.WERK.pop(g["id"], None)
+            trainen.in_rij(g)
+            return q["slug"]
+        gebied.aanmaken(g)
+    elif q["soort"] == "ronde":
+        try:
+            rondes.klaarzetten(q["id"])
+        except Exception as e:
+            traceback.print_exc()
+            pipeline.set_status(q["slug"], state="error", error=str(e)[:300], host=None)
+            return None
+    pipeline.inplannen(q["slug"])
+    return q["slug"]
+
+
+def houd_wakker(aan: bool):
+    """Windows vragen niet in slaap te vallen. Geldt zolang de draad die dit vraagt blijft bestaan (de bouwer); het scherm mag
+    gewoon uit."""
+    global _wakker
+    if aan == _wakker:
+        return
+    _wakker = aan
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        # ES_CONTINUOUS, met of zonder ES_SYSTEM_REQUIRED
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | (0x00000001 if aan else 0))
+        print("De pc blijft wakker" if aan else "De pc mag weer slapen")
+    except Exception:
+        traceback.print_exc()
+
+
+# ------------------------------------------------------------------ het scherm
+
+
+@router.get("")
+def stand():
+    s = lees()
+    lijst = werk(s["wijze"])
+    nu = next((q for q in lijst if q["stand"] == "bezig"), None)
+    st = pipeline.status(nu["slug"]) if nu else {}
+    return dict(
+        aan=s["aan"],
+        wijze=s["wijze"],
+        melding=s["melding"],
+        klaar=sum(q["stand"] == "klaar" for q in lijst),
+        totaal=len(lijst),
+        nu=dict(naam=nu["naam"], stap=st.get("stage") or "", pct=st.get("pct") or 0) if nu else None,
+        mislukt=[q["naam"] for q in lijst if q["stand"] == "fout"],
+        uren={w: round(resterend(lijst if w == s["wijze"] else werk(w), w) / 3600, 1) for w in ("door", "kaart")}
+        if not s["aan"]
+        else {s["wijze"]: round(resterend(lijst, s["wijze"]) / 3600, 1)},
+        slaapt=s["aan"] and s["wijze"] == "nacht" and not nacht_nu(),
+        bouwt_hier=bool(config.local().get("render_here")),
+    )
+
+
+@router.post("")
+def zet(body: dict):
+    """{aan: true, wijze: door|nacht|kaart} of {aan: false}. Wat nu gebouwd wordt, wordt altijd afgemaakt."""
+    wijze = body.get("wijze", lees()["wijze"])
+    if wijze not in ("door", "nacht", "kaart"):
+        raise HTTPException(400, "Onbekende keuze")
+    if body.get("aan"):
+        _schrijf(aan=True, wijze=wijze, pogingen={}, melding="", begonnen=time.time())
+    else:
+        _schrijf(aan=False, melding="Gestopt. Zet het weer aan om verder te gaan.")
+    return stand()

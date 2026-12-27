@@ -260,7 +260,10 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
         stats["tijden"] = klok.overzicht()
         for regel in klok.tekst(stats["tijden"]):
             print(regel)
-        set_status(slug, state="done", stage="klaar", pct=100, stats=stats, built=time.time(), error=None, heel=True)
+        from app import system
+
+        klaar = dict(stats=stats, built=time.time(), error=None, heel=True, app=system.version())
+        set_status(slug, state="done", stage="klaar", pct=100, **klaar)
     except Exception as e:
         traceback.print_exc()
         set_status(slug, state="error", stage="fout", error=str(e))

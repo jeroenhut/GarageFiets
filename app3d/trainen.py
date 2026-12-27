@@ -390,7 +390,9 @@ def ritten(body: dict):
     return dict(
         sleutel=sleutel,
         ritten=[
-            {k: v for k, v in r.items() if k != "stukken"} | dict(oordeel=training.oordeel(r["score"])) for r in rij
+            {k: v for k, v in r.items() if k != "stukken"}
+            | dict(oordeel=training.oordeel(r["score"]), lijn=gebied.rit_kaart(n.data, r["stukken"]))
+            for r in rij
         ],
     )
 

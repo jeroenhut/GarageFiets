@@ -1,0 +1,637 @@
+{
+ "uitleg": "Wat een gebied eigen maakt. Zie docs/STREKEN.md, Karakter per gebied. sneeuw: hoogte in meters waar de helft bedekt is, voor lente (april), zomer, herfst (oktober) en winter (januari).",
+ "gebieden": [
+  {"id": "drenthe-vam", "lat": 52.8, "lon": 6.51, "km": 16, "flora": [[9000, "Drents plateau"]], "sneeuw": [null, null, null, null], "weg": {"tint": "F4F1EC", "oud": 0.25}, "rots": "B9B2A6", "aarde": "6F5D48", "wei": ["schaap_heide", "koe_bont"], "vogel": "kraanvogel", "bouw": {"muur": [["handvorm", "B5694A", 46], ["klinker", "8E4A38", 38], ["kalkwit", "F1ECDD", 16]], "dak": [["hollepan", "8D4630", 52], ["hollepan", "4E4B49", 26], ["shingle", "8A7A58", 22]], "luik": ["2F5340", "35506B"], "luikkans": 0.35, "vakwerk": 0, "kans": 0.8}},
+  {"id": "rijk-van-nijmegen", "lat": 51.785, "lon": 5.93, "km": 14, "flora": [[9000, "Rivierduin en stuwwal"]], "sneeuw": [null, null, null, null], "weg": {"tint": "F6F3EE", "oud": 0.3}, "rots": "B9B2A6", "aarde": "7A654B", "wei": ["koe_bont", "schaap"], "vogel": "gans", "bouw": {"muur": [["klinker", "9A5440", 52], ["handvorm", "AE6A4B", 20], ["kalkwit", "F3EEE0", 28]], "dak": [["hollepan", "93452F", 56], ["hollepan", "4B4847", 44]], "luik": ["31573F", "7C2F2B"], "luikkans": 0.3, "vakwerk": 0, "kans": 0.8}, "ook": [[51.88, 6.2, 11], [52.4, 6.89, 14]]},
+  {"id": "utrechtse-heuvelrug", "lat": 52.015, "lon": 5.46, "km": 15, "flora": [[9000, "Rivierduin en stuwwal"]], "sneeuw": [null, null, null, null], "weg": {"tint": "F6F3EE", "oud": 0.25}, "rots": "B9B2A6", "aarde": "7B664C", "wei": ["schaap", "koe_bont"], "vogel": "gans", "bouw": {"muur": [["klinker", "A2614A", 40], ["kalkwit", "F6F1E4", 42], ["handvorm", "B0714F", 18]], "dak": [["hollepan", "8F4630", 44], ["hollepan", "4A4746", 34], ["shingle", "877858", 22]], "luik": ["24483A", "2E4A66", "6F2A2A"], "luikkans": 0.55, "vakwerk": 0, "kans": 0.8}, "ook": [[52.06, 5.93, 26], [52.34, 6.42, 22]]},
+  {"id": "zuid-limburg", "lat": 50.835, "lon": 5.87, "km": 18, "flora": [[9000, "Mergelland"]], "sneeuw": [null, null, null, null], "weg": {"tint": "EDE8DE", "oud": 0.45, "beton": 0.06}, "rots": "E3D5AC", "aarde": "A17B4F", "wei": ["koe_blaar", "schaap"], "vogel": "buizerd", "bouw": {"muur": [["kalk", "EBD28E", 26], ["klinker", "8E4738", 34], ["kalkwit", "F7F4EA", 40]], "dak": [["hollepan", "7E4133", 44], ["hollepan", "464443", 36], ["lei", "4C5157", 20]], "luik": ["2C5A41", "3E5A78", "7B2E2A"], "luikkans": 0.5, "vakwerk": 0.24, "kans": 0.8}},
+  {"id": "teutoburgerwoud", "lat": 52.175, "lon": 7.95, "km": 19, "flora": [[9000, "Teutoburger beukenbos"]], "sneeuw": [null, null, null, 620], "weg": {"tint": "E6E4E0", "oud": 0.35}, "rots": "CBB891", "aarde": "836A4C", "wei": ["koe_bont", "paard"], "vogel": "buizerd", "bouw": {"muur": [["klinker", "94503C", 38], ["kalkwit", "F4F0E3", 40], ["zandsteen", "D3BE93", 22]], "dak": [["hollepan", "9C4730", 66], ["hollepan", "4C4846", 34]], "luik": ["3B5A41"], "luikkans": 0.12, "vakwerk": 0.26, "kans": 0.8}, "ook": [[52.02, 8.51, 17], [51.92, 8.88, 16], [52.25, 8.4, 16], [52.24, 8.95, 14], [51.95, 7.34, 14], [51.85, 9.32, 14], [52.3, 7.16, 10]]},
+  {"id": "winterberg", "lat": 51.19, "lon": 8.52, "km": 19, "flora": [[9000, "Sauerland"]], "boomgrens": 1100, "sneeuw": [820, null, null, 430], "weg": {"tint": "D9DADC", "oud": 0.4}, "rots": "7F8488", "aarde": "6E5C48", "wei": ["koe_bont", "paard"], "vogel": "buizerd", "bouw": {"muur": [["kalkwit", "FAF8F1", 62], ["lei", "4B5058", 22], ["breuksteen", "8B8984", 16]], "dak": [["lei", "3E434A", 86], ["lei", "54585E", 14]], "luik": ["2E5140", "37424E"], "luikkans": 0.4, "vakwerk": 0.42, "kans": 0.92}, "ook": [[51.76, 10.48, 32]]},
+  {"id": "domaso", "lat": 46.15, "lon": 9.34, "km": 15, "flora": [[650, "Insubrische meren"], [1950, "Dolomieten"], [9000, "Boven de boomgrens"]], "boomgrens": 1950, "kaal": 2450, "sneeuw": [1650, 3000, 2400, 900], "weg": {"tint": "DCD9D3", "oud": 0.55}, "rots": "8E9194", "aarde": "7A6A54", "wei": ["koe_grijs", "geit"], "vogel": "wouw", "hoog": ["marmot", "gems"], "bouw": {"muur": [["pleister", "EED9A8", 28], ["pleister", "E3B98B", 22], ["kalkwit", "F3EAD6", 18], ["breuksteen", "A09A8E", 32]], "dak": [["romana", "A95F42", 46], ["lei", "8A8C8B", 54]], "luik": ["3B5D49", "5B4433"], "luikkans": 0.7, "vakwerk": 0, "kans": 0.8}},
+  {"id": "vlaamse-ardennen", "lat": 50.792, "lon": 3.71, "km": 24, "flora": [[9000, "Vlaamse velden"]], "sneeuw": [null, null, null, null], "weg": {"tint": "E9E6DF", "oud": 0.8, "beton": 0.34}, "rots": "B9B2A6", "aarde": "93734D", "wei": ["koe_wit", "paard"], "vogel": "kraai", "bouw": {"muur": [["klinker", "9D4B39", 58], ["kalkwit", "F5F2E8", 26], ["geel", "CDAF74", 16]], "dak": [["hollepan", "A14A32", 58], ["hollepan", "5B4A43", 42]], "luik": ["2F5A3F", "7A2C2A"], "luikkans": 0.22, "vakwerk": 0, "kans": 0.8}, "ook": [[50.785, 2.8, 14]]},
+  {"id": "ardennen", "lat": 50.44, "lon": 5.82, "km": 20, "flora": [[9000, "Ardennen"]], "sneeuw": [null, null, null, 480], "weg": {"tint": "D6D5D3", "oud": 0.75, "beton": 0.12}, "rots": "7C8086", "aarde": "745F49", "wei": ["koe_wit", "koe_bont"], "vogel": "buizerd", "bouw": {"muur": [["breuksteen", "8C8A84", 50], ["kalkwit", "F5F1E6", 28], ["klinker", "8B4B3B", 22]], "dak": [["lei", "424850", 90], ["hollepan", "6E4A3D", 10]], "luik": ["37543F", "43586C"], "luikkans": 0.35, "vakwerk": 0.1, "kans": 0.9}, "ook": [[50.51, 5.24, 12], [50.545, 5.565, 11], [50.19, 5.595, 14], [50.55, 6.05, 14], [50.63, 6.43, 18]]},
+  {"id": "moezel", "lat": 50.12, "lon": 7.13, "km": 18, "flora": [[330, "Moezeldal"], [9000, "Teutoburger beukenbos"]], "sneeuw": [null, null, null, 560], "weg": {"tint": "E1DED8", "oud": 0.35}, "rots": "6E727A", "aarde": "6A6259", "wei": ["schaap", "koe_bont"], "vogel": "wouw", "bouw": {"muur": [["kalkwit", "F6F0DF", 52], ["breuksteen", "7F7B76", 30], ["pleister", "E9D3A2", 18]], "dak": [["lei", "3C4149", 92], ["lei", "555A61", 8]], "luik": ["5A2D28", "37543F"], "luikkans": 0.3, "vakwerk": 0.36, "kans": 0.92}},
+  {"id": "zwarte-woud", "lat": 47.93, "lon": 7.91, "km": 20, "flora": [[380, "Loiredal"], [1350, "Zwarte Woud en Vogezen"], [9000, "Vogezenkam"]], "boomgrens": 1420, "sneeuw": [1180, null, null, 650], "weg": {"tint": "DEDCD8", "oud": 0.25}, "rots": "A19A90", "aarde": "7B6448", "wei": ["koe_vlek", "paard"], "vogel": "buizerd", "bouw": {"muur": [["shingle", "7A5C40", 34], ["kalkwit", "FAF6EA", 44], ["lariks", "8C6A48", 22]], "dak": [["hollepan", "8A4330", 62], ["shingle", "6E5E4C", 38]], "luik": ["3F5A3E", "6E3A2A"], "luikkans": 0.6, "vakwerk": 0.12, "kans": 0.9}},
+  {"id": "vogezen", "lat": 47.82, "lon": 6.83, "km": 20, "flora": [[1080, "Zwarte Woud en Vogezen"], [9000, "Vogezenkam"]], "boomgrens": 1180, "sneeuw": [1080, null, null, 620], "weg": {"tint": "D7D3CD", "oud": 0.55}, "rots": "B98F7E", "aarde": "7C634A", "wei": ["koe_vlek", "koe_wit"], "vogel": "buizerd", "bouw": {"muur": [["pleister", "F1E3C4", 40], ["pleister", "DDB37F", 22], ["zandsteen", "C78F7C", 38]], "dak": [["romana", "A4553C", 70], ["lei", "55595E", 30]], "luik": ["8A3B2E", "3C5C49", "4C6780"], "luikkans": 0.75, "vakwerk": 0.12, "kans": 0.8}},
+  {"id": "loire", "lat": 47.42, "lon": 1.0, "km": 20, "flora": [[9000, "Loiredal"]], "sneeuw": [null, null, null, null], "weg": {"tint": "E9E3D6", "oud": 0.6}, "rots": "EDE4CB", "aarde": "A08863", "wei": ["koe_wit", "geit"], "vogel": "reiger", "bouw": {"muur": [["kalk", "F0E6CC", 72], ["pleister", "EFE4C8", 28]], "dak": [["lei", "4A5059", 78], ["romana", "9C5A44", 22]], "luik": ["F1ECDD", "8FA5A8", "B9C0B4"], "luikkans": 0.8, "vakwerk": 0, "kans": 0.92}},
+  {"id": "alpe-dhuez", "lat": 45.06, "lon": 6.09, "km": 19, "flora": [[2000, "Westalpen"], [9000, "Boven de boomgrens"]], "boomgrens": 2100, "kaal": 2550, "sneeuw": [1700, 3000, 2450, 1000], "weg": {"tint": "CFCECB", "oud": 0.6}, "rots": "8A8C90", "aarde": "7C6D58", "wei": ["koe_grijs", "schaap"], "vogel": "arend", "hoog": ["marmot", "gems"], "bouw": {"muur": [["breuksteen", "A19B8F", 42], ["pleister", "E9DDC4", 32], ["lariks", "7C5B3E", 26]], "dak": [["lei", "6A6E72", 62], ["zink", "7E8589", 38]], "luik": ["5C402C", "6A2E28"], "luikkans": 0.7, "vakwerk": 0, "kans": 0.88}},
+  {"id": "mont-ventoux", "lat": 44.15, "lon": 5.28, "km": 20, "flora": [[720, "Provence"], [1500, "Ventouxbos"], [9000, "Kale top"]], "boomgrens": 1560, "kaal": 1520, "sneeuw": [1750, null, null, 1250], "weg": {"tint": "D9D4C8", "oud": 0.5}, "rots": "F1EBDC", "aarde": "B08A5E", "wei": ["schaap", "geit"], "vogel": "gier", "bouw": {"muur": [["kalk", "E7D8B4", 46], ["pleister", "EBCB95", 34], ["pleister", "DFA977", 20]], "dak": [["romana", "B8694A", 100]], "luik": ["7F9CA6", "6E8C74", "8A7FA0"], "luikkans": 0.88, "vakwerk": 0, "kans": 0.94}},
+  {"id": "nice", "lat": 43.78, "lon": 7.36, "km": 18, "flora": [[420, "Rivièra"], [1100, "Provence"], [9000, "Westalpen"]], "boomgrens": 2050, "sneeuw": [1900, null, null, 1400], "weg": {"tint": "D4CFC5", "oud": 0.5}, "rots": "E5DDC9", "aarde": "A88560", "wei": ["geit", "schaap"], "vogel": "meeuw", "bouw": {"muur": [["pleister", "E9B77E", 34], ["pleister", "EFD6A1", 28], ["pleister", "D9926E", 18], ["kalk", "E9DEC5", 20]], "dak": [["romana", "B96A4B", 100]], "luik": ["4C7A6A", "6F93A6", "3F6458"], "luikkans": 0.92, "vakwerk": 0, "kans": 0.94}},
+  {"id": "tourmalet", "lat": 42.9, "lon": 0.08, "km": 20, "flora": [[1750, "Pyreneeën"], [9000, "Boven de boomgrens"]], "boomgrens": 1850, "kaal": 2350, "sneeuw": [1650, 3000, 2300, 1100], "weg": {"tint": "CDCBC7", "oud": 0.6}, "rots": "85898B", "aarde": "75654F", "wei": ["schaap", "koe_wit"], "vogel": "gier", "hoog": ["marmot", "gems"], "bouw": {"muur": [["breuksteen", "9D978B", 50], ["kalkwit", "F4EFE2", 50]], "dak": [["lei", "464C54", 94], ["lei", "5E646B", 6]], "luik": ["6B2F2A", "365A48", "4B6A86"], "luikkans": 0.8, "vakwerk": 0, "kans": 0.92}},
+  {"id": "mallorca", "lat": 39.83, "lon": 2.88, "km": 20, "flora": [[170, "Mallorcaanse vlakte"], [9000, "Serra de Tramuntana"]], "boomgrens": 1300, "kaal": 1150, "sneeuw": [null, null, null, 1250], "weg": {"tint": "C9C1B4", "oud": 0.45}, "rots": "E9E1CE", "aarde": "B4623E", "wei": ["schaap", "geit"], "vogel": "gier", "hoog": ["geit"], "bouw": {"muur": [["zandsteen", "E3BC74", 44], ["breuksteen", "CDB892", 34], ["kalkwit", "F6EEDC", 22]], "dak": [["romana", "C27C55", 100]], "luik": ["3B6B4C", "2F5F45"], "luikkans": 0.95, "vakwerk": 0, "kans": 0.94}},
+  {"id": "girona", "lat": 42.03, "lon": 2.8, "km": 20, "flora": [[9000, "Catalonië"]], "boomgrens": 2000, "sneeuw": [null, null, null, 1350], "weg": {"tint": "CFC9BE", "oud": 0.4}, "rots": "CDBE9E", "aarde": "A9744A", "wei": ["koe_rood", "schaap"], "vogel": "ooievaar", "bouw": {"muur": [["breuksteen", "C4AA82", 44], ["pleister", "E8C48A", 30], ["pleister", "DFA57C", 26]], "dak": [["romana", "B56A48", 100]], "luik": ["6B4A33", "3F6350"], "luikkans": 0.7, "vakwerk": 0, "kans": 0.92}},
+  {"id": "calpe", "lat": 38.71, "lon": 0.03, "km": 19, "flora": [[9000, "Costa Blanca"]], "boomgrens": 1500, "kaal": 900, "sneeuw": [null, null, null, null], "weg": {"tint": "C6BFB3", "oud": 0.4}, "rots": "EADFC8", "aarde": "B5703F", "wei": ["geit", "schaap"], "vogel": "meeuw", "bouw": {"muur": [["kalkwit", "FFFDF6", 72], ["pleister", "F1DDB2", 18], ["kalk", "E2CFA6", 10]], "dak": [["romana", "C67C54", 86], ["zink", "C9BFAF", 14]], "luik": ["2F6B8C", "6B4A33"], "luikkans": 0.5, "vakwerk": 0, "kans": 0.94}},
+  {"id": "sierra-nevada", "lat": 37.13, "lon": -3.49, "km": 18, "flora": [[950, "Vega van Granada"], [2050, "Sierra Nevada"], [9000, "Kale top"]], "boomgrens": 2100, "kaal": 2150, "sneeuw": [2350, 3350, 2900, 1750], "weg": {"tint": "CBC4B8", "oud": 0.45}, "rots": "8C857B", "aarde": "A9704A", "wei": ["schaap", "geit"], "vogel": "arend", "hoog": ["steenbok"], "bouw": {"muur": [["kalkwit", "FFFDF5", 90], ["pleister", "EED7AA", 10]], "dak": [["romana", "B97450", 100]], "luik": ["5A4030", "33584A"], "luikkans": 0.35, "vakwerk": 0, "kans": 0.95}},
+  {"id": "tenerife", "lat": 28.16, "lon": -16.63, "km": 20, "flora": [[950, "Canarische kust"], [2050, "Canarisch dennenbos"], [9000, "Las Cañadas"]], "boomgrens": 2080, "kaal": 2000, "sneeuw": [null, null, null, 2350], "weg": {"tint": "A9A39C", "oud": 0.35}, "rots": "6B5548", "aarde": "7E4B34", "wei": ["geit"], "vogel": "meeuw", "bouw": {"muur": [["kalkwit", "FFFBF0", 56], ["pleister", "F0C987", 22], ["pleister", "E0A07A", 22]], "dak": [["romana", "BE7450", 74], ["zink", "C4B8A6", 26]], "luik": ["3E5F46", "6B4632"], "luikkans": 0.3, "vakwerk": 0, "kans": 0.93}},
+  {"id": "dolomieten", "lat": 46.53, "lon": 11.82, "km": 19, "flora": [[2080, "Dolomieten"], [9000, "Boven de boomgrens"]], "boomgrens": 2120, "kaal": 2350, "sneeuw": [1750, 3050, 2350, 1050], "weg": {"tint": "D3D0CA", "oud": 0.45}, "rots": "E9D3BC", "aarde": "85735A", "wei": ["koe_grijs", "haflinger"], "vogel": "arend", "hoog": ["marmot", "steenbok"], "bouw": {"muur": [["kalkwit", "FBF6E9", 64], ["pleister", "F0DDB6", 12], ["lariks", "6F4E33", 24]], "dak": [["shingle", "7A6B58", 52], ["zink", "6E7579", 28], ["hollepan", "7C4534", 20]], "luik": ["4B6B45", "7C3A2C"], "luikkans": 0.82, "vakwerk": 0, "kans": 0.93}},
+  {"id": "stelvio", "lat": 46.49, "lon": 10.37, "km": 20, "flora": [[2180, "Dolomieten"], [9000, "Boven de boomgrens"]], "boomgrens": 2220, "kaal": 2600, "sneeuw": [1900, 3000, 2450, 1050], "weg": {"tint": "C8C6C2", "oud": 0.65}, "rots": "8F8F92", "aarde": "7D6D57", "wei": ["koe_grijs", "schaap"], "vogel": "arend", "hoog": ["marmot", "steenbok"], "bouw": {"muur": [["breuksteen", "A39C90", 34], ["kalkwit", "F6F0E0", 40], ["lariks", "70503A", 26]], "dak": [["lei", "7C8081", 68], ["zink", "757C80", 32]], "luik": ["5B3D2B", "3E5B46"], "luikkans": 0.7, "vakwerk": 0, "kans": 0.9}},
+  {"id": "gardameer", "lat": 45.89, "lon": 10.87, "km": 20, "flora": [[600, "Gardameer"], [1850, "Dolomieten"], [9000, "Boven de boomgrens"]], "boomgrens": 1900, "kaal": 2100, "sneeuw": [1750, null, null, 1050], "weg": {"tint": "D8D3CA", "oud": 0.4}, "rots": "E6DECB", "aarde": "8D7656", "wei": ["geit", "koe_grijs"], "vogel": "wouw", "hoog": ["marmot"], "bouw": {"muur": [["pleister", "F0D297", 38], ["pleister", "E6AE80", 26], ["kalkwit", "F6EEDC", 16], ["kalk", "DCCDAA", 20]], "dak": [["romana", "B3654A", 100]], "luik": ["3F6B4E", "5D4332"], "luikkans": 0.9, "vakwerk": 0, "kans": 0.93}},
+  {"id": "toscane", "lat": 43.42, "lon": 11.38, "km": 20, "flora": [[9000, "Chianti"]], "sneeuw": [null, null, null, null], "weg": {"tint": "D9CFBF", "oud": 0.6}, "rots": "D3BE98", "aarde": "B08558", "wei": ["koe_wit", "schaap"], "vogel": "zwaluw", "bouw": {"muur": [["breuksteen", "C9AB7E", 56], ["pleister", "E8BE84", 28], ["pleister", "D79A6C", 16]], "dak": [["romana", "B56C4B", 100]], "luik": ["5C4030", "4B6246"], "luikkans": 0.8, "vakwerk": 0, "kans": 0.95}},
+  {"id": "grossglockner", "lat": 47.18, "lon": 12.82, "km": 21, "flora": [[1950, "Hohe Tauern"], [9000, "Boven de boomgrens"]], "boomgrens": 2000, "kaal": 2300, "sneeuw": [1550, 2650, 2250, 850], "weg": {"tint": "CFCFCF", "oud": 0.3}, "rots": "83878A", "aarde": "76674F", "wei": ["koe_vlek", "haflinger"], "vogel": "arend", "hoog": ["marmot", "steenbok"], "bouw": {"muur": [["kalkwit", "FCF8EC", 58], ["lariks", "6B4A31", 42]], "dak": [["shingle", "6F6252", 46], ["hollepan", "6E4335", 34], ["zink", "70777B", 20]], "luik": ["3D6447", "7A2F2A"], "luikkans": 0.85, "vakwerk": 0, "kans": 0.94}}
+ ],
+ "flora": {
+  "Drents plateau": {
+    "gras": {"lente": "86A455", "zomer": "7D9449", "herfst": "A08C58", "winter": "877E5C"},
+    "berm": [
+      ["pijpenstrootje", 34, "pluim", "zuur", 0.3, 0.8, "93945A", "A98C63", [7, 8, 9]],
+      ["fluitenkruid", 22, "scherm", "voedselrijk", 0.65, 1.35, "597E3F", "F8F6E7", [4, 5, 6]],
+      ["scherpe boterbloem", 14, "boterbloem", "vochtig", 0.3, 0.8, "6E9148", "F3C433", [4, 5, 6, 7]],
+      ["zandblauwtje", 12, "margriet", "droog", 0.15, 0.4, "6F8A4C", "6E8FD6", [6, 7, 8]],
+      ["gewone margriet", 18, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]]
+    ],
+    "struik": [
+      ["struikhei", 46, "hazel", "zuur", 0.2, 0.7, "686D40", "A05E93", [8, 9]],
+      ["jeneverbes", 20, "cypress", "droog", 0.7, 3.1, "526B53", "BFA266", [4, 5, 6]],
+      ["brem", 34, "hazel", "zuur", 0.7, 2.4, "637A42", "F2C736", [4, 5, 6]]
+    ],
+    "boom": [
+      ["zomereik", 46, "oak", "loofrand", 8.0, 22.0, "54763D", "9FA94E", [4, 5]],
+      ["ruwe berk", 30, "birch", "bosrand", 6.0, 17.0, "789648", "B8A056", [4, 5]],
+      ["grove den", 24, "pine", "bosrand", 7.0, 23.0, "476D53", "DFBD62", [5, 6]]
+    ]
+  },
+  "Rivierduin en stuwwal": {
+    "gras": {"lente": "86A455", "zomer": "78944A", "herfst": "A08F57", "winter": "867F5D"},
+    "berm": [
+      ["kropaar", 38, "pluim", "grasland", 0.45, 1.1, "81944A", "C4AC6D", [5, 6, 7]],
+      ["fluitenkruid", 24, "scherm", "voedselrijk", 0.65, 1.35, "597E3F", "F8F6E7", [4, 5, 6]],
+      ["vingerhoedskruid", 14, "aarrood", "bosrand", 0.65, 1.45, "57713E", "B85B8E", [6, 7, 8]],
+      ["gewone margriet", 24, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]]
+    ],
+    "struik": [
+      ["blauwe bosbes", 34, "hazel", "zuur", 0.2, 0.53, "688849", "C68187", [5, 6]],
+      ["struikhei", 30, "hazel", "zuur", 0.2, 0.7, "686D40", "A05E93", [8, 9]],
+      ["hazelaar", 36, "hazel", "loofrand", 1.4, 4.9, "668341", "C3AC61", [2, 3]]
+    ],
+    "boom": [
+      ["beuk", 40, "beech", "loofrand", 8.0, 23.0, "597E40", "AE844B", [4, 5]],
+      ["zomereik", 34, "oak", "loofrand", 8.0, 22.0, "54763D", "9FA94E", [4, 5]],
+      ["grove den", 26, "pine", "bosrand", 7.0, 23.0, "476D53", "DFBD62", [5, 6]]
+    ]
+  },
+  "Mergelland": {
+    "gras": {"lente": "8AAB52", "zomer": "829D47", "herfst": "A2914F", "winter": "87805C"},
+    "berm": [
+      ["gevinde kortsteel", 34, "pluim", "kalkrijk", 0.32, 0.86, "899950", "B8AB64", [5, 6, 7]],
+      ["gewone margriet", 20, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]],
+      ["wilde marjolein", 18, "aarpaars", "kalkrijk", 0.3, 0.7, "5C7A45", "B27A9B", [7, 8, 9]],
+      ["grote klaproos", 10, "klaproos", "akkerrand", 0.25, 0.8, "6F8348", "CC3C30", [5, 6, 7]],
+      ["fluitenkruid", 18, "scherm", "voedselrijk", 0.65, 1.35, "597E3F", "F8F6E7", [4, 5, 6]]
+    ],
+    "struik": [
+      ["eenstijlige meidoorn", 44, "meidoorn", "haag", 1.4, 4.8, "4B733E", "F9F1DF", [5]],
+      ["hondsroos", 26, "hazel", "haag", 1.0, 2.7, "557641", "E7A6B0", [6, 7]],
+      ["rode kornoelje", 30, "hazel", "haag", 1.1, 3.5, "507A44", "ECE8D8", [5, 6]]
+    ],
+    "boom": [
+      ["hoogstamappel", 30, "apple", "cultuurgrond", 4, 7, "5B7A40", "B0A860", [4, 5]],
+      ["gewone es", 26, "beech", "loofrand", 9.0, 21.0, "66854D", "693F45", [3, 4]],
+      ["zomereik", 22, "oak", "loofrand", 8.0, 22.0, "54763D", "9FA94E", [4, 5]],
+      ["winterlinde", 22, "beech", "laan", 7.0, 20.0, "6F8F41", "E0D190", [6, 7]]
+    ]
+  },
+  "Vlaamse velden": {
+    "gras": {"lente": "88AA55", "zomer": "7A954A", "herfst": "9E8F57", "winter": "85805E"},
+    "berm": [
+      ["kropaar", 42, "pluim", "grasland", 0.45, 1.1, "81944A", "C4AC6D", [5, 6, 7]],
+      ["fluitenkruid", 28, "scherm", "voedselrijk", 0.65, 1.35, "597E3F", "F8F6E7", [4, 5, 6]],
+      ["grote klaproos", 12, "klaproos", "akkerrand", 0.25, 0.8, "6F8348", "CC3C30", [5, 6, 7]],
+      ["gewone margriet", 18, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]]
+    ],
+    "struik": [
+      ["eenstijlige meidoorn", 56, "meidoorn", "haag", 1.4, 4.8, "4B733E", "F9F1DF", [5]],
+      ["gewone vlier", 44, "hazel", "voedselrijk", 1.5, 4.3, "537644", "F3EBC8", [5, 6]]
+    ],
+    "boom": [
+      ["canadapopulier", 46, "poplar", "waterkant", 15, 28, "5B7A40", "B0A860", [4, 5]],
+      ["schietwilg", 30, "poplar", "waterkant", 8.0, 20.0, "819762", "C2B769", [3, 4]],
+      ["zomereik", 24, "oak", "loofrand", 8.0, 22.0, "54763D", "9FA94E", [4, 5]]
+    ]
+  },
+  "Ardennen": {
+    "gras": {"lente": "86A754", "zomer": "78934A", "herfst": "9A8650", "winter": "82795A"},
+    "berm": [
+      ["kropaar", 34, "pluim", "grasland", 0.45, 1.1, "81944A", "C4AC6D", [5, 6, 7]],
+      ["wilgenroosje", 24, "aarrood", "bosrand", 0.66, 1.6, "587C49", "D05A94", [7, 8]],
+      ["vingerhoedskruid", 18, "aarrood", "bosrand", 0.65, 1.45, "57713E", "B85B8E", [6, 7, 8]],
+      ["gewone margriet", 24, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]]
+    ],
+    "struik": [
+      ["brem", 40, "hazel", "zuur", 0.7, 2.4, "637A42", "F2C736", [4, 5, 6]],
+      ["blauwe bosbes", 26, "hazel", "zuur", 0.2, 0.53, "688849", "C68187", [5, 6]],
+      ["lijsterbes (struik)", 34, "hazel", "bosrand", 1.2, 3.0, "56793E", "F1ECD8", [5, 6]]
+    ],
+    "boom": [
+      ["fijnspar", 42, "spruce", "koel", 7.0, 25.0, "375D46", "B65B46", [5, 6]],
+      ["beuk", 34, "beech", "loofrand", 8.0, 23.0, "597E40", "AE844B", [4, 5]],
+      ["ruwe berk", 24, "birch", "bosrand", 6.0, 17.0, "789648", "B8A056", [4, 5]]
+    ]
+  },
+  "Teutoburger beukenbos": {
+    "gras": {"lente": "87A853", "zomer": "7B9548", "herfst": "9E8A50", "winter": "857C5B"},
+    "berm": [
+      ["kropaar", 38, "pluim", "grasland", 0.45, 1.1, "81944A", "C4AC6D", [5, 6, 7]],
+      ["fluitenkruid", 24, "scherm", "voedselrijk", 0.65, 1.35, "597E3F", "F8F6E7", [4, 5, 6]],
+      ["gewone margriet", 22, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]],
+      ["wilgenroosje", 16, "aarrood", "bosrand", 0.66, 1.6, "587C49", "D05A94", [7, 8]]
+    ],
+    "struik": [
+      ["hazelaar", 42, "hazel", "loofrand", 1.4, 4.9, "668341", "C3AC61", [2, 3]],
+      ["sleedoorn", 32, "hazel", "haag", 1.2, 3.1, "455F3A", "F4F0E7", [3, 4]],
+      ["blauwe bosbes", 26, "hazel", "zuur", 0.2, 0.53, "688849", "C68187", [5, 6]]
+    ],
+    "boom": [
+      ["beuk", 54, "beech", "loofrand", 8.0, 23.0, "597E40", "AE844B", [4, 5]],
+      ["zomereik", 26, "oak", "loofrand", 8.0, 22.0, "54763D", "9FA94E", [4, 5]],
+      ["fijnspar", 20, "spruce", "koel", 7.0, 25.0, "375D46", "B65B46", [5, 6]]
+    ]
+  },
+  "Sauerland": {
+    "gras": {"lente": "86A855", "zomer": "78944B", "herfst": "96854F", "winter": "837A5C"},
+    "berm": [
+      ["kropaar", 30, "pluim", "grasland", 0.45, 1.1, "81944A", "C4AC6D", [5, 6, 7]],
+      ["wilgenroosje", 30, "aarrood", "bosrand", 0.66, 1.6, "587C49", "D05A94", [7, 8]],
+      ["gewone margriet", 22, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]],
+      ["vingerhoedskruid", 18, "aarrood", "bosrand", 0.65, 1.45, "57713E", "B85B8E", [6, 7, 8]]
+    ],
+    "struik": [
+      ["blauwe bosbes", 44, "hazel", "zuur", 0.2, 0.53, "688849", "C68187", [5, 6]],
+      ["lijsterbes (struik)", 34, "hazel", "bosrand", 1.2, 3.0, "56793E", "F1ECD8", [5, 6]],
+      ["struikhei", 22, "hazel", "zuur", 0.2, 0.7, "686D40", "A05E93", [8, 9]]
+    ],
+    "boom": [
+      ["fijnspar", 68, "spruce", "koel", 7.0, 25.0, "375D46", "B65B46", [5, 6]],
+      ["beuk", 20, "beech", "loofrand", 8.0, 23.0, "597E40", "AE844B", [4, 5]],
+      ["ruwe berk", 12, "birch", "bosrand", 6.0, 17.0, "789648", "B8A056", [4, 5]]
+    ]
+  },
+  "Moezeldal": {
+    "gras": {"lente": "8EA854", "zomer": "939449", "herfst": "A68B4C", "winter": "8A7E5B"},
+    "berm": [
+      ["kropaar", 36, "pluim", "grasland", 0.45, 1.1, "81944A", "C4AC6D", [5, 6, 7]],
+      ["slangenkruid", 22, "aarpaars", "droog", 0.26, 0.87, "6D8056", "586ACA", [4, 5, 6, 7]],
+      ["wilde marjolein", 18, "aarpaars", "kalkrijk", 0.3, 0.7, "5C7A45", "B27A9B", [7, 8, 9]],
+      ["gewone margriet", 24, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]]
+    ],
+    "struik": [
+      ["wijnstokken langs de rand", 44, "hazel", "cultuurgrond", 0.9, 1.6, "6E8E3F", "C9C67E", [6]],
+      ["buxus", 20, "hazel", "kalkrijk", 0.8, 2.4, "4E6B34", "B9B467", [3, 4]],
+      ["sleedoorn", 36, "hazel", "haag", 1.2, 3.1, "455F3A", "F4F0E7", [3, 4]]
+    ],
+    "boom": [
+      ["walnoot", 30, "oak", "cultuurgrond", 8, 16, "5B7A40", "B0A860", [4, 5]],
+      ["zoete kers", 26, "apple", "cultuurgrond", 6, 12, "5B7A40", "B0A860", [4]],
+      ["zomereik", 44, "oak", "loofrand", 8.0, 22.0, "54763D", "9FA94E", [4, 5]]
+    ]
+  },
+  "Zwarte Woud en Vogezen": {
+    "gras": {"lente": "8AAB57", "zomer": "7A9849", "herfst": "9A8650", "winter": "847B5A"},
+    "berm": [
+      ["kropaar", 30, "pluim", "grasland", 0.45, 1.1, "81944A", "C4AC6D", [5, 6, 7]],
+      ["gewone margriet", 26, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]],
+      ["vingerhoedskruid", 18, "aarrood", "bosrand", 0.65, 1.45, "57713E", "B85B8E", [6, 7, 8]],
+      ["wilgenroosje", 26, "aarrood", "bosrand", 0.66, 1.6, "587C49", "D05A94", [7, 8]]
+    ],
+    "struik": [
+      ["blauwe bosbes", 42, "hazel", "zuur", 0.2, 0.53, "688849", "C68187", [5, 6]],
+      ["lijsterbes (struik)", 32, "hazel", "bosrand", 1.2, 3.0, "56793E", "F1ECD8", [5, 6]],
+      ["brem", 26, "hazel", "zuur", 0.7, 2.4, "637A42", "F2C736", [4, 5, 6]]
+    ],
+    "boom": [
+      ["zilverspar", 44, "fir", "bergbos", 9.0, 26.0, "416247", "A48B63", [5, 6]],
+      ["fijnspar", 28, "spruce", "koel", 7.0, 25.0, "375D46", "B65B46", [5, 6]],
+      ["beuk", 28, "beech", "loofrand", 8.0, 23.0, "597E40", "AE844B", [4, 5]]
+    ]
+  },
+  "Vogezenkam": {
+    "gras": {"lente": "93A95E", "zomer": "8D9A55", "herfst": "A58A4E", "winter": "8E8460"},
+    "berm": [
+      ["schapengras", 44, "pluim", "schraal", 0.13, 0.43, "828F5B", "A79B72", [6, 7, 8]],
+      ["gele gentiaan", 18, "aarrood", "grasland", 0.7, 1.3, "5D8A45", "E8C93A", [6, 7, 8]],
+      ["arnica", 18, "boterbloem", "schraal", 0.25, 0.5, "6E9148", "F0A92B", [6, 7]],
+      ["narcis", 20, "boterbloem", "grasland", 0.2, 0.4, "6A9148", "F6E06A", [3, 4]]
+    ],
+    "struik": [
+      ["struikhei", 46, "hazel", "zuur", 0.2, 0.7, "686D40", "A05E93", [8, 9]],
+      ["blauwe bosbes", 40, "hazel", "zuur", 0.2, 0.53, "688849", "C68187", [5, 6]],
+      ["lijsterbes (struik)", 14, "hazel", "bosrand", 1.2, 3.0, "56793E", "F1ECD8", [5, 6]]
+    ],
+    "boom": [
+      ["beukje op de kam", 70, "beech", "bergbos", 4, 9, "5B7A40", "B0A860", [4, 5]],
+      ["fijnspar", 30, "spruce", "koel", 7.0, 25.0, "375D46", "B65B46", [5, 6]]
+    ]
+  },
+  "Loiredal": {
+    "gras": {"lente": "8DAE57", "zomer": "9A9C50", "herfst": "AA8D50", "winter": "877F5E"},
+    "berm": [
+      ["kropaar", 38, "pluim", "grasland", 0.45, 1.1, "81944A", "C4AC6D", [5, 6, 7]],
+      ["grote klaproos", 20, "klaproos", "akkerrand", 0.25, 0.8, "6F8348", "CC3C30", [5, 6, 7]],
+      ["wilde peen", 22, "scherm", "droog", 0.3, 0.95, "788C50", "EFEACB", [6, 7, 8, 9]],
+      ["wilde cichorei", 20, "korenbloem", "droog", 0.38, 1.0, "71874F", "759AE0", [6, 7, 8, 9]]
+    ],
+    "struik": [
+      ["eenstijlige meidoorn", 40, "meidoorn", "haag", 1.4, 4.8, "4B733E", "F9F1DF", [5]],
+      ["hazelaar", 26, "hazel", "loofrand", 1.4, 4.9, "668341", "C3AC61", [2, 3]],
+      ["wijnstokken langs de rand", 34, "hazel", "cultuurgrond", 0.9, 1.6, "6E8E3F", "C9C67E", [6]]
+    ],
+    "boom": [
+      ["canadapopulier", 34, "poplar", "waterkant", 15, 28, "5B7A40", "B0A860", [4, 5]],
+      ["gewone plataan", 28, "plane", "laan", 7.0, 20.0, "6C864D", "AC9263", [4, 5]],
+      ["zomereik", 38, "oak", "loofrand", 8.0, 22.0, "54763D", "9FA94E", [4, 5]]
+    ]
+  },
+  "Provence": {
+    "gras": {"lente": "A3AA62", "zomer": "B8A762", "herfst": "B5985A", "winter": "9A8E68"},
+    "berm": [
+      ["stipagras", 36, "pluim", "droog", 0.4, 0.95, "A59A5F", "D8C790", [5, 6, 7]],
+      ["echte lavendel", 26, "aarpaars", "droog", 0.35, 0.65, "8C9A74", "7A63B8", [6, 7, 8]],
+      ["grote klaproos", 16, "klaproos", "akkerrand", 0.25, 0.8, "6F8348", "CC3C30", [5, 6, 7]],
+      ["wilde peen", 22, "scherm", "droog", 0.3, 0.95, "788C50", "EFEACB", [6, 7, 8, 9]]
+    ],
+    "struik": [
+      ["rozemarijn", 30, "hazel", "droog", 0.5, 1.4, "6A7959", "969AD4", [1, 2, 3, 4, 5, 10, 11, 12]],
+      ["Kermeseik", 36, "hazel", "droog", 0.5, 1.7, "4C6239", "B8A860", [4, 5]],
+      ["Spaanse brem", 34, "hazel", "droog", 1.0, 2.9, "627438", "EAC535", [4, 5, 6, 7]]
+    ],
+    "boom": [
+      ["gewone plataan", 20, "plane", "laan", 7.0, 20.0, "6C864D", "AC9263", [4, 5]],
+      ["steeneik", 30, "steeneik", "droog", 6, 14, "5B7A40", "B0A860", [4, 5]],
+      ["aleppoden", 26, "pine", "droog", 5.0, 14.0, "5F764E", "D9AB50", [3, 4, 5]],
+      ["Italiaanse cipres", 24, "cypress", "laan", 6.0, 19.0, "3E5940", "BAA464", [2, 3, 4]]
+    ]
+  },
+  "Ventouxbos": {
+    "gras": {"lente": "95A55E", "zomer": "A09E5A", "herfst": "AD9152", "winter": "93886A"},
+    "berm": [
+      ["stipagras", 40, "pluim", "droog", 0.4, 0.95, "A59A5F", "D8C790", [5, 6, 7]],
+      ["tijm", 24, "margriet", "rots", 0.08, 0.22, "74865A", "C79BC0", [4, 5, 6]],
+      ["echte lavendel", 16, "aarpaars", "droog", 0.35, 0.65, "8C9A74", "7A63B8", [6, 7, 8]],
+      ["gewone margriet", 20, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]]
+    ],
+    "struik": [
+      ["buxus", 46, "hazel", "kalkrijk", 0.8, 2.4, "4E6B34", "B9B467", [3, 4]],
+      ["jeneverbes", 34, "cypress", "droog", 0.7, 3.1, "526B53", "BFA266", [4, 5, 6]],
+      ["dwergmispel", 20, "hazel", "rots", 0.3, 0.9, "4B6A3E", "E9D3D0", [5, 6]]
+    ],
+    "boom": [
+      ["atlasceder", 34, "fir", "koel", 10, 22, "5B7A40", "B0A860", [4, 5]],
+      ["grove den", 36, "pine", "bosrand", 7.0, 23.0, "476D53", "DFBD62", [5, 6]],
+      ["beuk", 30, "beech", "loofrand", 8.0, 23.0, "597E40", "AE844B", [4, 5]]
+    ]
+  },
+  "Kale top": {
+    "gras": {"lente": "B5B189", "zomer": "BDB68F", "herfst": "B5A47C", "winter": "A59C7F"},
+    "berm": [
+      ["schapengras", 60, "pluim", "schraal", 0.13, 0.43, "828F5B", "A79B72", [6, 7, 8]],
+      ["tijm", 22, "margriet", "rots", 0.08, 0.22, "74865A", "C79BC0", [4, 5, 6]],
+      ["blaassilene", 18, "margriet", "schraal", 0.24, 0.58, "779259", "EFE6D3", [6, 7, 8]]
+    ],
+    "struik": [
+      ["jeneverbes", 64, "cypress", "droog", 0.7, 3.1, "526B53", "BFA266", [4, 5, 6]],
+      ["dwergmispel", 36, "hazel", "rots", 0.3, 0.9, "4B6A3E", "E9D3D0", [5, 6]]
+    ],
+    "boom": [
+      ["grove den", 100, "pine", "bosrand", 7.0, 23.0, "476D53", "DFBD62", [5, 6]]
+    ]
+  },
+  "Rivièra": {
+    "gras": {"lente": "9DAA5E", "zomer": "AFA561", "herfst": "B0965A", "winter": "9C9068"},
+    "berm": [
+      ["mediterrane kortsteel", 38, "pluim", "droog", 0.14, 0.48, "919555", "C9B073", [4, 5, 6]],
+      ["venkel", 22, "scherm", "droog", 0.75, 1.8, "819154", "C8AD30", [6, 7, 8, 9]],
+      ["affodil", 18, "scherm", "droog", 0.5, 1.1, "7E9257", "F4EDE6", [3, 4, 5]],
+      ["grote klaproos", 22, "klaproos", "akkerrand", 0.25, 0.8, "6F8348", "CC3C30", [5, 6, 7]]
+    ],
+    "struik": [
+      ["mimosa", 30, "hazel", "droog", 1.5, 3.6, "6E8A5E", "F2C832", [1, 2, 3]],
+      ["rozemarijn", 30, "hazel", "droog", 0.5, 1.4, "6A7959", "969AD4", [1, 2, 3, 4, 5, 10, 11, 12]],
+      ["Spaanse brem", 40, "hazel", "droog", 1.0, 2.9, "627438", "EAC535", [4, 5, 6, 7]]
+    ],
+    "boom": [
+      ["dadelpalm", 22, "palm", "droog", 6, 13, "5B7A40", "B0A860", [4, 5]],
+      ["parasolden", 24, "parasolden", "droog", 8, 18, "5B7A40", "B0A860", [4, 5]],
+      ["olijfboom", 28, "olive", "cultuurgrond", 3.0, 8.0, "879067", "E8E1B9", [4, 5, 6]],
+      ["Italiaanse cipres", 26, "cypress", "laan", 6.0, 19.0, "3E5940", "BAA464", [2, 3, 4]]
+    ]
+  },
+  "Westalpen": {
+    "gras": {"lente": "95B062", "zomer": "82A056", "herfst": "AC8C4C", "winter": "958D70"},
+    "berm": [
+      ["schapengras", 32, "pluim", "schraal", 0.13, 0.43, "828F5B", "A79B72", [6, 7, 8]],
+      ["gele gentiaan", 14, "aarrood", "grasland", 0.7, 1.3, "5D8A45", "E8C93A", [6, 7, 8]],
+      ["grasklokje", 20, "korenbloem", "grasland", 0.14, 0.48, "6A8645", "756ED4", [6, 7, 8, 9]],
+      ["rode klaver", 16, "margriet", "grasland", 0.14, 0.51, "507E3C", "C8719A", [6, 7, 8]],
+      ["wilgenroosje", 18, "aarrood", "bosrand", 0.66, 1.6, "587C49", "D05A94", [7, 8]]
+    ],
+    "struik": [
+      ["roestbladig alpenroosje", 34, "hazel", "zuur_hoog", 0.32, 1.15, "48683F", "C64577", [6, 7, 8]],
+      ["jeneverbes", 30, "cypress", "droog", 0.7, 3.1, "526B53", "BFA266", [4, 5, 6]],
+      ["lijsterbes (struik)", 36, "hazel", "bosrand", 1.2, 3.0, "56793E", "F1ECD8", [5, 6]]
+    ],
+    "boom": [
+      ["Europese lariks", 44, "lork", "koel", 10, 26, "5B7A40", "B0A860", [4, 5]],
+      ["fijnspar", 34, "spruce", "koel", 7.0, 25.0, "375D46", "B65B46", [5, 6]],
+      ["ruwe berk", 22, "birch", "bosrand", 6.0, 17.0, "789648", "B8A056", [4, 5]]
+    ]
+  },
+  "Boven de boomgrens": {
+    "gras": {"lente": "A3A868", "zomer": "98A161", "herfst": "AE9156", "winter": "99906F"},
+    "berm": [
+      ["schapengras", 46, "pluim", "schraal", 0.13, 0.43, "828F5B", "A79B72", [6, 7, 8]],
+      ["stengelloze gentiaan", 16, "korenbloem", "schraal", 0.05, 0.12, "5B8245", "2F4FC0", [4, 5, 6]],
+      ["arnica", 16, "boterbloem", "schraal", 0.25, 0.5, "6E9148", "F0A92B", [6, 7]],
+      ["blaassilene", 22, "margriet", "schraal", 0.24, 0.58, "779259", "EFE6D3", [6, 7, 8]]
+    ],
+    "struik": [
+      ["roestbladig alpenroosje", 44, "hazel", "zuur_hoog", 0.32, 1.15, "48683F", "C64577", [6, 7, 8]],
+      ["bergden (kromhout)", 32, "hazel", "rots", 0.6, 1.9, "41603B", "BFA05A", [6]],
+      ["dwergmispel", 24, "hazel", "rots", 0.3, 0.9, "4B6A3E", "E9D3D0", [5, 6]]
+    ],
+    "boom": [
+      ["Europese lariks", 60, "lork", "koel", 10, 26, "5B7A40", "B0A860", [4, 5]],
+      ["arve", 40, "pine", "koel", 8, 18, "5B7A40", "B0A860", [4, 5]]
+    ]
+  },
+  "Pyreneeën": {
+    "gras": {"lente": "8FB05C", "zomer": "7F9E50", "herfst": "A48B4C", "winter": "91896A"},
+    "berm": [
+      ["schapengras", 34, "pluim", "schraal", 0.13, 0.43, "828F5B", "A79B72", [6, 7, 8]],
+      ["stengelloze gentiaan", 12, "korenbloem", "schraal", 0.05, 0.12, "5B8245", "2F4FC0", [4, 5, 6]],
+      ["narcis", 18, "boterbloem", "grasland", 0.2, 0.4, "6A9148", "F6E06A", [3, 4]],
+      ["gewone margriet", 20, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]],
+      ["vingerhoedskruid", 16, "aarrood", "bosrand", 0.65, 1.45, "57713E", "B85B8E", [6, 7, 8]]
+    ],
+    "struik": [
+      ["brem", 34, "hazel", "zuur", 0.7, 2.4, "637A42", "F2C736", [4, 5, 6]],
+      ["roestbladig alpenroosje", 28, "hazel", "zuur_hoog", 0.32, 1.15, "48683F", "C64577", [6, 7, 8]],
+      ["buxus", 38, "hazel", "kalkrijk", 0.8, 2.4, "4E6B34", "B9B467", [3, 4]]
+    ],
+    "boom": [
+      ["zilverspar", 36, "fir", "bergbos", 9.0, 26.0, "416247", "A48B63", [5, 6]],
+      ["beuk", 40, "beech", "loofrand", 8.0, 23.0, "597E40", "AE844B", [4, 5]],
+      ["grove den", 24, "pine", "bosrand", 7.0, 23.0, "476D53", "DFBD62", [5, 6]]
+    ]
+  },
+  "Serra de Tramuntana": {
+    "gras": {"lente": "9FAE5E", "zomer": "B3A55F", "herfst": "B2965A", "winter": "9BA061"},
+    "berm": [
+      ["stipagras", 36, "pluim", "droog", 0.4, 0.95, "A59A5F", "D8C790", [5, 6, 7]],
+      ["affodil", 24, "scherm", "droog", 0.5, 1.1, "7E9257", "F4EDE6", [3, 4, 5]],
+      ["klaverzuring", 18, "boterbloem", "akkerrand", 0.12, 0.3, "7DA34A", "F6DC2E", [1, 2, 3, 4]],
+      ["grote klaproos", 22, "klaproos", "akkerrand", 0.25, 0.8, "6F8348", "CC3C30", [5, 6, 7]]
+    ],
+    "struik": [
+      ["Kermeseik", 34, "hazel", "droog", 0.5, 1.7, "4C6239", "B8A860", [4, 5]],
+      ["mastiekboom", 34, "hazel", "droog", 0.8, 3.3, "4E6638", "984939", [3, 4, 5]],
+      ["cistusroos", 32, "hazel", "droog", 0.5, 1.4, "6E8357", "F6F0EA", [4, 5, 6]]
+    ],
+    "boom": [
+      ["steeneik", 38, "steeneik", "droog", 6, 14, "5B7A40", "B0A860", [4, 5]],
+      ["aleppoden", 34, "pine", "droog", 5.0, 14.0, "5F764E", "D9AB50", [3, 4, 5]],
+      ["olijfboom", 28, "olive", "cultuurgrond", 3.0, 8.0, "879067", "E8E1B9", [4, 5, 6]]
+    ]
+  },
+  "Mallorcaanse vlakte": {
+    "gras": {"lente": "9DB25C", "zomer": "BCA863", "herfst": "B3985B", "winter": "9DA35F"},
+    "berm": [
+      ["stipagras", 34, "pluim", "droog", 0.4, 0.95, "A59A5F", "D8C790", [5, 6, 7]],
+      ["klaverzuring", 26, "boterbloem", "akkerrand", 0.12, 0.3, "7DA34A", "F6DC2E", [1, 2, 3, 4]],
+      ["grote klaproos", 22, "klaproos", "akkerrand", 0.25, 0.8, "6F8348", "CC3C30", [5, 6, 7]],
+      ["venkel", 18, "scherm", "droog", 0.75, 1.8, "819154", "C8AD30", [6, 7, 8, 9]]
+    ],
+    "struik": [
+      ["mastiekboom", 44, "hazel", "droog", 0.8, 3.3, "4E6638", "984939", [3, 4, 5]],
+      ["cactusvijg", 28, "hazel", "droog", 0.8, 2.0, "6F8E55", "E8A83A", [4, 5, 6]],
+      ["rozemarijn", 28, "hazel", "droog", 0.5, 1.4, "6A7959", "969AD4", [1, 2, 3, 4, 5, 10, 11, 12]]
+    ],
+    "boom": [
+      ["amandelboom", 42, "amandel", "cultuurgrond", 3, 7, "5B7A40", "B0A860", [2, 3]],
+      ["olijfboom", 24, "olive", "cultuurgrond", 3.0, 8.0, "879067", "E8E1B9", [4, 5, 6]],
+      ["dadelpalm", 12, "palm", "droog", 6, 13, "5B7A40", "B0A860", [4, 5]],
+      ["steeneik", 22, "steeneik", "droog", 6, 14, "5B7A40", "B0A860", [4, 5]]
+    ]
+  },
+  "Catalonië": {
+    "gras": {"lente": "90AA58", "zomer": "A7A25A", "herfst": "AE9156", "winter": "8F8864"},
+    "berm": [
+      ["mediterrane kortsteel", 36, "pluim", "droog", 0.14, 0.48, "919555", "C9B073", [4, 5, 6]],
+      ["grote klaproos", 22, "klaproos", "akkerrand", 0.25, 0.8, "6F8348", "CC3C30", [5, 6, 7]],
+      ["wilde peen", 22, "scherm", "droog", 0.3, 0.95, "788C50", "EFEACB", [6, 7, 8, 9]],
+      ["venkel", 20, "scherm", "droog", 0.75, 1.8, "819154", "C8AD30", [6, 7, 8, 9]]
+    ],
+    "struik": [
+      ["Kermeseik", 34, "hazel", "droog", 0.5, 1.7, "4C6239", "B8A860", [4, 5]],
+      ["Spaanse brem", 34, "hazel", "droog", 1.0, 2.9, "627438", "EAC535", [4, 5, 6, 7]],
+      ["rozemarijn", 32, "hazel", "droog", 0.5, 1.4, "6A7959", "969AD4", [1, 2, 3, 4, 5, 10, 11, 12]]
+    ],
+    "boom": [
+      ["kurkeik", 30, "steeneik", "droog", 6, 14, "5B7A40", "B0A860", [4, 5]],
+      ["steeneik", 30, "steeneik", "droog", 6, 14, "5B7A40", "B0A860", [4, 5]],
+      ["aleppoden", 26, "pine", "droog", 5.0, 14.0, "5F764E", "D9AB50", [3, 4, 5]],
+      ["gewone plataan", 14, "plane", "laan", 7.0, 20.0, "6C864D", "AC9263", [4, 5]]
+    ]
+  },
+  "Costa Blanca": {
+    "gras": {"lente": "A8AC64", "zomer": "BDA868", "herfst": "B79C62", "winter": "A39A66"},
+    "berm": [
+      ["stipagras", 46, "pluim", "droog", 0.4, 0.95, "A59A5F", "D8C790", [5, 6, 7]],
+      ["klaverzuring", 18, "boterbloem", "akkerrand", 0.12, 0.3, "7DA34A", "F6DC2E", [1, 2, 3, 4]],
+      ["venkel", 18, "scherm", "droog", 0.75, 1.8, "819154", "C8AD30", [6, 7, 8, 9]],
+      ["affodil", 18, "scherm", "droog", 0.5, 1.1, "7E9257", "F4EDE6", [3, 4, 5]]
+    ],
+    "struik": [
+      ["rozemarijn", 34, "hazel", "droog", 0.5, 1.4, "6A7959", "969AD4", [1, 2, 3, 4, 5, 10, 11, 12]],
+      ["cactusvijg", 28, "hazel", "droog", 0.8, 2.0, "6F8E55", "E8A83A", [4, 5, 6]],
+      ["mastiekboom", 38, "hazel", "droog", 0.8, 3.3, "4E6638", "984939", [3, 4, 5]]
+    ],
+    "boom": [
+      ["sinaasappelboom", 34, "citrus", "cultuurgrond", 2.5, 5, "5B7A40", "B0A860", [4, 5]],
+      ["amandelboom", 26, "amandel", "cultuurgrond", 3, 7, "5B7A40", "B0A860", [2, 3]],
+      ["aleppoden", 26, "pine", "droog", 5.0, 14.0, "5F764E", "D9AB50", [3, 4, 5]],
+      ["dadelpalm", 14, "palm", "droog", 6, 13, "5B7A40", "B0A860", [4, 5]]
+    ]
+  },
+  "Vega van Granada": {
+    "gras": {"lente": "9CAE5E", "zomer": "B8A662", "herfst": "B4965A", "winter": "9A9467"},
+    "berm": [
+      ["stipagras", 42, "pluim", "droog", 0.4, 0.95, "A59A5F", "D8C790", [5, 6, 7]],
+      ["grote klaproos", 24, "klaproos", "akkerrand", 0.25, 0.8, "6F8348", "CC3C30", [5, 6, 7]],
+      ["venkel", 18, "scherm", "droog", 0.75, 1.8, "819154", "C8AD30", [6, 7, 8, 9]],
+      ["wilde cichorei", 16, "korenbloem", "droog", 0.38, 1.0, "71874F", "759AE0", [6, 7, 8, 9]]
+    ],
+    "struik": [
+      ["rozemarijn", 36, "hazel", "droog", 0.5, 1.4, "6A7959", "969AD4", [1, 2, 3, 4, 5, 10, 11, 12]],
+      ["Spaanse brem", 36, "hazel", "droog", 1.0, 2.9, "627438", "EAC535", [4, 5, 6, 7]],
+      ["cistusroos", 28, "hazel", "droog", 0.5, 1.4, "6E8357", "F6F0EA", [4, 5, 6]]
+    ],
+    "boom": [
+      ["olijfboom", 50, "olive", "cultuurgrond", 3.0, 8.0, "879067", "E8E1B9", [4, 5, 6]],
+      ["canadapopulier", 26, "poplar", "waterkant", 15, 28, "5B7A40", "B0A860", [4, 5]],
+      ["amandelboom", 24, "amandel", "cultuurgrond", 3, 7, "5B7A40", "B0A860", [2, 3]]
+    ]
+  },
+  "Sierra Nevada": {
+    "gras": {"lente": "A3A764", "zomer": "ACA15F", "herfst": "AB915A", "winter": "9A9270"},
+    "berm": [
+      ["stipagras", 56, "pluim", "droog", 0.4, 0.95, "A59A5F", "D8C790", [5, 6, 7]],
+      ["tijm", 24, "margriet", "rots", 0.08, 0.22, "74865A", "C79BC0", [4, 5, 6]],
+      ["gele stekelbrem", 20, "boterbloem", "rots", 0.2, 0.5, "6F8046", "EBC22E", [4, 5, 6]]
+    ],
+    "struik": [
+      ["gaspeldoorn", 38, "hazel", "zuur", 0.6, 2.1, "546A37", "E5B62C", [2, 3, 4, 5, 6]],
+      ["jeneverbes", 34, "cypress", "droog", 0.7, 3.1, "526B53", "BFA266", [4, 5, 6]],
+      ["Spaanse brem", 28, "hazel", "droog", 1.0, 2.9, "627438", "EAC535", [4, 5, 6, 7]]
+    ],
+    "boom": [
+      ["grove den", 56, "pine", "bosrand", 7.0, 23.0, "476D53", "DFBD62", [5, 6]],
+      ["steeneik", 44, "steeneik", "droog", 6, 14, "5B7A40", "B0A860", [4, 5]]
+    ]
+  },
+  "Canarische kust": {
+    "gras": {"lente": "A29C68", "zomer": "B09A6B", "herfst": "AB9164", "winter": "A09768"},
+    "berm": [
+      ["stipagras", 60, "pluim", "droog", 0.4, 0.95, "A59A5F", "D8C790", [5, 6, 7]],
+      ["klaverzuring", 22, "boterbloem", "akkerrand", 0.12, 0.3, "7DA34A", "F6DC2E", [1, 2, 3, 4]],
+      ["gele stekelbrem", 18, "boterbloem", "rots", 0.2, 0.5, "6F8046", "EBC22E", [4, 5, 6]]
+    ],
+    "struik": [
+      ["wolfsmelk (tabaiba)", 52, "hazel", "rots", 0.6, 1.8, "7F9A63", "D8CB4C", [2, 3, 4]],
+      ["cactusvijg", 48, "hazel", "droog", 0.8, 2.0, "6F8E55", "E8A83A", [4, 5, 6]]
+    ],
+    "boom": [
+      ["dadelpalm", 64, "palm", "droog", 6, 13, "5B7A40", "B0A860", [4, 5]],
+      ["citroenboom", 18, "citrus", "cultuurgrond", 2.5, 5, "5B7A40", "B0A860", [4, 5]],
+      ["amandelboom", 18, "amandel", "cultuurgrond", 3, 7, "5B7A40", "B0A860", [2, 3]]
+    ]
+  },
+  "Canarisch dennenbos": {
+    "gras": {"lente": "9A9A62", "zomer": "A5945F", "herfst": "A28C5C", "winter": "989066"},
+    "berm": [
+      ["stipagras", 56, "pluim", "droog", 0.4, 0.95, "A59A5F", "D8C790", [5, 6, 7]],
+      ["gele stekelbrem", 24, "boterbloem", "rots", 0.2, 0.5, "6F8046", "EBC22E", [4, 5, 6]],
+      ["Teidemargriet", 20, "margriet", "rots", 0.2, 0.45, "7E8E66", "FBF7EA", [5, 6, 7]]
+    ],
+    "struik": [
+      ["cistusroos", 56, "hazel", "droog", 0.5, 1.4, "6E8357", "F6F0EA", [4, 5, 6]],
+      ["gaspeldoorn", 44, "hazel", "zuur", 0.6, 2.1, "546A37", "E5B62C", [2, 3, 4, 5, 6]]
+    ],
+    "boom": [
+      ["Canarische den", 100, "canarischeden", "droog", 10, 25, "5B7A40", "B0A860", [4, 5]]
+    ]
+  },
+  "Las Cañadas": {
+    "gras": {"lente": "A79A74", "zomer": "AD9A76", "herfst": "A8936F", "winter": "A29677"},
+    "berm": [
+      ["schapengras", 44, "pluim", "schraal", 0.13, 0.43, "828F5B", "A79B72", [6, 7, 8]],
+      ["Teidemargriet", 36, "margriet", "rots", 0.2, 0.45, "7E8E66", "FBF7EA", [5, 6, 7]],
+      ["rode tajinaste", 20, "aarrood", "rots", 1.0, 2.0, "76886B", "B5322E", [5, 6]]
+    ],
+    "struik": [
+      ["retama van de Teide", 100, "hazel", "rots", 0.7, 2.2, "7F8F6A", "F5EFE2", [5, 6]]
+    ],
+    "boom": [
+      ["Canarische den", 100, "canarischeden", "droog", 10, 25, "5B7A40", "B0A860", [4, 5]]
+    ]
+  },
+  "Dolomieten": {
+    "gras": {"lente": "93B45F", "zomer": "7FA252", "herfst": "A98D4C", "winter": "948D70"},
+    "berm": [
+      ["schapengras", 28, "pluim", "schraal", 0.13, 0.43, "828F5B", "A79B72", [6, 7, 8]],
+      ["gele gentiaan", 14, "aarrood", "grasland", 0.7, 1.3, "5D8A45", "E8C93A", [6, 7, 8]],
+      ["grasklokje", 20, "korenbloem", "grasland", 0.14, 0.48, "6A8645", "756ED4", [6, 7, 8, 9]],
+      ["rode klaver", 18, "margriet", "grasland", 0.14, 0.51, "507E3C", "C8719A", [6, 7, 8]],
+      ["arnica", 20, "boterbloem", "schraal", 0.25, 0.5, "6E9148", "F0A92B", [6, 7]]
+    ],
+    "struik": [
+      ["bergden (kromhout)", 42, "hazel", "rots", 0.6, 1.9, "41603B", "BFA05A", [6]],
+      ["roestbladig alpenroosje", 34, "hazel", "zuur_hoog", 0.32, 1.15, "48683F", "C64577", [6, 7, 8]],
+      ["jeneverbes", 24, "cypress", "droog", 0.7, 3.1, "526B53", "BFA266", [4, 5, 6]]
+    ],
+    "boom": [
+      ["fijnspar", 44, "spruce", "koel", 7.0, 25.0, "375D46", "B65B46", [5, 6]],
+      ["Europese lariks", 38, "lork", "koel", 10, 26, "5B7A40", "B0A860", [4, 5]],
+      ["arve", 18, "pine", "koel", 8, 18, "5B7A40", "B0A860", [4, 5]]
+    ]
+  },
+  "Insubrische meren": {
+    "gras": {"lente": "8CAE58", "zomer": "7E9A4B", "herfst": "A88D4F", "winter": "8B8462"},
+    "berm": [
+      ["kropaar", 36, "pluim", "grasland", 0.45, 1.1, "81944A", "C4AC6D", [5, 6, 7]],
+      ["gewone margriet", 24, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]],
+      ["grasklokje", 18, "korenbloem", "grasland", 0.14, 0.48, "6A8645", "756ED4", [6, 7, 8, 9]],
+      ["venkel", 22, "scherm", "droog", 0.75, 1.8, "819154", "C8AD30", [6, 7, 8, 9]]
+    ],
+    "struik": [
+      ["hazelaar", 38, "hazel", "loofrand", 1.4, 4.9, "668341", "C3AC61", [2, 3]],
+      ["buxus", 30, "hazel", "kalkrijk", 0.8, 2.4, "4E6B34", "B9B467", [3, 4]],
+      ["Spaanse brem", 32, "hazel", "droog", 1.0, 2.9, "627438", "EAC535", [4, 5, 6, 7]]
+    ],
+    "boom": [
+      ["tamme kastanje", 38, "beech", "loofrand", 8, 20, "5B7A40", "B0A860", [4, 5]],
+      ["Italiaanse cipres", 18, "cypress", "laan", 6.0, 19.0, "3E5940", "BAA464", [2, 3, 4]],
+      ["olijfboom", 18, "olive", "cultuurgrond", 3.0, 8.0, "879067", "E8E1B9", [4, 5, 6]],
+      ["zomereik", 26, "oak", "loofrand", 8.0, 22.0, "54763D", "9FA94E", [4, 5]]
+    ]
+  },
+  "Gardameer": {
+    "gras": {"lente": "93AD5A", "zomer": "919A4F", "herfst": "AC8E50", "winter": "938A65"},
+    "berm": [
+      ["mediterrane kortsteel", 34, "pluim", "droog", 0.14, 0.48, "919555", "C9B073", [4, 5, 6]],
+      ["grasklokje", 20, "korenbloem", "grasland", 0.14, 0.48, "6A8645", "756ED4", [6, 7, 8, 9]],
+      ["gewone margriet", 24, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]],
+      ["venkel", 22, "scherm", "droog", 0.75, 1.8, "819154", "C8AD30", [6, 7, 8, 9]]
+    ],
+    "struik": [
+      ["rozemarijn", 34, "hazel", "droog", 0.5, 1.4, "6A7959", "969AD4", [1, 2, 3, 4, 5, 10, 11, 12]],
+      ["buxus", 34, "hazel", "kalkrijk", 0.8, 2.4, "4E6B34", "B9B467", [3, 4]],
+      ["Spaanse brem", 32, "hazel", "droog", 1.0, 2.9, "627438", "EAC535", [4, 5, 6, 7]]
+    ],
+    "boom": [
+      ["olijfboom", 36, "olive", "cultuurgrond", 3.0, 8.0, "879067", "E8E1B9", [4, 5, 6]],
+      ["Italiaanse cipres", 28, "cypress", "laan", 6.0, 19.0, "3E5940", "BAA464", [2, 3, 4]],
+      ["steeneik", 18, "steeneik", "droog", 6, 14, "5B7A40", "B0A860", [4, 5]],
+      ["dadelpalm", 6, "palm", "droog", 6, 13, "5B7A40", "B0A860", [4, 5]],
+      ["zomereik", 12, "oak", "loofrand", 8.0, 22.0, "54763D", "9FA94E", [4, 5]]
+    ]
+  },
+  "Chianti": {
+    "gras": {"lente": "98AE59", "zomer": "B7A65E", "herfst": "B0925A", "winter": "938C63"},
+    "berm": [
+      ["mediterrane kortsteel", 36, "pluim", "droog", 0.14, 0.48, "919555", "C9B073", [4, 5, 6]],
+      ["grote klaproos", 28, "klaproos", "akkerrand", 0.25, 0.8, "6F8348", "CC3C30", [5, 6, 7]],
+      ["wilde peen", 18, "scherm", "droog", 0.3, 0.95, "788C50", "EFEACB", [6, 7, 8, 9]],
+      ["wilde cichorei", 18, "korenbloem", "droog", 0.38, 1.0, "71874F", "759AE0", [6, 7, 8, 9]]
+    ],
+    "struik": [
+      ["Spaanse brem", 42, "hazel", "droog", 1.0, 2.9, "627438", "EAC535", [4, 5, 6, 7]],
+      ["rozemarijn", 28, "hazel", "droog", 0.5, 1.4, "6A7959", "969AD4", [1, 2, 3, 4, 5, 10, 11, 12]],
+      ["wijnstokken langs de rand", 30, "hazel", "cultuurgrond", 0.9, 1.6, "6E8E3F", "C9C67E", [6]]
+    ],
+    "boom": [
+      ["Italiaanse cipres", 36, "cypress", "laan", 6.0, 19.0, "3E5940", "BAA464", [2, 3, 4]],
+      ["olijfboom", 26, "olive", "cultuurgrond", 3.0, 8.0, "879067", "E8E1B9", [4, 5, 6]],
+      ["zomereik", 20, "oak", "loofrand", 8.0, 22.0, "54763D", "9FA94E", [4, 5]],
+      ["parasolden", 18, "parasolden", "droog", 8, 18, "5B7A40", "B0A860", [4, 5]]
+    ]
+  },
+  "Hohe Tauern": {
+    "gras": {"lente": "8FB35B", "zomer": "7BA04F", "herfst": "A3884A", "winter": "90886A"},
+    "berm": [
+      ["kropaar", 28, "pluim", "grasland", 0.45, 1.1, "81944A", "C4AC6D", [5, 6, 7]],
+      ["gewone margriet", 26, "margriet", "grasland", 0.28, 0.74, "638449", "FFFBEA", [5, 6, 7, 8]],
+      ["grasklokje", 20, "korenbloem", "grasland", 0.14, 0.48, "6A8645", "756ED4", [6, 7, 8, 9]],
+      ["rode klaver", 26, "margriet", "grasland", 0.14, 0.51, "507E3C", "C8719A", [6, 7, 8]]
+    ],
+    "struik": [
+      ["hazelaar", 34, "hazel", "loofrand", 1.4, 4.9, "668341", "C3AC61", [2, 3]],
+      ["roestbladig alpenroosje", 34, "hazel", "zuur_hoog", 0.32, 1.15, "48683F", "C64577", [6, 7, 8]],
+      ["lijsterbes (struik)", 32, "hazel", "bosrand", 1.2, 3.0, "56793E", "F1ECD8", [5, 6]]
+    ],
+    "boom": [
+      ["fijnspar", 62, "spruce", "koel", 7.0, 25.0, "375D46", "B65B46", [5, 6]],
+      ["Europese lariks", 24, "lork", "koel", 10, 26, "5B7A40", "B0A860", [4, 5]],
+      ["gewone es", 14, "beech", "loofrand", 9.0, 21.0, "66854D", "693F45", [3, 4]]
+    ]
+  }
+ }
+}

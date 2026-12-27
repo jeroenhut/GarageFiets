@@ -209,12 +209,101 @@ export const SPECIES = {
     ever: true,
     rise: 1.4,
   },
+  // --- 15.14: bomen die een gebied zijn eigen gezicht geven (karakter.json)
+  lork: {
+    h: 14.6,
+    w: 7.4,
+    clear: 0.12,
+    shape: spire,
+    n: 92,
+    leaf: 'needle',
+    size: 1.2,
+    bark: 0x7a5a45,
+    green: [84, 0.42, 0.36],
+    whorl: true,
+    droop: 0.22,
+  },
+  steeneik: {
+    h: 8.6,
+    w: 9.4,
+    clear: 0.2,
+    shape: round,
+    n: 96,
+    leaf: 'small',
+    size: 0.95,
+    bark: 0x57503f,
+    green: [92, 0.24, 0.23],
+    ever: true,
+  },
+  parasolden: {
+    h: 13.6,
+    w: 12.6,
+    clear: 0.68,
+    shape: t => Math.sqrt(Math.max(0, 1 - Math.pow((t - 0.12) / 0.9, 2))),
+    n: 72,
+    leaf: 'tuft',
+    size: 1.1,
+    bark: 0x8b6547,
+    green: [98, 0.34, 0.28],
+    ever: true,
+  },
+  canarischeden: {
+    h: 17.5,
+    w: 7.8,
+    clear: 0.34,
+    shape: egg,
+    n: 78,
+    leaf: 'tuft',
+    size: 1.35,
+    bark: 0x7c4f38,
+    green: [96, 0.3, 0.33],
+    ever: true,
+    droop: 0.25,
+  },
+  citrus: {
+    h: 3.7,
+    w: 3.9,
+    clear: 0.2,
+    shape: round,
+    n: 54,
+    leaf: 'oval',
+    size: 0.62,
+    bark: 0x6b5f4e,
+    green: [104, 0.46, 0.25],
+    ever: true,
+    vrucht: ['#f08a1e', '#f39a2c', '#e87a14'],
+  },
+  amandel: {
+    h: 4.6,
+    w: 5.2,
+    clear: 0.26,
+    shape: round,
+    n: 46,
+    leaf: 'slim',
+    size: 0.7,
+    bark: 0x4d4038,
+    green: [84, 0.3, 0.36],
+    bloei: ['#fffdfa', '#fdf3ec'],
+  },
+  palm: {
+    h: 9.4,
+    w: 7.6,
+    clear: 0.8,
+    leaf: 'veer',
+    size: 3.5,
+    bark: 0x7d6a52,
+    green: [92, 0.34, 0.31],
+    ever: true,
+    palm: true,
+  },
 };
 const AUTUMN = {
   oak: [34, 0.62, 0.36],
   beech: [24, 0.72, 0.38],
   poplar: [48, 0.8, 0.46],
   birch: [46, 0.82, 0.48],
+  lork: [42, 0.84, 0.47],
+  amandel: [46, 0.6, 0.42],
   plane: [36, 0.6, 0.42],
 };
 
@@ -278,7 +367,43 @@ function outline(c, kind, L) {
   c.closePath();
 }
 const IJL = 3; // het ijle vak van de vier twijgen op de plaat
+/** Palmblad: een nerf met aan weerskanten smalle slippen, vier net iets andere op de plaat. */
+function drawVeren(spec, tone, seed) {
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = CELL * 2;
+  const c = cv.getContext('2d', { willReadFrequently: true }),
+    r = random(seed),
+    [H, S, L] = tone;
+  for (let cell = 0; cell < 4; cell++) {
+    c.save();
+    c.translate(((cell % 2) + 0.5) * CELL, (Math.floor(cell / 2) + 1) * CELL - 6);
+    for (let i = 0; i < 74; i++) {
+      const f = i / 74,
+        y = -f * CELL * 0.95,
+        lang = CELL * 0.4 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.1 + f * 0.93)), 0.6) * (0.85 + r() * 0.2);
+      for (const s of [-1, 1]) {
+        const a = 0.62 + 0.55 * f + r() * 0.12;
+        c.strokeStyle = `hsl(${H + r() * 12 - 6},${S * 100}%,${(L + r() * 0.16 - 0.08) * 100}%)`;
+        c.lineWidth = 7 * (1 - 0.4 * f);
+        c.lineCap = 'round';
+        c.beginPath();
+        c.moveTo(0, y);
+        c.quadraticCurveTo(s * lang * 0.55, y - lang * 0.42 * a, s * lang * 0.93, y - lang * (0.32 * a - 0.1));
+        c.stroke();
+      }
+    }
+    c.strokeStyle = `hsl(${H - 24},${S * 90}%,${(L + 0.12) * 100}%)`;
+    c.lineWidth = 8;
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.lineTo(0, -CELL * 0.94);
+    c.stroke();
+    c.restore();
+  }
+  return leafTexture(c.getImageData(0, 0, CELL * 2, CELL * 2), new T.Color().setHSL(H / 360, S, L * 0.8));
+}
 function drawTwigs(spec, tone, bare, seed, bloei) {
+  if (spec.palm) return drawVeren(spec, tone, seed);
   const cv = document.createElement('canvas');
   cv.width = cv.height = CELL * 2;
   const c = cv.getContext('2d', { willReadFrequently: true }),
@@ -416,6 +541,19 @@ function drawTwigs(spec, tone, bare, seed, bloei) {
               c.arc(bx, by, s * 0.28, 0, 7);
               c.fill();
             }
+          }
+        // vruchten: sinaasappels tussen het blad
+        if (spec.vrucht && cell < 2)
+          for (const [x, y, , depth, f] of tips) {
+            if (depth === 0 || f < 0.5 || r() < 0.93) continue;
+            c.fillStyle = spec.vrucht[Math.floor(r() * spec.vrucht.length)];
+            c.beginPath();
+            c.arc(x, y + 12, 21 + r() * 6, 0, 7);
+            c.fill();
+            c.fillStyle = 'rgba(255,236,190,.5)';
+            c.beginPath();
+            c.arc(x - 7, y + 4, 7, 0, 7);
+            c.fill();
           }
       }
     }
@@ -609,7 +747,82 @@ const curve = (a, b, c, n) =>
       s * s * a.z + 2 * s * t * b.z + t * t * c.z
     );
   });
+/** Een palm: één slanke, iets gebogen stam met een krans van veren. */
+function palm(spec, seed) {
+  const r = random(seed),
+    { h, size } = spec,
+    top = h * 0.84,
+    bocht = (r() - 0.5) * 0.9,
+    stam = t => new T.Vector3(bocht * t * t, t * top, Math.sin(t * 2.4) * 0.18 * bocht),
+    hout = n => {
+      const m = new Mesh();
+      m.tube(
+        Array.from({ length: n + 1 }, (_, i) => stam(i / n - (i ? 0 : 0.01))),
+        Array.from({ length: n + 1 }, (_, i) => 0.17 * (i === 0 ? 1.7 : i === n ? 1.5 : 1.05 - (0.2 * i) / n)),
+        n > 4 ? 9 : 5
+      );
+      return m.geometry();
+    },
+    kruin = stam(1),
+    blad = (aantal, stukken) => {
+      const g = new Mesh(),
+        q = random(seed + 5),
+        v = new T.Vector3(),
+        n = new T.Vector3();
+      for (let i = 0; i < aantal; i++) {
+        const a = i * 2.399 + q() * 0.3,
+          rij = i / aantal, // de jongste veren staan omhoog, de oudste hangen
+          op = 1.25 - rij * 1.75 + q() * 0.16,
+          L = size * (0.86 + q() * 0.22),
+          b = L * 0.36,
+          cel = Math.floor(q() * 4),
+          ux = (cel % 2) * 0.5,
+          uy = Math.floor(cel / 2) * 0.5,
+          licht = 0.72 + 0.28 * (1 - rij) + q() * 0.06;
+        let hoek = op,
+          s = 0,
+          y = kruin.y + 0.1,
+          vorige = null;
+        for (let k = 0; k <= stukken; k++) {
+          const f = k / stukken;
+          if (k) {
+            s += (Math.cos(hoek) * L) / stukken;
+            y += (Math.sin(hoek) * L) / stukken;
+            hoek -= 1.75 / stukken; // de veer buigt door
+          }
+          const ids = [];
+          for (const [kant, u] of [
+            [-1, 0],
+            [0, 0.25],
+            [1, 0.5],
+          ]) {
+            v.set(
+              kruin.x + Math.cos(a) * s - Math.sin(a) * kant * b,
+              y - Math.abs(kant) * b * 0.34,
+              kruin.z + Math.sin(a) * s + Math.cos(a) * kant * b
+            );
+            n.set(
+              Math.cos(a) * 0.35 - Math.sin(a) * kant * 0.35,
+              0.86,
+              Math.sin(a) * 0.35 + Math.cos(a) * kant * 0.35
+            ).normalize();
+            ids.push(g.vert(v, n, ux + u, uy + (1 - f) * 0.5, licht, licht, licht * 0.96));
+          }
+          if (vorige)
+            for (const j of [0, 1]) g.i.push(vorige[j], vorige[j + 1], ids[j + 1], vorige[j], ids[j + 1], ids[j]);
+          vorige = ids;
+        }
+      }
+      return g.geometry();
+    };
+  return {
+    hi: { leaf: blad(34, 6), wood: hout(9) },
+    mid: { leaf: blad(26, 3), wood: hout(4) },
+    laag: { leaf: blad(14, 2), wood: hout(3) },
+  };
+}
 function grow(spec, seed, bare) {
+  if (spec.palm) return palm(spec, seed);
   const r = random(seed),
     { h, w, clear } = spec,
     y0 = h * clear,

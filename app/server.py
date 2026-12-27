@@ -803,7 +803,7 @@ async def ride(ws: WebSocket, slug: str, rit: str = ""):
     await s.bedien(ws)
     try:
         await ws.close()
-    except RuntimeError:  # de browser was al weg
+    except (RuntimeError, WebSocketDisconnect):  # de browser was al weg
         pass
 
 
@@ -864,12 +864,15 @@ async def _rijden(ses: Sessie):
 
     if gebied.is_rit(slug):  # trainingsrit: de workout hoort bij de weg (zie training.Plan)
         try:
-            rit, _, W["lijn"], delen = gebied.rit_data(slug)
-            W["wk"] = wo.Workout.from_dict(rit["workout"])
-            W["plan"] = training.Plan(W["wk"], delen)
-            stuur = Bijsturen(training.Net(gebied.net_van(rit["gebied"])), rit, float(ath["ftp"]), Bike(**vars(bike)))
-            W["bij"] = stuur if stuur.kan else None
-            opt["helling"] = rit.get("sturing") == "helling"
+            rit, _, lijn_, delen = gebied.rit_data(slug)
+            if rit.get("workout"):  # een bekende ronde door een gebied heeft geen training, die rijd je vrij
+                W["lijn"], W["wk"] = lijn_, wo.Workout.from_dict(rit["workout"])
+                W["plan"] = training.Plan(W["wk"], delen)
+                stuur = Bijsturen(
+                    training.Net(gebied.net_van(rit["gebied"])), rit, float(ath["ftp"]), Bike(**vars(bike))
+                )
+                W["bij"] = stuur if stuur.kan else None
+                opt["helling"] = rit.get("sturing") == "helling"
         except (OSError, ValueError, KeyError) as e:
             W["err"] = f"Training laden mislukt: {e}"
 

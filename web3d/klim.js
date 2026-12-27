@@ -19,7 +19,9 @@ const MIN_HOOGTE = 12, // m
 
 /** prof: { dist, ele }. Geeft [{ van, tot, hoogte, naam, nr, n }]. */
 export function vindKlimmen(prof, W) {
-  const rit = (W?.rit?.blokken || []).filter(b => b.soort === 'interval');
+  const rit = W?.rit?.klimmen?.length
+    ? W.rit.klimmen // een bekende ronde door een trainingsgebied: de klimmen met hun echte naam
+    : (W?.rit?.blokken || []).filter(b => b.soort === 'interval');
   const hoogteBij = d => {
     const { dist, ele } = prof;
     let i = Math.min(dist.length - 1, Math.max(1, Math.ceil((d / (dist.at(-1) || 1)) * (dist.length - 1))));

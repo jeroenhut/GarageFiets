@@ -6,6 +6,7 @@ import json
 import sys
 import tempfile
 import time
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -191,7 +192,17 @@ for _r in _drie:
     _nieuw = sum(_W.lengte(2 * e) for e in {q[0] // 2 for q in _r["stukken"]})
     assert abs(_r["duur"] - 10800) < 1100, _r["duur"]
     assert _nieuw > 0.6 * _al, "een duurrit rijdt te vaak over dezelfde weg"
-assert _drie[0]["stijging"] / _drie[0]["lengte"] * 1000 < 16, "een duurrit hoeft niet steeds omhoog"
+    # hoogteverschil mag, maar niet steeds dezelfde klim (15.14)
+    _keer = Counter(q[0] for q in _r["stukken"])
+    _zwaar = lambda b: _W.stijging(b) > 25 and _W.stijging(b) > 0.04 * _W.lengte(b)
+    assert max((k for b, k in _keer.items() if _zwaar(b)), default=0) <= 2, "steeds dezelfde klim in een duurrit"
+    assert sum((k - 1) * _W.stijging(b) for b, k in _keer.items()) < 0.25 * _r["stijging"]
+assert _drie[0]["stijging"] / _drie[0]["lengte"] * 1000 < 20, "een duurrit hoeft niet steeds omhoog"
+# de rit op de kaart: dezelfde weg, met veel minder punten
+_kaart = GB.rit_kaart(_net, _drie[0]["stukken"])
+_p = np.array([q for d in _kaart for q in d["p"]])
+_lang = GB.haversine(_p[:-1, 0], _p[:-1, 1], _p[1:, 0], _p[1:, 1])
+assert 0.97 < _lang.sum() / _drie[0]["lengte"] < 1.01 and len(_p) < 4000, (_lang.sum(), len(_p))
 _tempo = [T.Blok("inrijden", 1200, 0.6, 0), T.Blok("interval", 480, 0.84, 1200, "tempo", 0.84)]
 assert T.rustig(_tempo) and not T.rustig([T.Blok("interval", 180, 1.15, 0, "maximaal", 1.15)])
 assert T.raming_duur([("Berg", 12000, 900)], 100, T.Blok("duur", 7200, 0.63, 0), 285, bike, 60)["score"] > 85
