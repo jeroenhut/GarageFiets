@@ -33,7 +33,7 @@ def af(slug, **kw):
     w = pipeline.worlds_dir() / slug
     w.mkdir(parents=True, exist_ok=True)
     (w / "world.json").write_text("{}")
-    pipeline.set_status(slug, state="done", heel=True, app="15.15", **kw)
+    pipeline.set_status(slug, state="done", heel=True, app="15.16", **kw)
 
 
 assert nacht.volgende() is None, "uit is uit"
@@ -61,17 +61,26 @@ assert not q["aan"] and q["mislukt"] == ["Een"] and "Een" in q["melding"] and q[
 
 # ---- 3. alleen 's nachts, en een gebied van een oudere versie komt opnieuw aan de beurt
 af("gebied-een")
-pipeline.set_status("gebied-twee", app="15.14")
+pipeline.set_status("gebied-twee", app="15.15")
 dag, laat, vroeg = (time.mktime((2026, 12, 27, u, 30, 0, 0, 0, -1)) for u in (14, 23, 5))
 assert not nacht.nacht_nu(dag) and nacht.nacht_nu(laat) and nacht.nacht_nu(vroeg)
 nacht.zet(dict(aan=True, wijze="nacht"))
 assert nacht.volgende(nu=dag) is None and nacht.lees()["aan"], "overdag wacht hij"
-assert nacht.volgende(nu=laat) == "gebied-twee", "die is van voor 15.15"
+assert nacht.volgende(nu=laat) == "gebied-twee", "die is van voor 15.16"
 af("gebied-twee")
 assert nacht.volgende(nu=vroeg) is None and nacht.stand()["melding"] == "Alles staat klaar."
 
+# een wegennet van oude makelij telt ook als oud, al is de wereld met deze versie gebouwd
+from types import SimpleNamespace
+
+echt = trainen.net_van
+trainen.net_van = lambda slug: SimpleNamespace(data=dict(bron="AHN", bouwlengte=40000, info=dict(regels=5)), klimmen=[])
+nacht.zet(dict(aan=True, wijze="door"))
+assert {q["naam"] for q in nacht.werk() if q["stand"] == "open"} == {"Een", "Twee"}
+trainen.net_van = echt
+
 # ---- 4. schijf vol, en stoppen
-pipeline.set_status("gebied-twee", app="15.14")
+pipeline.set_status("gebied-twee", app="15.15")
 nacht.zet(dict(aan=True, wijze="door"))
 nacht.vrij = lambda: 1e9
 assert nacht.volgende() is None and "ruimte" in nacht.stand()["melding"] and not nacht.stand()["aan"]

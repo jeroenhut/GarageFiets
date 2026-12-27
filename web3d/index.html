@@ -151,7 +151,7 @@
           <h2 id="tKop">Gebieden</h2>
           <div id="tLijst"></div>
           <div id="tOnder">
-            <button id="tAlles" class="b" type="button">Alles in één keer bouwen</button>
+            <button id="tAlles" class="b" type="button">Alle gebieden bouwen</button>
             <p id="tNachtStand" role="status" hidden></p>
             <button
               id="tHermeet"
@@ -185,7 +185,7 @@
     </section>
 
     <dialog id="tNacht" aria-labelledby="tNachtKop">
-      <h2 id="tNachtKop">Alles in één keer bouwen</h2>
+      <h2 id="tNachtKop">Alle gebieden bouwen</h2>
       <p id="tNachtUitleg"></p>
       <form method="dialog">
         <label><input type="radio" name="wijze" value="nacht" checked /> Elke nacht van 23.00 tot 7.00 uur</label>
@@ -299,6 +299,8 @@
           </div>
           <table class="bikes" id="bikesTbl"></table>
           <div class="row"><button class="b" id="bikeAdd">+ fiets</button></div>
+          <label>Kleding, helm, bidons en gereedschap samen (kg)</label
+          ><input data-s="bagage_kg" type="number" step="0.5" min="0" />
           <h2>Rijden</h2>
           <label class="chk"
             ><input type="checkbox" data-s="corners" /> Afremmen voor bochten (realistische bochtsnelheid)</label

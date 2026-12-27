@@ -24,13 +24,13 @@ from app import config, training
 from app.physics import Bike
 from app.route import R_EARTH, Route, haversine, to_local_xy
 
-from . import vloeiend
+from . import toerlus, vloeiend
 
 VERSIE = 1
 # Hoe er naar klimmen wordt gezocht. 2 = ook toppen midden op een weg (15.2), maar toen liepen sommige wegen als een
 # kilometerslange rechte lijn door het land; 3 = dat hersteld (15.4); 5 = rijrichting op rotondes en eenrichtingswegen, en
 # laserhoogtes buiten Nederland (15.15).
-REGELS = 5
+REGELS = 6
 STAP = 10.0  # m tussen hoogtepunten
 WEGEN = "trunk primary secondary tertiary unclassified residential living_street road cycleway service track path pedestrian"
 KLEINE = ("service", "track", "path", "pedestrian")
@@ -595,25 +595,29 @@ def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
         duur[list(eigen)] *= 7
         rest = knopen()
         net.update(eigen)
+        verbinding: set[int] = set()
         for punt, doel in ((k["voet"], rest), (k["top"], rest or {k["voet"]})):
             if not doel or punt in doel:
                 continue
             kosten = duur.copy()
-            kosten[list(net - eigen)] *= 0.15
+            kosten[list(net - eigen - verbinding)] *= 0.15
+            kosten[list(verbinding)] *= 4  # terug over een andere weg dan heen, anders is het geen ronde (15.16)
             dist, terug = G.kortste([punt], kosten)
             doel = [q for q in doel if q in dist]
             if doel:
-                net.update(_pad(terug, min(doel, key=dist.get)))
+                verbinding = set(_pad(terug, min(doel, key=dist.get))) - net
+                net.update(verbinding)
         houd.update((k["voet"], k["top"]))
         gekozen.append(k)
 
     if g["straal"] >= GROOT:
         straal = 1000 * g["straal"]
-        net |= _toerlus(
-            G, basis, L, straal, 0.72 * budget, 1000 * min(g["straal"], g.get("smal", g["straal"])) / straal
-        )
+        plat = 1000 * min(g["straal"], g.get("smal", g["straal"])) / straal
+        net |= toerlus.wiel(G, basis, L, straal, budget, plat) or _toerlus(G, basis, L, straal, 0.72 * budget, plat)
     if not net and not klim:
         raise RuntimeError("Hier zijn geen klimmen en geen rondes gevonden. Kies een ander gebied.")
+    # na de grote ronde blijft er altijd ruimte over voor klimmen: daar draaien de intervaltrainingen op
+    budget = max(budget, float(L[list(net)].sum()) + 0.45 * budget)
     vast = bekende_klimmen(G, g) if g["straal"] >= GROOT else []
     for _, q in vast:
         voeg(q)
@@ -642,6 +646,9 @@ def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
         voeg(beste[1])
     _vlakke_lus(G, net, basis, L, budget)
     _ringen(G, net, gekozen, basis, L, budget)
+    if g["straal"] >= GROOT:
+        blijf = [q for _, q in vast] + klim[:3]
+        toerlus.zonder_schakels(G, net, {b // 2 for k in blijf for b in k["bogen"]}, basis, L, budget)
     _rotondes(G, net)
     _terugweg(G, net, basis, L)
     _rotondes(G, net)
@@ -965,12 +972,12 @@ def _map(slug: str) -> Path:
 
 def fietser() -> tuple[float, Bike]:
     """FTP en fietsmodel uit de instellingen."""
-    from app.server import active_bike
+    from app.server import active_bike, fiets_kg
 
     sh = config.shared()
     b = active_bike(sh)
     return float(sh["athlete"]["ftp"]), Bike(
-        rider_kg=float(sh["athlete"]["weight"]), bike_kg=float(b["weight"]), cda=float(b["cda"])
+        rider_kg=float(sh["athlete"]["weight"]), bike_kg=fiets_kg(sh, b), cda=float(b["cda"])
     )
 
 

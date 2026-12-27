@@ -1,4 +1,4 @@
-"""Wat er op het verre land staat (15.9): bossen, hagen, losse bomen, dorpen en een kerk, tot ruim 4 km van de route.
+"""Wat er op het verre land staat (15.9): bossen, hagen, losse bomen, dorpen en een kerk, tot ruim 5 km van de route.
 
 Tot en met 15.8 was het land buiten de strook van 300 m leeg. De speler tekent alles hieruit als platte bomen en
 eenvoudige huizen (web3d/verteland.js); dichtbij neemt de gewone wereld het over.
@@ -17,7 +17,8 @@ from pathlib import Path
 import numpy as np
 from scipy.spatial import cKDTree
 
-VER = 4300.0
+VER = 5200.0
+UITLOPEN = 2800.0  # vanaf hier wordt het steeds dunner; tot en met 15.15 hield het bos op een berg ineens op
 BANDEN = (
     (300.0, 800.0, 13.0, 1.0),
     (800.0, 1900.0, 22.0, 1.45),
@@ -76,6 +77,9 @@ def buiten(land, hoogte, rx, rz, zone, naald, rng):
             x, z = _raster(x0, x0 + 2000.0, rz.min() - tot, rz.max() + tot, stap, rng)
             d = lijn.query(np.stack([x, z], 1), distance_upper_bound=tot)[0]
             ok = (d >= van) & (d < tot)
+            if tot > UITLOPEN:
+                f = np.clip((d - UITLOPEN) / (VER - UITLOPEN), 0, 1)
+                ok &= rng.random(len(d)) > f * f * (3 - 2 * f)
             x, z = x[ok], z[ok]
             if not len(x):
                 continue

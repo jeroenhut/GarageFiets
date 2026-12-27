@@ -58,7 +58,8 @@ ruff check .                               # Python-lint
 | Bord, lantaarn, hek of ander los voorwerp (`bd_…`) verkeerd | `web3d/bouwdoos/plaatsen.js` (`tests/bouwdoos.mjs`), [docs/BOUWDOOS.md](docs/BOUWDOOS.md) | `app3d/straatdelen.py`, `app3d/omgeving.py` |
 | Huis zweeft of zit in de grond | `terrassen` in `app3d/grond.py`; `base` in de gebouwenlus van `app3d/world.py` | `test_zijwegen` (huis over de rand) |
 | Water, brug, spoor of los voorwerp verkeerd | `app3d/omgeving.py` | `web3d/packs/europa/omgeving.py` (`test_omgeving`) |
-| Trainingsrit gaat heen en weer | `omweg`, `kosten`, `sluiten` in `app/wegennet.py` | `_ronder` in `app/training.py`; `_ringen` in `app3d/gebied.py` |
+| Trainingsrit gaat heen en weer | `Vakken` in `app/lussen.py`, `wiel` en `zonder_schakels` in `app3d/toerlus.py` (`test_lussen`) | `_rondjes` en `_ronder` in `app/training.py`; `omweg` in `app/wegennet.py` |
+| Witte of verkeerde luchtfoto bij een landsgrens | `_heel`, `leeg` in `app3d/ortho.py` (`test_snelbouw`) | `verLand` in `web3d/gpu.js` |
 | Route verandert onderweg verkeerd | `app/bijsturen.py` (`test_training`) | `stuur_bij` in `app/server.py`; `anderePlannen` in `web3d/world3d.js` |
 | Ronde over bekende klimmen, klim niet gevonden | `app3d/rondes.json`, `vind_klim` in `app3d/rondes.py` (`test_rondes`) | `web3d/rondes.js` |
 | Wandelaars, fietsers, treinen | `web3d/leven.js` | `web3d/packs/leven/maak.py` |
@@ -95,7 +96,7 @@ ruff check .                               # Python-lint
 | Bomen in de laptopstand (klassiek beeld) | `web3d/woodland.js`, `tools/woodland.py` | `web3d/packs/woodland` |
 | Grote kaart, kaart bij een trainingsrit, OpenStreetMap | `web3d/osmkaart.js` | `web3d/routekaart.js`, `web3d/ritkaart.js` |
 | Huizen, planten, sneeuw, wegdek of dieren van één gebied | `web3d/karakter.json` ([STREKEN.md](docs/STREKEN.md)) | `web3d/karakter.js`, `app3d/karakter.py`, `web3d/dieren.js` |
-| Alles in één keer bouwen | `app3d/nacht.py` (`test_nacht`) | `_loop` in `app3d/builder.py`, `web3d/trainen.js` |
+| Alle gebieden bouwen (alles in één keer) | `app3d/nacht.py` (`test_nacht`) | `_loop` in `app3d/builder.py`, `web3d/trainen.js` |
 | Bekende ronde door een trainingsgebied | `app3d/rondenet.py` (`test_rondes`) | `bekende_klimmen` in `app3d/gebied.py` |
 | Bouwen start niet, of de verkeerde computer bouwt | `app3d/builder.py` | `app3d/bouwproces.py` |
 | Controleronde | `web3d/controle.js` | `app3d/controle.py` (`test_controle`) |

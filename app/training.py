@@ -20,6 +20,7 @@ from dataclasses import asdict, dataclass, field
 
 import numpy as np
 
+from .lussen import Vakken
 from .physics import A_LAT, G, Bike
 from .wegennet import Net, kosten, omweg, rondheid, sluiten, tel
 
@@ -68,6 +69,7 @@ def blokken(wk) -> list[Blok]:
             r = runs[-1]
             r[2] = (r[2] * r[1] + p * duur) / max(r[1] + duur, 1e-9)
             r[1] += duur
+            r[4] = r[2] if hard else 0.0  # over en onder: het gemiddelde telt, niet alleen de eerste stap
         else:
             runs.append([van, duur, p, hard, p if hard else 0.0])
     # korte rust tussen korte inspanningen hoort bij het interval
@@ -115,7 +117,7 @@ def samenvatting(bl: list[Blok]) -> str:
     delen = []
     for g in groepen:
         naam = next(n for k, n in SOORTEN.values() if k == g[0].kracht)
-        pct = round(100 * sum(b.hard for b in g) / len(g))
+        pct = f"{round(200 * sum(b.hard for b in g) / len(g)) / 2:g}".replace(".", ",")
         reeks = ", korte wisselingen" if g[0].label == "reeks" else ""
         delen.append(f"{len(g)} x {tijd(g[0].duur)} {naam} op {pct}%{reeks}")
     rust = [b.duur for b in bl if b.soort == "rust"]
@@ -501,7 +503,37 @@ def _rondjes(net: Net, duur: float, watt: float, bike: Bike, aantal: int, zaad: 
     vlak = 2 * np.argsort(pct + 1e3 * (L < 60))[: max(6, net.n // 8)]
     t = net.tijden(watt, bike)
     kandidaat = []
-    for poging in range(400):
+
+    def weeg(bogen, af, opp=None):
+        lang = sum(net.lengte(a) for a in bogen)
+        vers = sum(net.lengte(2 * e) for e in {a // 2 for a in bogen}) / max(lang, 1.0)
+        keer = sum(q == p ^ 1 for p, q in zip(bogen, [*bogen[1:], bogen[0]]))
+        hoog = sum(net.stijging(a) for a in bogen) / max(lang / 1000, 0.1)  # meters per kilometer
+        # meters die je voor de tweede keer klimt
+        weer = sum((k - 1) * net.stijging(a) for a, k in Counter(bogen).items())
+        smal = (
+            0.35 if opp is None else 0.35 * max(0.0, 1 - 4 * math.pi * opp / lang**2 / 0.4)
+        )  # een bolle ronde is mooier
+        return (
+            1.5 * abs(af)
+            + 6 * max(0, abs(af) - 0.05)
+            + 2 * max(0, -af - 0.03)  # liever wat te lang dan te kort: anders is de rit op voor de training klaar is
+            + 2.4 * (1 - vers)
+            + 0.3 * keer
+            + max(0.0, hoog - 13) / 22
+            + weer / max(lang / 1000, 0.1) / 3.5
+            + smal
+        )
+
+    # eerst de echte rondes: de rand van een paar vakken op de kaart
+    vakken = net.wegen.get("vakken") or net.wegen.setdefault("vakken", Vakken(net))
+    for bogen, opp in vakken.zoek(t, duur, np.random.default_rng(90 + zaad), marge=0.16):
+        # begin op een vlak stuk, het liefst onderaan
+        laag = [net.profiel(a)[1].min() for a in bogen]
+        s = min(range(len(bogen)), key=lambda i: 30 * pct[bogen[i] // 2] + 0.02 * laag[i] + 3 * (L[bogen[i] // 2] < 60))
+        bogen = bogen[s:] + bogen[:s]
+        kandidaat.append((weeg(bogen, float(t[bogen].sum()) / duur - 1, opp), bogen))
+    for poging in range(400 if len(kandidaat) < 4 * aantal else 120):
         rng = np.random.default_rng(7000 * zaad + poging)
         s = int(rng.choice(vlak)) + int(rng.integers(2))
         if net.dicht[s]:
@@ -539,35 +571,20 @@ def _rondjes(net: Net, duur: float, watt: float, bike: Bike, aantal: int, zaad: 
             slot = [int(a), *net.pad(naar, int(a), True)]
             bogen += slot
             over -= float(t[slot].sum())
-        lang = sum(net.lengte(a) for a in bogen)
-        vers = sum(net.lengte(2 * e) for e in {a // 2 for a in bogen}) / max(lang, 1.0)
-        keer = sum(q == p ^ 1 for p, q in zip(bogen, [*bogen[1:], bogen[0]]))
-        hoog = sum(net.stijging(a) for a in bogen) / max(lang / 1000, 0.1)  # meters per kilometer
-        af = abs(over) / duur
-        weer = sum(
-            (k - 1) * net.stijging(a) for a, k in Counter(bogen).items()
-        )  # meters die je voor de tweede keer klimt
-        kandidaat.append(
-            (
-                1.5 * af
-                + 6 * max(0, af - 0.05)
-                + 1.6 * (1 - vers)
-                + 0.22 * keer
-                + max(0.0, hoog - 13) / 22
-                + weer / max(lang / 1000, 0.1) / 3.5,
-                bogen,
-            )
-        )
+        kandidaat.append((weeg(bogen, -over / duur), bogen))
     kandidaat.sort(key=lambda q: q[0])
     uit, gezien = [], []
-    for k, bogen in kandidaat:
-        randen = {a // 2 for a in bogen}
-        if any(len(randen & g) > 0.8 * len(randen | g) for g in gezien) and len(kandidaat) > aantal:
-            continue
-        gezien.append(randen)
-        uit.append((k, bogen))
-        if len(uit) >= aantal:
-            break
+    # drie ritten die echt verschillen; lukt dat niet, dan mogen ze meer op elkaar lijken
+    for gelijk in (0.5, 0.65, 0.8, 1.01):
+        for k, bogen in kandidaat:
+            randen = {a // 2 for a in bogen}
+            if len(uit) >= aantal or (uit and gelijk < 0.8 and k > uit[0][0] + 0.8):
+                break
+            if any(len(randen & g) > gelijk * len(randen | g) or randen == g for g in gezien):
+                continue
+            gezien.append(randen)
+            uit.append((k, bogen))
+    uit.sort(key=lambda q: q[0])
     return uit
 
 

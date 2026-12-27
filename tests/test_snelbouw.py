@@ -88,6 +88,35 @@ def test_luchtfotos_vooruit():
         assert len(vraag) <= n + 1 and not [p for p in Path(m).rglob("*") if p.is_file() and p.suffix != ".jpg"]
 
 
+def test_foto_over_de_grens():
+    """Voorbij de landsgrens geeft de Nederlandse bron witte foto's. Daar komt de volgende bron, ook als een foto half leeg is."""
+    from app3d import ortho as O
+
+    vraag = []
+
+    def fetch(src, z, x, y):
+        vraag.append(src[0])
+        t = np.full((256, 256, 3), 90 if src[0] == "pdok" else 120, np.uint8)
+        if src[0] == "pdok":
+            grens = 5.8 if z else 0
+            lon = (x + (np.arange(256) + 0.5) / 256) / 2**z * 360 - 180
+            t[:, lon < grens] = 254
+        return t
+
+    o = O.Ortho(None, fetch)
+    la, lo = np.meshgrid(np.linspace(50.9, 50.96, 300), np.linspace(5.75, 5.85, 300), indexing="ij")
+    beeld = o.render(la, lo, 10.0)
+    assert beeld.max() < 130, "geen wit meer"
+    assert (beeld[:, 170:] == 90).all() and (beeld[:, :130] == 120).all() and o.last_src in ("pdok", "ign", "bing")
+    # ver over de grens vragen we de lege bron niet steeds opnieuw
+    vraag.clear()
+    la, lo = np.meshgrid(np.linspace(50.90, 50.91, 200), np.linspace(5.60, 5.62, 200), indexing="ij")
+    assert (o.render(la, lo, 1.0) == 120).all() and vraag.count("pdok") < 0.5 * len(vraag) and o.last_src != "pdok"
+    dak = np.full((256, 256, 3), 100, np.uint8)
+    dak[100:112, 100:112] = 255
+    assert not O.leeg(dak).any(), "een wit dak is geen gat"
+
+
 def test_akkerrand():
     """Langs een schuine weg staan de voorste akkervakken op een rechte lijn, even ver van de weg."""
     n, cel = 61, 5.0
@@ -127,5 +156,6 @@ if __name__ == "__main__":
     test_verdelen_en_afstand()
     test_los_punt()
     test_luchtfotos_vooruit()
+    test_foto_over_de_grens()
     test_akkerrand()
     print("snel bouwen: in orde")

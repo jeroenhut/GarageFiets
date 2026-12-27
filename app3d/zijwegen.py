@@ -204,8 +204,8 @@ class SideRoads:
         ok = np.isfinite(d)
         cells, d, i = cells[ok], d[ok], i[ok]
         r, c = cells.T
-        k = (1 - _smooth(ws[i] + 2.0, ws[i] + 8.0, d)) * _smooth(half[r, c] + 7, half[r, c] + 16, dist[r, c])
-        delta = np.clip(ys[i] - H[r, c], -2.5, 2.5) * k
+        k = (1 - _smooth(ws[i] + 2.0, ws[i] + 8.0, d)) * _smooth(half[r, c] + 7, half[r, c] + 11, dist[r, c])
+        delta = np.clip(ys[i] - H[r, c], -4.0, 4.0) * k
         H[r, c] += delta
         return int((np.abs(delta) > 0.05).sum())
 

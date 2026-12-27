@@ -597,7 +597,10 @@ export function verLand(m) {
   const vol = mix(vec3(luminance(bron)), bron, kaart ? 1.25 : 1).max(0);
   // boven de boomgrens rots en puin, daarboven sneeuw. Het wit dat ooit bij het bouwen in de kleur kwam, gaat eruit.
   const oudWit = smoothstep(0.55, 0.75, vol.r.min(vol.b)),
-    land = kaart ? vol : mix(vol, rots.mul(0.6), oudWit),
+    // een witte plek op de luchtfoto is een foto die ontbreekt (over de grens, tot en met 15.15): dan de kleur van de kaart
+    land = kaart
+      ? mix(vol, vertexColor().rgb, smoothstep(0.72, 0.9, kaart.r.min(kaart.g).min(kaart.b)))
+      : mix(vol, rots.mul(0.6), oudWit),
     bloot = smoothstep(-120, 330, P.y.sub(kaalY).add(vlekjes())).mul(kaart ? 0.45 : 0.85),
     op = c =>
       besneeuwd(mix(c, rots.mul(ruis(P.xz.mul(0.05)).mul(0.5).add(0.5)), bloot), sneeuwdek(normalWorld.y, 0.45, 0.8));
@@ -822,12 +825,16 @@ export function surface(m, k, shade, A, eu) {
     c = wegdek(A, P.xz, null, vertexColor().rgb.div(0.78));
     m.vertexColors = false;
   } else if (k === 'strisce') {
-    // verf slijt: vaal waar gereden wordt en hier en daar een schilfer eraf. Schilfers van een paar centimeter, en alleen
-    // dichtbij: grote vlekken waren net happen uit de streep (rit van 27 december).
-    const af = smoothstep(0.6, 0.8, ruis(P.xz.mul(36)))
-      .mul(smoothstep(0.35, 0.7, ruis(P.xz.mul(0.31))))
-      .mul(smoothstep(8, 28, P.distance(cameraPosition)).oneMinus().mul(0.7));
-    c = mix(c.mul(mix(float(0.7), float(0.98), ruis(P.xz.mul(1.7)))), vec3(0.055, 0.052, 0.05), af);
+    // verf slijt: per stuk weg wat valer of frisser, zonder vlekken. Schilfers leken op happen (15.14) of op stippen (15.15).
+    c = c.mul(
+      mix(
+        float(0.62),
+        float(0.98),
+        ruis(P.xz.mul(1.7))
+          .mul(0.55)
+          .add(ruis(P.xz.mul(0.23)).mul(0.45))
+      )
+    );
   } else if (k === 'b_glass' && modern) {
     c = ruit(m);
   } else if (k === 'b_glass') {

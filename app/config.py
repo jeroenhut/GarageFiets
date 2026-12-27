@@ -77,6 +77,7 @@ SHARED_DEFAULT = {
     },
     "bike_kg": 8.5,  # reserve als 'bikes' leeg is
     "cda": 0.32,
+    "bagage_kg": 3.0,  # kleding, schoenen, helm, bidons en gereedschap: dat weegt ook mee
     # fietsen: gewicht (kg), CdA (luchtweerstand) en banden (race/allroad/gravel)
     "bikes": [
         {"id": "race", "name": "Racefiets", "weight": 8.0, "cda": 0.32, "tire": "race"},

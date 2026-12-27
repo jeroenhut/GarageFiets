@@ -312,6 +312,11 @@ def active_bike(sh: dict, bike_id: str | None = None) -> dict:
     return b or {"id": "race", "name": "Fiets", "weight": float(sh["bike_kg"]), "cda": float(sh["cda"]), "tire": "race"}
 
 
+def fiets_kg(sh: dict, b: dict) -> float:
+    """De fiets met alles wat je aan en bij je hebt."""
+    return float(b["weight"]) + float(sh.get("bagage_kg") or 0)
+
+
 # ------------------------------------------------------------------ onderhoud
 
 
@@ -826,7 +831,7 @@ async def _rijden(ses: Sessie):
     sh = config.shared()
     ath = sh["athlete"]
     bk = active_bike(sh)
-    bike = Bike(rider_kg=float(ath["weight"]), bike_kg=float(bk["weight"]), cda=float(bk["cda"]))
+    bike = Bike(rider_kg=float(ath["weight"]), bike_kg=fiets_kg(sh, bk), cda=float(bk["cda"]))
     cd, cv = corner_profile(rt) if sh.get("corners", True) else (None, None)
     opt = {"wind": bool(sh["wind"]["enabled"])}
     st = {
@@ -937,7 +942,7 @@ async def _rijden(ses: Sessie):
             nb = active_bike(config.shared(), msg.get("id"))
             bk.clear()
             bk.update(nb)
-            bike.bike_kg, bike.cda = float(nb["weight"]), float(nb["cda"])
+            bike.bike_kg, bike.cda = fiets_kg(sh, nb), float(nb["cda"])
         elif cmd == "lap" and st["running"]:
             new_lap("manual")
         elif cmd == "sturing":

@@ -27,7 +27,7 @@ Op een NAS: open de share eerst één keer in Verkenner en laat Windows je wacht
 | Onderdeel | Wat je instelt |
 |---|---|
 | Atleet | Gewicht, FTP, maximale hartslag, vermogens- en hartslagzones (standaard Coggan) |
-| Fietsen | Je fietsen met gewicht, CdA en banden (race of gravel). In het startscherm kies je welke je rijdt. |
+| Fietsen | Je fietsen met gewicht, CdA en banden (race of gravel). In het startscherm kies je welke je rijdt. Daaronder: wat kleding, helm, bidons en gereedschap samen wegen (standaard 3 kg). |
 | Rijden | Wind aan/uit, afremmen voor bochten, automatische rondes, screenshots per km, geluid |
 | Soort computer (Instellingen, Beeld) | *Automatisch herkennen* is standaard; eronder staat wat er herkend is. Op een laptop blijft het beeld dichtbij de fietser zoals het was en wordt het verderop eenvoudiger. Loopt het niet soepel of wordt de laptop warm: *Zuinige laptop*. Heeft je laptop een snelle losse videokaart: *Desktop*. Geldt alleen voor deze computer. |
 | Beelden per seconde | *Automatisch* tekent op een laptop 60 beelden en gaat naar rustig 30 als dat niet lukt. Op een desktop is er geen grens. |
@@ -128,7 +128,7 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 - **Lucht**: koude lucht remt meer, dunne lucht in de bergen minder. Met wind aan telt de echte temperatuur.
 - **Wind**: actuele wind en windstoten van Open-Meteo, per 20 m afgezwakt door hoogte, bebouwing, bos en heggen aan de windkant.
 - **Wegdek**: uit OpenStreetMap. Kasseien en grind geven meer rolweerstand en een ander bandengeluid. Gravelbanden rollen beter op grind en slechter op asfalt.
-- **Bochten**: per 10 m wordt de bochtstraal berekend. Je remt af tot een realistische bochtsnelheid (zijwaarts 3,5 m/s², remmen 3 m/s²).
+- **Bochten**: per 10 m wordt de bochtstraal berekend. Je remt af tot een realistische bochtsnelheid (zijwaarts 3,5 m/s², remmen 1,7 m/s²).
 - **Snelheid**: uit vermogen, gewicht, helling, rolweerstand en luchtweerstand, zoals in Zwift en ROUVY.
 
 **Klimbord**: vanaf 150 m voor een klim verschijnt midden boven in beeld de naam, hoe ver het nog is tot de top en het profiel. De kleur verandert elke 10 m mee met de helling, het cijfer is het gemiddelde van dat vak en *max* wijst de steilste 50 m aan. Een klim telt mee vanaf 12 hoogtemeters en gemiddeld 2,8%. De straatnaam staat erbij in werelden die met 15.0 of nieuwer gebouwd zijn.
@@ -145,9 +145,9 @@ Bij **Vrij fietsen** staan onder je eigen routes rondes in Zuid-Limburg, Vlaande
 
 ### Trainen: een rit die bij je workout past
 
-1. Open **Training** en kies een van de standaardtrainingen, of voeg een .zwo-bestand toe. Wat je niet gebruikt, haal je weg met **Training verwijderen**. Controleer eerst je FTP en gewicht bij **Instellingen**, want daar hangt alles van af.
+1. Open **Training** en kies een van de standaardtrainingen, of voeg een .zwo-bestand toe. Wat je niet gebruikt, haal je weg met **Training verwijderen**. Controleer eerst je FTP en gewicht bij **Instellingen**, want daar hangt alles van af. Bij de standaardtrainingen ligt het doelvermogen precies halverwege de zone; pas je je zones aan, dan schuift het mee.
 2. Je ziet welke gebieden passen, de beste bovenaan. De kleur zegt waar een gebied voor bedoeld is: oranje tot 2 minuten, groen 2 tot 5, blauw 5 tot 15, paars langer.
-3. Kies een gebied en klik **In kaart brengen**. Dat haalt wegen en hoogtes op en zoekt alle klimmen. Het duurt een paar minuten en kan op elke computer. Wil je alles tegelijk klaar hebben, gebruik dan **Alles in één keer bouwen** (zie hieronder).
+3. Kies een gebied en klik **In kaart brengen**. Dat haalt wegen en hoogtes op en zoekt alle klimmen. Het duurt een paar minuten en kan op elke computer. Wil je alles tegelijk klaar hebben, gebruik dan **Alle gebieden bouwen** (zie hieronder).
 4. Je krijgt drie ritten. In de tabel staat per interval de klim, wat je gepland had, wat het wordt, en hoeveel kJ het kost. **Andere ritten** zoekt verder.
 5. Klik **Bewaar rit en bouw gebied**. De pc bouwt het gebied één keer. Daarna staat elke volgende rit in dat gebied meteen klaar, met **Fiets deze rit**.
 
@@ -155,7 +155,7 @@ Tijdens de rit telt het venster af in meters: tot de top of tot de volgende klim
 
 **De route past zich aan.** Rijd je in de rust harder of zachter dan gepland, dan wordt de weg naar de volgende klim langer of korter, zodat je blok op tijd begint. Soms wordt het een andere klim die even goed past. Je krijgt er een melding van en ziet het op de kaart. Wil je dat niet, zet *Route* op de startkaart dan op **Blijft zoals gepland**.
 
-**Alles in één keer bouwen.** Links onderaan bij Training. Kies *elke nacht van 23.00 tot 7.00 uur*, *nu, tot alles klaar is* of *alleen de kaarten*. Laat de pc en Garagefiets aan staan; de pc valt dan niet in slaap. Je kunt het ook op de laptop aanzetten: de pc doet het werk. Onder de knop zie je hoe ver het is. Wat om 7 uur nog bezig is, wordt afgemaakt.
+**Alle gebieden bouwen.** Links onderaan bij Training. Dit staat los van de training die je gekozen hebt: elk gebied wordt helemaal gebouwd. Kies *elke nacht van 23.00 tot 7.00 uur*, *nu, tot alles klaar is* of *alleen de kaarten*. Laat de pc en Garagefiets aan staan; de pc valt dan niet in slaap. Je kunt het ook op de laptop aanzetten: de pc doet het werk. Onder de knop zie je hoe ver het is. Wat om 7 uur nog bezig is, wordt afgemaakt.
 
 Met **Eigen gebied toevoegen** zoek je zelf een plaats of berg op. Bewaarde trainingen staan in het hoofdmenu onder *Trainingen*.
 

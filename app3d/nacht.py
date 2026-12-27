@@ -26,7 +26,7 @@ from .dem import GROF
 router = APIRouter(prefix="/api3d/nacht")
 VAN, TOT = 23, 7  # uur
 # een gebied van voor deze versie komt opnieuw aan de beurt. Verhoog dit als bouwen iets nieuws oplevert
-SINDS = (15, 15)
+SINDS = (15, 16)
 POGINGEN = 2  # zo vaak proberen we iets; daarna slaan we het over en staat het in de lijst
 SCHIJF = 12e9  # bytes die minstens vrij moeten blijven
 PER_KM = 28.0  # s bouwtijd per km bouwroute, zolang er nog niets gemeten is (Zuid-Limburg: 63,7 km in 29 min)
@@ -59,7 +59,12 @@ def nacht_nu(t: float | None = None) -> bool:
 
 def verouderd(n) -> bool:
     """Is dit wegennet gemeten met de grove hoogtekaart, of zonder rijrichting op rotondes? Dan eerst opnieuw meten."""
-    return bool(n) and (n.data["bron"] == GROF or (n.data.get("info") or {}).get("regels", 1) < gebied.REGELS)
+    return bool(n) and (n.data["bron"] == GROF or oude_regels(n))
+
+
+def oude_regels(n) -> bool:
+    """Is het wegennet gekozen door een oudere versie? Dan komt het gebied opnieuw aan de beurt."""
+    return bool(n) and (n.data.get("info") or {}).get("regels", 1) < gebied.REGELS
 
 
 def _versie(t) -> tuple:
@@ -73,7 +78,7 @@ def werk(wijze: str = "door") -> list[dict]:
     def erbij(soort, id_, naam, slug, km, vernieuw=False):
         s = pipeline.status(slug)
         heel, bezig = pipeline.heel(slug, s), pipeline.bezig(s)
-        oud = vernieuw and heel and _versie(s.get("app")) < SINDS
+        oud = vernieuw and heel and (_versie(s.get("app")) < SINDS or oude_regels(trainen.net_van(slug)))
         stand = "bezig" if bezig else "fout" if s.get("state") == "error" else "klaar" if heel and not oud else "open"
         uit.append(dict(id=id_, soort=soort, naam=naam, slug=slug, km=km, stand=stand, oud=oud))
 
@@ -82,10 +87,18 @@ def werk(wijze: str = "door") -> list[dict]:
         n = trainen.net_van(slug)
         if wijze == "kaart":
             w = trainen.WERK.get(g["id"], {}).get("stand")
-            stand = "klaar" if n else "bezig" if w in ("wacht", "bezig") else "fout" if w == "fout" else "open"
+            stand = (
+                "klaar"
+                if n and not oude_regels(n)
+                else "bezig"
+                if w in ("wacht", "bezig")
+                else "fout"
+                if w == "fout"
+                else "open"
+            )
             uit.append(dict(id=g["id"], soort="gebied", naam=g["naam"], slug=slug, km=g["km"], stand=stand, oud=False))
             continue
-        erbij("gebied", g["id"], g["naam"], slug, n.data["bouwlengte"] / 1000 if n else 1.25 * g["km"], True)
+        erbij("gebied", g["id"], g["naam"], slug, n.data["bouwlengte"] / 1000 if n else 1.6 * g["km"], True)
     if wijze == "kaart":
         return uit
     for r in rondes.RONDES:  # wat niet in een gebied ligt
@@ -172,6 +185,8 @@ def volgende(rijdt: bool = False, nu: float | None = None) -> str | None:
         g = trainen.vind(q["id"])
         if s["wijze"] == "kaart":
             trainen.WERK.pop(g["id"], None)
+            if oude_regels(trainen.net_van(q["slug"])):
+                (gebied._map(q["slug"]) / "net.json").unlink(missing_ok=True)
             trainen.in_rij(g)
             return q["slug"]
         if verouderd(trainen.net_van(q["slug"])):

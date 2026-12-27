@@ -218,7 +218,7 @@ async function haalNacht() {
   }
   const n = nacht,
     regel = $('#tNachtStand');
-  $('#tAlles').textContent = n.aan ? 'Stoppen met bouwen' : 'Alles in één keer bouwen';
+  $('#tAlles').textContent = n.aan ? 'Stoppen met bouwen' : 'Alle gebieden bouwen';
   regel.hidden = !n.aan && !n.melding;
   regel.textContent = !n.aan
     ? n.melding
@@ -243,7 +243,7 @@ async function nachtKnop() {
   await haalNacht();
   const n = nacht;
   $('#tNachtUitleg').textContent = n
-    ? `Alle ${n.totaal} gebieden, rondes en eigen routes komen aan de beurt, één voor één. Er zijn er ${n.klaar} klaar. De rest duurt ongeveer ${uren(n.uren.door)}, of ${uren(n.uren.kaart)} als je alleen de kaarten maakt.${n.bouwt_hier ? '' : ' De pc doet het werk, zodra Garagefiets daar aan staat.'}`
+    ? `Dit staat los van de training die je gekozen hebt: elk gebied wordt helemaal gebouwd, met al zijn wegen en klimmen. Kies je later een training, dan maakt de app er een route in en kun je meteen fietsen. Alle ${n.totaal} gebieden, rondes en eigen routes komen aan de beurt, één voor één. Er zijn er ${n.klaar} klaar. De rest duurt ongeveer ${uren(n.uren.door)}, of ${uren(n.uren.kaart)} als je alleen de kaarten maakt.${n.bouwt_hier ? '' : ' De pc doet het werk, zodra Garagefiets daar aan staat.'}`
     : '';
   $('#tNacht').returnValue = '';
   $('#tNacht').showModal();
@@ -400,7 +400,7 @@ function teken() {
       const kop = !advies && g.soort !== vorige ? `<h3>Blokken ${SOORT[g.soort][1]}</h3>` : '';
       vorige = g.soort;
       return `${kop}<button data-id="${esc(g.id)}" style="--k:${SOORT[g.soort][0]}${g.beeld ? `;--b:url('${esc(g.beeld)}')` : ''}" aria-current="${g.id === keuze}"${a && a.score < 60 ? ' class="flets"' : ''}>
-        <span class="n">${esc(g.naam)}<small>${esc(g.streek)}</small></span><span class="o">${a ? a.oordeel : ''}</span>
+        <span class="n">${esc(g.naam)}<small>${esc(g.streek)}, ${g.gemeten ? '' : 'ongeveer '}${nl(g.km)} km weg</small></span><span class="o">${a ? a.oordeel : ''}</span>
         <span class="s">${sub}</span>${STAND(g) ? `<span class="w">${esc(STAND(g))}</span>` : ''}</button>`;
     })
     .join('');

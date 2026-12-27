@@ -15,6 +15,33 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.16] · Echte rondes · 27 december 2026
+Gemaakt door: Claude, na drie testrondes met 15.15 (Domaso, Bad Iburg, VAM-berg) en de opmerking dat duurritten bijna overal heen en weer gaan.
+
+### Trainen
+- **Een duurrit is weer een ronde.** Er waren twee oorzaken. De grote ronde door een gebied werd vaak niet gesloten, omdat de kilometers op waren voordat hij rond was. En de app zocht ritten met gokken. Nu legt `app3d/toerlus.py` eerst een gesloten ronde met wegen er dwars doorheen, en zoekt `app/lussen.py` gericht: wegen verdelen het land in vakken, en de rand van een paar vakken naast elkaar is altijd een ronde. Bij drie ritten van 1,5 uur in 15 gebieden was gemiddeld 79% van de weg nieuw, nu 93%. Teutoburgerwoud ging van 64, 59 en 56% naar 100, 99 en 96%. Rond het Comomeer (Domaso) blijft het rond de 70%: daar ligt gewoon te weinig weg.
+- **Losse stukken aan één lange weg** krijgen een tweede verbinding, of vervallen als er geen belangrijke klim ligt (`zonder_schakels`). De weg van en naar een klim is niet meer dezelfde als het anders kan. Voor klimmen blijft altijd ruimte over naast de grote ronde.
+- **Aantal kilometers weg per gebied** in de lijst. Bij een gebied dat nog niet gemeten is, staat er *ongeveer* bij.
+- **Doelvermogen precies halverwege de zone** bij de standaardtrainingen (`standaard.py`): 65, 82,5, 97,5, 112,5 en 135% bij de gewone zones, en mee met je eigen zones bij Atleet. Rust en herstel blijven op 50%, want het midden van zone 1 is 27,5%. Zone 7 heeft geen bovengrens; daar rekenen we tot 1,2 keer de ondergrens (165%). Bij *over en onder* ligt het gemiddelde in het midden. De *sweet spot* lag op de grens van zone 3 en 4 en heet nu gewoon 3 x 12 minuten. Een .zwo-bestand en een training uit intervals.icu blijven zoals ze zijn.
+- *Alles in één keer bouwen* heet nu **Alle gebieden bouwen** en legt uit dat het los staat van de gekozen training. Een gebied met een wegennet van een oudere versie komt opnieuw aan de beurt, ook als de wereld zelf met een nieuwe versie gebouwd is.
+
+### Rijden
+- **Rustiger remmen voor bochten**: 1,7 m/s² (was 3). In zijn echte ritten remt Jeroen met 1,3 tot 1,6.
+- **Kleding, helm, bidons en gereedschap wegen mee**: standaard 3 kg, aan te passen bij Instellingen, Fietsen.
+
+### Beeld
+- **Witte heuvels in de verte bij een landsgrens.** De Nederlandse luchtfotobron geeft voorbij de grens geen fout, maar witte plaatjes; bij de Vlaamse finale waren alle 18.438 foto's leeg. Een leeg (stuk) foto wordt nu gevuld door de volgende bron (`_heel` en `leeg` in `ortho.py`). Dat geldt voor elke grens. Bestaande werelden krijgen op de desktop meteen een groene kleur op die plekken.
+- **Bomen op een verre berg houden niet meer ineens op**: ze worden vanaf 2,8 km steeds dunner, tot 5,2 km (was een harde grens op 4,3 km).
+- Geen stippen meer in de strepen op de weg (een fout uit 15.15).
+- Geen houten hek meer waar de grond naast de weg veel hoger of lager ligt.
+- Een zijweg vlak naast de route ligt op een helling veel minder scheef (`level_terrain`): op een helling van 30% en 14 meter van de route van 17 naar 8% dwars.
+
+### Opnieuw bouwen nodig?
+Ja, voor de nieuwe rondes moet elk gebied opnieuw gemeten en gebouwd worden. *Alle gebieden bouwen* doet dat vanzelf. Bewaarde trainingsritten horen bij het oude wegennet en moet je daarna opnieuw kiezen. Zones, remmen, gewicht, strepen en hekken werken meteen.
+
+### Getest
+Alle tests, met nieuwe voor de rondes, het midden van de zones, lege foto's en de nachtbouw (`test_lussen`, `test_snelbouw`, `test_nacht`). De wegennetten zijn opnieuw gekozen met de echte wegenkaarten van 15 gebieden, met benaderde hoogtes; op de pc van Jeroen kunnen de getallen dus iets anders uitvallen. De witte heuvels zijn nagebootst en bekeken. Niet getest: een echt gebied opnieuw bouwen, en de Bing-foto's over de grens.
+
 ## [15.15] · Na de eerste echte rit · 27 december 2026
 Gemaakt door: Claude, na de eerste rit van Jeroen op de KICKR CORE (2 uur door Bad Iburg, 48,6 km, laptop in de garage).
 

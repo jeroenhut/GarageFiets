@@ -86,6 +86,16 @@ def _area(src, lat, lon):
     return (src[0], int(math.floor(lat * 2)), int(math.floor(lon * 2)))
 
 
+def leeg(img: np.ndarray) -> np.ndarray:
+    """Waar staat er niets op deze foto? Voorbij de landsgrens geeft een bron geen fout, maar een wit of zwart vlak."""
+    laag, hoog = img.min(2), img.max(2)
+    m = ((laag >= 250) | (hoog <= 3)).astype(np.uint8)
+    if m.mean() < 0.02:
+        return np.zeros(m.shape, bool)
+    m = cv2.dilate(cv2.erode(m, np.ones((5, 5), np.uint8)), np.ones((9, 9), np.uint8)) > 0  # los wit (een dak) blijft
+    return m if m.mean() >= 0.02 else np.zeros(m.shape, bool)
+
+
 class Ortho:
     def __init__(self, cache: Path | None, fetch=None):
         self.cache = cache
@@ -94,16 +104,60 @@ class Ortho:
         self.slot = threading.Lock()
         self.tiles: dict = {}
         self.dead: set[str] = set()
+        self.wit: dict = {}  # (bron, x, y op zoom 13) -> aantal lege foto's; bij 12 slaan we de bron daar over
         self.last_src = ""
         self._here = None
         self._bing = None
 
+    def bronnen(self, lat, lon) -> list:
+        return [
+            s
+            for s in SOURCES
+            if s[0] not in self.dead
+            and _area(s, lat, lon) not in DEAD_AREAS
+            and s[1][0] <= lon <= s[1][2]
+            and s[1][1] <= lat <= s[1][3]
+        ]
+
     def source(self, lat, lon):
-        for s in SOURCES:
-            w, so, e, n = s[1]
-            if s[0] not in self.dead and _area(s, lat, lon) not in DEAD_AREAS and w <= lon <= e and so <= lat <= n:
-                return s
-        return None
+        return next(iter(self.bronnen(lat, lon)), None)
+
+    def _heel(self, haal, src, z, x, y) -> tuple[np.ndarray | None, str]:
+        """Eén vakje foto. Is het (deels) leeg, dan vult de volgende bron het aan (15.16): langs een landsgrens was het land aan de
+        overkant tot en met 15.15 wit. -> (beeld, bron die het meeste gaf)"""
+        n = 2**z
+        lat = math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * (y + 0.5) / n))))
+        rij = self.bronnen(lat, (x + 0.5) / n * 360 - 180)
+        rij = [src, *rij[rij.index(src) + 1 :]] if src in rij else [src]
+        eerste = beeld = gat = None
+        naam = ""
+        for s in rij:
+            cel = (s[0], x >> (z - 13), y >> (z - 13)) if z > 13 else None
+            if z > s[3] or self.wit.get(cel, 0) >= 12:
+                continue
+            t = haal(s, z, x, y)
+            if t is None:
+                continue
+            m = leeg(t)
+            vol = float(m.mean())
+            if cel:
+                self.wit[cel] = self.wit.get(cel, 0) + 1 if vol > 0.98 else -(10**9)
+            eerste = t if eerste is None else eerste
+            if vol > 0.98:
+                continue
+            if beeld is None:
+                beeld, gat, naam = t.copy(), m, s[0]
+            else:
+                if t.shape != beeld.shape:
+                    t = cv2.resize(t, beeld.shape[1::-1], interpolation=cv2.INTER_AREA)
+                    m = cv2.resize(m.astype(np.uint8), beeld.shape[1::-1], interpolation=cv2.INTER_NEAREST) > 0
+                if gat.mean() > 0.5:
+                    naam = s[0]
+                nu = gat & ~m
+                beeld[nu], gat = t[nu], gat & m
+            if not gat.any():
+                break
+        return (beeld, naam) if beeld is not None else (eerste, src[0] if eerste is not None else "")
 
     def _bing_url(self, z, x, y):
         """Bing Aerial via Cesium ion: eenmalig de sleutel en het adres-sjabloon ophalen."""
@@ -200,11 +254,19 @@ class Ortho:
             naam, z, x, y = taak
             if mis.get(naam, 0) >= 12:  # deze bron doet het hier niet
                 return
-            try:
-                self._fetch(nodig[taak], z, x, y)
-                mis[naam] = 0
-            except Exception:
-                mis[naam] = mis.get(naam, 0) + 1
+            fout = []
+
+            def een(s, *plek):
+                try:
+                    return self._fetch(s, *plek)
+                except Exception:
+                    fout.append(s[0])
+                    return (
+                        np.ones((8, 8, 3), np.uint8) * 128
+                    )  # niet meteen bij een andere bron vragen: render() probeert het nog
+
+            self._heel(een, nodig[taak], z, x, y)
+            mis[naam] = mis.get(naam, 0) + 1 if naam in fout else 0
 
         def werk():
             with ThreadPoolExecutor(tegelijk) as pool:
@@ -227,18 +289,20 @@ class Ortho:
             tx, ty = np.floor(fx).astype(int), np.floor(fy).astype(int)
             out = np.zeros((*lat.shape, 3), np.uint8)
             got = np.zeros(lat.shape, bool)
+            van: dict = {}
             for key in {(a, b) for a, b in zip(tx.ravel().tolist(), ty.ravel().tolist())}:
-                t = self._tile(src, z, *key)
+                t, naam = self._heel(self._tile, src, z, *key)
                 if t is None:
                     continue
                 m = (tx == key[0]) & (ty == key[1])
+                van[naam] = van.get(naam, 0) + int(m.sum())
                 sz = t.shape[0]
                 from .glb import remap_points
 
                 out[m] = remap_points(t, (fx[m] - key[0]) * sz, (fy[m] - key[1]) * sz)
                 got[m] = True
             if got.mean() > 0.9:
-                self.last_src = src[0]
+                self.last_src = max(van, key=van.get)
                 return out
             if src[0] in self.dead:
                 continue

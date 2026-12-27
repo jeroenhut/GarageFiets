@@ -1064,7 +1064,7 @@ function cornerCap(d) {
       const ar = Math.abs((x1 - x0) * (z2 - z0) - (z1 - z0) * (x2 - x0));
       if (ar > 1e-6) capV[i] = Math.min(25, Math.sqrt(3.5 * Math.max(6, (a * b * c) / (2 * ar))));
     }
-    for (let i = n - 2; i >= 0; i--) capV[i] = Math.min(capV[i], Math.sqrt(capV[i + 1] ** 2 + 2 * 3 * 10));
+    for (let i = n - 2; i >= 0; i--) capV[i] = Math.min(capV[i], Math.sqrt(capV[i + 1] ** 2 + 2 * 1.7 * 10));
   }
   const f = d / 10,
     i = Math.min(capV.length - 2, Math.floor(f)),

@@ -174,7 +174,7 @@ def beschrijf(g: dict, ftp: float, bike) -> dict:
         eigen=g.get("eigen", False),
         gemeten=gemeten,
         klimmen=rij,
-        km=round((n.data["lengte"] if n else 1000 * g["km"]) / 1000),
+        km=round((n.data["lengte"] if n else 1000 * g["km"] * (1.35 if g["straal"] >= gebied.GROOT else 1)) / 1000),
         bron=n.data["bron"] if n else None,
         grof=bool(n and (n.data["bron"] == GROF or ("AHN" not in n.data["bron"] and in_nederland(g["lat"], g["lon"])))),
         oud=bool(n and (n.data.get("info") or {}).get("regels", 1) < gebied.REGELS),

@@ -406,6 +406,7 @@ export function wildeBerm(scene, buigzaam) {
             z = p.z + Math.sin(p.h) * lat,
             h = heightAt(x, z);
           if (!h) gaten[slot] = 1;
+          if (h && Math.abs(h.y - p.y) > 1.3) return null; // onder aan een muur of hoog op een talud staat geen hek langs de weg
           return h && h.green && !h.wood && h.g - h.r < 0.235 && !onRoad(x, z, 2) && !onSideRoad(x, z, 1.4)
             ? [x, h.y, z]
             : null;
@@ -420,7 +421,7 @@ export function wildeBerm(scene, buigzaam) {
         zet(hek[paal], paal, VAKKEN);
         if (!b) continue;
         const lang = Math.hypot(b[0] - a[0], b[2] - a[2]);
-        if (lang < 1 || lang > 5) continue;
+        if (lang < 1 || lang > 5 || Math.abs(b[1] - a[1]) > 0.35 * lang) continue;
         o.rotation.set(0, Math.atan2(-(b[2] - a[2]), b[0] - a[0]), Math.atan2(b[1] - a[1], lang), 'YXZ');
         o.scale.set(Math.hypot(lang, b[1] - a[1]), 1, 1);
         zet(hek[lat], lat, VAKKEN);

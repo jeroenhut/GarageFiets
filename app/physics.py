@@ -77,7 +77,7 @@ def steady_speed(power: float, grade: float, bike: Bike, head: float = 0.0, cros
 # ------------------------------------------------------------------ bochten en remmen
 
 A_LAT = 3.5  # m/s²: zijwaartse versnelling die een gemiddelde fietser in een bocht aandurft (droog)
-A_BRAKE = 3.0  # m/s²: stevig maar beheerst remmen
+A_BRAKE = 1.7  # m/s²: zo remt een fietser voor een bocht (gemeten in echte ritten: 1,3 tot 1,6); tot 15.15 was dit 3
 
 
 def corner_profile(route, step: float = 10.0) -> tuple:
