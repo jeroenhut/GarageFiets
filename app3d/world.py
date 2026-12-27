@@ -803,9 +803,14 @@ def _build_world(
 
     # --- luchtfoto's voor het terrein
     ortho_ok: dict = {}
-    ortho_img: dict = {}
+    ortho_img: dict = {}  # alleen tegels met gebouwen, voor de dakkleur: een foto is 3 MB en een gebied heeft er honderden
     if ortho is not None:
         from .ortho import tile_texture
+
+        met_huis = set()
+        for w in ways["buildings"]:
+            a, b = np.floor(np.asarray(w[0], float).min(0) / TILE), np.floor(np.asarray(w[0], float).max(0) / TILE)
+            met_huis |= {(x, z) for x in range(int(a[0]), int(b[0]) + 1) for z in range(int(a[1]), int(b[1]) + 1)}
 
         keys = list(terrain_parts)
         for k_i, key in enumerate(keys):
@@ -822,7 +827,8 @@ def _build_world(
                     str(out_dir / "tiles" / f"{key[0]}_{key[1]}_ortho.jpg"), tex, [cv2.IMWRITE_JPEG_QUALITY, 82]
                 )
                 ortho_ok[key] = getattr(ortho, "last_src", "") or ""
-                ortho_img[key] = tex
+                if key in met_huis:
+                    ortho_img[key] = tex
 
     # --- gebouwen
     prog("gebouwen", 0.55)
@@ -1513,6 +1519,8 @@ def _build_world(
                 tile["b"][m_][1].append(np.array(uu))
                 tile["b"][m_][2].append(np.array(cc))
         nb += 1
+
+    ortho_img.clear()  # de daken zijn klaar
 
     # --- bomen, heggen
     prog("bomen en groen", 0.68)

@@ -88,6 +88,24 @@ def test_luchtfotos_vooruit():
         assert len(vraag) <= n + 1 and not [p for p in Path(m).rglob("*") if p.is_file() and p.suffix != ".jpg"]
 
 
+def test_foto_per_rechthoek():
+    """Een gewone wereldtegel gaat in rechthoeken door OpenCV. Dat moet beeldpunt voor beeldpunt gelijk zijn aan de algemene
+    methode, die voor een raster met één afwijkend punt gebruikt wordt."""
+    from app3d.world import Frame
+
+    def fetch(src, z, x, y):
+        return np.random.default_rng((z, x, y)).integers(0, 230, (256, 256, 3), dtype=np.uint8)
+
+    for lat0, lon0 in ((52.16, 8.05), (28.3, -16.6), (69.6, 18.9), (-33.9, 18.4)):
+        g = (np.arange(1024) + 0.5) / 1024 * 250.0
+        la, lo = Frame(lat0, lon0).latlon(*np.meshgrid(1250.0 + g, -750.0 + g))
+        snel = Ortho(None, fetch).render(la, lo, 250 / 1024)
+        scheef = lo.copy()
+        scheef[0, 0] += 1e-13
+        gewoon = Ortho(None, fetch).render(la, scheef, 250 / 1024)
+        assert snel.shape == (1024, 1024, 3) and np.array_equal(snel, gewoon), (lat0, lon0)
+
+
 def test_foto_over_de_grens():
     """Voorbij de landsgrens geeft de Nederlandse bron witte foto's. Daar komt de volgende bron, ook als een foto half leeg is."""
     from app3d import ortho as O

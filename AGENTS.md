@@ -97,6 +97,9 @@ ruff check .                               # Python-lint
 | Bomen in de laptopstand (klassiek beeld) | `web3d/woodland.js`, `tools/woodland.py` | `web3d/packs/woodland` |
 | Grote kaart, kaart bij een trainingsrit, OpenStreetMap | `web3d/osmkaart.js` | `web3d/routekaart.js`, `web3d/ritkaart.js` |
 | Huizen, planten, sneeuw, wegdek of dieren van één gebied | `web3d/karakter.json` ([STREKEN.md](docs/STREKEN.md)) | `web3d/karakter.js`, `app3d/karakter.py`, `web3d/dieren.js` |
+| Verkeerd wegdek op de route (kasseien, beton, grind) | `dek.json` van de wereld, `app3d/wegdek.py` (`test_wegdek`) | `buildRoad` en `betonKenmerk` in `web3d/world3d.js`, `wegdek()` in `web3d/gpu.js` |
+| Alles van één soort heeft dezelfde verkeerde foto of kleur | `eigenShader` in `web3d/gpu.js` | elk materiaal met een eigen `...Node` moet een eigen naam hebben |
+| Training geweigerd na opnieuw bouwen | `net_pad`, `past` en `rit_data` in `app3d/gebied.py` (`test_training`) | `rit` in `app3d/trainen.py` |
 | Alle gebieden bouwen (alles in één keer) | `app3d/nacht.py` (`test_nacht`) | `_loop` in `app3d/builder.py`, `web3d/trainen.js` |
 | Bekende ronde door een trainingsgebied | `app3d/rondenet.py` (`test_rondes`) | `bekende_klimmen` in `app3d/gebied.py` |
 | Bouwen start niet, of de verkeerde computer bouwt | `app3d/builder.py` | `app3d/bouwproces.py` |

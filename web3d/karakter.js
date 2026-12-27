@@ -55,7 +55,7 @@ export function karakterVan(data, w) {
     boomgrens: g?.boomgrens ?? ruw.boomgrens,
     kaal: g?.kaal ?? (g?.boomgrens ?? ruw.boomgrens) + 420,
     sneeuw: g ? g.sneeuw : ruw.sneeuw,
-    weg: { tint: 'EAE7E1', oud: 0.4, beton: 0, ...g?.weg },
+    weg: { tint: 'EAE7E1', oud: 0.4, ...g?.weg },
     rots: g?.rots || 'C9BFB1',
     aarde: g?.aarde || '8A7355',
     wei: g?.wei || ['schaap', 'koe_bont'],

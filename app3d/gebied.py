@@ -14,6 +14,7 @@ from __future__ import annotations
 import heapq
 import json
 import math
+import shutil
 import time
 from functools import lru_cache
 from pathlib import Path
@@ -1014,19 +1015,53 @@ def osm_elementen(slug: str) -> list | None:
     return (config.read_json_retry(_map(rit.get("gebied", "-")) / "osm3d.json", None) or {}).get("elements")
 
 
+def net_pad(slug: str) -> Path:
+    """Het wegennet waar je nu mee rijdt. Een gebouwde wereld heeft sinds 15.17 zijn eigen kopie (pipeline.py), want tijdens
+    het opnieuw bouwen is er al een nieuw net terwijl de oude wereld er nog staat. Anders het laatst gemeten net."""
+    w = config.library() / "worlds" / slug
+    eigen = w / "net.json"
+    return eigen if eigen.is_file() and (w / "world.json").is_file() else _map(slug) / "net.json"
+
+
 def net_van(slug: str) -> dict | None:
-    n = config.read_json_retry(_map(slug) / "net.json", None)
+    """Het wegennet om mee te rijden en trainingen mee te zoeken (zie net_pad)."""
+    return _lees_net(net_pad(slug))
+
+
+def gemeten_net(slug: str) -> dict | None:
+    """Het laatst gemeten wegennet: daar wordt de volgende wereld mee gebouwd."""
+    return _lees_net(_map(slug) / "net.json")
+
+
+def _lees_net(p: Path) -> dict | None:
+    n = config.read_json_retry(p, None)
     return n if n and n.get("versie") == VERSIE else None
 
 
+def vergeet_net(slug: str):
+    """Het gemeten net weghalen, zodat het gebied opnieuw gemeten wordt. Staat er een wereld van voor 15.17, dan krijgt die
+    eerst zijn eigen kopie; anders kun je er niet meer in trainen tot de nieuwe klaar is."""
+    p, w = _map(slug) / "net.json", config.library() / "worlds" / slug
+    if not p.is_file():
+        return
+    if (w / "world.json").is_file() and not (w / "net.json").is_file() and _hoort_bij(p, w):
+        shutil.copyfile(p, w / "net.json")
+    p.unlink(missing_ok=True)
+
+
+def _hoort_bij(net: Path, wereld: Path) -> bool:
+    """Is deze wereld met dit net gebouwd? Een net van na de wereld hoort bij de volgende."""
+    return (_lees_net(net) or {}).get("gemaakt", 0) <= (wereld / "world.json").stat().st_mtime
+
+
 def bouw_route(slug: str) -> Route:
-    net = net_van(slug)
+    net = gemeten_net(slug)
     return lijn_route(net["naam"], net["lijn"])
 
 
 def voorbereiden(slug: str, voortgang=lambda t, f: None, dem=None, els=None):
     """Vóór het bouwen: is het gebied nog niet in kaart gebracht, doe dat dan nu."""
-    if not is_gebied(slug) or (net_van(slug) and (_map(slug) / "route.gpx").is_file()):
+    if not is_gebied(slug) or (gemeten_net(slug) and (_map(slug) / "route.gpx").is_file()):
         return
     from .dem import Hoogtemodel
 
@@ -1137,22 +1172,37 @@ def rit_kaart(net: dict, stukken: list) -> list[dict]:
     return uit
 
 
+def past(slug: str, net: dict) -> bool:
+    """Hoort deze bewaarde rit bij dit wegennet? De nummers van de wegen in een rit kloppen alleen met het net waar hij uit
+    komt. Ritten van voor 15.17 weten niet welk net dat was; dan telt de datum."""
+    rit, meta = (config.read_json_retry(_map(slug) / f, {}) for f in ("rit.json", "meta.json"))
+    gemaakt = net.get("gemaakt", 0)
+    return rit["net"] == gemaakt if "net" in rit else meta.get("created", math.inf) >= gemaakt
+
+
 def rit_bewaren(basis: str, rit: dict) -> str:
-    """Rit als route in de bibliotheek zetten. De GPX (uit het wegennet) is voor de lijst en voor export."""
+    """Rit als route in de bibliotheek zetten. De GPX (uit het wegennet) is voor de lijst en voor export.
+
+    Staat dezelfde training er al, maar uit een ouder wegennet, dan komt deze op zijn plek: de oude is niet meer te rijden."""
+    net = net_van(rit["gebied"])
+    rit = {**rit, "net": net.get("gemaakt", 0)}
     slug, k = basis, 2
     while _map(slug).exists():
         oud = config.read_json_retry(_map(slug) / "rit.json", {})
-        if all(oud.get(q) == rit[q] for q in ("gebied", "stukken", "workout")):
-            return slug  # precies deze rit staat er al
+        if all(oud.get(q) == rit[q] for q in ("gebied", "workout")):
+            if not past(slug, net):
+                break
+            if oud.get("stukken") == json.loads(json.dumps(rit["stukken"])):
+                return slug  # precies deze rit staat er al
         slug = f"{basis}-{k}"
         k += 1
     lat, lon, h = [], [], []
-    for _, la, lo, z in stuk_punten(net_van(rit["gebied"]), rit["stukken"]):
+    for _, la, lo, z in stuk_punten(net, rit["stukken"]):
         lat, lon, h = lat + la.tolist(), lon + lo.tolist(), h + z.tolist()
     ver = np.r_[True, haversine(np.array(lat[:-1]), np.array(lon[:-1]), np.array(lat[1:]), np.array(lon[1:])) > 0.3]
     rt = Route(rit["naam"], np.array(lat)[ver], np.array(lon)[ver], np.array(h)[ver])
     d = _map(slug)
-    d.mkdir(parents=True)
+    d.mkdir(parents=True, exist_ok=True)
     (d / "route.gpx").write_text(rt.to_gpx(), "utf-8")
     config.write_json(d / "rit.json", rit)
     meta = dict(name=rit["naam"], length=rit["lengte"], climb=rit["stijging"], rit=rit["gebied"], created=time.time())
@@ -1172,7 +1222,7 @@ def uitlijnen(rit: dict, net: dict | None = None) -> tuple[dict, dict, list[dict
     """(wereld, lijn, blokken) van een rit: waar hij in de gebouwde wereld ligt, en per blok van en tot in meters."""
     ws = config.library() / "worlds" / rit["gebied"] / "world.json"
     wereld = _weglijn(rit["gebied"], ws.stat().st_mtime_ns)
-    net = net or json.loads((_map(rit["gebied"]) / "net.json").read_text("utf-8"))
+    net = net or net_van(rit["gebied"])
     lijn = rit_lijn(net, wereld, rit["stukken"])
     blokken = []
     g = {b: s for b, s in lijn["grens"]}
@@ -1231,10 +1281,13 @@ def rit_data(slug: str):
     ws = config.library() / "worlds" / rit["gebied"] / "world.json"
     if not ws.is_file():
         raise FileNotFoundError("Het gebied van deze training is nog niet gebouwd")
-    net, meta = net_van(rit["gebied"]) or {}, config.read_json_retry(d / "meta.json", {})
-    if net.get("gemaakt", 0) > meta.get("created", math.inf):  # andere wegen en klimmen: de rit past niet meer
+    pad = net_pad(rit["gebied"])
+    net = _lees_net(pad)
+    if not net or (pad.parent != ws.parent and not _hoort_bij(pad, ws.parent)):
+        raise FileNotFoundError("Dit gebied wordt opnieuw gebouwd. Als dat klaar is, kun je er weer in rijden.")
+    if not past(slug, net):  # andere wegen en klimmen: de rit past niet meer
         raise FileNotFoundError("Dit gebied is opnieuw gemeten. Kies de training opnieuw bij Trainen.")
-    return _rit(slug, (ws.stat().st_mtime_ns, (d / "rit.json").stat().st_mtime_ns))
+    return _rit(slug, (ws.stat().st_mtime_ns, pad.stat().st_mtime_ns, (d / "rit.json").stat().st_mtime_ns))
 
 
 def rit_route(slug: str) -> Route:

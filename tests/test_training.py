@@ -262,6 +262,30 @@ if naam:
 prof = c.get(f"/api3d/routes/{j['slug']}").json()["profile"]
 assert abs(prof["length"] - rw["rit"]["length"]) < 0.01
 
+# Opnieuw meten en bouwen (15.17). Zolang de oude wereld er staat, hoort daar het oude wegennet bij en kun je blijven rijden.
+eerste, oud_net = j["slug"], GB.net_van(slug)["gemaakt"]
+GB.vergeet_net(slug)
+assert GB.gemeten_net(slug) is None and GB.net_van(slug)["gemaakt"] == oud_net, "de oude wereld houdt zijn net"
+GB.voorbereiden(slug, dem=N.NepDEMKlein(), els=N.wegen_klein())
+assert GB.gemeten_net(slug)["gemaakt"] > oud_net == GB.net_van(slug)["gemaakt"]
+assert GB.rit_data(eerste)[2]["length"] > 1000
+# de nieuwe wereld komt aan, met het nieuwe net: de oude rit past niet meer, dezelfde training opnieuw kiezen wel
+(out / "net.json").write_bytes((GB._map(slug) / "net.json").read_bytes())
+try:
+    GB.rit_data(eerste)
+    raise AssertionError("een rit uit een ouder net mag niet meer")
+except FileNotFoundError as e:
+    assert "opnieuw gemeten" in str(e)
+assert "opnieuw gemeten" in c.get(f"/worlds/{eerste}/world.json").json()["detail"]
+assert c.post("/api3d/trainen/rit", json={"sleutel": v["sleutel"], "nr": 0}).status_code == 410, (
+    "voorstel uit het oude net"
+)
+v = c.post("/api3d/trainen/ritten", json={"ref": ref, "gebied": "klein"}).json()
+j = c.post("/api3d/trainen/rit", json={"sleutel": v["sleutel"], "nr": 0}).json()
+assert j["slug"] == eerste and GB.rit_data(eerste)[0]["net"] == GB.net_van(slug)["gemaakt"], "vervangt de oude rit"
+assert c.post("/api3d/trainen/rit", json={"sleutel": v["sleutel"], "nr": 0}).json()["slug"] == eerste, "staat er al"
+rw = c.get(f"/worlds/{j['slug']}/world.json").json()
+
 
 # standaardtrainingen: allemaal bruikbaar, ook zonder blokken of zonder klim die lang genoeg is
 from app import standaard  # noqa: E402

@@ -89,6 +89,16 @@ nacht.zet(dict(aan=True))
 nacht.zet(dict(aan=False))
 assert nacht.volgende() is None
 
+# een bouw die steeds onderbroken wordt (pc uit) is niet klaar, en dat staat er dan ook
+nacht.zet(dict(aan=True, wijze="door"))
+for _ in range(2 * nacht.POGINGEN):
+    assert nacht.volgende() == "gebied-twee"
+    pipeline.set_status("gebied-twee", state="building")
+    pipeline._LAST_STATUS["gebied-twee"]["updated"] = 0
+    config.write_json(pipeline.worlds_dir() / "gebied-twee" / "status.json", pipeline._LAST_STATUS["gebied-twee"])
+q = [nacht.volgende(), nacht.stand()][1]
+assert not q["aan"] and "onderbroken: Twee" in q["melding"] and "Alles staat klaar" not in q["melding"], q
+
 # ---- 5. alleen de kaarten
 inrij = []
 trainen.in_rij = lambda g: inrij.append(g["id"])

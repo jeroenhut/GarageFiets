@@ -66,9 +66,9 @@ _net: dict = {}
 
 def net_van(slug: str):
     """Wegennet uit het geheugen, opnieuw lezen als het bestand veranderd is."""
-    p = gebied._map(slug) / "net.json"
+    p = gebied.net_pad(slug)
     try:
-        t = p.stat().st_mtime_ns
+        t = (str(p), p.stat().st_mtime_ns)
     except OSError:
         return None
     if _net.get(slug, (0, None))[0] != t:
@@ -117,7 +117,7 @@ def beeld_van(g: dict) -> str | None:
     """Adres van het beeld van dit gebied. Meegeleverd, of (eigen gebied, of nog een schets) na het meten zelf getekend."""
     naam = g.get("beeld") or g["id"]  # een nieuw groot gebied leent het beeld van een oud, tot het zelf gemeten is
     mee = (BEELDEN / f"{naam}.jpg").exists()
-    net = gebied._map(gebied.slug_van(g["id"])) / "net.json"
+    net = gebied.net_pad(gebied.slug_van(g["id"]))
     if (g.get("schets") or g.get("beeld") or not mee) and net.exists():
         return f"/api3d/trainen/gebieden/{g['id']}/beeld.jpg?v={int(net.stat().st_mtime)}"
     return f"/static3d/gebieden/{naam}.jpg" if mee else None
@@ -131,7 +131,7 @@ def beeld(gid: str):
 
     g = vind(gid)
     d = gebied._map(gebied.slug_van(gid))
-    net, uit = d / "net.json", d / "beeld.jpg"
+    net, uit = gebied.net_pad(gebied.slug_van(gid)), d / "beeld.jpg"
     if not net.exists():
         raise HTTPException(404, "Dit gebied is nog niet gemeten")
     with _teken:
@@ -280,7 +280,7 @@ def _werker():
 def in_rij(g: dict):
     """Zet een gebied in de wachtrij om te meten, als dat nog niet gebeurd is."""
     global _loopt
-    if WERK.get(g["id"], {}).get("stand") in ("wacht", "bezig") or net_van(gebied.slug_van(g["id"])):
+    if WERK.get(g["id"], {}).get("stand") in ("wacht", "bezig") or gebied.gemeten_net(gebied.slug_van(g["id"])):
         return
     WERK[g["id"]] = dict(stand="wacht", tekst="In de wachtrij", f=0.0)
     _rij.put(g)
@@ -394,7 +394,9 @@ def ritten(body: dict):
     sleutel = uuid.uuid4().hex[:12]
     while len(_voorstel) > 20:
         _voorstel.pop(next(iter(_voorstel)))
-    _voorstel[sleutel] = dict(gebied=g["id"], wk=wk, ritten=rij, ftp=ftp, gewicht=bike.rider_kg)
+    _voorstel[sleutel] = dict(
+        gebied=g["id"], net=n.data.get("gemaakt"), wk=wk, ritten=rij, ftp=ftp, gewicht=bike.rider_kg
+    )
     return dict(
         sleutel=sleutel,
         ritten=[
@@ -412,6 +414,9 @@ def rit(body: dict):
     if not v:
         raise HTTPException(410, "Dit voorstel is verlopen, zoek opnieuw")
     g = vind(v["gebied"])
+    n = net_van(gebied.slug_van(g["id"]))
+    if not n or n.data.get("gemaakt") != v["net"]:
+        raise HTTPException(410, "Dit gebied is intussen opnieuw gemeten, zoek opnieuw")
     r = v["ritten"][int(body.get("nr") or 0)]
     slug = gebied.rit_bewaren(
         gf.slugify(f"training {v['wk'].name} {g['naam']}")[:60].strip("-"),

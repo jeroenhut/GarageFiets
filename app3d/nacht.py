@@ -14,6 +14,7 @@ import shutil
 import sys
 import time
 import traceback
+from types import SimpleNamespace
 
 from fastapi import APIRouter, HTTPException
 
@@ -57,6 +58,13 @@ def nacht_nu(t: float | None = None) -> bool:
 # ------------------------------------------------------------------ wat is er te doen?
 
 
+def gemeten(slug: str):
+    """Het laatst gemeten wegennet, waar de volgende wereld mee gebouwd wordt. Dat kan nieuwer zijn dan het net van de wereld
+    die er staat (trainen.net_van)."""
+    n = gebied.gemeten_net(slug)
+    return SimpleNamespace(data=n) if n else None
+
+
 def verouderd(n) -> bool:
     """Is dit wegennet gemeten met de grove hoogtekaart, of zonder rijrichting op rotondes? Dan eerst opnieuw meten."""
     return bool(n) and (n.data["bron"] == GROF or oude_regels(n))
@@ -84,8 +92,8 @@ def werk(wijze: str = "door") -> list[dict]:
 
     for g in gebied.GEBIEDEN + trainen.eigen_gebieden():
         slug = gebied.slug_van(g["id"])
-        n = trainen.net_van(slug)
         if wijze == "kaart":
+            n = gemeten(slug)
             w = trainen.WERK.get(g["id"], {}).get("stand")
             stand = (
                 "klaar"
@@ -98,6 +106,7 @@ def werk(wijze: str = "door") -> list[dict]:
             )
             uit.append(dict(id=g["id"], soort="gebied", naam=g["naam"], slug=slug, km=g["km"], stand=stand, oud=False))
             continue
+        n = trainen.net_van(slug)
         erbij("gebied", g["id"], g["naam"], slug, n.data["bouwlengte"] / 1000 if n else 1.6 * g["km"], True)
     if wijze == "kaart":
         return uit
@@ -137,7 +146,9 @@ def resterend(lijst: list[dict], wijze: str) -> float:
 
 
 def kan(q: dict, pogingen: dict) -> bool:
-    return q["stand"] in ("open", "fout") and pogingen.get(q["soort"] + ":" + q["id"], 0) < POGINGEN
+    """Mag dit nog een keer geprobeerd worden? Wat alleen onderbroken werd (pc uit) krijgt meer kansen dan wat mislukte."""
+    grens = POGINGEN if q["stand"] == "fout" else 2 * POGINGEN
+    return q["stand"] in ("open", "fout") and pogingen.get(q["soort"] + ":" + q["id"], 0) < grens
 
 
 def volgorde(lijst: list[dict], pogingen: dict) -> list[dict]:
@@ -172,9 +183,13 @@ def volgende(rijdt: bool = False, nu: float | None = None) -> str | None:
     rij = volgorde(lijst, s["pogingen"])
     if not rij:
         mis = [q["naam"] for q in lijst if q["stand"] == "fout"]
-        _schrijf(
-            aan=False, melding="Alles staat klaar." if not mis else f"Klaar, maar dit lukte niet: {', '.join(mis)}."
-        )
+        half = [q["naam"] for q in lijst if q["stand"] == "open"]
+        tekst = "Alles staat klaar." if not mis + half else "Gestopt."
+        if mis:
+            tekst += f" Dit lukte niet: {', '.join(mis)}."
+        if half:
+            tekst += f" Dit werd steeds onderbroken: {', '.join(half)}. Zet het weer aan om het nog eens te proberen."
+        _schrijf(aan=False, melding=tekst)
         houd_wakker(False)
         return None
     q = rij[0]
@@ -185,12 +200,12 @@ def volgende(rijdt: bool = False, nu: float | None = None) -> str | None:
         g = trainen.vind(q["id"])
         if s["wijze"] == "kaart":
             trainen.WERK.pop(g["id"], None)
-            if oude_regels(trainen.net_van(q["slug"])):
-                (gebied._map(q["slug"]) / "net.json").unlink(missing_ok=True)
+            if oude_regels(gemeten(q["slug"])):
+                gebied.vergeet_net(q["slug"])
             trainen.in_rij(g)
             return q["slug"]
-        if verouderd(trainen.net_van(q["slug"])):
-            (gebied._map(q["slug"]) / "net.json").unlink(missing_ok=True)
+        if verouderd(gemeten(q["slug"])):
+            gebied.vergeet_net(q["slug"])
         gebied.aanmaken(g)
     elif q["soort"] == "ronde":
         try:

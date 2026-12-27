@@ -32,18 +32,20 @@ De volgorde en versienummers zijn een voorstel. Kies per stap de eenvoudigste aa
 
 De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressietest.
 
-- [ ] **Dezelfde training opnieuw kiezen na een nieuwe meting.** [`rit_bewaren`](../app3d/gebied.py) kan de oude rit teruggeven, waarna `rit_data` vraagt opnieuw te kiezen. Controleer bij voorstellen én bewaarde ritten bij welk wegennet ze horen. Na opnieuw meten moet dezelfde route in één keer starten.
-- [ ] **Nachtbouw eerlijk afronden.** In [`volgende`](../app3d/nacht.py) kan een gebied na twee pogingen met de status `open` uit de wachtrij vallen. De proef eindigde met ‘Alles staat klaar’ bij 0 van 1. Meld welke gebieden ontbreken en maak hervatten mogelijk.
-- [ ] **Wereld en wegennet bij elkaar houden.** Test wat er gebeurt als [opnieuw meten](../app3d/nacht.py) lukt en [het bouwen](../app3d/pipeline.py) daarna stopt. Houd de vorige combinatie van wereld, bouwroute en `net.json` bruikbaar tot de nieuwe compleet is. Laat ook bestaande werelden laden.
-- [ ] **Controleronde laten rijden.** [`rijden`](../web3d/controle.js) verplaatst de fietser met 32 km/u terwijl [`demoTick`](../web3d/app3d.js) bij `D.hold` de snelheid op nul zet. Laat afstand, snelheid en cadans tijdens de rijproef overeenkomen, ook voor verkeer en bochten. Maak bij de rapportage onderscheid tussen onbeperkt tekenen en rijden met het normale beeldprofiel.
+- [x] **Dezelfde training opnieuw kiezen na een nieuwe meting.** [`rit_bewaren`](../app3d/gebied.py) kan de oude rit teruggeven, waarna `rit_data` vraagt opnieuw te kiezen. Controleer bij voorstellen én bewaarde ritten bij welk wegennet ze horen. Na opnieuw meten moet dezelfde route in één keer starten. *Klaar: `past` en `rit_bewaren`, met `test_training`.*
+- [x] **Nachtbouw eerlijk afronden.** In [`volgende`](../app3d/nacht.py) kan een gebied na twee pogingen met de status `open` uit de wachtrij vallen. De proef eindigde met ‘Alles staat klaar’ bij 0 van 1. Meld welke gebieden ontbreken en maak hervatten mogelijk. *Klaar, met `test_nacht`. Wat alleen onderbroken werd, krijgt nu vier kansen.*
+- [x] **Wereld en wegennet bij elkaar houden.** Test wat er gebeurt als [opnieuw meten](../app3d/nacht.py) lukt en [het bouwen](../app3d/pipeline.py) daarna stopt. Houd de vorige combinatie van wereld, bouwroute en `net.json` bruikbaar tot de nieuwe compleet is. Laat ook bestaande werelden laden. *Klaar: elke wereld heeft een eigen `net.json` (`net_pad`), ook een wereld van voor 15.17 zodra die opnieuw gemeten wordt.*
+- [x] **Controleronde laten rijden.** [`rijden`](../web3d/controle.js) verplaatst de fietser met 32 km/u terwijl [`demoTick`](../web3d/app3d.js) bij `D.hold` de snelheid op nul zet. Laat afstand, snelheid en cadans tijdens de rijproef overeenkomen, ook voor verkeer en bochten. *Klaar.*
+- [ ] Maak bij de rapportage van de Controleronde onderscheid tussen onbeperkt tekenen en rijden met het normale beeldprofiel.
+- [x] **Kasseien, beton en grind volgens de kaart** (`wegdek.py`), en de juiste foto op verre bomen en heuvels (`eigenShader`). Gevonden in de testrondes Vlaamse finale en Groot-Limburg.
 - [ ] Bouw één of twee gebieden opnieuw. Controleer bij een training van 90 minuten of de ronde sluit, de laserhoogtes en verre heuvels kloppen en de nachtelijke bouw goed afloopt.
 
 #### 15.18 · Sneller bouwen en soepeler fietsen
 
 **Bouwen en laden**
 
-- [ ] **Luchtfoto’s eerst.** Probeer in [`Ortho.render`](../app3d/ortho.py) bij gewone wereldtegels de bronvakken per rij en kolom te bepalen en rechthoeken te verwerken. Controleer gelijke pixels en bronkeuze, ook bij witte stukken langs landsgrenzen. Behoud de algemene methode voor afwijkende rasters.
-- [ ] **Geheugen vrijgeven.** Elke foto van 1024 × 1024 kost ongecomprimeerd 3 MiB. Bewaar in [`_build_world`](../app3d/world.py) alleen beelden die nog nodig zijn voor dakkleuren. Onderzoek bij grote geheugenpieken ook hoeveel taken [`Ploeg.verdeel`](../app3d/ploeg.py) tegelijk klaarzet.
+- [x] **Luchtfoto’s eerst.** Probeer in [`Ortho.render`](../app3d/ortho.py) bij gewone wereldtegels de bronvakken per rij en kolom te bepalen en rechthoeken te verwerken. Controleer gelijke pixels en bronkeuze, ook bij witte stukken langs landsgrenzen. Behoud de algemene methode voor afwijkende rasters. *Klaar in 15.17 (`_vakken`), met een test op gelijke beeldpunten op vier plekken.*
+- [ ] **Geheugen vrijgeven.** Elke foto van 1024 × 1024 kost ongecomprimeerd 3 MiB. Bewaar in [`_build_world`](../app3d/world.py) alleen beelden die nog nodig zijn voor dakkleuren. *(Klaar in 15.17.)* Onderzoek bij grote geheugenpieken ook hoeveel taken [`Ploeg.verdeel`](../app3d/ploeg.py) tegelijk klaarzet.
 - [ ] **Minder schijfcontroles op de NAS.** Deel de status per gebied tussen [Trainen](../app3d/trainen.py) en [nachtbouw](../app3d/nacht.py). Haal voor het overzicht zo mogelijk alleen de samenvatting op. Controleer dat een gebied dat op de andere pc klaar is vanzelf verschijnt.
 
 **Tijdens de rit**

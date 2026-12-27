@@ -15,6 +15,31 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.17] · Kasseien, eigen kleuren in de verte en betrouwbaarder bouwen · 27 december 2026
+Gemaakt door: Claude, na de testrondes Groot-Limburg (15.16) en Vlaamse finale (15.15), en na een beoordeling van 15.16 door ChatGPT.
+
+### Beeld
+- **Kasseien, klinkers, beton en grind op de weg van de route**, waar de kaart dat zegt (`app3d/wegdek.py`). Tot nu toe was de route altijd asfalt, ook op de Paterberg en de Taaienberg, en lagen er in sommige streken op willekeurige plekken betonplaten. Je voelde de kasseien al wel. Werkt ook in werelden die er al staan: het wegdek wordt de eerste keer uitgerekend en bewaard in `dek.json`.
+- **Beige bomen in de verte zijn weer groen, en elk stuk horizon heeft zijn eigen luchtfoto.** three.js deelt shaders tussen materialen die er van buiten hetzelfde uitzien, en kijkt niet naar de foto die erin zit. Alles kreeg daardoor de foto van wat het eerst getekend werd: in Limburg die van een bloeiende meidoorn, en op de horizon negen keer hetzelfde stuk land. Elk materiaal met iets eigens heeft nu een eigen naam (`eigenShader` in `gpu.js`).
+
+### Bouwen
+- **Luchtfoto's omrekenen gaat ruim drie keer zo snel**, met precies hetzelfde beeld. Het raster van een wereldtegel ligt recht op het noorden, dus elk stuk is een rechthoek (`_vakken` in `ortho.py`). Idee en eerste meting: ChatGPT. Alleen deze stap wordt sneller, niet het ophalen van de foto's.
+- **Minder geheugen**: luchtfoto's blijven alleen nog bewaard voor tegels met gebouwen, en tot de daken klaar zijn. Een foto is 3 MB en een gebied heeft er honderden.
+
+### Trainen
+- **Wereld, wegennet en rit horen bij elkaar.** Elke gebouwde wereld heeft zijn eigen kopie van het wegennet (`net_pad` in `gebied.py`). Wordt een gebied opnieuw gemeten en gebouwd, dan kun je tot het laatst in de oude wereld blijven trainen.
+- Een training die je na het opnieuw meten nog eens koos, bleef geweigerd met *Kies de training opnieuw*. Nu komt de nieuwe rit op de plek van de oude.
+- **Alle gebieden bouwen** meldde *Alles staat klaar* terwijl een gebied steeds onderbroken was. Nu staat erbij welk gebied dat is. Iets wat alleen onderbroken werd (pc uit) krijgt vier kansen, iets wat mislukt twee.
+
+### Controleronde
+- Tijdens de stukjes rijden heeft de fietser nu echt snelheid. Trappen, overhellen en ander verkeer deden daar niet mee.
+
+### Opnieuw bouwen nodig?
+Nee. Gebieden die met 15.16 gebouwd zijn, blijven goed. Alleen zijwegen met kasseien worden pas grijs (nu bruinig, als klinkers) als een gebied een keer opnieuw gebouwd wordt.
+
+### Getest
+Alle tests, met nieuwe voor het wegdek, de luchtfoto's (beeldpunt voor beeldpunt gelijk op vier plekken op aarde), het opnieuw meten met een bewaarde training en een steeds onderbroken bouw (`test_wegdek`, `test_snelbouw`, `test_training`, `test_nacht`). Het wegdek is vergeleken met de echte kaart van de Vlaamse Ardennen: 13,7 km kasseien en klinkers en 34 km beton op 186 km weg, met de Steengat, Taaienberg, Paterberg en Schilderstraat op de goede plek. De verwisselde foto's zijn gemeten voor en na de reparatie. Bekeken in een testwereld, in het nieuwe en het klassieke beeld. Niet getest: op de pc van Jeroen, en hoeveel een heel gebied sneller bouwt.
+
 ## [15.16] · Echte rondes · 27 december 2026
 Gemaakt door: Claude, na drie testrondes met 15.15 (Domaso, Bad Iburg, VAM-berg) en de opmerking dat duurritten bijna overal heen en weer gaan.
 

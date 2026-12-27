@@ -1157,9 +1157,11 @@ function demoTick() {
   D.last = now;
   if (R.state !== 'riding') return;
   if (D.hold) {
-    // controleronde: stilstaan op de gekozen plek
-    D.v = 0;
-    World.state.v = 0;
+    // controleronde: stilstaan op de gekozen plek, of een stukje rijden (D.tempo, zie rijden() in controle.js). De fietser
+    // heeft dan ook echt snelheid, zodat trappen, overhellen en ander verkeer meedoen
+    D.v = World.state.v = D.tempo || 0;
+    World.state.cadence = D.tempo ? 88 : 0;
+    if (D.tempo) World.state.running = true;
     World.state.d = D.d;
     return;
   }

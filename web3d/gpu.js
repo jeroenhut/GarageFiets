@@ -58,6 +58,17 @@ export let modern = false;
 export function setModern(on) {
   modern = on;
 }
+/**
+ * Geeft een materiaal een eigen naam voor three.js. Nodig zodra er iets vast in zit dat per materiaal verschilt: een foto,
+ * een maat of een ander recept. three.js deelt shaders tussen gewone materialen die er van buiten hetzelfde uitzien en
+ * kijkt niet naar zulke eigen onderdelen. Zonder naam krijgt alles de foto van het materiaal dat het eerst getekend werd:
+ * tot en met 15.16 stonden er daardoor in Limburg beige bomen in de verte en lag op elk stuk horizon dezelfde luchtfoto.
+ */
+export function eigenShader(m, naam) {
+  const vorig = m.customProgramCacheKey();
+  m.customProgramCacheKey = () => vorig + '|' + naam;
+  return m;
+}
 const sunLight = uniform(new Color(1, 0.9, 0.7)); // kleur × sterkte van de zon, voor licht dat door blad schijnt
 export function setSunLight(color, strength) {
   sunLight.value.copy(color).multiplyScalar(strength);
@@ -70,8 +81,7 @@ const NOOIT = 1e6,
   rots = uniform(new Color(0.79, 0.75, 0.69)),
   aarde = uniform(new Color(0.26, 0.17, 0.09)),
   wegTint = uniform(new Color(1, 1, 1)),
-  wegOud = uniform(0.4), // 0 = pas gelegd, 1 = vol scheuren en lappen
-  beton = uniform(0); // deel van de weg dat uit betonplaten bestaat
+  wegOud = uniform(0.4); // 0 = pas gelegd, 1 = vol scheuren en lappen
 export function setKarakter(k) {
   sneeuwY.value = Number.isFinite(k.sneeuwY) ? k.sneeuwY : NOOIT;
   boomSneeuw.value = k.winter ? 1 : 0.12;
@@ -80,7 +90,6 @@ export function setKarakter(k) {
   aarde.value.set('#' + k.aarde);
   wegTint.value.set('#' + k.weg.tint);
   wegOud.value = k.weg.oud;
-  beton.value = k.weg.beton;
 }
 const vlekjes = () =>
   ruis(P.xz.mul(0.017))
@@ -229,7 +238,7 @@ export function crown(m, h, bare) {
   leaves(m);
   if (!bare) m.maskShadowNode = sunFlecks();
   m.positionNode = positionLocal.add(swayTree(h, 0.012));
-  return m;
+  return eigenShader(m, `kroon ${h} ${!!bare}`);
 }
 /** Materiaal voor bomen in de verte, die uit een foto bestaan. */
 export function crownFar(m, photo) {
@@ -247,12 +256,12 @@ export function crownFar(m, photo) {
     .mul(through())
     .mul(0.3)
     .add(leaf.mul(vec3(0.075, 0.105, 0.075)));
-  return m;
+  return eigenShader(m, 'verre boom ' + photo.uuid);
 }
 export function bark(m, h) {
   m.positionNode = positionLocal.add(swayTree(h, 0));
   m.emissiveNode = materialColor.rgb.mul(0.05);
-  return m;
+  return eigenShader(m, 'stam ' + h);
 }
 /** Materiaal voor losse grassprieten, met wind. */
 export function grassBlades(m) {
@@ -268,7 +277,7 @@ export function grassBlades(m) {
   const tone = mix(vec3(0.75, 0.78, 0.8), vec3(2.5, 2.3, 1.35), h.pow(0.8)).mul(blade.y.mul(0.5).add(0.75));
   m.colorNode = vec4(tone.mul(vec3(0.62, 0.63, 0.74)), 1);
   m.emissiveNode = vec3(0.12, 0.165, 0.03).mul(sunLight).mul(through()).mul(h.mul(h)).mul(0.34);
-  return m;
+  return eigenShader(m, 'gras');
 }
 const t = uniform(0),
   donker = uniform(0), // 0 = dag, 1 = lampen aan
@@ -375,7 +384,7 @@ export function pond(m) {
   // golfjes kantelen naar je toe en vangen dan de lucht hoger op: daarom nooit een volmaakte spiegel
   const beeld = mix(lucht, texture(lakeTexture(), plek).rgb.min(3), hier.mul(0.78));
   m.colorNode = mix(diep, beeld, fresnel).add(sunLight.mul(ref.dot(solar).max(0).pow(520)).mul(2.2));
-  return m;
+  return eigenShader(m, 'water');
 }
 /** Water van het Comomeer met WebGPU: golven en weerspiegeling. */
 export function water(panorama) {
@@ -432,7 +441,7 @@ export function lak(m) {
     .mul(f)
     .mul(fx.lak)
     .mul(1.25);
-  return m;
+  return eigenShader(m, 'lak');
 }
 /** Lantaarns: het glas (kenmerk 'gloei') brandt zodra het schemert. */
 export function setDonker(v) {
@@ -441,7 +450,7 @@ export function setDonker(v) {
 export function lamp(m) {
   if (!active || !modern) return m;
   m.emissiveNode = attribute('gloei', 'vec3').mul(donker).mul(fx.lampen).mul(20);
-  return m;
+  return eigenShader(m, 'lamp');
 }
 export function trunk(m, bark) {
   if (!active) return;
@@ -450,11 +459,13 @@ export function trunk(m, bark) {
   const fibre = texture(bark, coords).rgb.mul(4.8).add(0.39);
   m.colorNode = vec4(materialColor.rgb.mul(trunk.select(fibre, vec3(1))), materialColor.a);
   m.emissiveNode = vec3(0.002, 0.003, 0.001);
+  eigenShader(m, 'schors ' + bark.uuid);
 }
 export function foliage(m) {
   if (modern && m.userData.crown) return leaves(m);
   m.normalNode = transformNormalToView(vec3(0.12, 0.98, 0.14)).normalize();
   m.emissiveNode = vec3(0.014, 0.019, 0.005);
+  eigenShader(m, 'blad');
 }
 /**
  * Laat een materiaal meebewegen met de wind. `strength` bepaalt ook wat het is: gewas en gras krijgen licht van
@@ -475,7 +486,7 @@ export function wind(m, strength) {
       .mul(local.y.max(0).min(8))
       .mul(strength)
   );
-  return m;
+  return eigenShader(m, 'wind ' + strength);
 }
 const sample = (tex, coord) => texture(tex, coord).rgb;
 const signal = q =>
@@ -504,6 +515,7 @@ export function mountains(m, rock, grass) {
   const base = mix(pine, rockFace, cliff.max(smoothstep(1120, 2100, P.y)));
   const height = mix(base, vec3(0.78, 0.87, 0.94), snow).mul(cracks.mul(0.97).add(0.62).add(border));
   m.colorNode = mix(height, vec3(0.082, 0.166, 0.231), smoothstep(330, 5900, P.distance(cameraPosition)).mul(0.33));
+  eigenShader(m, 'bergen');
 }
 // ruis voor het wegdek: herhaalt zich niet, ook niet na kilometers
 const los = (a, b) => fract(sin(a.mul(12.9898).add(float(b).mul(78.233))).mul(43758.5453)),
@@ -554,10 +566,9 @@ const wegdek = (A, q, a, tint) => {
       naad = smoothstep(0.03, 0.008, abs(r)).mul(aan);
     c = c.mul(mix(float(1), los(vak, 7.7).mul(0.3).add(0.68), vlak)).mul(naad.mul(-0.3).add(1));
     c = c.mul(scheur.mul(vlak.oneMinus()).mul(-0.62).add(1));
-    // betonplaten, zoals op Belgische wegen: lichtgrijs, met om de 5,5 m een naad en een naad in het midden
-    const deel = los(floor(a.y.div(540)), 4.4)
-        .lessThan(beton)
-        .select(float(1), float(0)),
+    // betonplaten waar de kaart beton zegt (kenmerk 'beton', zie world3d.js): lichtgrijs, met om de 5,5 m een naad en een
+    // naad in het midden
+    const deel = attribute('beton', 'float'),
       plaat = a.y.div(5.5),
       dwars = abs(fract(plaat).sub(0.5)).sub(0.5).abs().mul(5.5),
       voeg = smoothstep(0.045, 0.015, dwars.min(lat)),
@@ -625,7 +636,7 @@ export function verLand(m) {
   m.colorNode = op(velden(land, float(kaart ? 0.5 : 0.95)));
   if (kaart) m.emissiveNode = op(velden(land, float(0.5))).mul(m.emissiveIntensity);
   m.vertexColors = false;
-  return m;
+  return eigenShader(m, 'ver land ' + (m.map?.uuid || ''));
 }
 // Ramen (15.9). Twee dingen maken een raam geloofwaardig: je kijkt een kamer in die met je blik meedraait, en het glas
 // spiegelt, van opzij veel meer dan van voren.
@@ -893,10 +904,14 @@ export function surface(m, k, shade, A, eu) {
         .mul(smoothstep(0.35, 0.65, ruis(P.xz.mul(0.8))))
         .mul(0.85)
     );
-  if (shade?.texture && ['asfalto', 'terrain', 'pietra', 'zijweg', 'strisce'].includes(k)) {
+  const beschaduwd = shade?.texture && ['asfalto', 'terrain', 'pietra', 'zijweg', 'strisce'].includes(k);
+  if (beschaduwd) {
     const b = shade.box;
     const occ = sample(shade.texture, P.xz.sub(vec2(b.x, b.y)).div(vec2(b.z, b.w))).r;
     c = c.mul(mix(vec3(0.115, 0.151, 0.208), vec3(1), occ));
   }
   m.colorNode = c;
+  // muren delen hun recept; de kleuren en foto's haalt three.js daar per materiaal uit het materiaal zelf
+  const recept = k.startsWith('b_') && !['b_glass', 'b_shutter'].includes(k) ? 'muur' : k;
+  eigenShader(m, `vlak ${recept} ${eigenKleur} ${beschaduwd ? shade.texture.uuid : ''}`);
 }

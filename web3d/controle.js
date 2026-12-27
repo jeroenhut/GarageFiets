@@ -157,12 +157,13 @@ async function rijden(World, D, d, eind, sec = 8) {
     n = 0,
     botsing = 0;
   const t0 = last;
+  D.tempo = 8.9; // m/s
   while (last - t0 < sec * 1000) {
     await frame();
     const now = performance.now();
     dts.push(now - last);
     last = now;
-    World.state.d = D.d = Math.min(eind, d + ((now - t0) / 1000) * 8.9);
+    World.state.d = D.d = Math.min(eind, d + ((now - t0) / 1000) * D.tempo);
     if (dts.length % 15 === 0) {
       const s = World.stats();
       cpu += s.cpu || 0;
@@ -170,6 +171,7 @@ async function rijden(World, D, d, eind, sec = 8) {
       n++;
     }
   }
+  D.tempo = 0;
   const rij = [...dts].sort((a, b) => a - b);
   return {
     fps: +((1000 * dts.length) / dts.reduce((a, b) => a + b, 0)).toFixed(1),
@@ -434,6 +436,7 @@ export async function runTour(ctx, extraKm = []) {
     );
   } finally {
     D.hold = false;
+    D.tempo = 0;
     World.setLook(0);
     console.error = cErr;
     console.warn = cWarn;

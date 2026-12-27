@@ -24,7 +24,7 @@ Wat de kaart niet weet, vult de app aan met schattingen per streek: bouwjaar, da
 | `flora` | beplanting tot een hoogte in meters; de mengsels staan onderin het bestand | `biome.js`, `woodland.js` |
 | `boomgrens`, `kaal` | hoogte waarop bomen en waarop gras ophoudt | `groeikracht` in `karakter.js`, `gpu.js` |
 | `sneeuw` | hoogte waar de helft wit is, voor lente, zomer, herfst en winter; `null` = nooit | `sneeuwgrens` in `karakter.js`, `gpu.js` |
-| `weg` | kleur, leeftijd (0 tot 1) en deel betonplaten | `wegdek` in `gpu.js` |
+| `weg` | kleur en leeftijd (0 tot 1); beton en kasseien komen sinds 15.17 van de kaart (`wegdek.py`) | `wegdek` in `gpu.js` |
 | `rots`, `aarde` | kleur van steile hellingen en akkers | `gpu.js` |
 | `wei`, `hoog`, `vogel` | vee, dieren boven de boomgrens, vogels | `dieren.js`, `sfeer.js` |
 

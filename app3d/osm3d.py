@@ -262,7 +262,8 @@ ROAD_WIDTH = {
 
 
 PAVED = ("asphalt", "concrete", "concrete:plates", "concrete:lanes", "paved", "chipseal")
-SETTS = ("paving_stones", "bricks", "sett", "cobblestone", "unhewn_cobblestone", "grass_paver")
+KASSEIEN = ("sett", "cobblestone", "unhewn_cobblestone")  # grijze natuursteen, geen gebakken klinkers
+SETTS = ("paving_stones", "bricks", *KASSEIEN, "grass_paver")
 UNPAVED = (
     "gravel",
     "fine_gravel",
@@ -293,7 +294,7 @@ def road_style(tags: dict):
     elif surf in PAVED or tags.get("tracktype") == "grade1":
         col = (0.26, 0.27, 0.29)
     elif surf in SETTS:
-        col = (0.50, 0.40, 0.36)
+        col = (0.40, 0.42, 0.44) if surf in KASSEIEN else (0.50, 0.40, 0.36)
     elif surf in UNPAVED or hw in (
         "track",
         "path",

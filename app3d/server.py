@@ -53,7 +53,7 @@ from . import controle  # noqa: E402
 
 app.include_router(controle.router)  # controleronde: screenshots + logboek (web3d/controle.js)
 
-from . import gebied, nacht, rondes, trainen, voortgang  # noqa: E402
+from . import gebied, nacht, rondes, trainen, voortgang, wegdek  # noqa: E402
 
 app.include_router(rondes.router)  # Vrij fietsen: rondes over bekende klimmen
 app.include_router(trainen.router)  # tabblad Trainen: gebieden, advies en ritten bij een workout
@@ -206,7 +206,10 @@ def world_json(slug: str):
         raise HTTPException(404, "Wereld nog niet gebouwd")
     _upgrade_far(p)
     if gebied.is_rit(slug):
-        return Response(trainen.wereld_json(slug), media_type="application/json")
+        try:
+            return Response(trainen.wereld_json(slug), media_type="application/json")
+        except FileNotFoundError as e:  # het gebied is intussen opnieuw gemeten: de speler laat deze zin zien
+            raise HTTPException(409, str(e)) from e
     return FileResponse(p, media_type="application/json")
 
 
@@ -311,6 +314,16 @@ def world_map2d(slug: str):
         except OSError:
             return kaart.build_map2d(root, write=False, osm_cache=rd / "osm3d.json", places_cache=pc)
     return FileResponse(p, media_type="application/json", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/worlds/{slug}/dek.json")
+def world_dek(slug: str):
+    """Waar de weg van de route geen asfalt is (wegdek.py). Voor een trainingsrit: het hele wegennet van het gebied."""
+    root = world_root(slug)
+    if not (root / "world.json").exists():
+        raise HTTPException(404)
+    rd = gf.routes_dir() / (gf.read_meta(slug).get("rit") or slug)
+    return wegdek.van_wereld(root, rd / "osm3d.json")
 
 
 @app.get("/worlds/{slug}/{name}")

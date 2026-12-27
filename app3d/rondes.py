@@ -238,11 +238,11 @@ def door_gebied(rid: str, g: dict) -> dict:
     from . import trainen
 
     gslug = gebied.slug_van(g["id"])
-    net = gebied.net_van(gslug)
+    net = gebied.gemeten_net(gslug)
     if net and "bekend" not in (net.get("info") or {}) and not pipeline.bezig(pipeline.status(gslug)):
         # in kaart gebracht door 15.13 of ouder: toen lagen de bekende klimmen er niet vanzelf in
-        (gebied._map(gslug) / "net.json").unlink(missing_ok=True)
-    if trainen.stand(g)["stand"] not in ("klaar", "bouwt") or not gebied.net_van(gslug):
+        gebied.vergeet_net(gslug)
+    if trainen.stand(g)["stand"] not in ("klaar", "bouwt") or not gebied.gemeten_net(gslug):
         trainen.bouw(g["id"])
     return dict(slug=rondenet.klaar(ronde(rid), g) or slug_van(rid), stand="bezig")
 

@@ -164,7 +164,7 @@ def klaar(r: dict, g: dict) -> str | None:
     d = config.library() / "routes" / slug
     with _slot:
         meta = config.read_json_retry(d / "meta.json", None)
-        if meta and meta.get("created", 0) >= gemaakt:
+        if meta and gebied.past(slug, data):
             return slug
         if _mislukt.get(r["id"]) == gemaakt:
             return None

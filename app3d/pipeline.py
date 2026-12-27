@@ -12,7 +12,7 @@ from pathlib import Path
 
 from app import config, logboek
 
-from . import elevation, klok, osm3d
+from . import elevation, klok, osm3d, wegdek
 from .dem import DEM, Hoogtemodel
 from .world import build_world
 
@@ -120,7 +120,8 @@ def neerzetten(van: Path, naar: Path):
     with ThreadPoolExecutor(8) as pool:
         list(pool.map(lambda q: _volhouden(shutil.copyfile, *q), paren))
     oud.mkdir(parents=True, exist_ok=True)
-    for p in sorted(nieuw.iterdir(), key=lambda p: p.name == "world.json"):
+    laatst = ("net.json", "world.json")  # die twee horen bij elkaar en gaan vlak na elkaar om
+    for p in sorted(nieuw.iterdir(), key=lambda p: laatst.index(p.name) if p.name in laatst else -1):
         doel = naar / p.name
         if p.is_dir() and doel.exists():
             try:
@@ -167,6 +168,10 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
     out.mkdir(parents=True, exist_ok=True)
     if (worlds_dir() / slug / "cache").is_dir():
         shutil.copytree(worlds_dir() / slug / "cache", out / "cache", dirs_exist_ok=True)
+    if (
+        routes_dir / slug / "net.json"
+    ).is_file():  # trainingsgebied: dit wegennet hoort bij deze wereld (gebied.net_pad)
+        shutil.copyfile(routes_dir / slug / "net.json", out / "net.json")
 
     klok.begin()
 
@@ -248,6 +253,10 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
             kaart.build_map2d(out, osm_cache=routes_dir / slug / "osm3d.json", places_cache=pc)
         except Exception as exc:
             print("Minimapkaart overgeslagen:", exc)
+        try:
+            wegdek.van_wereld(out, routes_dir / slug / "osm3d.json", vers=True)
+        except Exception as exc:
+            print("Wegdek van de route overgeslagen:", exc)
         # Tegels comprimeren (meshopt) als Node.js er is; de speler kan ook de gewone GLB-tegels lezen.
         node = shutil.which("node")
         if node and w3.get("meshopt", True):

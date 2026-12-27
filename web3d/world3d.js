@@ -1308,9 +1308,7 @@ function signMat(kind, num) {
 async function zetKarakter(w) {
   w.karakter = null;
   if (w.lario)
-    return (
-      gpu3.active && gpu3.setKarakter({ rots: 'C9BFB1', aarde: '8A7355', weg: { tint: 'FFFFFF', oud: 0.4, beton: 0 } })
-    );
+    return gpu3.active && gpu3.setKarakter({ rots: 'C9BFB1', aarde: '8A7355', weg: { tint: 'FFFFFF', oud: 0.4 } });
   try {
     const data = await laadKarakter(),
       K = (w.karakter = karakterVan(data, w)),
@@ -1346,8 +1344,15 @@ export async function loadWorld(s, canvas, stap = () => {}) {
   if (Q.photoState) setPhotoQuality(false);
   slug = s;
   season = seasonSetting();
-  const w = await (await fetch(`/worlds/${slug}/world.json`)).json();
+  const antwoord = await fetch(`/worlds/${slug}/world.json`);
+  if (!antwoord.ok) throw new Error((await antwoord.json().catch(() => ({}))).detail || 'Deze wereld is er niet');
+  const w = await antwoord.json();
   w.map2d = null; // kaartlaag voor de minimap komt los binnen (mag ontbreken)
+  // kasseien, beton en grind (wegdek.py). Zonder antwoord blijft het asfalt; op een trage schijf wachten we er niet op
+  const dek = fetch(`/worlds/${slug}/dek.json`)
+    .then(r => (r.ok ? r.json() : null))
+    .then(j => j?.stukken || [])
+    .catch(() => []);
   fetch(`/worlds/${slug}/map2d.json`)
     .then(r => (r.ok ? r.json() : null))
     .then(m => {
@@ -1426,6 +1431,7 @@ export async function loadWorld(s, canvas, stap = () => {}) {
     scene.environment ??= skyProbe;
     if (w.lario) await Promise.all([loadLario(A.bark?.map || A.wood.map, larioSky.material.map), lightField(slug)]);
   } else if (scene.environment === skyProbe) scene.environment = null;
+  w.road.dek = await Promise.race([dek, new Promise(klaar => setTimeout(klaar, 6000, []))]);
   W = w;
   W.net = { route: W.route, road: W.road, length: W.length };
   camPos = null;
@@ -2049,6 +2055,24 @@ const netAfstand = d =>
   W.rit && W.route !== W.net.route ? W.rit.b[Math.max(0, Math.min(W.rit.b.length - 1, Math.round(d / W.rit.step)))] : d;
 
 // ------------------------------------------------------------------ hoofdweg als lint met belijning
+/** Zoekt het wegdek op een afstand langs de weg: 'beton', 'kassei', 'klinker', 'grind' of 'asfalt' (app3d/wegdek.py, W.road.dek). */
+function wegdekLangs(W) {
+  const stukken = W.road.dek || [];
+  let laatste = 0; // de weg wordt van begin tot eind getekend: verder zoeken vanaf het vorige stuk
+  return d => {
+    if (laatste && stukken[laatste - 1][1] > d) laatste = 0;
+    while (laatste < stukken.length && stukken[laatste][1] <= d) laatste++;
+    const s = stukken[laatste];
+    return s && d >= s[0] ? s[2] : 'asfalt';
+  };
+}
+/** Zet per hoekpunt of het beton is (1) of niet (0), voor de betonplaten in gpu.js. De punten horen per `groep` bij elkaar. */
+function betonKenmerk(geo, groep, dekOp) {
+  const uv = geo.attributes.uv,
+    waarde = new Float32Array(uv.count);
+  for (let i = 0; i < uv.count; i += groep) if (dekOp(uv.getY(i)) === 'beton') waarde.fill(1, i, i + groep);
+  return geo.setAttribute('beton', new THREE.BufferAttribute(waarde, 1));
+}
 function buildRoad(W) {
   const R = W.route,
     n = R.x.length,
@@ -2140,9 +2164,15 @@ function buildRoad(W) {
   // asfalt uit de bibliotheek (met reliëf en ruwheid); de kleur van het wegdek uit de foto's blijft als tint
   const roadTint = d => {
     const c = roadCol(d),
-      m = Math.max(c[0], c[1], c[2], 0.05);
-    return c.map(v => 0.5 + (0.5 * v) / m);
+      m = Math.max(c[0], c[1], c[2], 0.05),
+      // het klassieke beeld heeft geen betonplaten; daar is een betonweg alleen lichter van kleur
+      licht = dekOp(d + step / 2) === 'beton' ? 1.7 : 1;
+    return c.map(v => (0.5 + (0.5 * v) / m) * licht);
   };
+  // Kasseien, klinkers en grind zijn een eigen lint met hetzelfde materiaal als zijwegen, met een rechte rand naar het asfalt.
+  const dekOp = wegdekLangs(W),
+    glad = d => ['asfalt', 'beton'].includes(dekOp(d)),
+    steen = A.eu_kassei ? 'eu_kassei' : A.cobble ? 'cobble' : 'paving';
   let roadMat;
   if (A.asphalt) {
     roadMat = pbr('asphalt', {});
@@ -2164,17 +2194,52 @@ function buildRoad(W) {
       w => -w / 2,
       w => w / 2,
       0.04,
-      A.asphalt ? roadTint : roadCol
+      A.asphalt ? roadTint : roadCol,
+      1,
+      null,
+      glad
     ),
     roadMat
   );
+  betonKenmerk(road.geometry, 6, d => dekOp(d + step / 2));
   // De route wint van zijwegen die er schuin onder door lopen (die schoven er anders als donkere wig overheen)
   roadMat.polygonOffset = true;
   roadMat.polygonOffsetFactor = roadMat.polygonOffsetUnits = -2;
   road.receiveShadow = true;
   g.add(road);
-  const caps = roadCaps(W, roadMat, A.asphalt ? roadTint : roadCol);
-  if (caps) g.add(caps);
+  const caps = roadCaps(W, roadMat, A.asphalt ? roadTint : roadCol, glad);
+  if (caps) g.add(betonKenmerk(caps.geometry, 3, dekOp) && caps);
+  for (const [soort, cat, helder, tint] of [
+    // de kleuren zijn die van osm3d.road_style, dus gelijk aan de zijwegen
+    ['kassei', steen, 1.7, [0.4, 0.42, 0.44]],
+    ['klinker', steen, 1.7, [0.5, 0.4, 0.36]],
+    ['grind', 'gravel', 1.5, [0.62, 0.55, 0.42]],
+  ]) {
+    if (!(W.road.dek || []).some(s => s[2] === soort)) continue;
+    const m = A[cat] ? pbr(cat, {}) : new THREE.MeshLambertMaterial({ vertexColors: true }),
+      hier = d => dekOp(d) === soort,
+      kleur = () => tint;
+    if (A[cat]) m.color.setScalar(helder);
+    if (W.lario || euLight) finish(m, 'pietra', euLight, A);
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = m.polygonOffsetUnits = -2;
+    const lint = new THREE.Mesh(
+      ribbon(
+        w => -w / 2,
+        w => w / 2,
+        0.04,
+        kleur,
+        1,
+        null,
+        hier
+      ),
+      m
+    );
+    lint.receiveShadow = true;
+    g.add(lint);
+    const hoeken = roadCaps(W, m, kleur, hier);
+    if (hoeken) g.add(hoeken);
+  }
   // bebouwde kom: stoep (tegels) met stoeprand aan beide kanten
   const urban = d => (W.road.urban || [])[Math.min((W.road.urban || [0]).length - 1, Math.floor(d / 20))] === 1;
   const JN = W.road.junctions || [];
@@ -2396,7 +2461,7 @@ function buildRoad(W) {
 }
 // Ronde stukken asfalt waar het lint tekortschiet: op een keerpunt (heen en terug over dezelfde weg) valt de dwarsrichting
 // weg en ontstaat er een gat; bij een scherpe knik blijft de buitenhoek open.
-function roadCaps(W, mat, colorFn) {
+function roadCaps(W, mat, colorFn, keep = null) {
   const R = W.route,
     n = R.x.length,
     pos = [],
@@ -2410,6 +2475,7 @@ function roadCaps(W, mat, colorFn) {
       bz = R.z[i + 1] - R.z[i];
     const cos = (ax * bx + az * bz) / (Math.hypot(ax, az) * Math.hypot(bx, bz) || 1);
     if (cos > 0.8) continue; // flauwer dan ± 37° per 2 m: het lint zelf is goed genoeg
+    if (keep && !keep(i * R.step)) continue;
     const d = i * R.step,
       w = widthAt(W, d) / 2,
       c = colorFn(d);
