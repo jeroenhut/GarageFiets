@@ -36,7 +36,7 @@ Voor bouwen met meerdere computers (een pc die werelden bouwt, een laptop in de 
 |---|---|
 | [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md) | Hoe de app is opgebouwd, welke modellen en technieken er worden gebruikt, en waarom |
 | [docs/CODEKAART.md](docs/CODEKAART.md) | Wat elk bestand en elke module doet |
-| [docs/ONTWIKKELPAD.md](docs/ONTWIKKELPAD.md) | Waar het project naartoe gaat, en hoe je een ander pad voorstelt |
+| [docs/ONTWIKKELPAD.md](docs/ONTWIKKELPAD.md) | Roadmap: waar het project naartoe gaat, en hoe je een ander pad voorstelt |
 | [CHANGELOG.md](CHANGELOG.md) | Logboek van alle versies |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Bijdragen: werkwijze, codestijl, tests en de regel "leg uit waarom" |
 | [AGENTS.md](AGENTS.md) | **Wegwijzer**: startcommando's, tests, waar te zoeken, valkuilen (ook voor AI-modellen) |

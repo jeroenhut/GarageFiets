@@ -1,4 +1,4 @@
-# Ontwikkelpad
+# Ontwikkelpad (roadmap)
 
 Waar Garagefiets naartoe gaat, wat de volgende stappen zijn, en hoe je een ander pad voorstelt.
 
@@ -26,12 +26,36 @@ Deze principes wegen zwaar. Wie er een wil veranderen, moet dat extra goed onder
 
 Gerangschikt op wat de gebruiker het meest merkt. De nummers zijn een volgorde, geen belofte.
 
-**Advies na 15.0:** kijken op echte hardware. Eerst de beeldsnelheid op de pc en de laptop, dan een route opnieuw bouwen, en bijstellen op wat er opvalt. Ook twee echte trainingsgebieden bouwen (VAM-berg en Rijk van Nijmegen), met een rit op de trainer.
+### Roadmap na 15.16 (27 december 2026)
+
+Eerst zorgen dat alles goed werkt tijdens echte ritten, daarna pas nieuwe dingen bouwen. De laatste versies kwamen snel achter elkaar en een deel heeft nog nooit op de pc van de eigenaar gedraaid. De versienummers zijn een plan, geen belofte.
+
+**1. Controleren wat er staat (15.17)**
+- [ ] Een of twee gebieden bouwen met 15.16 en er een training rijden. Letten op de rondes van 1,5 uur, de laserhoogtes, de verre heuvels en het bouwen in de nacht.
+- [ ] Bekende foutjes: de startboog midden op een kruising, een beek die omhoog loopt, asfalt van zijwegen dat nog scheef ligt.
+
+**2. Soepeler in het bos (15.18)**
+- [ ] Bossen lichter maken voor de processor. Domaso was met 15.15 op 19 punten trager dan met 15.12.1; Bielefeld en de Veluwezoom waren het traagst van de eerdere testrondes. Eerst meten, zie [SNELHEID.md](SNELHEID.md).
+
+**3. Trainingen die beter passen (15.19)**
+- [ ] Na de rit per blok: doel gehaald of niet, met vermogen en hartslag.
+- [ ] De training van vandaag uit intervals.icu klaarzetten in een gebied dat al gebouwd is.
+
+**4. Mooier onderweg (16)**
+- [ ] Wandelaars net zo goed als de renner (`tools/mensen`).
+- [ ] Tuinen en open plekken in dorpen, nu nog een glad grasveld.
+- [ ] Geploegde akkers met echte ruggen, en stoepranden met schaduw.
+
+**Voorlopig niet**
+- Vertrekken terwijl de rest nog wordt gebouwd ([voorstel](VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md)). Dat is een grote verbouwing, en als alle gebieden klaarstaan is het nauwelijks nodig. Voor nieuwe eigen routes kan het later alsnog zinvol zijn.
+- Meer trainingsgebieden. Eerst moeten de huidige 27 goed zijn.
+
+Hieronder staat de langere lijst per onderwerp.
 
 ### T. Trainen
 - [x] Workout naar rit, advies per gebied, 32 gebieden, interval gekoppeld aan de klim (14.0).
 - [ ] Klimmen vergelijken met de Klimkaart en de regels voor het wegennet bijstellen op echte gebieden.
-- [ ] Betere hoogte buiten Nederland: de open hoogtemodellen van de Duitse deelstaten en Wallonië (1 m), zoals nu het AHN.
+- [x] Betere hoogte buiten Nederland: laserhoogtes van Mapterhorn (15.15, `Laser` in `dem.py`).
 - [ ] Na de rit: gepland tegen gereden per klim, en de voorspelling daarop bijstellen.
 
 ### S. De stijl 'late middag'
