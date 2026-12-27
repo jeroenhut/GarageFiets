@@ -34,6 +34,9 @@ Gemaakt door: Claude, na de testrondes Groot-Limburg (15.16) en Vlaamse finale (
 ### Controleronde
 - Tijdens de stukjes rijden heeft de fietser nu echt snelheid. Trappen, overhellen en ander verkeer deden daar niet mee.
 
+### Documentatie
+- De voorpagina op GitHub is nu Engels ([README.md](README.md)), zodat meer mensen het project vinden. De Nederlandse staat in [README.nl.md](README.nl.md). Pas ze samen aan.
+
 ### Opnieuw bouwen nodig?
 Nee. Gebieden die met 15.16 gebouwd zijn, blijven goed. Alleen zijwegen met kasseien worden pas grijs (nu bruinig, als klinkers) als een gebied een keer opnieuw gebouwd wordt.
 

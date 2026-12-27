@@ -1,66 +1,72 @@
-# Garagefiets
+# Garagefiets: open-source indoor cycling on your own routes
 
-**Virtueel fietsen op je eigen routes, in een 3D-wereld die uit open kaartdata wordt gebouwd, met een slimme fietstrainer.**
+**English** | [Nederlands](README.nl.md)
 
-Je importeert of tekent een route. Garagefiets bouwt er een 3D-wereld van met wegen, huizen, bos, water en bergen in de verte. Daarna fiets je die wereld op een slimme trainer (bijvoorbeeld een Wahoo KICKR CORE). De trainer voelt de echte helling, de actuele wind en het wegdek. Elke rit wordt als FIT-bestand bewaard en kan naar Strava of intervals.icu.
+**Ride any GPX route on your smart trainer, in a 3D world built from open map data. Free, local, no account and no subscription.**
 
-Het programma draait helemaal lokaal op Windows, in de browser (Edge of Chrome). Er is geen account en geen abonnement nodig.
+Import a GPX file or draw a route on the map. Garagefiets turns it into a 3D world with roads, houses, forests, water and distant mountains. You then ride that world on a Bluetooth smart trainer such as the Wahoo KICKR CORE. The trainer follows the real gradient, the current wind and the road surface. Every ride is saved as a FIT file and can be uploaded to Strava or intervals.icu.
 
-![Een fietser op de weg langs het Comomeer, met een bloeiende boom en bergen aan de overkant](docs/beelden/comomeer-oever.jpg)
+If you are looking for an open-source alternative to Zwift, ROUVY or Biketerra that rides *your* roads and runs on your own computer, this project may suit you. It is a hobby project, not affiliated with any of those companies.
+
+![A cyclist on the road along Lake Como, with a tree in blossom and mountains across the water](docs/beelden/comomeer-oever.jpg)
 
 | | |
 |---|---|
-| ![Rijpe tarwe langs een landweg bij Bad Iburg](docs/beelden/bad-iburg-graan.jpg) | ![Juichend publiek bij de finish op de VAM-berg](docs/beelden/vam-berg-finish.jpg) |
-| ![Bakstenen huizen met voortuinen in Zuid-Limburg](docs/beelden/zuid-limburg-dorp.jpg) | ![Voorstel voor een trainingsronde door het Teutoburgerwoud](docs/beelden/scherm-training.jpg) |
+| ![Ripe wheat beside a country road near Bad Iburg, Germany](docs/beelden/bad-iburg-graan.jpg) | ![Cheering crowd at the finish on the VAM-berg, Netherlands](docs/beelden/vam-berg-finish.jpg) |
+| ![Brick houses with front gardens in South Limburg, Netherlands](docs/beelden/zuid-limburg-dorp.jpg) | ![A suggested training loop through the Teutoburg Forest](docs/beelden/scherm-training.jpg) |
 
-Meer beelden, met bij elk beeld welke code het maakt: [docs/BEELDEN.md](docs/BEELDEN.md). Wat er per versie veranderde: [CHANGELOG.md](CHANGELOG.md).
+More images: [docs/BEELDEN.md](docs/BEELDEN.md) (in Dutch).
 
-*English: Garagefiets is a local, open-source virtual cycling app. It builds a 3D world for any GPX route from OpenStreetMap, elevation and land-cover data, and drives a smart trainer (Bluetooth FTMS) with real gradient, wind and road surface. Code comments and docs are in Dutch. Contributions in English are welcome. Start with [docs/RONDLEIDING.md](docs/RONDLEIDING.md) (a guided tour of the code) and [AGENTS.md](AGENTS.md).*
+> **Good to know:** the app itself, the code comments and most of the documentation are in Dutch. This page is the English introduction. Issues and pull requests in English are welcome.
 
----
+## Features
 
-## Snel starten (Windows)
+- **Routes**: import a GPX file, draw your own on the map (BRouter), find a loop of a chosen length, pick a well-known climb or fetch a Strava segment.
+- **3D world generation**: built from OpenStreetMap, lidar elevation (AHN in the Netherlands, Mapterhorn in the rest of Europe, IGN, your own GeoTIFFs), ESA WorldCover and optional aerial imagery. Regional house styles, tree species by region and altitude, verges, walls, guard rails, place-name signs, and cobbles where the map has them.
+- **Riding**: Bluetooth FTMS trainers and heart rate monitors, real gradient on the trainer, live wind with shelter from trees and buildings, rolling resistance per road surface, braking for corners, laps and sound.
+- **Structured training**: ERG workouts (.zwo, .erg, .mrc, intervals.icu). Choose a workout and the app designs a ride through a real area, placing each interval on a climb that fits your FTP and weight.
+- **After the ride**: a FIT file with laps, zones and screenshots, with automatic upload to Strava and intervals.icu.
+- **Graphics**: three.js with WebGPU and a WebGL 2 fallback. Quality adapts to your hardware, including laptops with integrated graphics.
 
-1. Pak de map uit, bijvoorbeeld naar `C:\Garagefiets`.
-2. Dubbelklik op **`install.bat`**. Die installeert Python 3.12 als dat nodig is, maakt een Python-omgeving in `%LOCALAPPDATA%\Garagefiets\venv` en zet een snelkoppeling op het bureaublad.
-3. Start **`start.bat`** (of de snelkoppeling). De app opent als los venster op `http://127.0.0.1:8001`.
-4. Probeer eerst een meegeleverde route zonder trainer: **Marktdorp → Fietsen → Demo (zelf rijdend)**.
+## Requirements
 
-Voor bouwen met meerdere computers (een pc die werelden bouwt, een laptop in de garage en een NAS als opslag) en voor alle bediening, zie de [handleiding](docs/HANDLEIDING.md).
+- Windows, with Edge or Chrome.
+- An internet connection to build worlds. Weather and uploads also need one.
+- To ride yourself: a smart trainer with Bluetooth FTMS. The demo works without a trainer.
 
-## Wat kan het?
+## Quick start (Windows)
 
-- **Routes**: GPX importeren, zelf tekenen op de kaart (BRouter), een rondje van een gekozen lengte laten zoeken, een bekende klim kiezen of een Strava-segment ophalen.
-- **3D-wereld bouwen**: uit OpenStreetMap, laserhoogtes (AHN in Nederland, Mapterhorn in de rest van Europa, IGN, eigen GeoTIFF's), ESA WorldCover en optioneel luchtfoto's. Huizen per streek, bomen per soort en hoogte, bermen, muurtjes, vangrails, plaatsnaamborden en verre bergen.
-- **Fietsen**: Bluetooth FTMS-trainer en hartslagmeter, de echte helling op de trainer, actuele wind met beschutting, rolweerstand per wegdek, remmen voor bochten, ERG-workouts (.zwo, .erg, .mrc, intervals.icu), rondes en geluid.
-- **Training**: kies een standaardtraining of geef een workout (.zwo) en de app ontwerpt een rit waarin elk interval op een klim ligt, berekend op je FTP en gewicht. Met advies welk gebied past, van de VAM-berg tot de Brocken.
-- **Na de rit**: FIT-bestand met rondes, zones en screenshots. Automatisch uploaden naar Strava en intervals.icu.
-- **Weergave**: three.js met WebGPU en een WebGL 2-terugval. De kwaliteit past zich aan, zodat het ook op een laptop met ingebouwde grafische chip vloeiend loopt.
+1. Download this repository (**Code → Download ZIP**) and unzip it, for example to `C:\Garagefiets`.
+2. Double-click **`install.bat`**. It installs Python 3.12 if needed, creates a Python environment in `%LOCALAPPDATA%\Garagefiets\venv` and adds a desktop shortcut.
+3. Run **`start.bat`** or use the shortcut. The app opens in its own window at `http://127.0.0.1:8001`.
+4. Try an included route without a trainer first: **Marktdorp → Fietsen** (ride) **→ Demo (zelf rijdend)** (rides by itself).
 
-## Voor ontwikkelaars
+You can also build worlds on one computer, ride them on another and store them on a NAS. The [manual](docs/HANDLEIDING.md) (in Dutch) covers this and all controls.
 
-| Document | Inhoud |
+## For developers
+
+The server is Python (FastAPI). The 3D player is plain JavaScript with three.js, without a build step. These documents are in Dutch:
+
+| Document | Contents |
 |---|---|
-| [docs/RONDLEIDING.md](docs/RONDLEIDING.md) | **Begin hier.** Van kaart tot wereld en van training tot rit, met een woordenlijst |
-| [docs/BEELDEN.md](docs/BEELDEN.md) | Hoe het eruitziet, en welke code dat maakt |
-| [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md) | Hoe de app is opgebouwd, welke modellen en technieken er worden gebruikt, en waarom |
-| [docs/CODEKAART.md](docs/CODEKAART.md) | Wat elk bestand en elke module doet |
-| [docs/ONTWIKKELPAD.md](docs/ONTWIKKELPAD.md) | Roadmap: waar het project naartoe gaat, en hoe je een ander pad voorstelt |
-| [CHANGELOG.md](CHANGELOG.md) | Logboek van alle versies |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Bijdragen: werkwijze, codestijl, tests en de regel "leg uit waarom" |
-| [AGENTS.md](AGENTS.md) | **Wegwijzer**: startcommando's, tests, waar te zoeken, valkuilen (ook voor AI-modellen) |
-| [docs/STAND.md](docs/STAND.md) | Waar zijn we gebleven: lopende taak en open vragen |
-| [THIRD_PARTY.md](THIRD_PARTY.md) | Licenties van meegeleverde bibliotheken, modellen en data |
+| [docs/RONDLEIDING.md](docs/RONDLEIDING.md) | **Start here.** A guided tour of the code, from map to world and from workout to ride, with a glossary |
+| [docs/ARCHITECTUUR.md](docs/ARCHITECTUUR.md) | Architecture, models and techniques, and the reasons behind them |
+| [docs/CODEKAART.md](docs/CODEKAART.md) | What every file and module does |
+| [docs/ONTWIKKELPAD.md](docs/ONTWIKKELPAD.md) | Roadmap, and how to propose a different direction |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Workflow, code style and tests |
+| [AGENTS.md](AGENTS.md) | Where to look and what to avoid, also for AI coding agents |
+| [CHANGELOG.md](CHANGELOG.md) | Changes per version |
+| [THIRD_PARTY.md](THIRD_PARTY.md) | Licences of bundled libraries, models and data |
 
-Alle tests draaien zonder internet:
+All tests run offline:
 
 ```
-python -m tests.run_all          # alles (een paar minuten)
-python -m tests.run_all --snel   # zonder de trage bouw- en browsertests
+python -m tests.run_all          # everything
+python -m tests.run_all --snel   # skips the slow build and browser tests
 ```
 
-## Licentie
+## Licence
 
-De code valt onder de **GNU General Public License, versie 3 of later** (zie [LICENSE](LICENSE)). Er is voor GPL gekozen omdat het meegeleverde rennermodel uit REZVIVO ook onder GPL-3.0 valt. Meegeleverde onderdelen van anderen houden hun eigen licentie. Die staan in [THIRD_PARTY.md](THIRD_PARTY.md).
+The code is licensed under the **GNU General Public License, version 3 or later** (see [LICENSE](LICENSE)). Bundled third-party parts keep their own licences, listed in [THIRD_PARTY.md](THIRD_PARTY.md).
 
-Kaartgegevens © OpenStreetMap-bijdragers (ODbL). Werelden die je zelf bouwt, bevatten afgeleide OSM-data. Deel je ze, vermeld dan OpenStreetMap.
+Map data © OpenStreetMap contributors (ODbL). Worlds you build contain data derived from OpenStreetMap, so please credit OpenStreetMap if you share them.

@@ -45,7 +45,7 @@ def test_beelden():
     """Elk beeld in de documentatie bestaat, heeft een beschrijving en is niet te zwaar."""
     import re
 
-    for doc in [ROOT / "README.md", *ROOT.glob("docs/*.md")]:
+    for doc in [ROOT / "README.md", ROOT / "README.nl.md", *ROOT.glob("docs/*.md")]:
         for tekst, pad in re.findall(r"!\[([^\]]*)\]\(([^)]+)\)", doc.read_text("utf-8")):
             if "://" in pad:
                 continue
