@@ -104,15 +104,17 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 
 | Toets | Functie |
 |---|---|
-| Esc / spatie / M | Pauze en opties |
+| Spatie | Pauze, en weer verder (of de knop **PAUZE** rechtsboven) |
+| Esc / M | Menu open of dicht. Je rijdt gewoon door |
 | L | Nieuwe ronde |
-| + / − | Workout-intensiteit ±5% |
+| + / − | Vermogen van de hele training 2% hoger of lager (ook met de knoppen naast **ERG**) |
 | N | Workoutstap overslaan |
 | S | Screenshot, wordt ook de achtergrond in het hoofdmenu |
 | O | Opmerking: bewaart beeld, plek en metingen. Toelichten kan na de rit |
 | G | Geluid aan/uit |
 | H | Alles verbergen (voor foto's) |
 | K | Kaart: dichtbij / hele route / uit |
+| , / . | Kaart uitzoomen / inzoomen (ook met − en + bij de kaart, of scrollen) |
 | C, [ en ] | Camerastand, camera dichterbij/verder |
 | T / B | Licht (late middag, middag, ochtend, avond, actuele zon) / weer |
 | F | Prestatiegegevens |
@@ -129,7 +131,7 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 - **Bochten**: per 10 m wordt de bochtstraal berekend. Je remt af tot een realistische bochtsnelheid (zijwaarts 3,5 m/s², remmen 3 m/s²).
 - **Snelheid**: uit vermogen, gewicht, helling, rolweerstand en luchtweerstand, zoals in Zwift en ROUVY.
 
-**Klimbord**: vanaf 150 m voor een klim verschijnt midden boven in beeld de naam, hoe ver het nog is tot de top en de helling per stukje. Een klim telt mee vanaf 12 hoogtemeters en gemiddeld 2,8%. De straatnaam staat erbij in werelden die met 15.0 of nieuwer gebouwd zijn.
+**Klimbord**: vanaf 150 m voor een klim verschijnt midden boven in beeld de naam, hoe ver het nog is tot de top en het profiel. De kleur verandert elke 10 m mee met de helling, het cijfer is het gemiddelde van dat vak en *max* wijst de steilste 50 m aan. Een klim telt mee vanaf 12 hoogtemeters en gemiddeld 2,8%. De straatnaam staat erbij in werelden die met 15.0 of nieuwer gebouwd zijn.
 
 **Workouts**: kies in het startscherm een geplande workout uit intervals.icu of een eigen .zwo-, .erg- of .mrc-bestand. De trainer houdt het doelvermogen vast. Elke stap wordt een ronde in het FIT-bestand.
 
@@ -165,7 +167,7 @@ Klik in het startscherm op **Controleronde**. De demo rijdt dan vanzelf langs re
 - **Stoppen**: Esc. Wat al gemaakt is, wordt bewaard.
 - **Resultaat**: een map en een zip in `controle` in je bibliotheek, met `overzicht.jpg` (alle plekken in één beeld), de screenshots, `logboek.json` (alle meetwaarden) en `LEESMIJ.md` (samenvatting). Met **Map openen** zie je de zip in Verkenner.
 - **Beoordelen**: aan het eind zie je alle beelden. Tik op een beeld dat niet goed is en kies wat eraan mankeert; typen mag, maar hoeft niet. Tik ook aan wat juist mooi is. Klik dan **Maak zipbestand**.
-- **Onderweg iets gezien?** Druk op O. Na de rit staat alles bij **Opmerkingen** in het pauzemenu. Het gaat ook mee met de eerstvolgende controleronde.
+- **Onderweg iets gezien?** Druk op O. Na de rit staat alles bij **Opmerkingen** in het menu. Het gaat ook mee met de eerstvolgende controleronde.
 - Stuur de zip om het te laten verbeteren. Er staan geen persoonlijke gegevens in. De laatste tien rondes blijven bewaard.
 
 ## 5. Na de rit
@@ -187,5 +189,5 @@ Klik in het startscherm op **Controleronde**. De demo rijdt dan vanzelf langs re
 - **Wind niet beschikbaar**: geen internet. De rit gaat door zonder wind.
 - **Oude bestanden in beeld na een update**: herlaad met Ctrl+F5.
 - **Grafische problemen**: kies in het startscherm **WebGL 2 · compatibiliteit** in plaats van WebGPU.
-- **Klim in een trainingsgebied klopt niet**: kijk onder de klimtabel met welke hoogtebron is gemeten. In Nederland hoort daar *AHN* te staan. Buiten Nederland is de hoogte grover.
+- **Klim in een trainingsgebied klopt niet**: kijk onder de klimtabel met welke hoogtebron is gemeten. In Nederland hoort daar *AHN* te staan, elders *Laserhoogtes (Mapterhorn)*. Staat er *Terrarium/SRTM*, dan was de laserhoogte niet bereikbaar en zijn hellingen langs bosranden vaak te steil: breng het gebied dan later opnieuw in kaart.
 - **Haperend beeld**: laat automatische kwaliteit aan en de fotostand uit.

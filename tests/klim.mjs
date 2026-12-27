@@ -1,6 +1,6 @@
 // Klimmen uit het hoogteprofiel halen (web3d/klim.js): begin, eind, naam en geen valse klimmen op vlakke wegen.
 import assert from 'node:assert/strict';
-import { vindKlimmen, hellingKleur } from '../web3d/klim.js';
+import { fijn, vakken, vindKlimmen, hellingKleur, hellingLicht } from '../web3d/klim.js';
 
 const profiel = (stukken, stap = 10) => {
   const dist = [0],
@@ -51,4 +51,11 @@ k = vindKlimmen(profiel([[2000, 0.03]]), {
 }); // prettier-ignore
 assert.deepEqual([k.length, k[0].naam, k[0].van, k[0].tot], [1, 'VAM-berg', 500, 1500]);
 assert.equal(hellingKleur(0.12), hellingKleur(0.3));
+for (const g of [-0.1, 0, 0.03, 0.06, 0.08, 0.2]) assert.match(hellingLicht(g), /^#[0-9a-f]{6}$/);
+// het bord is fijn genoeg voor een kort steil stuk: 60 m van 14% midden in een klim van 5% (15.15)
+k = vindKlimmen(profiel([[200, 0], [600, 0.05], [60, 0.14], [600, 0.05], [400, 0]]), {})[0]; // prettier-ignore
+const G = fijn(k);
+assert.ok((k.tot - k.van) / k.deel.length < 13, 'elke 10 m een punt');
+assert.ok(Math.max(...G) > 0.12, `steilste stuk ${Math.max(...G)}`);
+assert.ok(Math.max(...vakken(k).map(v => v.pct)) < 0.1); // in de vakken met cijfers is dat uitgesmeerd
 console.log('klimmen in orde');

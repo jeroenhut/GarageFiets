@@ -25,6 +25,9 @@ profiles = {
 }
 
 
+TWIJG = (236, 150, 255)  # keer het groen van het blad (de vertexkleur) geeft dit grijsbruin
+
+
 def unit(x):
     return x / (np.linalg.norm(x) + 1e-10)
 
@@ -70,7 +73,7 @@ def make(name, h, radius, base, color, style, variant, atlas):
     spire = style == 'spire'
     P, N, C, U, I = [], [], [], [], []
     up = np.array([0.0, 1.0, 0.0])
-    bark = rgb('dbd4bd' if name == 'birch' else '856957' if name != 'olive' else '776857')
+    bark = rgb('dbd4bd' if name == 'birch' else '675b4e' if name != 'olive' else '6d6455')
     green = rgb(color)
 
     def quad(xyz, normals, c, uv):
@@ -160,6 +163,7 @@ def make(name, h, radius, base, color, style, variant, atlas):
     # Distant trees take the same silhouette and colours in two crossed planes.
     top = max(p[1] for p in P)
     width = 2.03 * max(abs(p[0]) for p in P)
+    stam = 0
     if variant == 0:
 
         def render(source):
@@ -171,8 +175,10 @@ def make(name, h, radius, base, color, style, variant, atlas):
 
             for k in sorted(range(0, len(P), 4), key=lambda j: P[j][2]):
                 points = [proj(p) for p in P[k : k + 4]]
-                c = np.clip((C[k] ** (1 / 2.2)) * 255, 0, 255).astype(int)
-                if U[k][0] > 0.75:
+                hout = U[k][0] > 0.75
+                # van dichtbij dempt de schorsplaat (gemiddeld 0,43 lineair) de kleur; zonder dit gloeien de stammen in de verte
+                c = np.clip(((C[k] * (0.5 if hout else 1)) ** (1 / 2.2)) * 255, 0, 255).astype(int)
+                if hout:
                     pen.polygon(points, tuple(c) + (255,))
                     continue
                 u, v = zip(*points)
@@ -184,16 +190,19 @@ def make(name, h, radius, base, color, style, variant, atlas):
                 x[:, :, :3] = x[:, :, :3] * (c / 255.0)
                 canvas.alpha_composite(Image.fromarray(x), (round(min(u)), round(min(v))))
             source.paste(canvas, (512, 0))
+            # waar de kroon begint: de onderste rij die breder is dan een stam
+            breed = (np.array(canvas)[:, :, 3] > 90).sum(1)
+            return max(0.0, round(1 - int(np.nonzero(breed > 60)[0].max()) / 507, 3))
 
-        render(atlas)
+        stam = render(atlas)
         if name not in ('pine', 'spruce', 'fir', 'cypress', 'olive'):
             dry = atlas.copy()
-            twig = Image.new('RGBA', (384, 384), (106, 69, 55, 0))
+            twig = Image.new('RGBA', (384, 384), TWIJG + (0,))
             draw = ImageDraw.Draw(twig)
 
             def fork(x, y, a, l, depth):
                 X, Y = x + cos(a) * l, y + sin(a) * l
-                draw.line((x, y, X, Y), (169, 106, 82, 255), max(2, depth))
+                draw.line((x, y, X, Y), TWIJG + (255,), max(2, depth))
                 if depth:
                     for side in (-1, 1):
                         fork(X, Y, a + side * r.uniform(0.13, 0.65), l * r.uniform(0.53, 0.85), depth - 1)
@@ -203,7 +212,7 @@ def make(name, h, radius, base, color, style, variant, atlas):
             dry.paste(twig, (0, 0))
             render(dry)
             dry.save(ROOT / (name + '-winter.png'))
-    return dict(name=name + '_' + str(variant), pos=P, nrm=N, col=C, uv=U, idx=I), top, width
+    return dict(name=name + '_' + str(variant), pos=P, nrm=N, col=C, uv=U, idx=I), top, width, stam
 
 
 def write_tree(name, spec):
@@ -214,9 +223,9 @@ def write_tree(name, spec):
     atlas.paste(bark, (384, 0))
     meshes = []
     for i in range(5):
-        m, top, width = make(name, *spec, i, atlas)
+        m, top, width, stam = make(name, *spec, i, atlas)
         if i == 0:
-            H, W = top, width
+            H, W, S = top, width, stam
         m['uv'] = [(u / 2, v) for u, v in m['uv']]
         meshes.append(m)
     path = ROOT / (name + '.glb')
@@ -249,6 +258,7 @@ def write_tree(name, spec):
         file=path.name,
         height=round(H, 3),
         width=round(W, 3),
+        stam=S,
         variants=5,
         evergreen=name in ('pine', 'spruce', 'fir', 'cypress', 'olive'),
     )

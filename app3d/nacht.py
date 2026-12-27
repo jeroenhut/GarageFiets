@@ -21,13 +21,12 @@ from app import config
 from app import server as gf
 
 from . import gebied, pipeline, rondenet, rondes, trainen
+from .dem import GROF
 
 router = APIRouter(prefix="/api3d/nacht")
 VAN, TOT = 23, 7  # uur
-SINDS = (
-    15,
-    14,
-)  # een gebied van voor deze versie komt opnieuw aan de beurt. Verhoog dit als bouwen iets nieuws oplevert
+# een gebied van voor deze versie komt opnieuw aan de beurt. Verhoog dit als bouwen iets nieuws oplevert
+SINDS = (15, 15)
 POGINGEN = 2  # zo vaak proberen we iets; daarna slaan we het over en staat het in de lijst
 SCHIJF = 12e9  # bytes die minstens vrij moeten blijven
 PER_KM = 28.0  # s bouwtijd per km bouwroute, zolang er nog niets gemeten is (Zuid-Limburg: 63,7 km in 29 min)
@@ -56,6 +55,11 @@ def nacht_nu(t: float | None = None) -> bool:
 
 
 # ------------------------------------------------------------------ wat is er te doen?
+
+
+def verouderd(n) -> bool:
+    """Is dit wegennet gemeten met de grove hoogtekaart, of zonder rijrichting op rotondes? Dan eerst opnieuw meten."""
+    return bool(n) and (n.data["bron"] == GROF or (n.data.get("info") or {}).get("regels", 1) < gebied.REGELS)
 
 
 def _versie(t) -> tuple:
@@ -170,6 +174,8 @@ def volgende(rijdt: bool = False, nu: float | None = None) -> str | None:
             trainen.WERK.pop(g["id"], None)
             trainen.in_rij(g)
             return q["slug"]
+        if verouderd(trainen.net_van(q["slug"])):
+            (gebied._map(q["slug"]) / "net.json").unlink(missing_ok=True)
         gebied.aanmaken(g)
     elif q["soort"] == "ronde":
         try:

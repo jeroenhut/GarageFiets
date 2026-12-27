@@ -46,7 +46,8 @@ Materialen die tijdens het bouwen worden gedownload (ambientCG, Poly Haven, beid
 | Dienst | Waarvoor | Voorwaarden |
 |---|---|---|
 | Overpass API (OSM) | Kaartdata | ODbL, eerlijk gebruik van de publieke servers |
-| AWS Terrain Tiles | Hoogte | Open Data, bronvermelding |
+| Mapterhorn (mapterhorn.com) | Hoogte buiten Nederland | Open hoogtegegevens van de landen zelf, samengebracht door Mapterhorn. Vermelding "© Mapterhorn", de bronnen per land staan op mapterhorn.com/attribution |
+| AWS Terrain Tiles | Hoogte waar geen laserhoogte is | Open Data, bronvermelding |
 | IGN Géoplateforme | Hoogte en luchtfoto's Frankrijk | Licence Ouverte 2.0 |
 | ESA WorldCover | Landbedekking | CC BY 4.0 |
 | PDOK, swisstopo, basemap.at, PNOA | Luchtfoto's NL, CH, AT, ES | Open licenties (CC BY of vergelijkbaar), bronvermelding |

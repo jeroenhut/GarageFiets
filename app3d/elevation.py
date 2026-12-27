@@ -5,7 +5,7 @@ Bronnen, beste eerst:
    het land waar je gaat fietsen (Frankrijk RGE ALTI, Spanje MDT05, Zwitserland swissALTI3D,
    Oostenrijk DGM, Italië regionaal). Eén keer downloaden, daarna snel en precies.
 2. Frankrijk: de gratis hoogte-API van IGN (RGE ALTI 1 m, geen sleutel).
-3. Overal: Terrarium-tegels (SRTM 30 m en beter waar beschikbaar).
+3. Nederland het AHN, de rest van Europa laserhoogtes (Mapterhorn), en als laatste redmiddel de grove wereldkaart (dem.py).
 
 Daarna: bruggen en tunnels uit OpenStreetMap recht trekken (een hoogtemodel ziet het dal onder
 de brug of de berg boven de tunnel), uitschieters eruit en glad strijken over ±40 m, net als de
@@ -22,7 +22,7 @@ import numpy as np
 
 from app.route import Route, haversine
 
-VERSION = 4  # 4: langs de grens valt het AHN niet meer weg; 3: AHN komt nu echt binnen, en minder gladstrijken bij een precieze bron; bij opnieuw bouwen wordt het profiel van een route vernieuwd
+VERSION = 5  # 5: laserhoogtes in heel Europa (dem.Laser); 4: langs de grens valt het AHN niet meer weg; 3: AHN komt nu echt binnen, en minder gladstrijken bij een precieze bron; bij opnieuw bouwen wordt het profiel van een route vernieuwd
 STEP = 10.0
 MAX_GRADE = 0.22  # steiler dan 22% over 10 m is op een verharde weg vrijwel altijd een fout in het model
 

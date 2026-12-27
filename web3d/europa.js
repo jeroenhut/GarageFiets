@@ -2,6 +2,8 @@
 import { isTree } from './woodland.js';
 import { MIDDEN } from './lagen.js';
 import { buiten, dier, dierNu, vervang } from './dieren.js';
+import { midden } from './karakter.js';
+import { vlagKleur } from './vlaggen.js';
 import * as T from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const pack = new URL('./packs/europa/', import.meta.url),
@@ -79,6 +81,65 @@ export async function setupEurope(w, A, plantLit, windify) {
         A[k] = { map, normalMap, roughnessMap, scale: v.scale };
       }),
   ]);
+  if (used.has('vlaggenmast')) await vlag(w);
+}
+/** Vlaggenmast met de vlag van het land: de mast uit het model, met een nieuw doek eraan (vlaggen.js). */
+let mast = null;
+async function vlag(w) {
+  if (!plants.vlaggenmast) return;
+  mast ||= plants.vlaggenmast.geo;
+  let land = null;
+  try {
+    const { lat, lon } = midden(w);
+    land = (await (await fetch(`/api3d/land?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`)).json()).land;
+  } catch {} // onbekend: een effen doek
+  const bron = mast.index ? mast.toNonIndexed() : mast,
+    P = bron.attributes.position,
+    N = bron.attributes.normal,
+    C = bron.attributes.color,
+    p = [],
+    n = [],
+    c = [];
+  for (let i = 0; i < P.count; i += 3) {
+    const doek = [0, 1, 2].every(k => P.getX(i + k) > 0.047 && P.getY(i + k) > 4.9 && P.getY(i + k) < 6.72);
+    if (doek) continue;
+    for (let k = i; k < i + 3; k++) {
+      p.push(P.getX(k), P.getY(k), P.getZ(k));
+      n.push(N.getX(k), N.getY(k), N.getZ(k));
+      c.push(C.getX(k), C.getY(k), C.getZ(k));
+    }
+  }
+  const B = 30,
+    H = 18,
+    kleur = new T.Color(),
+    punt = (u, v) => [0.05 + u * 1.85, 6.65 - v * 1.26 - 0.28 * u * u, 0.13 * Math.sin(u * 5.2) * u];
+  for (let i = 0; i < B; i++)
+    for (let j = 0; j < H; j++) {
+      const hoek = (a, b) => [(i + a) / B, (j + b) / H];
+      kleur.set('#' + vlagKleur(land, (i + 0.5) / B, (j + 0.5) / H));
+      const u = (i + 0.5) / B,
+        helling = 0.13 * (Math.sin(u * 5.2) + u * 5.2 * Math.cos(u * 5.2)),
+        lang = Math.hypot(helling, 1.85);
+      for (const [a, b] of [
+        [0, 0],
+        [0, 1],
+        [1, 1],
+        [1, 1],
+        [1, 0],
+        [0, 0],
+      ]) {
+        // prettier-ignore
+        p.push(...punt(...hoek(a, b)));
+        n.push(-helling / lang, 0, 1.85 / lang);
+        c.push(kleur.r, kleur.g, kleur.b);
+      }
+    }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3));
+  g.setAttribute('normal', new T.Float32BufferAttribute(n, 3));
+  g.setAttribute('color', new T.Float32BufferAttribute(c, 3));
+  if (plants.vlaggenmast.geo !== mast) plants.vlaggenmast.geo.dispose();
+  plants.vlaggenmast.geo = g;
 }
 /** Een pol bloemen of varens. Het model bestaat uit vier gekruiste kaarten van 1,8 m: dat zag eruit als een afgezaagd blok.
  * Hier wordt het een losse groep smalle plukjes, in het midden dicht en hoog, naar de rand toe ijl en laag. */
@@ -188,7 +249,9 @@ export function scatter(group, inst, season, modern) {
         if (low || crop) {
           color.multiplyScalar(0.97 + 0.16 * patch);
           if (season === 'lente') color.multiply(new T.Color(crop ? 0.63 : 1, 1.14, 0.91));
-          if (season === 'herfst' || season === 'winter') color.multiply(new T.Color(1.19, 0.85, 0.67));
+          if (k === 'heather' && season !== 'zomer')
+            color.multiply(new T.Color(0.52, 1.15, 0.5)); // heide bloeit in augustus, daarbuiten is hij bruin
+          else if (season === 'herfst' || season === 'winter') color.multiply(new T.Color(1.19, 0.85, 0.67));
         }
         mesh.setColorAt(i, color);
       });

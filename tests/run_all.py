@@ -43,6 +43,7 @@ PY = [  # (module, langzaam?)
     ("tests.test_verre_ramen", False),
     ("tests.test_training", False),
     ("tests.test_rondes", False),
+    ("tests.test_rijrichting", False),
     ("tests.test_nacht", False),
     ("tests.test_world", True),
     ("tests.test_pipeline", True),
@@ -64,6 +65,7 @@ NODE = [
     "tests/profiel.mjs",
     "tests/verteland.mjs",
     "tests/klim.mjs",
+    "tests/vlaggen.mjs",
     "tests/rijlijn.mjs",
     "tests/vlucht.mjs",
 ]

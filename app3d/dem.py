@@ -1,11 +1,16 @@
-"""Hoogtemodel uit vrij beschikbare 'Terrarium'-hoogtetegels (AWS Open Data, geen sleutel nodig).
+"""Hoogte van het land, zonder sleutel. Beste bron eerst (Hoogtemodel):
 
-Hoogte = (R * 256 + G + B / 256) - 32768 meter. Zoom 14 geeft in Nederland ±6 m per pixel.
-"""
+AHN     Nederland, laserhoogte van het maaiveld (PDOK)
+Laser   de rest van Europa: laserhoogtes van de landen zelf, samengebracht door Mapterhorn (15.15)
+DEM     de hele wereld, grof (30 m): 'Terrarium'-tegels van AWS. Telt boomtoppen en daken mee als grond, dus aan een bosrand
+        lijkt een weg veel te steil. Alleen nog voor verre bergen, en als de andere twee niet te bereiken zijn.
+
+Hoogte = (R * 256 + G + B / 256) - 32768 meter."""
 
 from __future__ import annotations
 
 import math
+import time
 from pathlib import Path
 
 import cv2
@@ -16,6 +21,7 @@ from .glb import remap_points
 
 URL = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
 Z = 14
+GROF = "Terrarium/SRTM"  # zo heet de grove bron in net.json en meta.json
 
 
 def _xy(lat, lon, z=Z):
@@ -24,7 +30,15 @@ def _xy(lat, lon, z=Z):
     return (lon + 180) / 360 * n, (1 - np.arcsinh(np.tan(np.radians(lat))) / math.pi) / 2 * n
 
 
+def hoogtes(data: bytes) -> np.ndarray:
+    """Plaatje met hoogtes -> meters."""
+    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR).astype(np.float32)
+    return img[..., 2] * 256 + img[..., 1] + img[..., 0] / 256 - 32768
+
+
 class DEM:
+    N = 256  # beeldpunten per tegel
+
     def __init__(self, cache: Path | None = None, fetch=None, z: int = Z):
         self.z = z
         self.cache = cache
@@ -44,9 +58,7 @@ class DEM:
             if p is not None:
                 p.parent.mkdir(parents=True, exist_ok=True)
                 p.write_bytes(data)
-        img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR).astype(np.float32)
-        b, g, r_ = img[..., 0], img[..., 1], img[..., 2]
-        return r_ * 256 + g + b / 256 - 32768
+        return hoogtes(data)
 
     def _tile(self, x, y):
         if (x, y) not in self.tiles:
@@ -54,7 +66,7 @@ class DEM:
                 self.tiles[(x, y)] = self.fetch(x, y)
             except Exception as e:  # geen hoogte: vlak (in Nederland vaak goed genoeg)
                 print("Hoogtetegel mislukt:", x, y, e)
-                self.tiles[(x, y)] = np.zeros((256, 256), np.float32)
+                self.tiles[(x, y)] = np.zeros((self.N, self.N), np.float32)
         return self.tiles[(x, y)]
 
     def sample(self, lat: np.ndarray, lon: np.ndarray) -> np.ndarray:
@@ -65,10 +77,95 @@ class DEM:
         for key in set(zip(tx.ravel().tolist(), ty.ravel().tolist())):
             m = (tx == key[0]) & (ty == key[1])
             t = self._tile(*key)
-            px = (fx[m] - key[0]) * 256 - 0.5
-            py = (fy[m] - key[1]) * 256 - 0.5
+            if t is None:
+                out[m] = np.nan
+                continue
+            px = (fx[m] - key[0]) * self.N - 0.5
+            py = (fy[m] - key[1]) * self.N - 0.5
             out[m] = remap_points(t, px, py)
         return out
+
+
+class Laser(DEM):
+    """Laserhoogtes van het maaiveld in Europa (Mapterhorn, https://mapterhorn.com/attribution). Zoom 14 met 512 beeldpunten is
+    ongeveer 3 m per punt. Ligt daar niets (Toscane heeft 10 m), dan een grovere zoom. Geen sleutel nodig."""
+
+    N = 512
+    URL = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"
+    GROFST = 12  # daaronder is het overal het grove wereldmodel
+
+    def __init__(self, cache: Path | None = None, fetch=None):
+        super().__init__(cache, fetch or self._haal, Z)
+        self.ruw: dict = {}  # (z, x, y) -> hoogtes, of None als de kaart daar niets heeft
+        self.zoom: dict = {}  # tegel -> welke zoom we ervoor hebben
+        self.fouten = 0
+        self.fout = ""
+
+    def _haal(self, z: int, x: int, y: int) -> bytes | None:
+        """De tegel als bestand, of None als hij niet bestaat."""
+        p = self.cache / f"laser_{z}_{x}_{y}.webp" if self.cache else None
+        if p is not None and p.exists():
+            return p.read_bytes() or None  # leeg bestand: bestaat niet
+        self.client = self.client or httpx.Client(timeout=40, follow_redirects=True)
+        for poging in range(3):
+            try:
+                r = self.client.get(self.URL.format(z=z, x=x, y=y))
+                if r.status_code == 404:
+                    data = b""
+                else:
+                    r.raise_for_status()
+                    data = r.content
+                break
+            except httpx.HTTPError:
+                if poging == 2:
+                    raise
+                time.sleep(1.5 * (poging + 1))
+        if p is not None and (data or z > self.GROFST):
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_bytes(data)
+        return data or None
+
+    def _ruw(self, z, x, y):
+        k = (z, x, y)
+        if k not in self.ruw and self.fouten < 3:
+            try:
+                data = self.fetch(z, x, y)
+                self.ruw[k] = hoogtes(data) if data else None
+                self.fouten = 0
+            except Exception as e:
+                self.fouten += 1
+                self.fout = str(e)[:200]
+                print("Laserhoogte mislukt:", k, self.fout)
+                return None
+        return self.ruw.get(k)
+
+    def _tile(self, x, y):
+        if (x, y) not in self.tiles:
+            t = None
+            for z in range(self.z, self.GROFST - 1, -1):
+                f = 1 << (self.z - z)
+                t = self._ruw(z, x // f, y // f)
+                if t is not None:
+                    self.zoom[x, y] = z
+                    if f > 1:  # het stukje van de grovere tegel, uitgerekt
+                        n = self.N // f
+                        stuk = t[(y % f) * n : (y % f + 1) * n, (x % f) * n : (x % f + 1) * n]
+                        t = cv2.resize(stuk, (self.N, self.N), interpolation=cv2.INTER_CUBIC)
+                    break
+            self.tiles[x, y] = t
+        return self.tiles[x, y]
+
+    def vooruit(self, lat, lon):
+        """Nieuwe tegels vast ophalen, zes tegelijk."""
+        fx, fy = _xy(lat, lon, self.z)
+        nodig = set(zip(np.floor(fx).astype(int).ravel().tolist(), np.floor(fy).astype(int).ravel().tolist()))
+        nieuw = [k for k in nodig if (self.z, *k) not in self.ruw]
+        if len(nieuw) > 3:
+            from concurrent.futures import ThreadPoolExecutor
+
+            self._ruw(self.z, *nieuw[0])
+            with ThreadPoolExecutor(6) as pool:
+                list(pool.map(lambda k: self._ruw(self.z, *k), nieuw[1:]))
 
 
 class Geweigerd(RuntimeError):
@@ -205,17 +302,45 @@ class AHN:
 
 
 class Hoogtemodel(DEM):
-    """Beste beschikbare hoogte: het AHN waar dat er is, anders de gewone hoogtetegels, met een zachte overgang."""
+    """Beste beschikbare hoogte: het AHN waar dat er is, dan de laserhoogtes van de rest van Europa, en pas als laatste de grove
+    hoogtetegels. Met een zachte overgang."""
 
-    def __init__(self, cache: Path | None = None, fetch=None, z: int = Z, ahn: AHN | None = None):
+    def __init__(self, cache=None, fetch=None, z: int = Z, ahn: AHN | None = None, laser: Laser | None = None):
         super().__init__(cache, fetch, z)
         self.ahn = ahn or AHN(cache)
+        self.laser = laser or (None if fetch else Laser(cache))  # een test met eigen hoogtes gaat het net niet op
         self.heel: dict = {}
-        self.fijn = False
+        self.uit_ahn = False
+
+    @property
+    def laserdeel(self) -> bool:
+        """Kwam (bijna) alles buiten Nederland uit de laserkaart?"""
+        q = list(self.laser.zoom.get(k, 0) for k in self.laser.tiles) if self.laser else []
+        return bool(q) and sum(z >= 13 for z in q) > 0.8 * len(q)
+
+    @property
+    def fijn(self) -> bool:
+        return self.uit_ahn or self.laserdeel
 
     @property
     def bron(self):
-        return "AHN (Nederland, 0,5 m)" if self.fijn else "Terrarium/SRTM"
+        if self.uit_ahn:
+            return "AHN (Nederland, 0,5 m)" + (" en laserhoogtes (Mapterhorn)" if self.laserdeel else "")
+        if self.laserdeel:
+            return "Laserhoogtes (Mapterhorn)"
+        return "Mapterhorn, 10 tot 30 m" if self.laser and self.laser.zoom else GROF
+
+    def grof(self, lat, lon):
+        """Hoogte zonder het AHN."""
+        if not self.laser:
+            return super().sample(lat, lon)
+        lat, lon = np.asarray(lat, float), np.asarray(lon, float)
+        self.laser.vooruit(lat, lon)
+        uit = self.laser.sample(lat, lon)
+        leeg = ~np.isfinite(uit)
+        if leeg.any():
+            uit[leeg] = super().sample(lat[leeg], lon[leeg])
+        return uit
 
     def weg(self, lat, lon):
         """Hoogte van een weg. Bij 0,5 m detail telt een sloot of muurtje naast de lijn mee: mediaan van vijf punten."""
@@ -234,7 +359,7 @@ class Hoogtemodel(DEM):
         if a is not None:
             from scipy.ndimage import distance_transform_edt
 
-            self.fijn = True
+            self.uit_ahn = True
             gat = ~np.isfinite(a)
             if gat.any():
                 stap = AHN.M / AHN.N
@@ -250,7 +375,7 @@ class Hoogtemodel(DEM):
                         (cx * AHN.M + (x + 0.5) * stap).ravel(),
                         (cy * AHN.M + AHN.M - (y + 0.5) * stap).ravel(),
                     )
-                    grof = super().sample(lat, lon).reshape(a.shape)
+                    grof = self.grof(lat, lon).reshape(a.shape)
                     scheef = float(np.median((a - grof)[~gat]))
                     w = np.clip((af * stap - 60) / 80, 0, 1)
                     vul = vul * (1 - w) + (grof + scheef * np.exp(-af * stap / 300)) * w
@@ -263,7 +388,7 @@ class Hoogtemodel(DEM):
         z, w, n, o = AHN.KADER
         nl = (lat > z) & (lat < n) & (lon > w) & (lon < o)
         if not nl.any():
-            return super().sample(lat, lon)
+            return self.grof(lat, lon)
         from .gebouwdata import omreken
 
         x, y = np.full(lat.shape, np.inf), np.full(lat.shape, np.inf)
@@ -289,5 +414,5 @@ class Hoogtemodel(DEM):
             uit[m] = remap_points(a, (x[m] / M - k[0]) * N - 0.5, (k[1] + 1 - y[m] / M) * N - 0.5)
         leeg = ~np.isfinite(uit)
         if leeg.any():
-            uit[leeg] = super().sample(lat[leeg], lon[leeg])
+            uit[leeg] = self.grof(lat[leeg], lon[leeg])
         return uit

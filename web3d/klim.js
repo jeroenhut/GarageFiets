@@ -13,6 +13,38 @@ const KLEUR = [
 /** Kleur van een helling (deel, dus 0,07 = 7%): in het menu, het profiel onderin en het klimbord. */
 export const hellingKleur = g => KLEUR.find(([v]) => g >= v)[1];
 
+/** Dezelfde kleuren, lichter: voor cijfers los in beeld, tegen lucht en bos (rechtsonder). */
+const LICHT = {
+  '#c4302b': '#ff6a5c',
+  '#dd5a2e': '#ff8a55',
+  '#e88a2c': '#ffab4a',
+  '#e3b02f': '#ffd45e',
+  '#9dab45': '#ffffff',
+  '#6f9a8f': '#a9e3d2',
+};
+export const hellingLicht = g => LICHT[hellingKleur(g)];
+
+// op het klimbord loopt de kleur zonder sprongen mee met de helling; boven 14% wordt hij nog donkerder
+const VERLOOP = [
+  [-0.05, 0x6f, 0x9a, 0x8f],
+  [0, 0x9d, 0xab, 0x45],
+  [0.033, 0xe3, 0xb0, 0x2f],
+  [0.058, 0xe8, 0x8a, 0x2c],
+  [0.085, 0xdd, 0x5a, 0x2e],
+  [0.115, 0xc4, 0x30, 0x2b],
+  [0.17, 0x7c, 0x1a, 0x3c],
+];
+function vloeiend(g) {
+  const i = Math.max(
+      1,
+      Math.min(VERLOOP.length - 1, g >= 0.17 ? VERLOOP.length - 1 : VERLOOP.findIndex(v => v[0] > g))
+    ),
+    a = VERLOOP[i - 1],
+    b = VERLOOP[i],
+    f = Math.max(0, Math.min(1, (g - a[0]) / (b[0] - a[0])));
+  return `rgb(${[1, 2, 3].map(q => Math.round(a[q] + (b[q] - a[q]) * f)).join()})`;
+}
+
 const MIN_HOOGTE = 12, // m
   MIN_HELLING = 0.028,
   AANLOOP = 150; // zoveel meter voor de voet verschijnt het bord al
@@ -54,7 +86,7 @@ export function vindKlimmen(prof, W) {
   }
   const namen = W?.road?.names || [];
   uit = uit.map((k, i) => {
-    const n = Math.max(12, Math.min(60, Math.round((k.tot - k.van) / 25))),
+    const n = Math.max(12, Math.min(400, Math.round((k.tot - k.van) / 10))), // om de 10 m, zo fijn is het hoogteprofiel zelf
       stap = (k.tot - k.van) / n,
       h = Array.from({ length: n + 1 }, (_, j) => hoogteBij(k.van + j * stap)),
       deel = h.slice(1).map((y, j) => (y - h[j]) / stap);
@@ -78,6 +110,17 @@ const el = id => document.getElementById(id),
   meters = m => (m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(0, Math.round(m)) + ' m'),
   klok = s => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`,
   STAPPEN = [25, 50, 100, 200, 250, 500, 1000, 2000];
+/** Helling om elk punt van de klim, gemeten over ongeveer `over` meter. */
+export function fijn(k, over = 50) {
+  const stap = (k.tot - k.van) / k.deel.length,
+    w = Math.max(1, Math.round(over / stap / 2)),
+    n = k.h.length - 1;
+  return k.h.map((_, i) => {
+    const a = Math.max(0, i - w),
+      b = Math.min(n, i + w);
+    return (k.h[b] - k.h[a]) / ((b - a) * stap);
+  });
+}
 /** Vakken met een ronde maat (50 m, 100 m, ...), hooguit tien: [{ van, tot, pct }]. */
 export function vakken(k) {
   const L = k.tot - k.van,
@@ -133,48 +176,65 @@ function tekenKlim(k, breed, hoog, dpr) {
   vlak.lineTo(P.at(-1)[0], onder);
   vlak.lineTo(P[0][0], onder);
   vlak.closePath();
-  const V = vakken(k);
-  // kleur loopt van vak naar vak in elkaar over, net als de helling
-  const verloop = x.createLinearGradient(links, 0, rechts, 0);
-  V.forEach(v => verloop.addColorStop(((v.van + v.tot) / 2 - k.van) / (k.tot - k.van), hellingKleur(v.pct)));
+  const V = vakken(k),
+    G = fijn(k),
+    n = G.length - 1;
+  // het vlak onder de lijn: elke 10 m zijn eigen kleur
   x.save();
   x.clip(vlak);
-  x.globalAlpha = 0.86;
-  V.forEach(v => {
-    x.fillStyle = hellingKleur(v.pct);
-    x.fillRect(X(v.van), 0, X(v.tot) - X(v.van) + 1, hoog);
-  });
+  for (let i = 0; i < n; i++) {
+    x.fillStyle = vloeiend((G[i] + G[i + 1]) / 2);
+    const u = Math.floor(P[i][0]);
+    x.fillRect(u, 0, Math.floor(P[i + 1][0]) - u, hoog);
+  }
   const naarOnder = x.createLinearGradient(0, boven, 0, onder);
   naarOnder.addColorStop(0, 'rgba(255,255,255,0)');
-  naarOnder.addColorStop(1, 'rgba(255,248,232,0.42)');
-  x.globalAlpha = 1;
+  naarOnder.addColorStop(1, 'rgba(255,248,232,0.3)');
   x.fillStyle = naarOnder;
   x.fillRect(0, 0, breed, hoog);
-  x.fillStyle = 'rgba(255,255,255,0.85)';
-  V.slice(1).forEach(v => x.fillRect(X(v.van) - dpr, 0, 2 * dpr, hoog));
+  // hoogtelijnen op ronde hoogtes en een streep op elke ronde afstand
+  x.fillStyle = 'rgba(255,255,255,0.28)';
+  const om = [5, 10, 20, 25, 50, 100, 200].find(q => span / q <= 5.5) || 500;
+  for (let h = Math.ceil((laag + 1) / om) * om; h < laag + span; h += om) x.fillRect(0, Y(h), breed, Math.max(1, dpr));
+  x.fillStyle = 'rgba(255,255,255,0.8)';
+  V.slice(1).forEach(v => x.fillRect(X(v.van) - 0.75 * dpr, 0, 1.5 * dpr, hoog));
   x.restore();
+  // de weg zelf
   x.beginPath();
   lijn(x);
-  x.lineWidth = 4 * dpr;
+  x.lineWidth = 3.5 * dpr;
   x.lineJoin = x.lineCap = 'round';
-  x.strokeStyle = verloop;
+  x.strokeStyle = '#fbf0da';
   x.stroke();
   // percentage in elk vak
   x.textAlign = 'center';
   x.textBaseline = 'middle';
   V.forEach(v => {
     const b = X(v.tot) - X(v.van),
-      m = Math.min(16 * dpr, b * 0.55);
+      m = Math.min(15 * dpr, b * 0.55);
     if (b < 15 * dpr) return;
     x.font = `800 ${m}px Overpass, sans-serif`;
     const y = Math.min(onder - 11 * dpr, (Y(v.h0) + Y(v.h1)) / 2 + 20 * dpr);
     x.lineWidth = 3 * dpr;
     x.strokeStyle = 'rgba(30,22,40,0.55)';
-    const t = Math.round(v.pct * 100) + '';
+    const t = b > 34 * dpr ? (v.pct * 100).toFixed(1).replace('.', ',') : Math.round(v.pct * 100) + '';
     x.strokeText(t, (X(v.van) + X(v.tot)) / 2, y);
     x.fillStyle = '#fff';
     x.fillText(t, (X(v.van) + X(v.tot)) / 2, y);
   });
+  // de steilste 50 meter
+  const top = G.reduce((m, g, i) => (g > G[m] ? i : m), 0),
+    [tx, ty] = P[top];
+  if (G[top] > 0.045 && tx > links + 62 * dpr && tx < rechts - 62 * dpr) {
+    x.font = `800 ${12.5 * dpr}px Overpass, sans-serif`;
+    x.lineWidth = 3.5 * dpr;
+    x.strokeStyle = 'rgba(30,22,40,0.75)';
+    const tekst = `max ${Math.round(G[top] * 100)}%`,
+      y = Math.max(8 * dpr, ty - 15 * dpr);
+    x.strokeText(tekst, tx, y);
+    x.fillStyle = '#ffd45e';
+    x.fillText(tekst, tx, y);
+  }
   // hoogte aan de voet en op de top
   const vlag = (px, py, tekst, kant) => {
     x.font = `800 ${12.5 * dpr}px Overpass, sans-serif`;

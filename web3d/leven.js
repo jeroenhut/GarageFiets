@@ -322,8 +322,9 @@ function plekVoor(w, d, env) {
     kom = env.urban(d);
   if (d < 2 || d > W.length - 2) return null;
   if (w.rol === 'loper') {
-    const kant = kom ? w.kant : -1; // buiten: links, tegen het verkeer in
-    return kant * (b / 2 + (kom ? (kant < 0 ? 1.45 : 1.0) : 0.62));
+    // Iedereen houdt zijn eigen kant (15.15). Eerst moest wie rechts liep aan de rand van het dorp naar links, en stak
+    // daar vlak voor de fietser ineens over.
+    return w.kant * (b / 2 + (kom ? (w.kant < 0 ? 1.45 : 1.0) : 0.62));
   }
   if (w.rol === 'fietser') {
     if (w.richting < 0) return b < 2.6 ? null : -(b / 2 - 0.55);
@@ -374,6 +375,7 @@ function plaatsen(w, d, eerste, env) {
   if (w.rol === 'auto' && w.richting > 0) w.d = d - ACHTER + 2;
   w.basis = w.s.model.v * (0.88 + r() * 0.24);
   w.v = w.basis;
+  if (w.rol === 'loper' && !env.urban(w.d)) w.kant = -1; // buiten het dorp: links, tegen het verkeer in
   w.lat = plekVoor(w, w.d, env) ?? 0;
   w.wacht = 0;
   w.baan = w.gaat = w.haalt = w.geloot = null;

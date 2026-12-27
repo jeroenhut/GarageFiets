@@ -165,7 +165,7 @@ export function bij(s, lengte, p3, nieuweRonde) {
     secs = W.done ? null : P ? (s.v > 0.8 ? P.meter / s.v : null) : W.left;
   el('wo').style.setProperty('--h', kleur);
   el('woName').textContent = naam;
-  el('woInt').textContent = kracht === 1 ? '' : Math.round(kracht * 100) + '%';
+  el('woInt').textContent = kracht === 1 || erg ? '' : Math.round(kracht * 100) + '%';
   el('woT').textContent = W.done ? '–' : W.free ? 'vrij' : (doel ?? '–');
   el('woL').textContent = W.done ? 'klaar' : P ? meters(P.meter) : tijd(W.left);
   el('woLbl').textContent = W.done
@@ -195,7 +195,8 @@ export function bij(s, lengte, p3, nieuweRonde) {
   // --- ERG
   const knop = el('ergKnop');
   knop.setAttribute('aria-pressed', erg);
-  knop.querySelector('b').textContent = erg ? 'aan' : 'uit';
+  knop.querySelector('b').textContent = erg ? `aan${kracht === 1 ? '' : `, ${Math.round(kracht * 100)}%`}` : 'uit';
+  el('ergMin').hidden = el('ergPlus').hidden = !erg;
   knop.title = erg
     ? 'De trainer houdt het vermogen van de training vast. Uitzetten met E: dan volgt hij de helling en stuur je zelf.'
     : 'De trainer volgt de helling, je houdt zelf het vermogen vast. Aanzetten met E.';

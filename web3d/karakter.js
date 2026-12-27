@@ -35,14 +35,18 @@ export function algemeen(lat) {
     ],
   };
 }
-/** Alles wat de speler over deze wereld moet weten. hoogte = hoogte boven zee van het begin van de route. */
-export function karakterVan(data, w) {
+/** Breedte- en lengtegraad halverwege de route. */
+export function midden(w) {
   const R = w.route || {},
     o = w.origin || {},
     m = R.x ? R.x.length >> 1 : 0,
     k = 111320,
-    lat = (o.lat ?? 48) - (R.z?.[m] || 0) / k,
-    lon = (o.lon ?? 8) + (R.x?.[m] || 0) / (k * Math.cos((lat * Math.PI) / 180)),
+    lat = (o.lat ?? 48) - (R.z?.[m] || 0) / k;
+  return { lat, lon: (o.lon ?? 8) + (R.x?.[m] || 0) / (k * Math.cos((lat * Math.PI) / 180)) };
+}
+/** Alles wat de speler over deze wereld moet weten. hoogte = hoogte boven zee van het begin van de route. */
+export function karakterVan(data, w) {
+  const { lat, lon } = midden(w),
     g = gebiedBij(data, { lat, lon }),
     ruw = algemeen(lat);
   return {

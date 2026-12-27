@@ -799,7 +799,9 @@ export function surface(m, k, shade, A, eu) {
       ),
       kluit = aarde.mul(ruis(P.xz.mul(1.9)).mul(0.5).add(0.75)),
       veld = mix(raw2.pow(2.2).mul(tint), kluit, akker.mul(ruis(P.xz.mul(0.008)).mul(0.75).add(0.1)));
-    c = mix(veld.mul(d).mul(variation), rots.mul(1.04).mul(rock), steep.mul(0.86));
+    // klassiek beeld (laptop): bosgrond is blad en humus; het donkere groen van de kaart werd in de schaduw bijna blauw
+    const grond = modern ? veld : mix(veld, vec3(0.082, 0.08, 0.036), forest.mul(0.72));
+    c = mix(grond.mul(d).mul(variation), rots.mul(1.04).mul(rock), steep.mul(0.86));
     // boven de boomgrens wint puin het van gras, eerst in plekken
     const puin = rots
         .mul(rock.mul(1.1).add(0.12))
@@ -820,9 +822,12 @@ export function surface(m, k, shade, A, eu) {
     c = wegdek(A, P.xz, null, vertexColor().rgb.div(0.78));
     m.vertexColors = false;
   } else if (k === 'strisce') {
-    // verf slijt: vaal waar gereden wordt en hier en daar een schilfer eraf
-    const af = smoothstep(0.6, 0.78, ruis(P.xz.mul(6.5))).mul(smoothstep(0.35, 0.7, ruis(P.xz.mul(0.31))));
-    c = mix(c.mul(mix(float(0.7), float(0.98), ruis(P.xz.mul(1.7)))), vec3(0.055, 0.052, 0.05), af.mul(0.85));
+    // verf slijt: vaal waar gereden wordt en hier en daar een schilfer eraf. Schilfers van een paar centimeter, en alleen
+    // dichtbij: grote vlekken waren net happen uit de streep (rit van 27 december).
+    const af = smoothstep(0.6, 0.8, ruis(P.xz.mul(36)))
+      .mul(smoothstep(0.35, 0.7, ruis(P.xz.mul(0.31))))
+      .mul(smoothstep(8, 28, P.distance(cameraPosition)).oneMinus().mul(0.7));
+    c = mix(c.mul(mix(float(0.7), float(0.98), ruis(P.xz.mul(1.7)))), vec3(0.055, 0.052, 0.05), af);
   } else if (k === 'b_glass' && modern) {
     c = ruit(m);
   } else if (k === 'b_glass') {

@@ -28,8 +28,9 @@ from . import vloeiend
 
 VERSIE = 1
 # Hoe er naar klimmen wordt gezocht. 2 = ook toppen midden op een weg (15.2), maar toen liepen sommige wegen als een
-# kilometerslange rechte lijn door het land; 3 = dat hersteld (15.4).
-REGELS = 4
+# kilometerslange rechte lijn door het land; 3 = dat hersteld (15.4); 5 = rijrichting op rotondes en eenrichtingswegen, en
+# laserhoogtes buiten Nederland (15.15).
+REGELS = 5
 STAP = 10.0  # m tussen hoogtepunten
 WEGEN = "trunk primary secondary tertiary unclassified residential living_street road cycleway service track path pedestrian"
 KLEINE = ("service", "track", "path", "pedestrian")
@@ -126,6 +127,22 @@ def fietsbaar(t: dict) -> tuple[float, float] | None:
     return mijd, ruw
 
 
+def rijrichting(t: dict) -> tuple[int, bool]:
+    """(1 = alleen in de richting van de kaart, -1 = alleen andersom, 0 = beide; en of het een rotonde is)."""
+    rond = t.get("junction") in ("roundabout", "circular")
+    een = t.get("oneway", "")
+    om = een in ("-1", "reverse")
+    if rond:
+        return -1 if om else 1, True
+    if een not in ("yes", "true", "1") and not om:
+        return 0, False
+    if t.get("oneway:bicycle") == "no" or any(
+        str(t.get(k, "")).startswith("opposite") for k in ("cycleway", "cycleway:left", "cycleway:both")
+    ):
+        return 0, False
+    return -1 if om else 1, False
+
+
 class Graaf:
     """Wegen als knooppunten en randen. Alles in meters rond (lat0, lon0): x = oost, y = noord."""
 
@@ -159,12 +176,13 @@ class Graaf:
                 f[1],
                 t.get("bridge") not in (None, "no") or t.get("tunnel") not in (None, "no"),
             )
+            kant, rond = rijrichting(t)
             for i, k in enumerate(ids):
                 G.xy.setdefault(k, (float(x[i]), float(y[i])))
             for a, b in zip(ids[:-1], ids[1:]):
                 if a != b:
-                    buur.setdefault(a, {})[b] = info
-                    buur.setdefault(b, {})[a] = info
+                    buur.setdefault(a, {})[b] = (*info, kant, rond)
+                    buur.setdefault(b, {})[a] = (*info, -kant, rond)
         G._ketens(buur, set())
         return G
 
@@ -203,6 +221,8 @@ class Graaf:
         for w, i in zip(s, info):
             namen[i[0]] = namen.get(i[0], 0) + w
         benoemd = {k: v for k, v in namen.items() if k}
+        # mag je hier maar één kant op? Een paar meter eenrichting bij een splitsing telt niet
+        heen, terug = (sum(w for w, i in zip(s, info) if i[4] == q) for q in (1, -1))
         self.randen.append(
             dict(
                 a=pad[0],
@@ -213,6 +233,8 @@ class Graaf:
                 mijd=float(np.average([i[1] for i in info], weights=np.maximum(s, 1e-3))),
                 ruw=float(np.average([i[2] for i in info], weights=np.maximum(s, 1e-3))),
                 info=info,
+                een=1 if heen > 5 and terug <= 5 else -1 if terug > 5 and heen <= 5 else 0,
+                rond=sum(w for w, i in zip(s, info) if i[5]) > 0.5 * L,
             )
         )
 
@@ -245,7 +267,7 @@ class Graaf:
             r = self.randen[e]
             for a, b, i in zip(r["pts"][:-1], r["pts"][1:], r["info"]):
                 buur.setdefault(a, {})[b] = i
-                buur.setdefault(b, {})[a] = i
+                buur.setdefault(b, {})[a] = (*i[:4], -i[4], i[5])
         G._ketens(buur, houd)
         return G
 
@@ -326,8 +348,9 @@ class Graaf:
             uit.setdefault(r["b"], []).append((r["a"], e, 1))
         return uit
 
-    def kortste(self, van, kosten):
-        """Dijkstra vanaf één of meer knooppunten -> (afstand, {knoop: (vorige knoop, rand)})"""
+    def kortste(self, van, kosten, tegen=0.0):
+        """Dijkstra vanaf één of meer knooppunten -> (afstand, {knoop: (vorige knoop, rand)})
+        tegen: wat het extra kost om tegen het verkeer in te rijden (rotonde, eenrichtingsweg)."""
         N = self._buren = getattr(self, "_buren", None) or self.buren()
         dist = {k: 0.0 for k in van}
         terug: dict = {}
@@ -338,8 +361,10 @@ class Graaf:
             d, _, k = heapq.heappop(q)
             if d > dist[k]:
                 continue
-            for m, e, _ in N.get(k, []):
+            for m, e, om in N.get(k, []):
                 nd = d + kosten[e]
+                if tegen and self.randen[e]["een"] == (1 if om else -1):
+                    nd += tegen
                 if nd < dist.get(m, math.inf) - 1e-9:
                     dist[m], terug[m] = nd, (k, e)
                     nr += 1
@@ -390,6 +415,8 @@ def zoek_klimmen(G: Graaf, min_hoogte: float = 14.0, min_pct: float = 2.8, toppe
         daal = float(-np.minimum(0, dh).sum())
         klim = float(np.maximum(0, dh).sum())
         kost[e] = VLAK * r["L"] + 2 * daal + 1e-3, VLAK * r["L"] + 2 * klim + 1e-3  # a->b, b->a
+        if r["een"]:  # niet tegen het verkeer in
+            kost[e, 1 if r["een"] > 0 else 0] += 1e6
     N = G.buren()
     laag = min(G.h.values())
     kandidaten = []
@@ -615,12 +642,50 @@ def kies_net(G: Graaf, g: dict, ftp: float, bike: Bike) -> tuple[Graaf, dict]:
         voeg(beste[1])
     _vlakke_lus(G, net, basis, L, budget)
     _ringen(G, net, gekozen, basis, L, budget)
+    _rotondes(G, net)
+    _terugweg(G, net, basis, L)
+    _rotondes(G, net)
     K = G.deel(net, houd)
     bekend = {}  # de lijn van elke bekende klim, van voet naar top: zo vindt rondenet.py hem terug in het net
     for naam, q in vast:
         lijn = [(la, lo) for b in q["bogen"] for lo, la, *_ in zip(*_punten(G, b))]
         bekend[naam] = [[round(float(la), 6), round(float(lo), 6)] for la, lo in lijn]
     return K, dict(regels=REGELS, gevonden=len(klim), gekozen=len(gekozen), watt=round(watt), bekend=bekend)
+
+
+def _rotondes(G, net: set[int]):
+    """Raakt het net een rotonde, dan hoort de hele rotonde erbij. Anders lag vaak alleen de korte kant er, en reed je er
+    linksom overheen (tot 15.14)."""
+    rond: dict = {}
+    for e, r in enumerate(G.randen):
+        if r["rond"]:
+            for q in (r["a"], r["b"]):
+                rond.setdefault(q, []).append(e)
+    stapel = [q for e in net if G.randen[e]["rond"] for q in (G.randen[e]["a"], G.randen[e]["b"])]
+    gezien = set(stapel)
+    while stapel:
+        for e in rond.get(stapel.pop(), []):
+            net.add(e)
+            for q in (G.randen[e]["a"], G.randen[e]["b"]):
+                if q not in gezien:
+                    gezien.add(q)
+                    stapel.append(q)
+
+
+def _terugweg(G, net: set[int], basis, L):
+    """Bij een eenrichtingsweg hoort ook de weg terug, zoals de andere rijbaan van een brede weg. Is die er niet in de buurt,
+    dan blijft het zo, en mag je er in het uiterste geval tegenin (wegennet.Net)."""
+    for e in sorted(net):
+        r = G.randen[e]
+        if not r["een"] or r["rond"]:
+            continue
+        begin, eind = (r["a"], r["b"]) if r["een"] > 0 else (r["b"], r["a"])
+        kosten = basis.copy()
+        kosten[list(net)] *= 0.3
+        dist, terug = G.kortste([eind], kosten, tegen=1e6)
+        weg = [q for q in _pad(terug, begin) if q not in net] if dist.get(begin, 1e6) < 1e6 else None
+        if weg and float(L[weg].sum()) < 2.5 * r["L"] + 500:
+            net.update(weg)
 
 
 def _toerlus(G, basis, L, straal, budget, plat=1.0) -> set[int]:
@@ -850,6 +915,8 @@ def maak_net(G: Graaf, g: dict, info: dict, bron: str) -> tuple[dict, Route]:
                 p=np.round(np.stack([lo, la], 1), 7).tolist(),
                 naam=r["naam"],
                 ruw=round(r["ruw"], 2),
+                een=r["een"],
+                rond=int(r["rond"]),
                 tour=eerste[e],
             )
         )

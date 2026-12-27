@@ -9,7 +9,8 @@ import * as Opmerking from './opmerking.js';
 import * as Menu from './menu.js';
 import * as Bouwbalk from './bouwbalk.js';
 import * as Trainen from './trainen.js';
-import { hellingKleur, toonKlim, vindKlimmen } from './klim.js';
+import { hellingKleur, hellingLicht, toonKlim, vindKlimmen } from './klim.js';
+import { zoomKaart } from './minimap.js';
 import * as Training from './trainingbeeld.js';
 import * as Kaart from './routekaart.js';
 import { computer, kiesProfiel } from './profiel.js';
@@ -425,7 +426,10 @@ $('#opnieuw').onclick = () => {
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 function show(id) {
   $('#ov').hidden = !id;
-  ['startCard', 'menuCard', 'doneCard'].forEach(c => ($('#' + c).hidden = c !== id));
+  ['startCard', 'menuCard', 'pauzeCard', 'doneCard'].forEach(c => ($('#' + c).hidden = c !== id));
+  // het menu staat tijdens het rijden opzij, zodat je de weg blijft zien
+  $('#ov').classList.toggle('opzij', id === 'menuCard' && R.state === 'riding');
+  zetPauzeKnop();
 }
 async function fs() {
   try {
@@ -464,27 +468,57 @@ async function vliegIn() {
 }
 const inVlucht = () => document.body.classList.contains('vlucht');
 $('#c3d').addEventListener('pointerdown', () => inVlucht() && World.stopVlucht());
-$('#resume').onclick = () => {
+// Pauze en menu staan los van elkaar (15.15): met het menu open rijd je gewoon door.
+function fietsVerder() {
+  if (R.state !== 'paused') return;
   Sound.resume();
-  fs();
   if (!D.on) send({ cmd: 'start' });
   R.state = 'riding';
   D.last = performance.now();
-  show(null);
-};
-function pause() {
+}
+function pauzeer() {
   if (R.state !== 'riding') return;
   Sound.pause();
   send({ cmd: 'pause' });
   R.state = 'paused';
   document.body.classList.remove('idle');
+  if ($('#menuCard').hidden) show('pauzeCard');
+  else openMenu();
+}
+function zetPauzeKnop() {
+  const stil = R.state === 'paused';
+  $('#pauzeBtn').textContent = stil ? 'VERDER' : 'PAUZE';
+  $('#pauzeBtn').classList.toggle('stil', stil);
+  $('#menuTitel').textContent = stil ? 'Gepauzeerd' : 'Menu';
+  $('#resume').textContent = stil ? 'Verder fietsen' : 'Menu sluiten';
+}
+const menuOpen = () => !$('#ov').hidden && !$('#menuCard').hidden;
+function openMenu() {
+  if (R.state !== 'riding' && R.state !== 'paused') return;
+  document.body.classList.remove('idle');
   show('menuCard');
 }
-$('#menuBtn').onclick = () => (R.state === 'riding' ? pause() : R.state === 'paused' ? $('#resume').click() : null);
+const sluitMenu = () => show(R.state === 'paused' ? 'pauzeCard' : null);
+$('#resume').onclick = $('#pauzeVerder').onclick = () => {
+  fs();
+  fietsVerder();
+  show(null);
+};
+$('#pauzeBtn').onclick = () => {
+  $('#pauzeBtn').blur(); // anders drukt de spatiebalk de knop nog een keer in
+  if (R.state === 'paused') $('#resume').click();
+  else pauzeer();
+};
+$('#menuBtn').onclick = () => {
+  $('#menuBtn').blur();
+  if (menuOpen()) sluitMenu();
+  else openMenu();
+};
 $('#stop').onclick = () => (D.on ? leave() : send({ cmd: 'stop' }));
 $('#lapBtn').onclick = () => {
+  const stil = R.state === 'paused';
   $('#resume').click();
-  setTimeout(() => send({ cmd: 'lap' }), 300);
+  setTimeout(() => send({ cmd: 'lap' }), stil ? 300 : 0);
 };
 $('#shot').onclick = () => shot('handmatig');
 function kaartAanUit() {
@@ -515,6 +549,27 @@ $('#ergKnop').onclick = () => {
   zetErg($('#ergKnop').getAttribute('aria-pressed') !== 'true');
   $('#ergKnop').blur(); // anders zet de spatiebalk ERG om in plaats van te pauzeren
 };
+/** Vermogen van de hele training 2% hoger of lager, zoals bij andere fietsapps. */
+function kracht(kant) {
+  if ($('#wo').hidden) return;
+  D.kracht = Math.round(Math.min(1.5, Math.max(0.5, (D.kracht || 1) + 0.02 * kant)) * 100) / 100;
+  send({ cmd: 'intensity', delta: 0.02 * kant });
+}
+for (const [id, kant] of [
+  ['#ergMin', -1],
+  ['#ergPlus', 1],
+])
+  $(id).onclick = () => {
+    kracht(kant);
+    $(id).blur();
+  };
+// minimap: knoppen, scrollen en de toetsen , en .
+$('#kaartIn').onclick = () => zoomKaart(-1);
+$('#kaartUit').onclick = () => zoomKaart(1);
+$('#minimap').addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomKaart(Math.sign(e.deltaY));
+});
 function leave() {
   World.suspend();
   World.stopVlucht();
@@ -579,7 +634,8 @@ function photoQuality(on) {
 $('#fotoQ').onchange = () => photoQuality($('#fotoQ').checked);
 $('#autoQ').onchange = () => World.setAuto($('#autoQ').checked);
 document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && R.state === 'riding') pause();
+  // Esc verlaat het volledige scherm zonder dat de pagina de toets ziet: laat dan het menu zien, de rit loopt door
+  if (!document.fullscreenElement && R.state === 'riding') openMenu();
 });
 document.addEventListener('keydown', e => {
   if (!$('#ride').classList.contains('on') || ['INPUT', 'SELECT'].includes(e.target.tagName)) return;
@@ -591,13 +647,19 @@ document.addEventListener('keydown', e => {
   if (k === 'j' || k === 'J') return kaartAanUit();
   if (k === 'Escape' && Kaart.isOpen()) return Kaart.sluit();
   if ((k === 'e' || k === 'E') && !$('#wo').hidden) return $('#ergKnop').click();
-  if (k === 'Escape' || k === ' ' || k === 'm' || k === 'M') {
+  if (k === ' ') {
+    e.preventDefault();
+    if (R.state !== 'idle' && !e.repeat) $('#pauzeBtn').click();
+  }
+  if (k === 'Escape' || k === 'm' || k === 'M') {
     e.preventDefault();
     if (R.state !== 'idle') $('#menuBtn').click();
   }
   if ((k === 'l' || k === 'L') && R.state === 'riding') send({ cmd: 'lap' });
-  if (k === '+' || k === '=') send({ cmd: 'intensity', delta: 0.05 });
-  if (k === '-') send({ cmd: 'intensity', delta: -0.05 });
+  if (k === '+' || k === '=') kracht(1);
+  if (k === '-') kracht(-1);
+  if (k === '.' || k === '>') zoomKaart(-1);
+  if (k === ',' || k === '<') zoomKaart(1);
   if (!D.on && (k === 'n' || k === 'N')) send({ cmd: 'skip' });
   if (k === 's' || k === 'S') shot('handmatig');
   if ((k === 'o' || k === 'O') && !e.repeat) opmerking();
@@ -651,7 +713,8 @@ function onState(s) {
   $('#spd').textContent = (s.v * 3.6).toFixed(1);
   $('#hr').textContent = s.hr ?? '--';
   $('#cad').textContent = s.cadence;
-  $('#grade').textContent = (s.grade * 100).toFixed(1);
+  $('#grade').textContent = (s.grade * 100).toFixed(1).replace('-0.0', '0.0');
+  $('#grade').parentElement.style.setProperty('--h', hellingLicht(s.grade));
   $('#clock').textContent = (() => {
     const t = Math.round(s.elapsed),
       h = Math.floor(t / 3600),
@@ -881,7 +944,7 @@ document.addEventListener('mousemove', () => {
   document.body.classList.remove('idle');
   clearTimeout(idleT);
   idleT = setTimeout(() => {
-    if (R.state === 'riding') document.body.classList.add('idle');
+    if (R.state === 'riding' && $('#ov').hidden) document.body.classList.add('idle');
   }, 2500);
 });
 
@@ -1021,6 +1084,7 @@ function startDemo() {
     up: 0,
     blok: null,
     ronde: null,
+    kracht: 1,
   });
   R.lastLap = null;
   if (R.W.europa) D.d = Number($('#larioKm').value) || 0;
@@ -1130,7 +1194,8 @@ function demoTraining() {
   const i = blokken.findIndex(b => D.d < b.tot),
     b = blokken[i],
     n = blokken.filter(q => q.soort === 'interval').length;
-  if (!b) return { name: R.naam, intensity: 1, done: true };
+  const k = D.kracht || 1;
+  if (!b) return { name: R.naam, intensity: k, done: true };
   const nr = blokken.slice(0, i + 1).filter(q => q.soort === 'interval').length,
     volg = blokken[i + 1];
   if (D.blok !== i) {
@@ -1146,12 +1211,12 @@ function demoTraining() {
       };
     Object.assign(D, { blok: i, blokT: D.t, blokKj: D.kj });
   }
-  if (D.erg !== false) D.w = b.watt;
+  if (D.erg !== false) D.w = Math.round(b.watt * k);
   return {
     name: R.naam,
-    intensity: 1,
+    intensity: k,
     done: false,
-    target: b.watt,
+    target: Math.round(b.watt * k),
     n: blokken.length,
     i,
     plan: {
@@ -1164,7 +1229,7 @@ function demoTraining() {
       bezig: Math.round(D.t - D.blokT),
       top: (b.klim ?? 0) >= 0,
       straks: volg
-        ? `Daarna ${volg.soort === 'interval' ? `${volg.naam}: ${fmt(volg.duur)} op ${volg.watt} W` : `${volg.soort}: ${fmt(volg.duur)}`}`
+        ? `Daarna ${volg.soort === 'interval' ? `${volg.naam}: ${fmt(volg.duur)} op ${Math.round(volg.watt * k)} W` : `${volg.soort}: ${fmt(volg.duur)}`}`
         : '',
     },
   };

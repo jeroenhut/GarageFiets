@@ -14,10 +14,11 @@ import math
 
 import numpy as np
 from scipy.sparse import csr_matrix
-from scipy.sparse.csgraph import dijkstra
+from scipy.sparse.csgraph import connected_components, dijkstra
 
 KEER = 150.0  # s: zo veel omrijden is beter dan omkeren op de weg
 KEER_EIND = 45.0  # s: aan het eind van een doodlopende weg kan het niet anders
+TEGEN = 240.0  # s: tegen het verkeer in, alleen als het echt niet anders kan
 DRUK = 1.4  # een weg waar je al was, telt zo veel zwaarder (per keer)
 
 
@@ -27,14 +28,20 @@ class Net:
         self.randen = data["randen"]
         self.klimmen = data["klimmen"]
         self.n = 2 * len(self.randen)
+        self.dicht = self._dicht()  # bogen waar je niet mag rijden: tegen het verkeer in
+        self.klimmen = [k for k in self.klimmen if not any(self.dicht[b] for b in k["bogen"])]
         self.uit: dict[int, list[int]] = {}
         self.inn: dict[int, list[int]] = {}
-        for b in range(self.n):
+        for b in np.flatnonzero(~self.dicht).tolist():
             self.uit.setdefault(self.kop(b), []).append(b)
             self.inn.setdefault(self.eind(b), []).append(b)
         paar = [
-            (a, c, 0.0 if c != a ^ 1 else KEER if len(self.uit[self.eind(a)]) > 1 else KEER_EIND)
-            for a in range(self.n)
+            (
+                a,
+                c,
+                (0.0 if c != a ^ 1 else KEER if len(self.uit[self.eind(a)]) > 1 else KEER_EIND) + TEGEN * self.tegen(c),
+            )
+            for a in np.flatnonzero(~self.dicht).tolist()
             for c in self.uit.get(self.eind(a), [])
         ]
         self._van = np.array([p[0] for p in paar], int)
@@ -43,6 +50,37 @@ class Net:
         self._tijd: dict = {}
         self._boom: dict = {}
         self.wegen: dict = {}  # geheugen van ontwerp(): al gezochte wegen tussen twee klimmen
+
+    def tegen(self, b) -> bool:
+        """Rijd je op deze boog tegen het verkeer in?"""
+        een = self.randen[b // 2].get("een", 0)
+        return een < 0 if not b & 1 else een > 0
+
+    def _dicht(self) -> np.ndarray:
+        """Een rotonde rijd je rechtsom de weg op en linksom eroverheen, dus maar één kant op (15.15). Ook eenrichtingswegen
+        gaan één kant op, tenzij je dan een deel van het gebied niet meer kunt bereiken of verlaten."""
+        niets = np.zeros(self.n, bool)
+        if not any(r.get("een") for r in self.randen):
+            return niets
+        L = np.repeat([r["L"] for r in self.randen], 2)
+        kop, eind = (np.array([f(b) for b in range(self.n)]) for f in (self.kop, self.eind))
+        N = int(max(kop.max(), eind.max())) + 1
+        for alles in (True, False):
+            dicht = niets.copy()
+            for e, r in enumerate(self.randen):
+                if r.get("een") and (alles or r.get("rond")):
+                    dicht[2 * e] = self.tegen(2 * e)
+                    dicht[2 * e + 1] = self.tegen(2 * e + 1)
+            vrij = ~dicht
+            M = csr_matrix((np.ones(vrij.sum()), (kop[vrij], eind[vrij])), (N, N))
+            _, groep = connected_components(M, connection="strong")
+            samen = vrij & (groep[kop] == groep[eind])
+            som = np.bincount(groep[kop[samen]], L[samen], len(groep)) if samen.any() else np.zeros(1)
+            goed = samen & (groep[kop] == int(som.argmax()))
+            rijdbaar = goed[0::2] | goed[1::2]
+            if L[0::2][rijdbaar].sum() > 0.97 * L[0::2].sum():
+                return ~goed
+        return niets
 
     def kop(self, b):
         r = self.randen[b // 2]

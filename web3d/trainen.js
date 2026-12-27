@@ -594,8 +594,8 @@ const waarom = g =>
   g.krom
     ? '<b>Dit gebied moet opnieuw worden gemeten.</b> Door een fout in versie 15.2 en 15.3 liep een deel van de wegen als een kaarsrechte lijn door het land.'
     : g.grof
-      ? '<b>De hoogtes van dit gebied zijn grof.</b> Met het Actueel Hoogtebestand Nederland kloppen de klimmen veel beter.'
-      : '<b>Er zijn hier meer klimmen te vinden.</b> Dit gebied is gemeten toen de app klimmen met de top midden op een weg nog miste.';
+      ? '<b>De hoogtes van dit gebied zijn grof.</b> De oude hoogtekaart telde boomtoppen mee als grond, dus aan een bosrand leek de weg veel te steil. Met de nieuwe laserhoogtes kloppen de klimmen.'
+      : '<b>Dit gebied is met een oudere versie gemeten.</b> Toen kende de app nog geen rijrichting op rotondes, en miste hij sommige klimmen.';
 const grof = g =>
   (g.grof || g.oud) && !bezet(g)
     ? `<p class="mut">${waarom(g)} Opnieuw meten wist de oude wereld; bewaarde ritten in dit gebied kies je daarna opnieuw.</p><div class="row"><button id="tOpnieuw" class="hoofd" type="button">Opnieuw meten</button></div>`

@@ -234,7 +234,7 @@ input {
   pointer-events: none;
 }
 #klim {
-  width: clamp(360px, 31vw, 680px);
+  width: clamp(360px, 36vw, 780px);
   padding: 1.1vh 1vw 1vh;
   background: rgba(30, 22, 40, 0.78);
 }
@@ -261,7 +261,7 @@ input {
 #klimLijn {
   display: block;
   width: 100%;
-  height: 13vh;
+  height: 17vh;
   margin: 0.4vh 0;
 }
 #klim .voet {
@@ -299,6 +299,7 @@ input {
 }
 #tr {
   position: absolute;
+  z-index: 11; /* ook met het menu of de pauzekaart open te bedienen */
   top: 2.2vh;
   right: 1.6vw;
   display: flex;
@@ -310,7 +311,8 @@ input {
   font-size: 2vh;
   font-weight: 700;
 }
-#menuBtn {
+#menuBtn,
+#pauzeBtn {
   background: var(--avond);
   color: #fff;
   border: 0;
@@ -319,6 +321,10 @@ input {
   font-size: 1.8vh;
   font-weight: 800;
   cursor: pointer;
+}
+#pauzeBtn.stil {
+  background: var(--graan);
+  color: var(--schaduw);
 }
 #rec {
   color: var(--warn);
@@ -395,8 +401,39 @@ input {
   line-height: 1.35;
   margin: 0.7vh 0;
 }
+#ergRij {
+  display: flex;
+  gap: 0.4vw;
+}
+#ergMin,
+#ergPlus {
+  flex: 0 0 4.4vh;
+  border: 1px solid #6b5a78;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--licht);
+  font:
+    900 2.6vh/1 Overpass,
+    sans-serif;
+  padding: 0;
+  cursor: pointer;
+}
+#ergMin[hidden],
+#ergPlus[hidden] {
+  display: none;
+}
+#ergMin:hover,
+#ergPlus:hover {
+  background: #6b5a78;
+}
+#ergMin:focus-visible,
+#ergPlus:focus-visible {
+  outline: 3px solid #fff;
+}
 #ergKnop {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
   border: 1px solid #6b5a78;
   border-radius: 8px;
   background: transparent;
@@ -551,6 +588,7 @@ body.vlucht #bc,
 body.vlucht #br,
 body.vlucht #wo,
 body.vlucht #tc,
+body.vlucht #kaartZoom,
 body.vlucht #minimap {
   opacity: 0;
 }
@@ -690,6 +728,14 @@ body.vlucht #minimap {
   text-align: right;
   text-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
 }
+.gr {
+  color: var(--h, #fff);
+  /* donkere rand: de kleur moet ook tegen lichte lucht en donker bos te lezen zijn */
+  text-shadow:
+    0 0 2px #1e1628,
+    0 0 4px #1e1628,
+    0 0 9px rgba(30, 22, 40, 0.9);
+}
 .gr b {
   font-size: 5vh;
   font-weight: 900;
@@ -736,10 +782,30 @@ body.vlucht #minimap {
 .ov {
   position: absolute;
   inset: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: center;
   background: rgba(0, 0, 0, 0.35);
+}
+/* menu tijdens het rijden: rechts in beeld, de weg blijft vrij */
+.ov.opzij {
+  align-items: flex-end;
+  justify-content: flex-end;
+  background: none;
+  padding: 0 1.6vw 9vh 0;
+  pointer-events: none;
+}
+.ov.opzij .card {
+  pointer-events: auto;
+  margin: 0;
+  max-height: 88dvh;
+  width: min(480px, 92vw);
+}
+.ov #pauzeCard {
+  width: auto;
+  text-align: center;
+  padding: 18px 34px;
 }
 .ov .card {
   width: min(600px, 92vw);
@@ -796,6 +862,46 @@ body.ue #lib {
   cursor: pointer;
   z-index: 5;
 }
+#kaartZoom {
+  --maat: min(25vh, 340px);
+  position: absolute;
+  right: 24px;
+  top: calc(92px + var(--maat) - 38px);
+  width: var(--maat);
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  z-index: 6;
+  transition: opacity 0.9s;
+}
+#kaartZoom[hidden] {
+  display: none;
+}
+#kaartZoom button {
+  pointer-events: auto;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(30, 22, 40, 0.8);
+  color: #fff;
+  font:
+    900 22px/1 Overpass,
+    sans-serif;
+  padding: 0;
+  cursor: pointer;
+}
+#kaartZoom button:hover {
+  background: #1e1628;
+}
+#kaartZoom button:focus-visible {
+  outline: 3px solid #fff;
+}
+#kaartZoom button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+body.nohud #kaartZoom,
 body.nohud #minimap {
   display: none;
 }

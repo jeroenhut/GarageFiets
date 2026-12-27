@@ -1798,6 +1798,9 @@ export function setLight(mode) {
   if (sun) setSun();
   return lightMode;
 }
+// de foto-hemel past alleen bij gewoon daglicht; late middag heeft een rustig verloop met een paar dunne wolken
+const fotoHemel = () =>
+  skyMode === 'fair' && !!(W?.lario || W?.europa) && !['avond', 'echt', 'laat'].includes(lightMode);
 function setSun() {
   minute = Math.floor(Date.now() / 60000);
   const { dir, elevation, low, night } = solar(W?.origin, lightMode, season);
@@ -1889,9 +1892,16 @@ function setSun() {
     highClouds.material.opacity *= 1 - 0.2 * goud;
     for (const w of [clouds, highClouds]) w.material.color.lerp(new THREE.Color(0xffe6cc), goud);
   }
+  // De verre heuvels gaan over in de lucht erachter. Bij de foto-hemel is die lucht blauwer dan het geschilderde verloop:
+  // zonder dit stond er een witte rafelrand op de horizon.
+  const horizon = new THREE.Color().copy(u.hor.value);
+  if (larioSky && fotoHemel() && !W.lario) {
+    horizon.setRGB(0.42, 0.455, 0.55).multiply(larioSky.material.color); // gemeten in Cielo.hdr, 0 tot 4 graden hoog
+    scene.fog.color.lerp(horizon, 0.45);
+  }
   if (rand)
     rand.kleur(
-      new THREE.Color().copy(u.hor.value).lerp(scene.fog.color, 0.45),
+      horizon.lerp(scene.fog.color, 0.45),
       mix(season === 'winter' ? 0x5c6258 : season === 'herfst' ? 0x7a5c34 : 0x42563a, 0x4d4a34, low).lerp(
         new THREE.Color(0x182439),
         night
@@ -3951,8 +3961,7 @@ function eenBeeld() {
     }
   }
   sun.position.copy(sun.target.position).addScaledVector(sd, 200);
-  // de foto-hemel past alleen bij gewoon daglicht; late middag heeft een rustig verloop met een paar dunne wolken
-  const panoramic = skyMode === 'fair' && !!(W.lario || W.europa) && !['avond', 'echt', 'laat'].includes(lightMode);
+  const panoramic = fotoHemel();
   sky.visible = !panoramic;
   clouds.visible = highClouds.visible = true;
   if (larioSky) {

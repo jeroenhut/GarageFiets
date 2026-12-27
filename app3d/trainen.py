@@ -22,6 +22,7 @@ from app import config, training
 from app import server as gf
 
 from . import gebied, pipeline
+from .dem import GROF
 
 router = APIRouter(prefix="/api3d/trainen")
 WATT = {"kort": 1.3, "maximaal": 1.15, "omslag": 1.0, "lang": 0.88}  # deel van FTP waarop we een gebied laten zien
@@ -175,7 +176,7 @@ def beschrijf(g: dict, ftp: float, bike) -> dict:
         klimmen=rij,
         km=round((n.data["lengte"] if n else 1000 * g["km"]) / 1000),
         bron=n.data["bron"] if n else None,
-        grof=bool(n and "AHN" not in n.data["bron"] and in_nederland(g["lat"], g["lon"])),
+        grof=bool(n and (n.data["bron"] == GROF or ("AHN" not in n.data["bron"] and in_nederland(g["lat"], g["lon"])))),
         oud=bool(n and (n.data.get("info") or {}).get("regels", 1) < gebied.REGELS),
         krom=bool(n and (n.data.get("info") or {}).get("regels", 1) == 2),  # wegen als rechte lijn (15.2 en 15.3)
         **stand(g),

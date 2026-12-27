@@ -318,8 +318,12 @@
           </div>
           <table class="keys">
             <tr>
-              <td>Esc / spatie / M</td>
-              <td>pauze en menu</td>
+              <td>spatie</td>
+              <td>pauze, en weer verder</td>
+            </tr>
+            <tr>
+              <td>Esc / M</td>
+              <td>menu open of dicht (je rijdt door)</td>
             </tr>
             <tr>
               <td>L</td>
@@ -327,7 +331,11 @@
             </tr>
             <tr>
               <td>+ / −</td>
-              <td>workout-intensiteit ±5%</td>
+              <td>vermogen van de training 2% hoger of lager</td>
+            </tr>
+            <tr>
+              <td>, / .</td>
+              <td>minimap uitzoomen of inzoomen</td>
             </tr>
             <tr>
               <td>N</td>
@@ -541,7 +549,14 @@
           <div id="woMeter" title="Links rijd je onder je doel, rechts erboven"><i></i><u id="woNaald"></u></div>
           <div class="bar"><div id="woDeel"></div></div>
           <div class="mut" id="woNext"></div>
-          <button id="ergKnop" type="button" aria-pressed="true">ERG <b>aan</b><kbd>E</kbd></button>
+          <div id="ergRij">
+            <button id="ergMin" type="button" aria-label="2% minder vermogen" title="2% minder vermogen (toets −)">
+              −</button
+            ><button id="ergKnop" type="button" aria-pressed="true">ERG <b>aan</b><kbd>E</kbd></button
+            ><button id="ergPlus" type="button" aria-label="2% meer vermogen" title="2% meer vermogen (toets +)">
+              +
+            </button>
+          </div>
         </div>
       </div>
       <div id="blokMeld" role="status"><b></b><span></span></div>
@@ -560,8 +575,14 @@
         <div id="dbg" hidden></div>
       </div>
       <canvas id="minimap" width="360" height="360" title="Klik voor de hele route. K wisselt de kaart."></canvas>
+      <div id="kaartZoom">
+        <button id="kaartUit" type="button" aria-label="Kaart uitzoomen" title="Uitzoomen (toets ,)">−</button
+        ><button id="kaartIn" type="button" aria-label="Kaart inzoomen" title="Inzoomen (toets .)">+</button>
+      </div>
       <div id="tr">
-        <span id="rec">●</span><span class="glass timer" id="clock">00:00:00</span><button id="menuBtn">MENU</button>
+        <span id="rec">●</span><span class="glass timer" id="clock">00:00:00</span
+        ><button id="pauzeBtn" type="button" title="Pauze of verder (spatie)">PAUZE</button
+        ><button id="menuBtn" type="button" title="Menu, je rijdt gewoon door (Esc of M)">MENU</button>
       </div>
       <div id="bl">
         <div class="pw">
@@ -720,13 +741,14 @@
             />
           </div>
           <div class="mut">
-            Esc/spatie = pauze, H = alles verbergen (foto's), T = licht, B = weer, L = ronde, +/− = workout-intensiteit,
-            N = stap overslaan, S = screenshot, G = geluid, F = fps tonen, C = camerastand, K = kaart, J = hele route, E
-            = ERG aan of uit, [ en ] = camera dichterbij/verder.
+            spatie = pauze, Esc/M = menu, H = alles verbergen (foto's), T = licht, B = weer, L = ronde, +/− = vermogen
+            van de training 2% hoger of lager, komma/punt = minimap uit- of inzoomen, N = stap overslaan, S =
+            screenshot, G = geluid, F = fps tonen, C = camerastand, K = kaart, J = hele route, E = ERG aan of uit, [ en
+            ] = camera dichterbij/verder.
           </div>
         </div>
         <div class="card" id="menuCard" hidden>
-          <h2>Gepauzeerd</h2>
+          <h2 id="menuTitel">Menu</h2>
           <div class="sens">
             <span>Camera</span><input type="range" class="camR" min="0" max="20" step="0.5" /><span
               class="mut camL"
@@ -762,6 +784,11 @@
             <button class="b danger" id="stop">Stoppen en opslaan</button
             ><button class="b" id="leave">Rit verlaten</button>
           </div>
+        </div>
+        <div class="card" id="pauzeCard" hidden>
+          <h2>Gepauzeerd</h2>
+          <button class="b p big" id="pauzeVerder">Verder fietsen</button>
+          <p class="mut">Of druk op de spatiebalk.</p>
         </div>
         <div class="card" id="doneCard" hidden>
           <h2>🏁 Rit opgeslagen</h2>

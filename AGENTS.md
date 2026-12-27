@@ -67,12 +67,12 @@ ruff check .                               # Python-lint
 | Gebouw dat geen huis is (box, silo, tankstation) | `app3d/bijzonder.py` (`test_functies`) | gebouwenlus in `app3d/world.py` |
 | Publiek, ballonnen, vogels, kudde, rook | `web3d/sfeer.js` | `web3d/leven.js` (modellen) |
 | Bloemen of hek langs de weg | `web3d/berm.js` | `web3d/gras.js`, `web3d/undergrowth.js` |
-| Klimbord toont geen of een verkeerde klim | `vindKlimmen` in `web3d/klim.js` (`tests/klim.mjs`) | `road.names` in `app3d/world.py` |
+| Klimbord toont geen of een verkeerde klim, profiel te grof | `vindKlimmen` in `web3d/klim.js` (`tests/klim.mjs`) | `road.names` in `app3d/world.py` |
 | Training tijdens het rijden (blokken, poorten, ERG, rondes) | `web3d/trainingbeeld.js`, `web3d/poorten.js` | `vliegIn` en de rit in `web3d/app3d.js` |
 | Beeld of beschrijving van een gebied | `lang`, `aard` en `beeld` in `app3d/gebieden.json`; `app3d/gebiedsbeeld.py` | `tools/gebiedsbeelden.py` |
 | Vangrail, keermuur of leuning | `app3d/reling.py` | `app3d/omgeving.py` (bruggen) |
 | Strepen op een kruispunt | `_kruispunten` in `app3d/zijwegen.py` (`road.kruis`) | `roadMesh` in `web3d/world3d.js` |
-| Hoogte klopt niet | `app3d/dem.py` (AHN), `app3d/elevation.py` | `hoogtebron` in het blad van de route |
+| Hoogte klopt niet | `app3d/dem.py` (AHN, `Laser`), `app3d/elevation.py` | `hoogtebron` in het blad van de route |
 | Voortuin staat verkeerd | `app3d/tuinen.py` | gebouwenlus in `app3d/world.py` |
 | Beeld knippert, schaduw of gras springt aan en uit | `web3d/regelaar.js` (`tests/regelaar.mjs`), `maakRegelaar` in `web3d/world3d.js` | `web3d/taa.js` |
 | Randen onrustig, spook achter de fietser, beeld wazig | `web3d/taa.js`; `scherp` in `web3d/beeld.js` | Instellingen, Beeld, Randen op *Eenvoudig* om te vergelijken |
@@ -89,6 +89,10 @@ ruff check .                               # Python-lint
 | Traag, haperingen, geheugen loopt op | `(await import("/static3d/world3d.js")).meting()` in de browserconsole; `drawScene`, `streamTiles`, `disposeTile` in `web3d/world3d.js` | `web3d/nabijebomen.js`, `lagen.js`, `plan()` in `beeld.js` |
 | Zijwegen, kruisingen, stoepen, kades, kier langs de weg | `app3d/straatvlak.py` (vorm), `app3d/grond.py` (terrein), `web3d/wegmasker.js` | `_verge_rows` in `app3d/world.py` (`test_zijwegen`) |
 | Minimap | `web3d/minimap.js` | `app3d/kaart.py` |
+| Linksom over een rotonde, tegen een eenrichtingsweg in | `rijrichting`, `_rotondes`, `_terugweg` in `app3d/gebied.py` (`test_rijrichting`) | `Net.dicht` in `app/wegennet.py` |
+| Pauze, menu, toetsen tijdens de rit | `pauzeer`, `openMenu`, `keydown` in `web3d/app3d.js` | `.ov` in `web3d/style3d.css` |
+| Verkeerde vlag | `web3d/vlaggen.js`, `vlag` in `web3d/europa.js` | `/api3d/land` in `app3d/server.py` |
+| Bomen in de laptopstand (klassiek beeld) | `web3d/woodland.js`, `tools/woodland.py` | `web3d/packs/woodland` |
 | Grote kaart, kaart bij een trainingsrit, OpenStreetMap | `web3d/osmkaart.js` | `web3d/routekaart.js`, `web3d/ritkaart.js` |
 | Huizen, planten, sneeuw, wegdek of dieren van één gebied | `web3d/karakter.json` ([STREKEN.md](docs/STREKEN.md)) | `web3d/karakter.js`, `app3d/karakter.py`, `web3d/dieren.js` |
 | Alles in één keer bouwen | `app3d/nacht.py` (`test_nacht`) | `_loop` in `app3d/builder.py`, `web3d/trainen.js` |

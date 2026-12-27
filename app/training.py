@@ -504,6 +504,10 @@ def _rondjes(net: Net, duur: float, watt: float, bike: Bike, aantal: int, zaad: 
     for poging in range(400):
         rng = np.random.default_rng(7000 * zaad + poging)
         s = int(rng.choice(vlak)) + int(rng.integers(2))
+        if net.dicht[s]:
+            s ^= 1
+        if net.dicht[s]:
+            continue
         bogen, gebruikt, over = [s], tel({}, [s]), duur - float(t[s])
         terug = net.boom(s, watt, bike, terug=True, druk=steil)[1]  # hoe ver is het nog naar het begin?
         for _ in range(20):

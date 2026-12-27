@@ -1,4 +1,4 @@
-// Ronde minimap rechtsboven (toets K: dichtbij / hele route / uit).
+// Ronde minimap rechtsboven (toets K: dichtbij / hele route / uit; inzoomen en uitzoomen met de knoppen, scrollen of , en .).
 // Tekent de kaartlaag map2d.json (gemaakt door app3d/kaart.py uit de gebouwde wereld) op een 2D-canvas:
 // wegen, gebouwen, bos en water, daarboven de route (blauw, gereden deel oranje), plaatsnamen en een pijl.
 // Losgemaakt uit world3d.js; heeft geen three.js nodig.
@@ -11,12 +11,38 @@ let mapMode = (() => {
     }
   })(),
   mapT = 0;
-export function cycleMap() {
-  mapMode = { near: 'route', route: 'off', off: 'near' }[mapMode] || 'near';
+// zoveel meter past er in de cirkel; voorbij de laatste stap komt de hele route in beeld
+const BREED = [200, 300, 420, 600, 900, 1400, 2200, 3500, 6000];
+let breed = (() => {
+  try {
+    const v = +localStorage.getItem('gf3d.mapbreed');
+    return BREED.includes(v) ? v : 600;
+  } catch {
+    return 600;
+  }
+})();
+const bewaar = () => {
   try {
     localStorage.setItem('gf3d.map', mapMode);
+    localStorage.setItem('gf3d.mapbreed', breed);
   } catch {}
+};
+export function cycleMap() {
+  mapMode = { near: 'route', route: 'off', off: 'near' }[mapMode] || 'near';
+  bewaar();
   return mapMode;
+}
+/** Minimap een stap uitzoomen (kant > 0) of inzoomen (kant < 0). */
+export function zoomKaart(kant) {
+  if (mapMode === 'off' || !kant) return;
+  const i = BREED.indexOf(breed);
+  if (mapMode === 'route') {
+    if (kant > 0) return;
+    mapMode = 'near';
+  } else if (kant > 0 && i === BREED.length - 1) mapMode = 'route';
+  else breed = BREED[Math.max(0, i + Math.sign(kant))];
+  mapT = 0;
+  bewaar();
 }
 // Eén bos of wegennet kan de hele kaart beslaan, met duizenden gaten. Dichtbij tekenen we daarom vakken van 200 m, waar elke
 // veelhoek vooraf in is geknipt (15.13). Eerst werd zo'n veelhoek tien keer per seconde helemaal getekend: dat haperde.
@@ -263,10 +289,74 @@ export function mapLabels(ctx, M2, tx, rot, near, Wd, H) {
 }
 const RANK = { city: 0, town: 1, village: 2, suburb: 3, hamlet: 4, neighbourhood: 5, locality: 6 };
 let routeMap = null; // hele route: eenmalig getekend
+// De kaart rond de fietser (noorden boven, ruimer dan de cirkel) wordt pas opnieuw getekend als je bijna aan de rand bent;
+// tussendoor hoeft hij alleen te draaien en te schuiven. Zo kost uitzoomen niets extra.
+const RUIM = 0.85; // halve breedte van die kaart, in delen van de cirkel; je ziet tot 0,6 ver
+let rondom = null;
+function rondomKaart(R, M2, p, Wd, step) {
+  const o = rondom;
+  if (
+    o &&
+    o.R === R &&
+    o.M2 === M2 &&
+    o.breed === breed &&
+    o.Wd === Wd &&
+    Math.hypot(p.x - o.x, p.z - o.z) < (RUIM - 0.62) * breed
+  )
+    return o;
+  const maat = Math.round(2 * RUIM * Wd),
+    c = o?.c || document.createElement('canvas'),
+    sc = Wd / breed,
+    half = RUIM * breed;
+  c.width = c.height = maat;
+  const x = c.getContext('2d');
+  x.setTransform(sc, 0, 0, sc, maat / 2 - p.x * sc, maat / 2 - p.z * sc);
+  if (M2) {
+    const vakken = [],
+      f = q => Math.floor(q / VAK);
+    for (let a = f(p.x - half); a <= f(p.x + half); a++)
+      for (let b = f(p.z - half); b <= f(p.z + half); b++) {
+        const v = M2.grid.get(a + ',' + b);
+        if (v) vakken.push(v);
+      }
+    vakLayers(x, vakken, sc, Math.max(1, Math.min(2.6, sc * 3.7)), breed <= 1500);
+  }
+  // de hele route voor zover hij in dit vak ligt
+  const pad = new Path2D(),
+    n = R.x.length,
+    hap = Math.max(1, Math.round(breed / 400 / step));
+  let los = true;
+  for (let i = 0; i < n; i += hap) {
+    const u = R.x[i],
+      v = R.z[i];
+    if (Math.abs(u - p.x) > half + 40 || Math.abs(v - p.z) > half + 40) los = true;
+    else {
+      if (los) pad.moveTo(u, v);
+      else pad.lineTo(u, v);
+      los = false;
+    }
+  }
+  x.lineJoin = x.lineCap = 'round';
+  for (const [kleur, dik] of [
+    ['#ffffff', 9],
+    ['#2f7fe0', 5.5],
+  ]) {
+    x.strokeStyle = kleur;
+    x.lineWidth = dik / sc;
+    x.stroke(pad);
+  }
+  return (rondom = { R, M2, breed, Wd, x: p.x, z: p.z, c });
+}
 export function drawMinimap(now, W, d, posAt) {
   const c = document.getElementById('minimap');
   if (!c || !W) return;
   c.hidden = mapMode === 'off';
+  const knoppen = document.getElementById('kaartZoom');
+  if (knoppen) {
+    knoppen.hidden = c.hidden;
+    document.getElementById('kaartUit').disabled = mapMode === 'route';
+    document.getElementById('kaartIn').disabled = mapMode === 'near' && breed === BREED[0];
+  }
   if (c.hidden || now - mapT < 100) return;
   mapT = now;
   const ctx = c.getContext('2d'),
@@ -290,8 +380,8 @@ export function drawMinimap(now, W, d, posAt) {
   ctx.clip(); // rond, licht, zoals een navigatiekaart
   let sc, tx;
   if (near) {
-    // ± 420 m breed, rijrichting naar boven
-    sc = Wd / 600;
+    // rijrichting naar boven
+    sc = Wd / breed;
     const ca = Math.cos(-ang),
       sa = Math.sin(-ang);
     tx = (x, z) => {
@@ -299,22 +389,12 @@ export function drawMinimap(now, W, d, posAt) {
         dz = (z - p.z) * sc;
       return [Wd / 2 + dx * ca - dz * sa, H * 0.6 + dx * sa + dz * ca];
     };
-    if (M2) {
-      const vakken = [],
-        a0 = Math.floor(p.x / VAK),
-        b0 = Math.floor(p.z / VAK);
-      for (let a = a0 - 2; a <= a0 + 2; a++)
-        for (let b = b0 - 2; b <= b0 + 2; b++) {
-          const v = M2.grid.get(a + ',' + b);
-          if (v) vakken.push(v);
-        }
-      ctx.save();
-      ctx.transform(sc, 0, 0, sc, Wd / 2, H * 0.6);
-      ctx.rotate(-ang);
-      ctx.translate(-p.x, -p.z);
-      vakLayers(ctx, vakken, sc, 2.2);
-      ctx.restore();
-    }
+    const K = rondomKaart(R, M2, p, Wd, R.step);
+    ctx.save();
+    ctx.translate(Wd / 2, H * 0.6);
+    ctx.rotate(-ang);
+    ctx.drawImage(K.c, (K.x - p.x) * sc - K.c.width / 2, (K.z - p.z) * sc - K.c.height / 2);
+    ctx.restore();
   } else {
     // hele route, noorden boven
     if (!routeMap || routeMap.route !== W.route || routeMap.M2 !== M2 || routeMap.size !== Wd) {
@@ -353,7 +433,7 @@ export function drawMinimap(now, W, d, posAt) {
   }
   // de route: nog te rijden blauw met witte rand, gereden oranje
   const cur = Math.floor(d / R.step),
-    every = near ? 1 : 3;
+    every = near ? Math.max(1, Math.round(breed / 400 / R.step)) : 3;
   const line = (a, b, col, w) => {
     ctx.strokeStyle = col;
     ctx.lineWidth = w;
@@ -365,17 +445,13 @@ export function drawMinimap(now, W, d, posAt) {
     }
     ctx.stroke();
   };
-  let a = 0,
-    b = n - 1;
-  if (near) {
-    const k = Math.ceil(600 / R.step);
-    a = Math.max(0, cur - k);
-    b = Math.min(n - 1, cur + k);
+  if (!near) {
+    line(0, n - 1, '#ffffff', 6);
+    line(0, n - 1, '#2f7fe0', 3.5);
   }
-  line(a, b, '#ffffff', near ? 9 : 6);
-  line(a, b, '#2f7fe0', near ? 5.5 : 3.5);
+  const a = near ? Math.max(0, cur - Math.ceil((1.2 * breed) / R.step)) : 0;
   if (cur > a) line(a, Math.min(cur, n - 1), '#ff8a1f', near ? 5.5 : 3.5);
-  mapLabels(ctx, M2, tx, near ? -ang : 0, near, Wd, H);
+  mapLabels(ctx, M2, tx, near ? -ang : 0, near && breed <= 900, Wd, H);
   ctx.restore();
   ctx.beginPath();
   ctx.arc(Wd / 2, H / 2, rad, 0, Math.PI * 2);

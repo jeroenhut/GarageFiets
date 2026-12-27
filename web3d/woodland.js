@@ -88,28 +88,38 @@ const colors = {
   zomer: [1, 1, 1],
   lente: [1.24, 1.28, 0.97],
   herfst: [2.68, 0.74, 0.38],
-  winter: [1.36, 0.98, 1.06],
+  winter: [1, 1, 1],
 };
 const up = new T.Vector3(0, 1, 0),
   temp = new T.Object3D();
-function distant(h, w) {
+/** Twee gekruiste platen. stam = deel van de hoogte zonder kroon: dat stuk is een eigen vak, zodat de herfstkleur van het blad
+ * niet ook de stam kleurt (zie bast). */
+function distant(h, w, stam) {
   const pos = [],
     uv = [],
     idx = [],
     normal = [],
     col = [];
-  for (const a of [0, Math.PI / 2]) {
-    const i = pos.length / 3,
-      dx = (w * Math.cos(a)) / 2,
-      dz = (w * Math.sin(a)) / 2;
-    pos.push(-dx, -0.04, -dz, dx, -0.04, dz, dx, h, dz, -dx, h, -dz);
-    uv.push(0.501, 0.993, 0.874, 0.993, 0.874, 0.003, 0.501, 0.003);
-    for (let j = 0; j < 4; j++) {
-      normal.push(0, 1, 0);
-      col.push(1, 1, 1);
+  for (const a of [0, Math.PI / 2])
+    for (const [y0, y1] of stam > 0.02
+      ? [
+          [0, stam],
+          [stam, 1],
+        ]
+      : [[0, 1]]) {
+      const i = pos.length / 3,
+        dx = (w * Math.cos(a)) / 2,
+        dz = (w * Math.sin(a)) / 2,
+        Y = q => (q ? h * q : -0.04),
+        V = q => 0.993 - 0.99 * q;
+      pos.push(-dx, Y(y0), -dz, dx, Y(y0), dz, dx, Y(y1), dz, -dx, Y(y1), -dz);
+      uv.push(0.501, V(y0), 0.874, V(y0), 0.874, V(y1), 0.501, V(y1));
+      for (let j = 0; j < 4; j++) {
+        normal.push(0, 1, 0);
+        col.push(1, 1, 1);
+      }
+      idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
     }
-    idx.push(i, i + 1, i + 2, i, i + 2, i + 3);
-  }
   const geo = new T.BufferGeometry();
   for (const [key, data, size] of [
     ['position', pos, 3],
@@ -119,7 +129,32 @@ function distant(h, w) {
   ])
     geo.setAttribute(key, new T.Float32BufferAttribute(data, size));
   geo.setIndex(idx);
+  geo.userData.stam = stam > 0.02;
   return geo;
+}
+/** De seizoenskleur van het materiaal geldt voor de hele boom. Deel hem weg bij stam en takken, anders zijn die in de herfst oranje. */
+function bast(entry, tint) {
+  if (entry.tint === tint.join()) return;
+  entry.tint = tint.join();
+  const delen = entry.variants.map(v => v.parts[0].geo);
+  if (entry.geo.userData.stam) delen.push(entry.geo);
+  for (const geo of delen) {
+    const oud = geo.attributes.color,
+      uv = geo.attributes.uv,
+      n = oud.count;
+    if (!geo.userData.kleur) {
+      geo.userData.kleur = Float32Array.from({ length: n * 3 }, (_, i) => oud.getComponent((i / 3) | 0, i % 3));
+      geo.setAttribute('color', new T.Float32BufferAttribute(n * 3, 3));
+    }
+    const basis = geo.userData.kleur,
+      nu = geo.attributes.color;
+    for (let i = 0; i < n; i++) {
+      // hout zit in de atlas op u 0,38 tot 0,5; bij de verre platen zijn de eerste vier punten van elke plaat de stam
+      const hout = geo === entry.geo ? i % 8 < 4 : uv.getX(i) > 0.376;
+      for (let k = 0; k < 3; k++) nu.setComponent(i, k, basis[3 * i + k] / (hout ? tint[k] : 1));
+    }
+    nu.needsUpdate = true;
+  }
 }
 export async function prepareWoodland(w, season, plantLit, windify, renderer) {
   library ||= await (await fetch(new URL('catalog.json', pack))).json();
@@ -161,7 +196,7 @@ export async function prepareWoodland(w, season, plantLit, windify, renderer) {
           const variants = scene.children.map(m => ({
             parts: [{ geo: m.geometry, mat }],
           }));
-          trees.set(name, { variants, mat, summer: map, geo: distant(spec.height, spec.width) });
+          trees.set(name, { variants, mat, summer: map, geo: distant(spec.height, spec.width, spec.stam || 0) });
         });
         loads.set(name, job);
       }
@@ -186,6 +221,7 @@ export async function prepareWoodland(w, season, plantLit, windify, renderer) {
         if (name === 'birch' || name === 'poplar') mat.color.setRGB(2.66, 1.32, 0.42);
         if (name === 'beech') mat.color.setRGB(2.31, 0.45, 0.26);
       }
+      bast(entry, mat.color.toArray());
     })
   );
 }

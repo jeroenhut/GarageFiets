@@ -2,6 +2,7 @@
 
 import sys, tempfile
 from pathlib import Path
+import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -62,3 +63,51 @@ a = analyze.analyze_image(img, False, 0)
 print(a)
 assert a["src"] == "kleur" and a["right"]["veg_high"] + a["right"]["veg_low"] > 0.3
 print("OK elevation + straatbeeld")
+
+
+# ---- laserhoogtes buiten Nederland (15.15): zoom 14 waar die er is, anders een stukje van een grovere tegel, en pas zonder
+# internet de oude grove kaart
+from app3d import dem as D  # noqa: E402
+
+
+def hoog(la, lo):
+    return 300 + (lo - 8.0) * 4000 + (la - 52.0) * 2500
+
+
+def tegel(z, x, y):
+    n, p = 2**z, (np.arange(512) + 0.5) / 512
+    lo = (x + p) / n * 360 - 180
+    la = np.degrees(np.arctan(np.sinh(np.pi * (1 - 2 * (y + p) / n))))
+    h = hoog(la[:, None], lo[None, :]) + 32768
+    hh = np.floor(h)
+    beeld = np.dstack([np.round((h - hh) * 255), hh % 256, hh // 256]).astype(np.uint8)
+    return cv2.imencode(".webp", beeld, [cv2.IMWRITE_WEBP_QUALITY, 101])[1].tobytes()
+
+
+gevraagd = []
+
+
+def kaart(z, x, y):
+    gevraagd.append(z)
+    oost = (x + 0.5) / 2**z * 360 - 180 > 8.05
+    return None if z > 12 and oost else tegel(z, x, y)  # in het oosten alleen de grovere kaart
+
+
+grof = lambda x, y: np.full((256, 256), 999.0, np.float32)
+la, lo = np.linspace(52.15, 52.17, 300), np.linspace(8.0, 8.1, 300)
+M = D.Hoogtemodel(fetch=grof, laser=D.Laser(fetch=kaart))
+h = M.sample(la, lo)
+assert np.abs(h - hoog(la, lo)).max() < 0.6, np.abs(h - hoog(la, lo)).max()
+assert set(M.laser.zoom.values()) == {14, 12} and M.bron == "Mapterhorn, 10 tot 30 m" and not M.fijn
+M = D.Hoogtemodel(fetch=grof, laser=D.Laser(fetch=kaart))
+M.sample(la[:100], lo[:100])
+assert M.fijn and M.bron == "Laserhoogtes (Mapterhorn)", M.bron
+
+
+def stuk(z, x, y):
+    raise OSError("geen internet")
+
+
+M = D.Hoogtemodel(fetch=grof, laser=D.Laser(fetch=stuk))
+assert (M.sample(la, lo) == 999).all() and M.bron == D.GROF and not M.fijn and M.laser.fouten == 3
+print("laserhoogtes ok")

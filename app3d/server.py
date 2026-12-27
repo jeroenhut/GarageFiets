@@ -82,6 +82,14 @@ def versie():
     }
 
 
+@app.get("/api3d/land")
+def welk_land(lat: float, lon: float):
+    """Landcode (NLD, DEU...) van een plek, voor de vlaggen in de speler. Buiten Europa of op zee: null."""
+    from . import europa
+
+    return {"land": europa.land(lat, lon)}
+
+
 @app.get("/api3d/worlds")
 def worlds():
     import json

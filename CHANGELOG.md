@@ -15,6 +15,33 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.15] · Na de eerste echte rit · 27 december 2026
+Gemaakt door: Claude, na de eerste rit van Jeroen op de KICKR CORE (2 uur door Bad Iburg, 48,6 km, laptop in de garage).
+
+### Tijdens het rijden
+- **Pauze en menu zijn twee knoppen.** Het menu staat rechts in beeld en je rijdt gewoon door. Spatie is pauze, Esc of M is het menu.
+- **Vermogen per 2% hoger of lager** met − en + naast de ERG-knop, zolang ERG aan staat. De knop laat het percentage zien. De toetsen + en − gaan nu ook per 2% (was 5%).
+- **Minimap in- en uitzoomen** met − en + bij de kaart, met scrollen of met de toetsen komma en punt: van 200 meter tot 6 kilometer breed, daarna de hele route. De stand blijft bewaard. De kaart wordt alleen nog getekend als je bijna aan de rand bent, dus uitzoomen kost geen beelden per seconde.
+- **Het stijgingspercentage rechtsonder heeft de kleur van de helling.**
+- **Fijner klimprofiel** (`klim.js`): elke 10 meter zijn eigen hoogte en kleur (was 60 stukjes voor de hele klim, met één kleur per vak), hoogtelijnen, cijfers met een decimaal en de steilste 50 meter aangewezen.
+
+### Verkeer en wegen
+- **Rechtsom een rotonde op, linksom eroverheen** (`rijrichting` in `gebied.py`, `Net.dicht` in `wegennet.py`). Een gebied nam van een rotonde vaak alleen de korte kant mee, en wist niet welke kant je op mag. Nu hoort de hele rotonde erbij, en ook van een weg met twee rijbanen allebei de kanten. Eenrichtingswegen die voor fietsers open zijn, blijven dat.
+- **Voetgangers blijven aan hun eigen kant.** Buiten het dorp moest iedereen links lopen, dus wie rechts liep stak bij het plaatsnaambord ineens over.
+
+### Hoogte buiten Nederland
+- **Laserhoogtes voor de rest van Europa** (`Laser` in `dem.py`, tegels van Mapterhorn). De oude kaart heeft een punt per 30 meter en telt boomtoppen mee als grond: aan een bosrand in Bad Iburg reed je daardoor 19,8% op een weg die in het echt ongeveer 8% is. Over de eerste 25,6 km van die rit was het 556 hoogtemeters, met de laserhoogtes 477. Waar geen laserhoogte is, blijft de oude kaart de terugval.
+
+### Beeld
+- **Elk land zijn eigen vlag** (`vlaggen.js`); in Duitsland wapperde een Nederlandse. Wapens op een vlag laten we weg.
+- **Laptopstand:** boomstammen in de verte waren zo fel oranje dat het losse palen leken; ze zijn nu grijsbruin, ook in herfst en winter (`tools/woodland.py`). De happen in de kantstrepen waren slijtage die veel te grof was: nu kleine schilfers. De witte rafelrand op de horizon bij licht bewolkt weer is weg. De bosgrond is bruin in plaats van donker blauwgroen. Heide bloeit alleen nog in de zomer.
+
+### Opnieuw bouwen nodig?
+Voor de hoogtes en de rijrichting wel: breng een gebied opnieuw in kaart en bouw het opnieuw. Buiten Nederland hoort dat bij elk gebied, in Nederland alleen als je de rotondes goed wilt hebben. Bewaarde trainingsritten horen bij het oude wegennet en moet je daarna opnieuw kiezen. *Alles in één keer bouwen* doet dit vanzelf. De rest werkt meteen in bestaande werelden.
+
+### Getest
+Alle tests (nieuw: `test_rijrichting`, `vlaggen.mjs`; uitgebreid: `test_elevation`, `test_nacht`, `klim.mjs`). De rijrichting op de echte wegen van Bad Iburg, Nijmegen, Veluwezoom en VAM-berg: geen enkele rotonde verkeerd om. Alle nieuwe knoppen en toetsen in een echte rit met de simulator. De laserhoogtes in de browser vergeleken met de gereden rit, en op 16 plekken in Europa gekeken of ze er zijn (Toscane alleen grover). Niet getest: een gebied meten en bouwen met de laserhoogtes op Windows, de nieuwe knoppen op de laptop zelf, en hoeveel beelden per seconde het scheelt.
+
 ## [15.14] · Elk gebied zijn eigen karakter, en alles in één keer bouwen · 27 december 2026
 Gemaakt door: Claude, na opmerkingen van Jeroen.
 

@@ -111,7 +111,7 @@ def maak(r: dict, els: list[dict], dem, voortgang=lambda t, f: None) -> tuple[Ro
         for e in klimt:  # niet alvast een klim oprijden of afdalen die nog komt
             kosten[e] *= 1.8
         if hier != doel:
-            _, terug = G.kortste([hier], kosten)
+            _, terug = G.kortste([hier], kosten, tegen=1500.0)
             pad, k = _pad(terug, doel)[::-1], hier
             for e in pad:
                 om = next(o for _, x, o in N[k] if x == e)
