@@ -40,7 +40,13 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 - [x] **Kasseien, beton en grind volgens de kaart** (`wegdek.py`), en de juiste foto op verre bomen en heuvels (`eigenShader`). Gevonden in de testrondes Vlaamse finale en Groot-Limburg.
 - [ ] Bouw één of twee gebieden opnieuw. Controleer bij een training van 90 minuten of de ronde sluit, de laserhoogtes en verre heuvels kloppen en de nachtelijke bouw goed afloopt.
 
-#### 15.18 · Sneller bouwen en soepeler fietsen
+#### 15.18 · Betrouwbare trainer, sneller bouwen en soepeler fietsen
+
+**Trainer eerst** (gevonden door [`trainer.py`](../app/trainer.py) te vergelijken met [Incyclist Devices](https://github.com/incyclist/devices), MIT)
+
+- [ ] **Vanzelf opnieuw verbinden** als Bluetooth tijdens een rit wegvalt, voor trainer en hartslagmeter. Nu moet de fietser zelf op verbinden drukken. Zet daarna helling of doelvermogen meteen terug.
+- [ ] **Antwoord van de trainer lezen.** De app gooit het antwoord op een opdracht nu weg. Weigert de trainer, vraag dan opnieuw de besturing aan en meld het als dat niet lukt.
+- [ ] **Half bericht overslaan.** Een te kort pakket geeft nu een fout in `parse_indoor_bike_data`. Gebruik wat er wel in staat.
 
 **Bouwen en laden**
 
@@ -54,16 +60,22 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 - [ ] **Gebouwdetails.** Houd in [`updateDetails`](../web3d/lod.js) per groep bij of die volledig, vereenvoudigd of verborgen is. Werk de indexbuffer alleen bij als de selectie verandert.
 - [ ] **Laptop.** Controleer in [`Tempo.mag`](../web3d/profiel.js) de afweging tussen gelijkmatige beelden en stroomverbruik op 75, 90 en 144 Hz. Streef naar stabiele 30 beelden/s en waar haalbaar 60. Gebruik het [logboek](../web3d/logboek.js) om haperingen tussen werkelijk getekende beelden te herkennen. Overweeg lichtere schaduwen voor het nieuwe beeld als daar aanleiding voor is.
 
+- [ ] **Terrein in de verte lichter** met de vereenvoudiger van [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT), die de tegelranden vasthoudt. Proef op 28 december: met hooguit 5 cm afwijking blijft in Marktdorp 15% en in Bergweide 26% van de terreindriehoeken over. Alleen de vorm is geproefd, nog niet of de grondkleuren goed blijven en hoeveel beelden per seconde het oplevert. Gebouwen worden er niet lichter van.
+- [ ] **KTX2 pas na een meting op de laptop.** Proef op 28 december: de 72 Europese texturen gaan op de videokaart van 216 naar ongeveer 54 MB. De bestanden worden in de goede kwaliteit wel ruim drie keer zo groot (14 naar ongeveer 52 MB), en in de zuinige kwaliteit ongeveer 10 MB. Alleen doen als videogeheugen echt de rem is.
+
 **Waarom deze volgorde?** In [15.16](https://github.com/jeroenhut/GarageFiets/commit/936383e9e2eee7da804b68037ef86783ecc32245) kostte het omrekenen van een nagebootste luchtfoto in een CPU-proef mediaan 555 ms. De proef met rechthoeken kostte 168 ms met dezelfde pixels. Over 90 m daalde het aantal matrixschrijfacties voor zichtbare bomen met 62% in Bergweide, 73% in Marktdorp en 9% in Veldzoom. Deze deelproeven zeggen nog niets over de totale bouwtijd of de beeldsnelheid. Gebruik voor de praktijk de bestaande [bouwtijden en ritlogboeken](SNELHEID.md), met bijzondere aandacht voor Bielefeld, Veluwezoom en Domaso.
 
 #### 15.19 · Vrij fietsen
 
 - [ ] Kies bij een kruising in een trainingsgebied zelf waar je heen gaat, met toetsen of een knop in beeld. Toon wat er komt: een klim, een vlakke weg of een plaats. Alle wegen liggen er al, en [`bijsturen.py`](../app/bijsturen.py) en `anderePlannen` in [`world3d.js`](../web3d/world3d.js) kunnen de route tijdens de rit al veranderen.
+- [ ] Neem de afslagregels van [Incyclist Services](https://github.com/incyclist/services) (MIT) als voorbeeld: links, flauw rechts, scherp links, rotonde. Kiest de fietser niets, dan blijft hij op dezelfde weg of straatnaam. Reken de volgende kruising steeds vooruit uit.
+- [ ] **Kiezen met de Zwift Click** op het stuur: min is links, plus is rechts. De eigenaar heeft er een. De eerste Click geeft zijn knoppen onversleuteld door; de tweede uitvoering gebruikt een ander bericht. Herken allebei en houd de toetsen als terugval.
 - [ ] Stel een terugweg voor die past bij de tijd die je nog hebt.
 
 #### 15.20 · Trainingen die beter passen
 
 - [ ] Geef bij gelijkwaardige rondes voorrang aan wegen en rijrichtingen die de fietser lokaal minder recent reed. Houd duur, trainingsblokken en toegestane rijrichting leidend. Zorg dat het ook zonder ritgeschiedenis werkt.
+- [ ] Toon tijdens intervallen hoeveel energie boven de drempel er nog over is (W'), naar het model dat ook [GoldenCheetah](https://github.com/GoldenCheetah/GoldenCheetah) gebruikt. Zeg erbij dat het een schatting is.
 - [ ] Laat na de rit per blok zien of het doel gehaald is, met vermogen en hartslag.
 - [ ] Zet de training van vandaag uit intervals.icu klaar in een gebied dat al gebouwd is.
 
@@ -71,6 +83,8 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 
 - [ ] Herstel de startboog op de kruising bij Groesbeek (punt 1), de oplopende beek bij Rosier (10) en scheve zijwegen op hellingen bij Domaso (35) en Groesbeek (4). Gebruik de [bekende testplekken](STAND.md) om de algemene regels te controleren.
 - [ ] Laat berm, stoep, oprit, tuin en gevel op elkaar aansluiten. Houd de toegang vrij, onderbreek heggen bij opritten en vul gladde grasvelden met passende onderdelen uit de [bouwdoos](BOUWDOOS.md).
+- [ ] **Water loopt nooit omhoog**: laat een beek of rivier stroomafwaarts alleen dalen of gelijk blijven, zoals [OSM2World](https://github.com/tordanik/OSM2World) (MIT) voorschrijft. Nu volgt stromend water in [`world.py`](../app3d/world.py) gewoon het terrein. Koppel bij wegen op een helling de linker- en rechterrand aan het midden.
+- [ ] Bekijk voor rommelige kruispunten hoe [osm2streets](https://github.com/a-b-street/osm2streets) (Apache-2.0) de wegranden laat snijden (`geometry/general_case.rs`).
 - [ ] Proef in Groesbeek met de [BGT](https://api.pdok.nl/lv/bgt/ogc/v1) (PDOK, CC0): de echte vorm van rijbaan, stoep, berm, inrit en sloot. Vergelijk met het beeld uit OpenStreetMap voordat andere Nederlandse gebieden volgen. Buiten Nederland verandert er niets.
 
 #### 16 · Mensen en landschap
@@ -82,18 +96,24 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 - Vertrekken terwijl de rest nog wordt gebouwd ([voorstel](VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md)). Dat is een grote verbouwing, en als alle gebieden klaarstaan is het nauwelijks nodig. Voor nieuwe eigen routes kan het later alsnog zinvol zijn.
 - Meer trainingsgebieden. Eerst moeten de huidige 27 goed zijn.
 
-**Andere open projecten: bekeken op 27 december 2026** (voorstel van ChatGPT, beoordeeld door Claude)
+**Andere open projecten: code bekeken op 28 december 2026** (lijst van ChatGPT, nagelopen door Claude)
 
-| Project | Besluit |
-|---|---|
-| KTX2 / Basis Universal | Alleen na een meting op de laptop. De 72 Europese texturen vragen onverpakt hooguit 216 MB; in de zware testrondes was de processor de rem |
-| osm2streets | Leren van de kruispunten, niet inbouwen: de koppeling kan nog veranderen |
-| 3dfier | Niet inbouwen: werkt met puntenwolken. Het terrein uitsnijden langs wegen doet `grond.py` al |
-| PyOsmium, PMTiles | Niet nu: veel opslag, terwijl elk gebied maar een keer wordt opgehaald |
-| GoldenCheetah | Niet inbouwen: uitgebreide analyse kan in intervals.icu |
-| EZ-Tree, meshoptimizer (vereenvoudigen) | Niet nu: eigen bomen bestaan al, en meer varianten kosten meer tekenopdrachten |
-| PyCycling, Incyclist | Naslag als iemand met een andere trainer komt |
-| Straight Skeleton, OSM2World | Later: daken zonder gemeten vorm, en een lijst van kaartobjecten die we nog missen |
+We schrijven regels na in onze eigen code en vermelden de bron in [THIRD_PARTY.md](../THIRD_PARTY.md) zodra er iets van in zit.
+
+| Project | Besluit | Waarom |
+|---|---|---|
+| Incyclist | **Gebruiken**, 15.18 en 15.19 | Trainer, afslagen en stuurknoppen zijn goed uitgewerkt |
+| OSM2World | **Gebruiken**, 15.21 | Regel voor stromend water. Later ook kaartobjecten die wij niet lezen: vlaggenmasten, reclamezuilen, stadsmuren, trams, bergkruisen |
+| meshoptimizer | **Uitbreiden**, 15.18 | De compressie gebruiken we al; vereenvoudigen helpt bij terrein |
+| osm2streets | Leren, 15.21 | Kort en leesbaar, maar in Rust en met een koppeling die nog kan veranderen |
+| GoldenCheetah | Een onderdeel, 15.20 | Alleen de energiereserve; andere analyse staat in intervals.icu |
+| KTX2 / Basis Universal | Eerst meten, 15.18 | Vier keer minder videogeheugen, maar niet bewezen dat dat de rem is |
+| Straight Skeleton | Later | Klein genoeg voor L- en U-vormige daken zonder gemeten vorm |
+| PyOsmium | Alleen als Overpass vaak uitvalt | Leest in een proef 11 MB per seconde; een groot landbestand kost dan minuten per keer en er zijn bestanden van meerdere landen nodig. Een gebied wordt nu maar een keer opgehaald |
+| PMTiles | Niet nu | De techniek is klein en past bij MapLibre, maar iemand moet de kaarttegels per gebied maken. Zonder internet tekent de app al een eigen kaart |
+| 3dfier | Niet inbouwen | Een eigen hoogteregel per soort vlak hebben we al voor vlak water en wegen |
+| EZ-Tree | Niet nu | Eigen bomen bestaan al en meer varianten kosten meer tekenopdrachten |
+| PyCycling | Niet nodig | Incyclist doet hetzelfde uitgebreider |
 
 Hieronder staat de langere lijst per onderwerp.
 
