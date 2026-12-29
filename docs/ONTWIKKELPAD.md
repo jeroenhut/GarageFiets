@@ -15,7 +15,7 @@ Het beeld dat we nastreven: een gestileerde maar geloofwaardige wereld uit kaart
 Deze principes wegen zwaar. Wie er een wil veranderen, moet dat extra goed onderbouwen.
 
 1. **Werkt lokaal en zonder account.** Internet is alleen nodig voor het bouwen van een wereld en voor optionele uploads.
-2. **Vloeiend op een laptop.** Doel: 60 fps op een Intel Iris Xe met automatische kwaliteit. Zwaar rekenwerk hoort bij het bouwen, niet bij het rijden.
+2. **Vloeiend op een laptop.** Doel op een Intel Iris Xe: gelijkmatig 30 beelden in het nieuwe beeld of 60 in het klassieke. Gelijkmatig gaat voor hoog. Zwaar rekenwerk hoort bij het bouwen, niet bij het rijden.
 3. **Training gaat voor beeld.** Helling, weerstand, ritopname en FIT mogen nooit kapotgaan door een visuele verbetering.
 4. **Algemene regels gaan voor handwerk.** Een verbetering moet werken voor elke GPX, niet alleen voor de meegeleverde routes. Handwerk is een referentie, geen sjabloon.
 5. **Echte data waar die er is, herkenbare schatting waar die ontbreekt.** Een OSM-tag gaat voor een aanname. Een aanname is in `keuzes.json` terug te vinden.
@@ -24,95 +24,102 @@ Deze principes wegen zwaar. Wie er een wil veranderen, moet dat extra goed onder
 
 ## 3. Volgende stappen
 
-De volgorde en versienummers zijn een voorstel. Kies per stap de eenvoudigste aanpak die het probleem oplost. Behoud de beeldkwaliteit op de desktop en de herkenbare details dicht bij de fietser op de laptop.
+Vernieuwd op 29 december 2026, na een beoordeling door ChatGPT. Wat klaar is staat in de [CHANGELOG](../CHANGELOG.md), niet hier. De volgorde is een voorstel; de eigenaar beslist.
 
-### Roadmap na 15.16 (27 december 2026)
+| Kopje | Betekenis |
+|---|---|
+| **Nu** | Hooguit drie dingen |
+| **Wacht op praktijkproef** | Gebouwd en automatisch getest, nog niet gezien op echte apparatuur |
+| **Hierna** | De volgende stappen, op volgorde |
+| **Later** | Goede richting, nog geen plek |
+| **Onderzoek** | Pas doen als een meting of proef laat zien dat het helpt |
 
-#### 15.17 · Betrouwbaar starten en hervatten
+**Mijlpaal 16.0: Garagefiets als gewone indoorfietsapp voor elke dag.** Af als een rit van twee uur op de laptop goed verloopt, ook als hij warm is; de trainer doet wat je verwacht; training en vrij fietsen allebei werken; ritten altijd bewaard en geüpload worden; en alle 27 trainingsgebieden gebouwd en één keer nagelopen zijn. Nieuwe dingen die daar niet aan bijdragen, wachten.
 
-De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressietest.
+**Bij elke stap hoort onderhoud**: haal het stuk code waar je aan werkt uit de grote bestanden (zie C), en leg elke gevonden fout vast in een test. Geen aparte grote verbouwing.
 
-- [x] **Dezelfde training opnieuw kiezen na een nieuwe meting.** [`rit_bewaren`](../app3d/gebied.py) kan de oude rit teruggeven, waarna `rit_data` vraagt opnieuw te kiezen. Controleer bij voorstellen én bewaarde ritten bij welk wegennet ze horen. Na opnieuw meten moet dezelfde route in één keer starten. *Klaar: `past` en `rit_bewaren`, met `test_training`.*
-- [x] **Nachtbouw eerlijk afronden.** In [`volgende`](../app3d/nacht.py) kan een gebied na twee pogingen met de status `open` uit de wachtrij vallen. De proef eindigde met ‘Alles staat klaar’ bij 0 van 1. Meld welke gebieden ontbreken en maak hervatten mogelijk. *Klaar, met `test_nacht`. Wat alleen onderbroken werd, krijgt nu vier kansen.*
-- [x] **Wereld en wegennet bij elkaar houden.** Test wat er gebeurt als [opnieuw meten](../app3d/nacht.py) lukt en [het bouwen](../app3d/pipeline.py) daarna stopt. Houd de vorige combinatie van wereld, bouwroute en `net.json` bruikbaar tot de nieuwe compleet is. Laat ook bestaande werelden laden. *Klaar: elke wereld heeft een eigen `net.json` (`net_pad`), ook een wereld van voor 15.17 zodra die opnieuw gemeten wordt.*
-- [x] **Controleronde laten rijden.** [`rijden`](../web3d/controle.js) verplaatst de fietser met 32 km/u terwijl [`demoTick`](../web3d/app3d.js) bij `D.hold` de snelheid op nul zet. Laat afstand, snelheid en cadans tijdens de rijproef overeenkomen, ook voor verkeer en bochten. *Klaar.*
-- [ ] Maak bij de rapportage van de Controleronde onderscheid tussen onbeperkt tekenen en rijden met het normale beeldprofiel.
-- [x] **Kasseien, beton en grind volgens de kaart** (`wegdek.py`), en de juiste foto op verre bomen en heuvels (`eigenShader`). Gevonden in de testrondes Vlaamse finale en Groot-Limburg.
-- [ ] Bouw één of twee gebieden opnieuw. Controleer bij een training van 90 minuten of de ronde sluit, de laserhoogtes en verre heuvels kloppen en de nachtelijke bouw goed afloopt.
+### Nu
 
-#### 15.18 · Energiereserve, betrouwbare trainer en soepeler fietsen (klaar, 29 december)
+1. **Meten op de laptop in de garage**: één Controleronde in het nieuwe beeld, met de lader en de tv eraan. `LEESMIJ.md` laat zien of 30 beelden lukt en wat het meeste kost.
+2. **Het beeld op de laptop bijstellen** op die meting, en kiezen of het nieuwe beeld daar de standaard wordt. Eerst wat je van dichtbij ziet: weg, berm, huizen en bomen binnen 60 meter. Het klassieke beeld blijft als terugval.
+3. **Eerste ritten met de KICKR** op 15.20.2 of nieuwer, en oplossen wat daar uitkomt.
 
-- [x] **Trainer**: vanzelf opnieuw verbinden, antwoord lezen, besturing terugvragen, half bericht verdragen ([`trainer.py`](../app/trainer.py)). Nog te zien met de echte KICKR.
-- [x] **Energiereserve** (W′) tijdens de rit, naar voren gehaald uit 15.20 ([`reserve.py`](../app/reserve.py)).
-- [x] **Hellingmeter** rechtsonder en een klimbord in stappen van 100 meter.
-- [x] **Bos en gebouwdetails**: alleen bijwerken wat verandert ([`nabijebomen.js`](../web3d/nabijebomen.js), [`lod.js`](../web3d/lod.js)).
-- [x] **Minder schijfcontroles op de NAS**: van 3378 naar 332 per verversing van het scherm Trainen, geteld met 20 gebouwde gebieden (`overzicht` in [`pipeline.py`](../app3d/pipeline.py)).
-- [x] **`Tempo.mag` op 75, 90 en 144 Hz** nagelopen: een beeld van gelijke stappen gaat voor precies 60 of 30. Blijft zo.
-- [ ] **Terrein in de verte lichter**: niet gedaan. In een open testgebied is het terrein 15% van de getekende driehoeken in het klassieke beeld, dus de winst is hooguit een paar procent. Pas opnieuw bekijken als een ritlogboek laat zien dat de videokaart van de laptop op driehoeken vastloopt.
-- [ ] **KTX2 pas na een meting op de laptop.** Proef op 28 december: de 72 Europese texturen gaan op de videokaart van 216 naar ongeveer 54 MB. De bestanden worden in de goede kwaliteit wel ruim drie keer zo groot (14 naar ongeveer 52 MB), en in de zuinige kwaliteit ongeveer 10 MB. Alleen doen als videogeheugen echt de rem is.
-- [ ] **Geheugen bij het bouwen**: onderzoek bij grote geheugenpieken hoeveel taken [`Ploeg.verdeel`](../app3d/ploeg.py) tegelijk klaarzet.
+### Wacht op praktijkproef
 
-#### 15.19 · Mooier beeld op de laptop
+- [ ] **Trainer**: loslaten onder 45 en opbouwen vanaf 55 omwentelingen (`erg.py`), vast vermogen, vanzelf opnieuw verbinden, ERG in een hele training.
+- [ ] **Energiereserve** met een echt intervals.icu-account.
+- [ ] **Schaduw op de laptop**: is de grens tussen de twee schaduwkaarten op 18 meter te zien tijdens het rijden?
+- [ ] **Een gebied opnieuw bouwen** met de huidige versie: sluit de ronde bij een training van 90 minuten, kloppen laserhoogtes en verre heuvels, loopt de nachtbouw goed af?
+- [ ] **Wegvallende NAS** tijdens een rit en tijdens een bouw.
+- [ ] **Installeren en bijwerken** op een schone Windows-pc (install.bat, start.bat, bijwerken via de bibliotheek).
 
-Keuze van de eigenaar op 29 december: dit gaat voor vrij fietsen. Een laptop laat nu het oude, lichtere *klassieke beeld* zien; alle mooie dingen van de laatste maanden zitten in het nieuwe beeld van de desktop. De grenzen in [`profiel.js`](../web3d/profiel.js) zijn op gevoel gekozen. Er is nog geen enkele meting van een laptop. Dit bouwt voort op wat er al was: temporele beeldverbetering, wisselende tekenschaal en gespreide schaduw.
+### Hierna
 
-- [ ] **Meten op de laptop in de garage**: één Controleronde met 15.19 in het nieuwe beeld, met de lader en de tv eraan. `LEESMIJ.md` laat zien of 30 beelden lukt en wat het meeste kost.
-- [x] **Een laptopversie van het nieuwe beeld**: licht, lucht, kleuren, bomen en gras van de desktop, met twee schaduwkaarten in plaats van vier, 30 beelden en minder metingen per beeldpunt ([SNELHEID.md](SNELHEID.md)).
-- [ ] **Bijstellen na de meting**, en kiezen of het nieuwe beeld op een laptop de standaard wordt. Kandidaten: bomen eerder eenvoudig of als plaatje ([three-impostor](https://github.com/richardmonette/three-impostor)), minder gras verderop, KTX2-texturen.
-- [x] **Scherper op een tv**: venster tot 1920 x 1080, met het beeld daarbinnen op 85% en opgebouwd over meerdere beelden (`taa.js`).
-- [ ] **Achter de hand: de pc tekent, de laptop toont het** (Sunshine en Moonlight). Alleen als de laptop het zelf niet haalt. De trainer blijft aan de laptop; daar is dan een koppeling voor nodig.
-- [ ] **Wat je van dichtbij ziet eerst**: weg, berm, huizen en bomen binnen 60 meter. De verte mag eenvoudig blijven.
-- [ ] Vergelijk voor en na op vaste plekken, met beelden per seconde van de laptop zelf. Het klassieke beeld blijft als terugval.
+#### Stap 1 · Geloofwaardige wegen en overgangen
 
-#### 15.21 · Trainingen die beter passen
+Naar voren gehaald. Hiervoor moeten gebieden opnieuw gebouwd worden; dan is het zonde om eerst alle 27 te bouwen. Op volgorde:
 
-- [ ] Geef bij gelijkwaardige rondes voorrang aan wegen en rijrichtingen die de fietser lokaal minder recent reed. Houd duur, trainingsblokken en toegestane rijrichting leidend. Zorg dat het ook zonder ritgeschiedenis werkt.
-- [ ] **Haal je de top?** Vergelijk op een klim de energiereserve met de tijd tot de top, en zeg het als hij eerder leeg is. Idee van ChatGPT. Erbij zetten dat het een schatting is.
-- [ ] Toon na de rit de **hartslagdrift** (loopt je hartslag op bij gelijk vermogen?) bij rustige ritten vanaf 40 minuten, zoals intervals.icu dat doet. Bij intervallen zegt hij niets, dus dan niet tonen.
-- [ ] Laat na de rit per blok zien of het doel gehaald is, met vermogen en hartslag.
-- [ ] Zet de training van vandaag uit intervals.icu klaar in een gebied dat al gebouwd is.
+- [ ] **Kruispunten en zijwegen**: vorm, stoepranden, markering en hoogte. Herstel de startboog op de kruising bij Groesbeek (punt 1) en scheve zijwegen op hellingen bij Domaso (35) en Groesbeek (4). Koppel op een helling de linker- en rechterrand aan het midden. Bekijk hoe [osm2streets](https://github.com/a-b-street/osm2streets) (Apache-2.0) de wegranden laat snijden (`geometry/general_case.rs`).
+- [ ] **Berm, stoep, oprit, tuin en gevel** op elkaar laten aansluiten. Houd de toegang vrij, onderbreek heggen bij opritten en vul gladde grasvelden met onderdelen uit de [bouwdoos](BOUWDOOS.md).
+- [ ] **Water loopt nooit omhoog**: laat een beek of rivier stroomafwaarts alleen dalen of gelijk blijven, zoals [OSM2World](https://github.com/tordanik/OSM2World) (MIT) voorschrijft. Nu volgt stromend water in [`world.py`](../app3d/world.py) gewoon het terrein. Testplek: de beek bij Rosier (10).
+- [ ] **Daarna een proef met de [BGT](https://api.pdok.nl/lv/bgt/ogc/v1)** (PDOK, CC0) in Groesbeek: de echte vorm van rijbaan, stoep, berm, inrit en sloot. Eerst de algemene regels voor heel Europa, anders wordt het verschil met Nederland te groot. Tweede plek: een gebied dat de eigenaar goed kent, Haren of de VAM-berg.
 
-#### 15.22 · Geloofwaardige overgangen langs de weg
+#### Stap 2 · Trainingen die vanzelf passen
 
-- [ ] Herstel de startboog op de kruising bij Groesbeek (punt 1), de oplopende beek bij Rosier (10) en scheve zijwegen op hellingen bij Domaso (35) en Groesbeek (4). Gebruik de [bekende testplekken](STAND.md) om de algemene regels te controleren.
-- [ ] Laat berm, stoep, oprit, tuin en gevel op elkaar aansluiten. Houd de toegang vrij, onderbreek heggen bij opritten en vul gladde grasvelden met passende onderdelen uit de [bouwdoos](BOUWDOOS.md).
-- [ ] **Water loopt nooit omhoog**: laat een beek of rivier stroomafwaarts alleen dalen of gelijk blijven, zoals [OSM2World](https://github.com/tordanik/OSM2World) (MIT) voorschrijft. Nu volgt stromend water in [`world.py`](../app3d/world.py) gewoon het terrein. Koppel bij wegen op een helling de linker- en rechterrand aan het midden.
-- [ ] Bekijk voor rommelige kruispunten hoe [osm2streets](https://github.com/a-b-street/osm2streets) (Apache-2.0) de wegranden laat snijden (`geometry/general_case.rs`).
-- [ ] Proef in Groesbeek met de [BGT](https://api.pdok.nl/lv/bgt/ogc/v1) (PDOK, CC0): de echte vorm van rijbaan, stoep, berm, inrit en sloot. Vergelijk met het beeld uit OpenStreetMap voordat andere Nederlandse gebieden volgen. Buiten Nederland verandert er niets.
+- [ ] **De training van vandaag** uit intervals.icu klaarzetten in een gebied dat al gebouwd is, met een voorstel welk gebied het beste past.
+- [ ] **Na de rit gepland tegen gereden**, per blok en per klim, met vermogen en hartslag. Stel de voorspelde klimtijd daarop bij.
+- [ ] **Niet steeds dezelfde wegen**: geef bij gelijkwaardige rondes voorrang aan wegen en rijrichtingen die de fietser minder kort geleden reed. Houd duur, blokken en toegestane rijrichting leidend. Werkt ook zonder ritgeschiedenis.
+- [ ] **Haal je de top?** Vergelijk op een klim de energiereserve met de tijd tot de top, en zeg het als hij eerder leeg is. Erbij zetten dat het een schatting is.
+- [ ] **Hartslagdrift** na rustige ritten vanaf 40 minuten, zoals intervals.icu dat doet. Bij intervallen niet tonen. Verdere statistiek laten we aan intervals.icu.
 
-**Klein, als er aanleiding is**: elke bouw in een eigen versiemap, met een bestand dat de actieve versie aanwijst (advies van ChatGPT). Sinds 15.18.2 kan een wereld niet meer half blijven staan. Een versiemap voegt toe dat je tijdens een rit in de oude versie blijft als de pc net een nieuwe neerzet. Ook klein: de hoekschaduw in het WebGL-beeld (N8AO) laadt niet meer sinds three.js r187, omdat `postprocessing` een naam zoekt die daar weg is. Het beeld valt netjes terug; alleen oudere computers zonder WebGPU merken het.
+#### Stap 3 · Vrij fietsen
 
-#### Uitgesteld · Vrij fietsen
+Op verzoek van de eigenaar uitgesteld (29 december) tot de laptop goed is. Er ligt een concept op de tak `vrij-fietsen-concept` in de werkmap van Claude, niet op GitHub. Het werkte in een eerste proefrit en is niet af. In deze volgorde, zodat het ook zonder de Click bruikbaar is:
 
-Op verzoek van de eigenaar uitgesteld (29 december). Er ligt een concept met kiezen bij een kruising, een terugweg op tijd en de Zwift Click. Dat werkte in een eerste proefrit en is niet af: het staat op de tak `vrij-fietsen-concept` in de werkmap van Claude, niet op GitHub.
-
-- [ ] Kies bij een kruising in een trainingsgebied zelf waar je heen gaat, met toetsen of een knop in beeld. Toon wat er komt: een klim, een vlakke weg of een plaats. Alle wegen liggen er al, en [`bijsturen.py`](../app/bijsturen.py) en `anderePlannen` in [`world3d.js`](../web3d/world3d.js) kunnen de route tijdens de rit al veranderen.
+- [ ] Kies bij een kruising in een trainingsgebied zelf waar je heen gaat, met toetsen of een knop in beeld. Toon wat er komt: een klim, een vlakke weg of een plaats. [`bijsturen.py`](../app/bijsturen.py) en `anderePlannen` in [`world3d.js`](../web3d/world3d.js) kunnen de route tijdens de rit al veranderen.
 - [ ] Neem de afslagregels van [Incyclist Services](https://github.com/incyclist/services) (MIT) als voorbeeld: links, flauw rechts, scherp links, rotonde. Kiest de fietser niets, dan blijft hij op dezelfde weg of straatnaam. Reken de volgende kruising steeds vooruit uit.
-- [ ] **Kiezen met de Zwift Click v2** op het stuur; die heeft de eigenaar. Het zijn twee apparaatjes. De linkerhelft zit bij Zwift op slot en stopt na ongeveer een minuut, tenzij de Zwift-app hem korter dan een dag geleden heeft vrijgegeven. Dat slot laten we met rust. De rechterhelft werkt volgens [andere makers](https://github.com/mighelone/smart-trainer/issues/91) altijd: Z is links, A is rechts, Y is rechtdoor en B is terug. Hij valt na een minuut zonder knopdruk in slaap. Houd de toetsen als terugval.
 - [ ] Stel een terugweg voor die past bij de tijd die je nog hebt.
-- [ ] Bewaar elke gekozen afslag met `bewaar_route` in [`opname.py`](../app/opname.py), zodat ook een vrije rit na een herstart verdergaat. Voor aangepaste trainingen werkt dat sinds 15.18.2.
+- [ ] Bewaar elke gekozen afslag met `bewaar_route` in [`opname.py`](../app/opname.py), zodat ook een vrije rit na een herstart verdergaat.
+- [ ] **De Zwift Click v2** op het stuur; die heeft de eigenaar. Het zijn twee apparaatjes. De linkerhelft zit bij Zwift op slot en stopt na ongeveer een minuut, tenzij de Zwift-app hem korter dan een dag geleden heeft vrijgegeven. Dat slot laten we met rust. De rechterhelft werkt volgens [andere makers](https://github.com/mighelone/smart-trainer/issues/91) altijd: Z is links, A is rechts, Y is rechtdoor en B is terug. Hij valt na een minuut zonder knopdruk in slaap. Houd de toetsen als terugval.
 
-#### 16 · Mensen en landschap
+### Later
 
-- [ ] Werk wandelaars uit op het niveau van de renner (`tools/mensen`). Varieer de houding van publiek en de beweging van tegemoetkomende fietsers.
-- [ ] Geef geploegde akkers ruggen en stoepranden schaduw.
+- [ ] **Mensen en landschap**: wandelaars op het niveau van de renner (`tools/mensen`), gevarieerder publiek en verkeer, ruggen op geploegde akkers, stoepranden met schaduw.
+- [ ] **Wat vanaf de fiets opvalt**: groene rechthoeken op gras, bergen in droge streken (Sierra) te vaag, gewassen tot tegen schuren, variatie in onderhoud van dorpen, kerken met hun echte vorm, alle wegen binnen een straal en niet alleen langs de route.
+- [ ] De open punten in [STIJL.md](STIJL.md) hoofdstuk 3, na beelden van de eigenaar.
+- [ ] **Rijden tegen jezelf**: een eerdere rit als tegenstander, en je eigen geschiedenis per klim.
+- [ ] Klimmen vergelijken met de Klimkaart en de regels voor het wegennet daarop bijstellen.
+- [ ] Een stabiele uitgave naast een ontwikkelversie, vanaf 16.0.
+- [ ] Een Engelse vertaling van de interface. Linux en macOS als iemand erom vraagt.
+- [ ] Samen fietsen op het lokale netwerk, en werelden delen met de juiste OSM-vermelding. Geen online multiplayer: dat vraagt servers en accounts, en raakt uitgangspunt 1.
+- [ ] Klein: elke bouw in een eigen versiemap, zodat je tijdens een rit in de oude versie blijft als de pc net een nieuwe neerzet. En de hoekschaduw in het WebGL-beeld (N8AO), die sinds three.js r187 niet meer laadt; alleen oudere computers zonder WebGPU merken het.
 
-**Voorlopig niet**
-- Vertrekken terwijl de rest nog wordt gebouwd ([voorstel](VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md)). Dat is een grote verbouwing, en als alle gebieden klaarstaan is het nauwelijks nodig. Voor nieuwe eigen routes kan het later alsnog zinvol zijn.
-- Meer trainingsgebieden. Eerst moeten de huidige 27 goed zijn.
+### Onderzoek
 
-**Andere open projecten: code bekeken op 28 december 2026** (lijst van ChatGPT, nagelopen door Claude)
+| Idee | Pas doen als |
+|---|---|
+| Bomen in de verte als plaatje ([three-impostor](https://github.com/richardmonette/three-impostor)) of eerder eenvoudig | bos op de laptop duidelijk trager is |
+| KTX2-texturen | videogeheugen de rem blijkt. Proef van 28 december: van 216 naar ongeveer 54 MB op de videokaart, maar bestanden in goede kwaliteit van 14 naar ongeveer 52 MB |
+| Tegels in kleinere stappen verwerken, verre wereld in stappen laden | het logboek haperingen bij het laden laat zien ([SNELHEID.md](SNELHEID.md)) |
+| Terrein in de verte lichter | de videokaart op driehoeken vastloopt. In een open testgebied was het 15%, dus de winst is klein |
+| De pc tekent, de laptop toont het (Sunshine en Moonlight) | de laptop het zelf niet haalt. De trainer blijft aan de laptop; daar is een koppeling voor nodig |
+| Minder taken tegelijk klaarzetten in [`Ploeg.verdeel`](../app3d/ploeg.py) | bouwen te veel geheugen gebruikt |
+| Vertrekken terwijl de rest nog wordt gebouwd ([voorstel](VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md)) | wachten bij nieuwe eigen routes echt hindert. Het is een grote verbouwing |
 
-We schrijven regels na in onze eigen code en vermelden de bron in [THIRD_PARTY.md](../THIRD_PARTY.md) zodra er iets van in zit.
+**Voorlopig niet**: meer trainingsgebieden (eerst de huidige 27 goed), duizenden nieuwe gebouwmodellen (eerst de bestaande beter plaatsen), een andere engine.
+
+### Andere open projecten
+
+Code bekeken op 28 december 2026 (lijst van ChatGPT, nagelopen door Claude). We schrijven regels na in onze eigen code en vermelden de bron in [THIRD_PARTY.md](../THIRD_PARTY.md) zodra er iets van in zit.
 
 | Project | Besluit | Waarom |
 |---|---|---|
-| Incyclist | **Gebruikt** in 15.18, verder bij vrij fietsen (uitgesteld) | Trainer, afslagen en stuurknoppen zijn goed uitgewerkt |
-| OSM2World | **Gebruiken**, 15.21 | Regel voor stromend water. Later ook kaartobjecten die wij niet lezen: vlaggenmasten, reclamezuilen, stadsmuren, trams, bergkruisen |
+| Incyclist | **Gebruikt** in 15.18, verder bij stap 3 | Trainer, afslagen en stuurknoppen zijn goed uitgewerkt |
+| OSM2World | **Gebruiken** bij stap 1 | Regel voor stromend water. Later ook kaartobjecten die wij niet lezen: vlaggenmasten, reclamezuilen, stadsmuren, trams, bergkruisen |
+| osm2streets | Leren bij stap 1 | Kort en leesbaar, maar in Rust en met een koppeling die nog kan veranderen |
 | meshoptimizer | Gebruiken we al | De compressie. Vereenvoudigen van terrein levert te weinig op (gemeten bij 15.18) |
-| osm2streets | Leren, 15.21 | Kort en leesbaar, maar in Rust en met een koppeling die nog kan veranderen |
 | GoldenCheetah | Rekenwijze gebruikt, 15.18 | Alleen de energiereserve; andere analyse staat in intervals.icu |
-| KTX2 / Basis Universal | Eerst meten, 15.18 | Vier keer minder videogeheugen, maar niet bewezen dat dat de rem is |
+| KTX2 / Basis Universal | Eerst meten | Zie Onderzoek |
 | Straight Skeleton | Later | Klein genoeg voor L- en U-vormige daken zonder gemeten vorm |
 | PyOsmium | Alleen als Overpass vaak uitvalt | Leest in een proef 11 MB per seconde; een groot landbestand kost dan minuten per keer en er zijn bestanden van meerdere landen nodig. Een gebied wordt nu maar een keer opgehaald |
 | PMTiles | Niet nu | De techniek is klein en past bij MapLibre, maar iemand moet de kaarttegels per gebied maken. Zonder internet tekent de app al een eigen kaart |
@@ -120,50 +127,18 @@ We schrijven regels na in onze eigen code en vermelden de bron in [THIRD_PARTY.m
 | EZ-Tree | Niet nu | Eigen bomen bestaan al en meer varianten kosten meer tekenopdrachten |
 | PyCycling | Niet nodig | Incyclist doet hetzelfde uitgebreider |
 
-Hieronder staat de langere lijst per onderwerp.
-
-### T. Trainen
-- [x] Workout naar rit, advies per gebied, 32 gebieden, interval gekoppeld aan de klim (14.0).
-- [ ] Klimmen vergelijken met de Klimkaart en de regels voor het wegennet bijstellen op echte gebieden.
-- [x] Betere hoogte buiten Nederland: laserhoogtes van Mapterhorn (15.15, `Laser` in `dem.py`).
-- [ ] Na de rit: gepland tegen gereden per klim, en de voorspelling daarop bijstellen.
-
-### S. De stijl 'late middag'
-Uitgewerkt in [STIJL.md](STIJL.md), met meetbare doelen per stap (`tools/stijl.py`).
-- [x] Vloeiende randen en vaste kwaliteit zonder geknipper (13.4). Hoofdmenu in dezelfde stijl (13.4).
-- [x] Licht en kleur, berm, bomen, weg, dorpen, leven langs de route en klimbord: eerste volledige versie (15.0).
-- [ ] De open punten in STIJL.md hoofdstuk 3, na beelden van de eigenaar.
-
-### A. Eerst: controleren op echte hardware
-- [ ] Windows-installatie van de actuele versie op een schone pc (install.bat, start.bat, bijwerken via de bibliotheek).
-- [ ] Echte trainer (KICKR CORE) en hartslagmeter: verbinden, helling, ERG, FIT-bestand in Strava.
-- [ ] Gebruik de automatische logboeken van gewone ritten op laptop en desktop. Vergelijk bij terugkerende haperingen hetzelfde traject met WebGPU en WebGL 2.
-- [ ] De Bad Iburg-route opnieuw bouwen en vergelijken met de feedback (rijlijn, huizen, water, minimap).
-- [x] **Twee hoogtes op dezelfde weg** (14.0, `herhaling.py`).
-
-### B. Wat vanaf de fiets opvalt
-- [x] **Echte gebouwen in heel Europa** (13.2). Nog doen: de echte diensten controleren op de pc van de eigenaar, en kerken hun echte vorm geven.
-- [ ] **Kruisingen**: de aansluiting van zijwegen op de hoofdweg (vorm, stoepranden, markering).
-- [ ] **Groene rechthoeken op gras**: oorzaak opsporen (waarschijnlijk perceel- of veldmodules).
-- [ ] **Horizon** in droge streken (Sierra): bergen in de verte te vaag of te licht.
-- [ ] **Graan tegen schuren**: gewassen tot tegen gebouwen.
-- [ ] **Alle wegen binnen een straal** tekenen, niet alleen in de corridor rond de route.
-- [ ] Dorpen: overgang weg–stoep–gevel, raamdiepte, variatie in onderhoud.
-
 ### C. Code en onderhoud
-- [ ] **`app3d/world.py` opsplitsen.** `build_world` is ongeveer 1500 regels. Splits in stappen (terrein, weg, gebouwen, water, begroeiing, objecten, tegels) met een gedeelde context. Eerst tests per stap, dan splitsen.
-- [ ] **`web3d/world3d.js` opsplitsen** (3650 regels): terrein, weg, instances, camera en kwaliteit als eigen modules, zoals de minimap in 12.12.
-- [ ] **Eén API-voorvoegsel**: `/gf/api` en `/api3d` samenvoegen tot `/api`. Kan pas als de browsercode helemaal over is.
-- [ ] **Visuele regressietest**: vaste standpunten automatisch fotograferen en vergelijken met referentiebeelden.
-- [ ] **Type-aanduidingen**: JSDoc-types in de JavaScript en `mypy` op `app/` zouden fouten eerder vangen.
-- [ ] **Twee shadingpaden** (WebGPU en WebGL) zo veel mogelijk dezelfde parameters laten delen.
-- [ ] **Repository klein houden**: de gebouwde werelden (± 450 MB) en de ongecomprimeerde tegels horen niet in de Git-historie, maar in een GitHub Release of via Git LFS. Zie [CONTRIBUTING.md](../CONTRIBUTING.md#grote-bestanden).
 
-### D. Later
-- [ ] Linux en macOS (de Python-code is platformonafhankelijk; installatie- en startscripts en Bluetooth moeten getest worden).
-- [ ] Meerdere fietsers tegelijk (lokaal netwerk).
-- [ ] Een eenvoudige Engelse vertaling van de interface.
-- [ ] Werelden delen tussen gebruikers, met de juiste OSM-vermelding.
+Niet als los project, maar steeds het deel waar een stap toch aan werkt.
+
+- [ ] **`app3d/world.py` opsplitsen** (2220 regels, eind december 2026). Begin bij stap 1 met de wegen. Eerst tests per deel, dan splitsen.
+- [ ] **`web3d/world3d.js` opsplitsen** (4692 regels en groeiend). Begin met kwaliteit en meten (`maakRegelaar`, `meting`, `kosten`) bij het bijstellen op de laptop; daarna terrein, weg en camera.
+- [ ] **De trainerbesturing los van de ritlus** in [`server.py`](../app/server.py), bij stap 2. `erg.py` is het begin.
+- [ ] **Visuele regressietest**: vaste standpunten automatisch fotograferen en vergelijken met referentiebeelden.
+- [ ] **Eén API-voorvoegsel**: `/gf/api` en `/api3d` samenvoegen tot `/api`.
+- [ ] **Type-aanduidingen**: JSDoc-types in de JavaScript en `mypy` op `app/`.
+- [ ] **Twee shadingpaden** (WebGPU en WebGL) zo veel mogelijk dezelfde parameters laten delen.
+- [ ] **Repository klein houden**: gebouwde werelden horen niet in de Git-historie. Zie [CONTRIBUTING.md](../CONTRIBUTING.md#grote-bestanden).
 
 ## 4. Wat bewust níet (meer) wordt gedaan
 
@@ -215,3 +190,4 @@ Wordt een voorstel aangenomen, zet het dan in het besluitenlog hieronder en pas 
 | 14.0 | Eén wereld per trainingsgebied, met losse ritten erdoorheen | Een wereld bouwen duurt lang, een rit ontwerpen een paar seconden. Zo krijgt elke workout een eigen rit zonder opnieuw te bouwen. |
 | 14.0 | Het interval hoort bij de weg, niet bij de klok | Een blok dat halverwege een klim stopt of in een afdaling begint, rijdt niet. Een paar tellen verschil met het schema is niet erg. |
 | Na 15.16 | Eerst betrouwbare ritten en nachtbouw, daarna de bestaande wereld efficiënter verwerken | Twee fouten zijn nagebootst. Proeven met luchtfoto’s en bomen laten zien waar werk kan vervallen met behoud van dezelfde pixels en boomposities. |
+| Na 15.20.2 | Roadmap op status in plaats van versienummer, met 16.0 als mijlpaal en wegen voor trainingen | Beoordeling van ChatGPT: klaar, gepland en nog te proberen stonden door elkaar. Aan wegen werken vraagt opnieuw bouwen, dus dat gaat voor het bouwen van alle gebieden. |
