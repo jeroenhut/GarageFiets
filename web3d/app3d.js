@@ -57,7 +57,7 @@ setTimeout(async () => {
   $('#profielState').textContent =
     `${herkend}${naam ? ` (${naam})` : ''}. In gebruik: ${profielMode.querySelector(`[value=${nu}]`).textContent.split(',')[0].toLowerCase()}.` +
     (soort === 'onbekend' && profielMode.value === 'auto' ? ' Loopt het niet soepel, kies dan zelf Laptop.' : '');
-  if (nu !== 'desktop' && !localStorage.getItem('gf3d.effecten')) effectMode.value = 'uit';
+  if (nu !== 'desktop' && !localStorage.getItem('gf3d.effecten')) effectMode.value = 'licht';
 }, 1500);
 const lookMode = $('#lookMode');
 lookMode.value = ['nieuw', 'klassiek'].includes(localStorage.getItem('gf3d.look'))

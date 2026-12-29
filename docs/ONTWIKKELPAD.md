@@ -54,13 +54,15 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 
 #### 15.19 · Mooier beeld op de laptop
 
-Keuze van de eigenaar op 29 december: dit gaat voor vrij fietsen. Een laptop laat nu het oude, lichtere *klassieke beeld* zien; alle mooie dingen van de laatste maanden zitten in het nieuwe beeld van de desktop. De grenzen in [`profiel.js`](../web3d/profiel.js) zijn op gevoel gekozen. Er is nog geen enkele meting van een laptop.
+Keuze van de eigenaar op 29 december: dit gaat voor vrij fietsen. Een laptop laat nu het oude, lichtere *klassieke beeld* zien; alle mooie dingen van de laatste maanden zitten in het nieuwe beeld van de desktop. De grenzen in [`profiel.js`](../web3d/profiel.js) zijn op gevoel gekozen. Er is nog geen enkele meting van een laptop. Dit bouwt voort op wat er al was: temporele beeldverbetering, wisselende tekenschaal en gespreide schaduw.
 
-- [ ] **Eerst meten** op de laptop in de garage: een Controleronde in het klassieke en een in het nieuwe beeld, op dezelfde route. Kijk of de videokaart of de processor de rem is.
-- [ ] **Een laptopversie van het nieuwe beeld**: licht, lucht, kleuren, bomen en gras van de desktop, zonder wat het meeste kost. Meet per onderdeel (schaduw, omgevingsschaduw, gras, bomen) wat het kost en kies daarop. Lukt 60 beelden niet, dan rustig 30.
-- [ ] **Scherper op een tv**: het 3D-beeld is nu begrensd op 1,5 miljoen beeldpunten. Kijk of het nieuwe beeld met opbouwen over meerdere beelden (`taa.js`) er scherper uitziet bij hetzelfde rekenwerk.
+- [ ] **Meten op de laptop in de garage**: één Controleronde met 15.19 in het nieuwe beeld, met de lader en de tv eraan. `LEESMIJ.md` laat zien of 30 beelden lukt en wat het meeste kost.
+- [x] **Een laptopversie van het nieuwe beeld**: licht, lucht, kleuren, bomen en gras van de desktop, met twee schaduwkaarten in plaats van vier, 30 beelden en minder metingen per beeldpunt ([SNELHEID.md](SNELHEID.md)).
+- [ ] **Bijstellen na de meting**, en kiezen of het nieuwe beeld op een laptop de standaard wordt. Kandidaten: bomen eerder eenvoudig of als plaatje ([three-impostor](https://github.com/richardmonette/three-impostor)), minder gras verderop, KTX2-texturen.
+- [x] **Scherper op een tv**: venster tot 1920 x 1080, met het beeld daarbinnen op 85% en opgebouwd over meerdere beelden (`taa.js`).
+- [ ] **Achter de hand: de pc tekent, de laptop toont het** (Sunshine en Moonlight). Alleen als de laptop het zelf niet haalt. De trainer blijft aan de laptop; daar is dan een koppeling voor nodig.
 - [ ] **Wat je van dichtbij ziet eerst**: weg, berm, huizen en bomen binnen 60 meter. De verte mag eenvoudig blijven.
-- [ ] Vergelijk voor en na op vaste plekken, met plaatjes en beelden per seconde van de laptop zelf. Het klassieke beeld blijft als terugval.
+- [ ] Vergelijk voor en na op vaste plekken, met beelden per seconde van de laptop zelf. Het klassieke beeld blijft als terugval.
 
 #### 15.20 · Trainingen die beter passen
 
@@ -78,7 +80,7 @@ Keuze van de eigenaar op 29 december: dit gaat voor vrij fietsen. Een laptop laa
 - [ ] Bekijk voor rommelige kruispunten hoe [osm2streets](https://github.com/a-b-street/osm2streets) (Apache-2.0) de wegranden laat snijden (`geometry/general_case.rs`).
 - [ ] Proef in Groesbeek met de [BGT](https://api.pdok.nl/lv/bgt/ogc/v1) (PDOK, CC0): de echte vorm van rijbaan, stoep, berm, inrit en sloot. Vergelijk met het beeld uit OpenStreetMap voordat andere Nederlandse gebieden volgen. Buiten Nederland verandert er niets.
 
-**Klein, als er aanleiding is**: elke bouw in een eigen versiemap, met een bestand dat de actieve versie aanwijst (advies van ChatGPT). Sinds 15.18.2 kan een wereld niet meer half blijven staan. Een versiemap voegt toe dat je tijdens een rit in de oude versie blijft als de pc net een nieuwe neerzet.
+**Klein, als er aanleiding is**: elke bouw in een eigen versiemap, met een bestand dat de actieve versie aanwijst (advies van ChatGPT). Sinds 15.18.2 kan een wereld niet meer half blijven staan. Een versiemap voegt toe dat je tijdens een rit in de oude versie blijft als de pc net een nieuwe neerzet. Ook klein: de hoekschaduw in het WebGL-beeld (N8AO) laadt niet meer sinds three.js r187, omdat `postprocessing` een naam zoekt die daar weg is. Het beeld valt netjes terug; alleen oudere computers zonder WebGPU merken het.
 
 #### Uitgesteld · Vrij fietsen
 

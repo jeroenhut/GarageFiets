@@ -2,7 +2,7 @@
 // beeld bepaald welke je ziet, en per schaduwvak welke daar een schaduw in werpen. Verderop volstaat een lichtere boom, en
 // in het verste vak de platte versie.
 import * as T from 'three';
-import { VAK } from './lagen.js';
+import { VAK, VER_VAK } from './lagen.js';
 
 const bol = new T.Sphere(),
   kegel = new T.Frustum(),
@@ -120,11 +120,13 @@ export function dichtheid(lijst) {
  * boom zelf.
  */
 export class NabijeBomen {
-  // vakken: aantal eigen schaduwvakken (nieuw beeld); 0 = één gewone schaduwkaart, dan werpt het zichtbare model de schaduw
-  constructor(scene, vakken) {
+  // begin: waar elk eigen schaduwvak begint, in meters (nieuw beeld). Leeg = één gewone schaduwkaart, dan werpt het zichtbare
+  // model de schaduw
+  constructor(scene, begin = []) {
     this.lijst = [];
-    this.beeld = new Groep(scene, 0, !vakken);
-    this.vak = Array.from({ length: vakken }, (_, i) => new Groep(scene, VAK + i, true));
+    this.begin = begin;
+    this.beeld = new Groep(scene, 0, !begin.length);
+    this.vak = begin.map((_, i) => new Groep(scene, VAK + i, true));
   }
   // lijst = [{ v: variant in beeld, l: middelste variant (schaduw vlakbij), s: lichtste variant (schaduw verderop), ver: platte variant, m: matrix, x, y, z (voet), schaal }]
   zet(lijst) {
@@ -160,10 +162,10 @@ export class NabijeBomen {
   schaduw(i, licht) {
     licht.shadow.updateMatrices(licht);
     const vak = licht.shadow.getFrustum(),
-      verste = i === this.vak.length - 1;
+      ver = this.begin[i] >= VER_VAK;
     this.vak[i].vul(
       this.lijst.filter(b => vak.intersectsSphere(bol.set(b.mid, b.r + 0.6))),
-      b => (verste ? b.ver : i === 0 ? b.l || b.v : b.s),
+      b => (ver ? b.ver : i === 0 ? b.l || b.v : b.s),
       b => b.ms || b.m
     );
   }

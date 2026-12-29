@@ -41,7 +41,9 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { Regelaar } from './regelaar.js';
+import { meetKosten } from './kosten.js';
 import {
+  SCHADUW,
   Tempo,
   computer,
   deelVoor,
@@ -49,6 +51,7 @@ import {
   herken,
   kiesProfiel,
   korteNaam,
+  metNieuwBeeld,
   pixelGrens,
   profielVoor,
 } from './profiel.js';
@@ -489,7 +492,7 @@ function updateCover(d) {
   });
 }
 const HI_TREES = 60;
-let vakken4 = null; // de vier schaduwvakken van het nieuwe beeld (beeld.js)
+let vakken4 = null; // de schaduwvakken van het nieuwe beeld (beeld.js): vier op de desktop, twee op een laptop
 let bomen = null; // nabijebomen.js: kiest per beeld en per schaduwvak welke bomen getekend worden
 const BOOMSTRAAL = 210; // m; verder weg staat er nooit een volledige boom
 let nearAt = { x: 1e9, z: 1e9 }; // waar de bomen voor het laatst gekozen zijn
@@ -544,7 +547,7 @@ function updateNearTrees(x, z) {
     }
   // echte bomen: welke variant in beeld, welke in de schaduw
   const kies = (vs, p) => vs[((Math.round(p[0] * 7 + p[2] * 13) % vs.length) + vs.length) % vs.length];
-  bomen ||= new NabijeBomen(scene, vakken4?.vakken || 0);
+  bomen ||= new NabijeBomen(scene, vakken4?.begin);
   bomen.zet(
     cand.map(([d2, e, i], nr) => {
       // nieuw beeld: de dichtstbijzijnde bomen in volle uitvoering, daarachter dezelfde bomen lichter
@@ -1664,6 +1667,7 @@ async function init(canvas) {
   Q.integrated = Q.software || profiel.licht;
   Q.hardware = soort;
   Q.modern = gpu3.active && look !== 'klassiek' && (!Q.integrated || (look === 'nieuw' && !Q.software));
+  if (Q.modern) profiel = metNieuwBeeld(profiel);
   gpu3.setModern(Q.modern);
   if (Q.modern) Object.assign(afwerking, { lak: gpu3.lak, lamp: gpu3.lamp, land: gpu3.verLand });
   Q.backend = gpu3.active ? 'WebGPU' : 'WebGL 2';
@@ -1769,18 +1773,17 @@ async function init(canvas) {
     if (Q.modern)
       try {
         const { longShadows, modernPass } = await import('./beeld.js');
-        vakken4 = longShadows(sun, camera, renderer);
-        // spiegelend water en lichtbundels: op de laptopstand alleen als je er zelf om vraagt
-        const extra = (localStorage.getItem('gf3d.effecten') || (profiel.licht ? 'uit' : 'aan')) !== 'uit';
-        for (const k in fx) fx[k].value = extra ? 1 : 0;
-        composer = modernPass(
-          renderer,
-          scene,
-          camera,
-          vakken4,
-          localStorage.getItem('gf3d.randen') || 'vloeiend',
-          extra
-        );
+        vakken4 = longShadows(sun, camera, renderer, SCHADUW[profiel.licht ? 'licht' : 'vol']);
+        // spiegelend water en lichtbundels: op de laptopstand alleen als je er zelf om vraagt. De andere effecten kosten bijna
+        // niets en horen bij de sfeer.
+        const keuze = localStorage.getItem('gf3d.effecten') || (profiel.licht ? 'licht' : 'aan'),
+          duur = ['spiegel', 'bundels'];
+        for (const k in fx) fx[k].value = keuze === 'aan' || (keuze === 'licht' && !duur.includes(k)) ? 1 : 0;
+        composer = modernPass(renderer, scene, camera, vakken4, {
+          randen: localStorage.getItem('gf3d.randen') || 'vloeiend',
+          extra: keuze === 'aan',
+          licht: profiel.licht,
+        });
         Q.basis = Math.min(1.5, devicePixelRatio);
         Q.pixelRatio = Q.grens = beeldGrens();
         if (!profiel.licht) Q.drawDist = 1200;
@@ -4127,7 +4130,7 @@ function eenBeeld() {
 function drawScene(force) {
   // alleen tekenen wat je ziet, en alleen de schaduwvakken die aan de beurt zijn
   camera.updateMatrixWorld();
-  const vakken = Q.shadows ? vakken4?.plan(force) || [] : [];
+  const vakken = Q.shadows && !Q.zonderSchaduw ? vakken4?.plan(force) || [] : [];
   if (bomen) {
     bomen.kijk(camera, Q.shadows > 0);
     for (const { i, licht } of vakken) bomen.schaduw(i, licht);
@@ -4188,16 +4191,18 @@ function maakRegelaar() {
   if (binnen)
     try {
       // nieuw beeld: alleen de tekenschaal beweegt mee, het venster blijft op volle scherpte (taa.js)
-      nu = Math.min(1, Math.max(0.67, +localStorage.getItem(SCHAAL) || 1));
+      nu = Math.min(1, Math.max(0.67, +localStorage.getItem(SCHAAL) || (profiel.licht ? 0.85 : 1)));
     } catch {}
   if (profiel.licht && !Q.software) {
     // Laptop: eerst wat je het minst ziet. Lukt 60 dan nog niet, dan liever 30 rustige beelden (en weer volle scherpte) dan
     // een haperende 45. Pas daarna gaat er iets af van wat dichtbij is.
+    // In het nieuwe beeld blijft het venster op volle scherpte en mag het beeld daarbinnen kleiner: taa.js vult het aan.
     const top = binnen ? 1 : Q.pixelRatio,
+      min = binnen ? 0.72 : 0.85 * top,
       zelf = localStorage.getItem('gf3d.tempo') === '60';
     return new Regelaar({
       doel,
-      schaal: { min: 0.85 * top, max: top, nu: binnen ? Math.max(0.85, nu) : top },
+      schaal: { min, max: top, nu: binnen ? Math.max(min, nu) : top },
       trappen: [
         eens('verte', () => verteland?.zetVer((Q.ver = Math.min(profiel.ver, 1000)))),
         eens('zicht', omlaag('drawDist', 460)),
@@ -4280,7 +4285,7 @@ function adapt(dt) {
 }
 /** Zet schaduw aan (met de maat van de schaduwkaart) of uit (0). */
 function setShadow(n) {
-  // het nieuwe beeld heeft vier eigen schaduwvakken (beeld.js): alleen aan of uit
+  // het nieuwe beeld heeft eigen schaduwvakken (beeld.js): alleen aan of uit
   if (Q.modern && !!n === !!Q.shadows) return void (Q.shadows = n);
   Q.shadows = n;
   sun.castShadow = n > 0;
@@ -4380,6 +4385,8 @@ export function setPhotoQuality(enabled) {
   renderer.setPixelRatio(Q.pixelRatio);
   resize();
 }
+/** Teller van echt getekende beelden. Bij 30 beelden per seconde slaat de lus elk tweede schermbeeld over. */
+export const getekend = () => Q.getekend || 0;
 /** Controleronde: zonder grens tekenen, anders meet je de grens in plaats van de computer. */
 export function voluit(on) {
   Q.voluit = !!on;
@@ -4428,6 +4435,7 @@ export function stats() {
     profiel: profiel.naam,
     hardware: Q.hardware,
     tempo: Q.tempo,
+    doel: doelNu(),
     getekend: Q.getekend,
     fps: Q.fps,
     drawDist: Q.drawDist,
@@ -4483,12 +4491,23 @@ export async function meting(top = 6, aantal = 16) {
     info.update = oud;
   }
   // rekentijd van de processor per beeld: tekenopdrachten klaarzetten (gewone beelden, dus met gespreide schaduwen)
-  let cpu = 0;
-  for (let i = 0; i < aantal; i++) {
-    await new Promise(requestAnimationFrame); // een pass tekent hooguit één keer per beeld
-    const t0 = performance.now();
-    drawScene(false);
-    cpu += (performance.now() - t0) / aantal;
+  let cpu = 0,
+    calls = 0,
+    tris = 0;
+  info.update = function (o, count, n) {
+    calls++;
+    tris += ((o.isLine || o.isPoints ? 0 : count) / 3) * (o.isInstancedMesh ? o.count : n || 1);
+    return oud.apply(this, arguments);
+  };
+  try {
+    for (let i = 0; i < aantal; i++) {
+      await new Promise(requestAnimationFrame); // een pass tekent hooguit één keer per beeld
+      const t0 = performance.now();
+      drawScene(false);
+      cpu += (performance.now() - t0) / aantal;
+    }
+  } finally {
+    info.update = oud;
   }
   for (const r of Object.values(stap)) {
     r.tris = Math.round(r.tris / 1000);
@@ -4512,7 +4531,8 @@ export async function meting(top = 6, aantal = 16) {
   });
   const tex = [...gezien.values()].sort((x, y) => y[0] - x[0]);
   return {
-    stap,
+    stap, // één beeld met alle schaduwkaarten tegelijk; tijdens het fietsen worden ze gespreid bijgewerkt
+    gewoon: { calls: Math.round(calls / (aantal || 1)), tris: Math.round(tris / (aantal || 1) / 1000) }, // zo is het tijdens het fietsen
     cpu: +cpu.toFixed(1),
     geheugen: { ...info.memory },
     texturen: {
@@ -4520,6 +4540,62 @@ export async function meting(top = 6, aantal = 16) {
       top: tex.slice(0, top * 8).map(t => t[0].toFixed(1) + ' MB ' + t[1]),
     },
   };
+}
+/**
+ * Wat kost elk onderdeel op deze computer? Voor de controleronde: hetzelfde beeld, steeds zonder één onderdeel (kosten.js).
+ * Alleen met WebGPU, want daar is te zien wanneer de videokaart klaar is.
+ */
+export async function kosten(n) {
+  const rij = renderer?.backend?.device?.queue;
+  if (!gpu3.active || !rij || !W) return null;
+  const f = Q.schaal ?? 1,
+    was = Q.suspended,
+    planten = new Set([...tiles.values()].flatMap(r => (r.group?.userData.veg || []).flatMap(e => e.ims))),
+    weg = test => () => {
+      const uit = [];
+      scene.traverse(o => o.visible && o !== scene && test(o) && uit.push(o));
+      for (const o of uit) o.visible = false;
+      return () => uit.forEach(o => (o.visible = true));
+    };
+  const delen = [
+    [
+      'schaduwkaarten',
+      () => {
+        const auto = sun.shadow.autoUpdate;
+        Q.zonderSchaduw = true;
+        sun.shadow.autoUpdate = false;
+        return () => ((Q.zonderSchaduw = false), (sun.shadow.autoUpdate = auto));
+      },
+    ],
+    ...(composer?.zonderHoek
+      ? [['omgevingsschaduw', () => (composer.zonderHoek(true), () => composer.zonderHoek(false))]]
+      : []),
+    ['30% minder scherp', () => (zetSchaal(f * 0.7), () => zetSchaal(f))],
+    ['gras en berm', weg(o => [lawn?.mesh, berm?.groep, grass, grass3d].includes(o))],
+    ['bomen en struiken', weg(o => o.name === 'boom dichtbij' || planten.has(o))],
+    ['gebouwen', weg(o => /^(b_|walls$|roofs$|puien)/.test(o.name))],
+    ['verte', weg(o => o.name === 'Verre aankleding' || o.name === 'verre-bergen')],
+    [
+      'alles behalve lucht en nabewerking',
+      weg(o => o.parent === scene && !o.isLight && ![sky, clouds, highClouds].includes(o)),
+    ],
+  ];
+  Q.suspended = true; // de gewone lus wacht
+  try {
+    return await meetKosten(
+      async () => {
+        await new Promise(requestAnimationFrame);
+        const t0 = performance.now();
+        drawScene(false);
+        await rij.onSubmittedWorkDone();
+        return performance.now() - t0;
+      },
+      delen,
+      n
+    );
+  } finally {
+    Q.suspended = was;
+  }
 }
 // test: teken n gewone beelden achter elkaar en geef het gemiddelde aantal tekenopdrachten en driehoeken per beeld
 export async function beelden(n) {

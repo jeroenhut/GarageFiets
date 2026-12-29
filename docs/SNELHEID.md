@@ -18,7 +18,26 @@ Instellingen, Beeld, *Soort computer*. De keuze geldt alleen voor die ene comput
 | Schaduw | vier vakken van 2048 | één kaart van 1024 | één kaart van 1024 |
 | Spiegelend water, lichtbundels | aan | uit, tenzij je ze zelf aanzet | uit, tenzij je ze zelf aanzet |
 
-De getallen zijn **startwaarden op gevoel, niet gemeten**. Ze staan bij elkaar in `PROFIELEN` in `web3d/profiel.js`. De verre heuvels blijven altijd staan. Kies je op een laptop zelf *Nieuw beeld*, dan gelden daar dezelfde grenzen, behalve voor schaduw: die is dan gelijk aan de desktop.
+De getallen zijn **startwaarden op gevoel, niet gemeten**. Ze staan bij elkaar in `PROFIELEN` in `web3d/profiel.js`. De verre heuvels blijven altijd staan.
+
+### Het nieuwe beeld op een laptop (15.19)
+
+Kies je op een laptop zelf *Nieuw beeld*, dan gelden dezelfde grenzen voor landschap, verte, gras en bomen. Kleuren, lucht, materialen en belichting zijn die van de desktop. Anders zijn (`metNieuwBeeld` en `SCHADUW` in `profiel.js`, `licht` in `modernPass`):
+
+| | Desktop | Laptop | Zuinige laptop |
+|---|---|---|---|
+| Beelden per seconde | zo snel als het scherm | 30 | 30 |
+| Beeldpunten van het venster | geen grens | 2,1 miljoen (1080p) | 1,5 miljoen |
+| Tekenschaal daarbinnen | 67 tot 100% | begint op 85%, 72 tot 100% | idem |
+| Schaduwkaarten | 4 x 2048, tot 420 m | 1536 tot 18 m, 1024 tot 150 m | idem |
+| Omgevingsschaduw | 8 metingen | 6 | 6 |
+| Zonnestralen | 14 metingen | 7 | 7 |
+| Zonrand, autolak, lantaarns | aan | aan | aan |
+| Spiegelend water, lichtbundels | aan | uit, tenzij je ze zelf aanzet | idem |
+
+Tot en met 15.18 kreeg een laptop hier de vier schaduwkaarten van de desktop; ChatGPT zag dat. Bij minder schaduwvakken tellen de **afstanden**, niet de nummers: `lagen.js` en `nabijebomen.js` kijken op hoeveel meter een vak begint. Anders verliezen auto's en struiken voorbij 18 m hun schaduw en krijgen bomen dichtbij een platte.
+
+Verwacht geen wonderen van de schaduw alleen: verre vakken werden al gespreid bijgewerkt. In een dorp ging het van ongeveer 457 naar 416 tekenopdrachten per beeld, en van 67 naar 13 MB aan schaduwkaarten.
 
 **Als het op een laptop te traag gaat** (`maakRegelaar` in `web3d/world3d.js`), in deze volgorde: iets minder scherp, verte tot 1000 m, landschap tot 460 m, 30 beelden (en dan weer volle scherpte), nog minder scherp, minder gras, minder bomen, geen schaduw. Elke stap hooguit één keer per keer dat de app open is. In het logboek staan ze achter *trager gezet*.
 
@@ -33,7 +52,19 @@ De getallen zijn **startwaarden op gevoel, niet gemeten**. Ze staan bij elkaar i
 
 ## Tempo
 
-`Tempo` slaat hele schermbeelden over, zodat elk beeld even lang staat. 30 op een scherm van 144 Hz wordt daardoor 28,8 en op 75 Hz 37,5. De trainer en de ritopname hebben er niets mee te maken: die lopen op de server. De Controleronde tekent zonder grens.
+`Tempo` slaat hele schermbeelden over, zodat elk beeld even lang staat. 30 op een scherm van 144 Hz wordt daardoor 28,8 en op 75 Hz 37,5. De trainer en de ritopname hebben er niets mee te maken: die lopen op de server.
+
+## Meten met de Controleronde
+
+Sinds 15.19 drie metingen, omdat ze iets anders zeggen:
+
+| In `logboek.json` | Vraag | Hoe |
+|---|---|---|
+| `beeld` | Wat kan deze computer? | 2 seconden stilstaan, zonder grens van 30 of 60 (`voluit`) |
+| `rijden` | Hoe loopt een echte rit? | 8 seconden met 32 km/u, met de gewone grens en de automatische kwaliteit. Telt alleen getekende beelden (`getekend`); `op_tijd` is het deel van de tijd zonder vertraging |
+| `kosten` | Waar gaat de tijd heen? | Hetzelfde beeld, steeds zonder één onderdeel, tot de videokaart klaar is (`kosten.js`). Alleen WebGPU |
+
+In `zwaar` staat bij `stap` één beeld met alle schaduwkaarten tegelijk en bij `gewoon` het gemiddelde tijdens het fietsen. Is `processor_ms` groter dan de helft van het geheel, dan helpt minder schaduw of scherpte weinig en gaat het om minder tekenopdrachten.
 
 ## Wat in 15.10 sneller is geworden, op allebei
 

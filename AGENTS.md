@@ -84,7 +84,7 @@ ruff check .                               # Python-lint
 | Voortgang van bouwen of laden klopt niet | `web3d/bouwbalk.js`, `app3d/voortgang.py`; laden: `laadStap` en `landschap` in `web3d/app3d.js` | `set_status` in `app3d/pipeline.py` |
 | Hoofdmenu | `web3d/menu.js`, `web3d/style3d.css` | [docs/STIJL.md](docs/STIJL.md) |
 | Bouwen duurt lang | tijden per stap in het logboek (`bouw`), [docs/SNELHEID.md](docs/SNELHEID.md) | `app3d/ploeg.py`, `teken()` in `app3d/straatvlak.py`, `vooruit()` in `app3d/ortho.py` |
-| Traag, haperingen, laptop of desktop verkeerd herkend, 30 of 60 beelden | `web3d/profiel.js` (`tests/profiel.mjs`), [docs/SNELHEID.md](docs/SNELHEID.md) | `maakRegelaar`, `init`, `loop` in `web3d/world3d.js`; `web3d/regelaar.js` |
+| Traag, haperingen, laptop of desktop verkeerd herkend, 30 of 60 beelden | `web3d/profiel.js` (`tests/profiel.mjs`, `tests/laptopbeeld.mjs`), [docs/SNELHEID.md](docs/SNELHEID.md) | `maakRegelaar`, `init`, `loop` in `web3d/world3d.js`; `web3d/regelaar.js` |
 | Stukken landschap laden niet of te laat, balk blijft staan | `web3d/tegelplan.js` | `streamTiles`, `loadTile` in `web3d/world3d.js` |
 | Spiegeling in water, lichtbundels, zonrand, lantaarnlicht, hoekschaduw | `web3d/effecten.js`, [docs/EFFECTEN.md](docs/EFFECTEN.md) | `pond`, `lak`, `lamp` in `web3d/gpu.js`; `web3d/reflection.js`; `web3d/beeld.js` |
 | Verre bossen, dorpen of percelen kloppen niet | `verte.pts` (indeling bovenin `app3d/verteland.py`), `verte` in `stats()` | `web3d/verteland.js`, `velden()` in `web3d/gpu.js`, `app3d/far.py` |
@@ -105,7 +105,7 @@ ruff check .                               # Python-lint
 | Alle gebieden bouwen (alles in één keer) | `app3d/nacht.py` (`test_nacht`) | `_loop` in `app3d/builder.py`, `web3d/trainen.js` |
 | Bekende ronde door een trainingsgebied | `app3d/rondenet.py` (`test_rondes`) | `bekende_klimmen` in `app3d/gebied.py` |
 | Bouwen start niet, of de verkeerde computer bouwt | `app3d/builder.py` | `app3d/bouwproces.py` |
-| Controleronde | `web3d/controle.js` | `app3d/controle.py` (`test_controle`) |
+| Controleronde, wat kost elk onderdeel | `web3d/controle.js`, `web3d/kosten.js` | `app3d/controle.py` (`test_controle`), `kosten` in `web3d/world3d.js` |
 
 **Controleronde-zip** van de eigenaar: lees eerst `LEESMIJ.md` (bovenaan staan de verdachte plekken en zijn oordeel per beeld, onderaan zijn opmerkingen van onderweg) en bekijk `overzicht.jpg`. Open alleen de screenshots van de nummers die hij noemt of die opvallen (lage fps, fouten, laden ⚠). Meetwaarden staan in `logboek.json`. Code: `web3d/controle.js`, `app3d/controle.py`.
 
@@ -117,7 +117,7 @@ Het **debugpaneel** in de demo (zwarte balk, H verbergt) toont versie, wereld, b
 - **Twee shadingpaden:** WebGPU (`gpu.js`) en WebGL 2 (`luci.js`, `world3d.js`). Pas beide aan of leg uit waarom niet. Binnen WebGPU is er het nieuwe beeld (`Q.modern`: `beeld.js`, `bomen.js`, `gras.js`) en het klassieke (`ambient.js`, `packs/woodland`).
 - **Nieuw beeld bekijken zonder videokaart:** `localStorage gf3d.look = 'test'` dwingt het af, `World.still(true)` stopt de tekenlus, daarna tekent alleen `snapshot()` (acht beelden over elkaar voor de vloeiende randen, dus een minuut of meer).
 - **Opruimen in WebGPU:** `geometry.dispose()` is niet genoeg, een gewone Mesh moet zelf `dispose` melden (`afmelden` in `world3d.js`), anders lekt er geheugen. Gebruik nooit `DynamicDrawUsage`: three.js verstuurt zo'n buffer bij elke tekengang opnieuw.
-- **Nieuw voorwerp met schaduw?** Zet het op de juiste laag (`lagen.js`), anders wordt het in alle vier de schaduwvakken getekend.
+- **Nieuw voorwerp met schaduw?** Zet het op de juiste laag (`lagen.js`), anders wordt het in alle schaduwvakken getekend (vier op een desktop, twee op een laptop).
 - **Trainingsrit in de speler:** eerst wordt het hele wegennet getekend, daarna vervangt `volgRit` `W.route`, `W.length` en `W.road` door de rit. Moet je iets weten over álle wegen, gebruik dan `W.net`.
 - **Bouwroute van een gebied** (`route.vast`) wordt niet gladgestreken of opgeschoond: `net.json` verwijst naar afstanden op die route.
 - **Twee fietsmodellen:** de rit rekent op de server (`app/physics.py`), de demo in de browser (`steadyV`, `cornerCap`).

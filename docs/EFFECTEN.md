@@ -8,7 +8,7 @@ Op verzoek van de eigenaar (25 dec 2026) is het beeld nagelopen met de skill `re
 | 2 | Reliëf (normal map) | Was er al: weg, muur, dak, stoep, renner | `pbr()` in `web3d/world3d.js` |
 | 3 | Wisselende glans | Was er al voor de weg. **15.8:** de hemel spiegelt in autolak | `lak()` in `web3d/gpu.js` |
 | 4 | Donkere hoeken | **15.8:** was bijna onzichtbaar, nu sterker en ruimer | `gtao` in `web3d/beeld.js` |
-| 5 | Zachte schaduw van een lage zon | Was er al: vier vakken tot 420 m | `longShadows()` in `web3d/beeld.js` |
+| 5 | Zachte schaduw van een lage zon | Was er al: vier vakken tot 420 m, op een laptop twee tot 150 m (15.19) | `longShadows()` in `web3d/beeld.js` |
 | 6 | Licht door blad | Was er al: bomen, struiken, gras | `leaves()`, `grassBlades()` in `web3d/gpu.js` |
 | 7 | Spiegelend water | **15.8:** oever, bomen en huizen in elke vijver of kanaal binnen 170 m | `pond()` in `web3d/gpu.js`, `web3d/reflection.js` |
 | 8 | Lichtnet op de bodem | Weggelaten: het water is hier troebel en heeft geen bodem in beeld | |

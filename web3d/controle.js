@@ -149,21 +149,32 @@ async function measure() {
   };
 }
 
-/** Een stukje echt rijden, 32 km/u, en elk beeld meten. Laden van nieuwe stukken en verkeer tellen dan mee. */
+/**
+ * Een stukje echt rijden, 32 km/u, precies zoals tijdens een rit: met de gekozen grens (30 of 60 beelden) en de
+ * automatische kwaliteit. Hier telt elk beeld dat echt getekend is, niet elk schermbeeld: bij 30 op een scherm van 60 slaat
+ * de lus er steeds een over. Laden van nieuwe stukken en verkeer tellen mee.
+ */
 async function rijden(World, D, d, eind, sec = 8) {
   const dts = [];
-  let last = performance.now(),
+  World.voluit(false);
+  await wait(300);
+  const t0 = performance.now();
+  let last = 0,
+    teller = World.getekend(),
+    nu = t0,
     cpu = 0,
     n = 0,
     botsing = 0;
-  const t0 = last;
   D.tempo = 8.9; // m/s
-  while (last - t0 < sec * 1000) {
+  while (nu - t0 < sec * 1000) {
     await frame();
-    const now = performance.now();
-    dts.push(now - last);
-    last = now;
-    World.state.d = D.d = Math.min(eind, d + ((now - t0) / 1000) * D.tempo);
+    nu = performance.now();
+    World.state.d = D.d = Math.min(eind, d + ((nu - t0) / 1000) * D.tempo);
+    const g = World.getekend();
+    if (g === teller) continue;
+    teller = g;
+    if (last) dts.push(nu - last);
+    last = nu;
     if (dts.length % 15 === 0) {
       const s = World.stats();
       cpu += s.cpu || 0;
@@ -172,14 +183,29 @@ async function rijden(World, D, d, eind, sec = 8) {
     }
   }
   D.tempo = 0;
-  const rij = [...dts].sort((a, b) => a - b);
+  const s = World.stats();
+  World.voluit(true);
   return {
-    fps: +((1000 * dts.length) / dts.reduce((a, b) => a + b, 0)).toFixed(1),
-    ms_p95: +rij[Math.floor(rij.length * 0.95)].toFixed(1),
-    ms_max: +rij.at(-1).toFixed(1),
-    haperingen: dts.filter(t => t > 50).length, // beelden die langer dan 50 ms stonden
+    ...ritme(dts, s.doel),
+    scherpte: +(+s.schaal).toFixed(2),
     processor_ms: +(cpu / Math.max(1, n)).toFixed(1),
     verkeer_door_elkaar: +(botsing / Math.max(1, n)).toFixed(2), // deel van de tijd
+  };
+}
+/** Hoe gelijkmatig kwamen de beelden? dts = tijd tussen twee getekende beelden (ms), doel = beelden per seconde. */
+export function ritme(dts, doel) {
+  if (!dts.length) return { doel: Math.round(doel), fps: 0, ms_p95: 0, ms_max: 0, op_tijd: 0, haperingen: 0 };
+  const rij = [...dts].sort((a, b) => a - b),
+    som = l => l.reduce((a, b) => a + b, 0),
+    stap = 1000 / doel;
+  return {
+    doel: Math.round(doel), // waar de app zelf naar streeft
+    fps: +((1000 * dts.length) / som(dts)).toFixed(1),
+    ms_p95: +rij[Math.floor(rij.length * 0.95)].toFixed(1),
+    ms_max: +rij.at(-1).toFixed(1),
+    // deel van de tijd zonder vertraging. Niet het deel van de beelden: één beeld van een seconde telt dan bijna niet mee
+    op_tijd: +(som(dts.filter(t => t < stap * 1.3)) / som(dts)).toFixed(2),
+    haperingen: dts.filter(t => t > Math.max(50, stap * 1.8)).length, // beelden die duidelijk te lang stonden
   };
 }
 /** Helderheid en scherpte van een beeld, om zwarte, lege of wazige beelden vanzelf te vinden. */
@@ -209,8 +235,14 @@ function beeldmaat(c) {
 export function verdacht(p) {
   const uit = [],
     weg = blocked(p.peiling);
-  if (p.beeld.fps < 50) uit.push(`${p.beeld.fps} beelden per seconde`);
-  if (p.beeld.ms_p95 > 32) uit.push(`trage beelden (${p.beeld.ms_p95} ms)`);
+  // gemeten zonder grens; op een laptop die voor 30 gaat, is 40 ruim genoeg
+  const doel = p.doel || 60;
+  if (p.beeld.fps < doel * 0.84) uit.push(`${p.beeld.fps} beelden per seconde, doel ${Math.round(doel)}`);
+  if (p.beeld.ms_p95 > 1920 / doel) uit.push(`trage beelden (${p.beeld.ms_p95} ms)`);
+  if (p.rijden?.op_tijd < 0.9)
+    uit.push(
+      `tijdens het rijden ${p.rijden.fps} van de ${p.rijden.doel} beelden per seconde, ${Math.round(p.rijden.op_tijd * 100)}% van de tijd op tempo`
+    );
   if (p.rijden?.haperingen > 3) uit.push(`${p.rijden.haperingen} haperingen in 8 seconden rijden`);
   if (p.rijden?.verkeer_door_elkaar > 0) uit.push('verkeer rijdt door elkaar');
   if (p.schaal < 0.8) uit.push(`beeld op ${Math.round(p.schaal * 100)}% scherpte`);
@@ -364,9 +396,17 @@ export async function runTour(ctx, extraKm = []) {
       let zwaar = null;
       if (rij.has(i) && World.meting)
         try {
-          zwaar = await World.meting(8, 0);
+          zwaar = await World.meting(8, 12);
         } catch (e) {
           zwaar = { fout: String(e).slice(0, 120) };
+        }
+      let kosten = null;
+      if (rij.has(i) && World.kosten && !stop)
+        try {
+          ctx.setDemoText('CONTROLERONDE, onderdelen meten. Het beeld verspringt even; dat hoort zo');
+          kosten = await World.kosten();
+        } catch (e) {
+          kosten = { fout: String(e).slice(0, 120) };
         }
       const oud = vorige?.punten?.find(q => Math.abs(q[0] - p.d / 1000) < 0.03);
       const wi = W.road.width[Math.min(W.road.width.length - 1, Math.floor(p.d / 20))];
@@ -385,15 +425,18 @@ export async function runTour(ctx, extraKm = []) {
         camera_m: p.cam ?? base.cam,
         laden_ms: ld.loadMs,
         laden_te_lang: ld.timeout,
-        beeld: fr,
+        beeld: fr, // zonder grens: wat de computer kan
+        doel: st.doel, // waar de app tijdens een rit naar streeft
+        trager_gezet: st.stappen, // wat de automatische kwaliteit tot nu toe heeft weggehaald
         tegels: { klaar: st.ready, totaal: st.tiles, bezig: st.pending },
         zicht_m: Math.round(st.drawDist),
         // in het nieuwe beeld is schaal een deel van het venster, in het klassieke beeld zijn ze allebei hetzelfde getal
         resolutie: +(st.pixelRatio === st.schaal ? st.schaal : st.pixelRatio * st.schaal).toFixed(2),
         schaal: +(+st.schaal).toFixed(2), // wat de regelaar van de scherpte overlaat
         processor_ms: st.cpu == null ? null : +st.cpu.toFixed(1), // rekentijd per beeld; boven 16 is de processor de rem
-        rijden: naar, // gemeten tijdens 8 seconden rijden
+        rijden: naar, // 8 seconden rijden met de gewone instellingen
         zwaar, // tekenopdrachten en driehoeken per onderdeel
+        kosten, // milliseconden per beeld, steeds zonder één onderdeel
         maat,
         vorige: oud ? { versie: vorige.versie, fps: oud[1], ms_p95: oud[2] } : null,
         schaduw: st.shadows,
@@ -461,6 +504,33 @@ function blocked(pe) {
   return bad.join('; ');
 }
 
+/** Tabel met de stukjes rijden. */
+export function rijTabel(P) {
+  const rijen = P.filter(p => p.rijden).map(({ nr, rijden: r, trager_gezet: t }) => {
+    const deel = Math.round(r.op_tijd * 100);
+    return `| ${nr} | ${r.fps} van ${r.doel} | ${deel}% | ${r.haperingen} | ${r.ms_max} ms | ${Math.round(r.scherpte * 100)}% | ${r.processor_ms} ms | ${t?.join(', ') || 'niets'} |`;
+  });
+  return `| Punt | Beelden per seconde | Deel van de tijd op tempo | Haperingen | Langste | Scherpte | Processor | Trager gezet |\n|---|---|---|---|---|---|---|---|\n${rijen.join('\n')}`;
+}
+/** Tabel: wat scheelt het per beeld als je één onderdeel weglaat? Gemiddeld over de gemeten punten. */
+export function kostenTabel(P) {
+  const K = P.map(p => p.kosten).filter(k => k?.zonder);
+  if (!K.length) return '';
+  const gem = f => K.reduce((q, k) => q + (f(k) || 0), 0) / K.length,
+    heel = gem(k => (k.alles + k.na) / 2),
+    rijen = K[0].zonder
+      .map(({ wat }) => [wat, gem(k => k.zonder.find(z => z.wat === wat)?.scheelt)])
+      .sort((a, b) => b[1] - a[1])
+      .map(([wat, ms]) => `| ${wat} | ${ms.toFixed(1)} ms | ${Math.round((100 * ms) / heel)}% |`);
+  return `## Wat kost het meeste?
+
+Een heel beeld kost hier gemiddeld ${heel.toFixed(1)} ms. Voor 30 beelden per seconde mag dat 33 ms zijn, voor 60 beelden 16 ms. De tabel laat zien hoeveel het scheelt als je één onderdeel weglaat; de getallen tellen niet op.
+
+| Zonder | Scheelt | Deel |
+|---|---|---|
+${rijen.join('\n')}`;
+}
+
 // leesbare samenvatting (LEESMIJ.md in de map)
 function summary(log) {
   const P = log.punten,
@@ -482,16 +552,18 @@ function summary(log) {
 - Route: ${log.route.slug}, ${(log.route.lengte_m / 1000).toFixed(2)} km
 - Wereld gebouwd met: ${w.built?.app || 'ouder dan 12.10'}, verre bergen: ${w.far ? 'ja' : 'nee'}, luchtbeeld op bergen: ${w.far_ortho ? 'ja' : 'nee'}
 - Weergave: ${s.renderer}, ${s.gpu}, canvas ${w.canvas?.join('×')}, licht ${w.light}, weer ${w.weather}, camera ${w.cam} m
-- Beeldsnelheid: laagste ${fps[0]} fps, mediaan ${fps[Math.floor(fps.length / 2)]} fps, traagst: ${slow.map(p => `punt ${p.nr} (${p.beeld.fps})`).join(', ')}
+- Wat de computer kan (zonder grens): laagste ${fps[0]} fps, mediaan ${fps[Math.floor(fps.length / 2)]} fps, traagst: ${slow.map(p => `punt ${p.nr} (${p.beeld.fps})`).join(', ')}
 - Fouten in de console: ${errs.length || 'geen'}
 
 ${opvallend.length ? `## Valt vanzelf op\n\n${opvallend.join('\n')}\n` : ''}
 ${log.oordeel.length ? `## Oordeel van de gebruiker\n\n${log.oordeel.map(o => `- **punt ${o.nr}**: ${[...o.soort, o.tekst].filter(Boolean).join('; ')}`).join('\n')}\n` : ''}
-## Rijden (8 seconden, 32 km/u)
+## Zoals tijdens een rit
 
-${P.filter(p => p.rijden)
-  .map(p => `- punt ${p.nr}: ${JSON.stringify(p.rijden)}`)
-  .join('\n')}
+Steeds 8 seconden rijden met 32 km/u, met de gewone grens en de automatische kwaliteit.
+
+${rijTabel(P)}
+
+${kostenTabel(P)}
 
 ## Alle plekken
 

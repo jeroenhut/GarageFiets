@@ -67,21 +67,9 @@ export function zonrand(groep) {
 
 // ------------------------------------------------------------------ lichtbundels
 // Loop van de camera naar het beeldpunt en kijk onderweg in de schaduwkaarten of de lucht daar in de zon staat. Zo krijgt
-// de nevel echte banen licht en schaduw achter bomen en huizen. [begin in meters, schaduwvak]; de vakken: zie beeld.js.
-const STAPPEN = [
-  [2, 0],
-  [8, 0],
-  [16, 1],
-  [25, 1],
-  [36, 1],
-  [52, 2],
-  [72, 2],
-  [98, 2],
-  [150, 3],
-  [215, 3],
-  [300, 3],
-  [410, 3],
-];
+// de nevel echte banen licht en schaduw achter bomen en huizen. Verder dan het laatste schaduwvak telt de
+// lucht als zonnig.
+const STAPPEN = [2, 8, 16, 25, 36, 52, 72, 98, 150, 215, 300, 410];
 /** r = meters lucht in de zon, g = meters lucht in totaal (allebei gewogen: vlak boven de grond en dichtbij telt het meest). */
 export function bundels(diepte, camera, projInv, camWorld, vakken) {
   const tik = uniform(0),
@@ -96,8 +84,9 @@ export function bundels(diepte, camera, projInv, camWorld, vakken) {
     const zon = float(0).toVar(),
       alles = float(0).toVar();
     for (let i = 0; i < STAPPEN.length - 1; i++) {
-      const [a, vak] = STAPPEN[i],
-        b = STAPPEN[i + 1][0],
+      const a = STAPPEN[i],
+        b = STAPPEN[i + 1],
+        vak = vakken ? vakken.tot.findIndex(m => a < m) : -1,
         w = camWorld.mul(vec4(lijn.mul(mix(float(a), float(b), korrel)), 1)).toVar(),
         stuk = ver
           .sub(a)
@@ -108,7 +97,7 @@ export function bundels(diepte, camera, projInv, camWorld, vakken) {
           .mul(w.y.sub(grond).max(0).mul(-0.045).exp())
           .toVar();
       alles.addAssign(stuk);
-      const kaart = vakken?.node.lights[vak].shadow.map?.depthTexture;
+      const kaart = vakken?.node.lights[vak]?.shadow.map?.depthTexture;
       if (!kaart) {
         zon.addAssign(stuk);
         continue;

@@ -18,6 +18,7 @@ export const PROFIELEN = {
     shadows: 1024,
     ver: 1500, // bomen en dorpen in de verte (verteland.js); de heuvels zelf blijven altijd staan
     verDicht: 0.5,
+    nieuw: { tempo: 30, pixels: 2.1e6 }, // in het nieuwe beeld
   },
   zuinig: {
     licht: true,
@@ -29,8 +30,37 @@ export const PROFIELEN = {
     shadows: 1024,
     ver: 1200,
     verDicht: 0.4,
+    nieuw: { tempo: 30, pixels: 1.5e6 },
   },
 };
+/**
+ * Het profiel zoals het nieuwe beeld het gebruikt (15.19). Een laptop gaat dan voor 30 mooie, gelijkmatige beelden: dat geeft
+ * per beeld twee keer zoveel tijd. Het venster is er scherper, want taa.js bouwt het uit meerdere kleinere beelden op.
+ */
+export const metNieuwBeeld = p => ({ ...p, ...p.nieuw });
+
+// ------------------------------------------------------------------ schaduw in het nieuwe beeld
+// Een schaduwvak is een eigen schaduwkaart voor een stuk van het zicht: van het einde van het vorige vak tot `tot` meter.
+//   maat          beeldpunten van de kaart, in de breedte en de hoogte
+//   elke, fase    teken dit vak elk zoveelste beeld, en welk beeld van die ronde
+//   ruim, draai   eerder tekenen als de camera zoveel meter of radialen verder is
+//   af, zacht     afstand tot het oppervlak en zachtheid: een grover vak heeft grotere schaduwpunten
+// De laptop heeft twee vakken in plaats van vier: elk voorwerp gaat dan in hooguit twee kaarten. Het voorste is scherp genoeg
+// voor de wielen in de schaduw van je fiets, daar kijk je de hele rit naar. Tot en met 15.18 kreeg hij in het nieuwe beeld de vier grote van de desktop.
+export const SCHADUW = {
+  vol: [
+    { tot: 16, maat: 2048, elke: 1, fase: 0, ruim: 0, draai: 0, af: 0.025, zacht: 2.6 },
+    { tot: 52, maat: 2048, elke: 2, fase: 1, ruim: 2.5, draai: 0.07, af: 0.06, zacht: 1.7 },
+    { tot: 150, maat: 2048, elke: 4, fase: 2, ruim: 8, draai: 0.07, af: 0.16, zacht: 1.3 },
+    { tot: 420, maat: 2048, elke: 8, fase: 4, ruim: 22, draai: 0.07, af: 0.42, zacht: 1.1 },
+  ],
+  licht: [
+    { tot: 18, maat: 1536, elke: 1, fase: 0, ruim: 0, draai: 0, af: 0.032, zacht: 1.8 },
+    { tot: 150, maat: 1024, elke: 3, fase: 1, ruim: 5, draai: 0.07, af: 0.28, zacht: 1.1 },
+  ],
+};
+/** Waar begint elk vak, in meters van de camera? */
+export const beginVan = vakken => vakken.map((_, i) => (i ? vakken[i - 1].tot : 0));
 /** Kopie van een profiel, zodat een wijziging tijdens de rit nooit in de tabel terechtkomt. */
 export const profielVoor = naam => ({ naam, ...PROFIELEN[naam] });
 /** keuze: 'auto', 'desktop', 'laptop' of 'zuinig' uit de instellingen; soort: uitkomst van herken(). */

@@ -30,8 +30,9 @@ Op een NAS: open de share eerst één keer in Verkenner en laat Windows je wacht
 | Fietsen | Je fietsen met gewicht, CdA en banden (race of gravel). In het startscherm kies je welke je rijdt. Daaronder: wat kleding, helm, bidons en gereedschap samen wegen (standaard 3 kg). |
 | Rijden | Wind aan/uit, afremmen voor bochten, automatische rondes, screenshots per km, geluid |
 | Soort computer (Instellingen, Beeld) | *Automatisch herkennen* is standaard; eronder staat wat er herkend is. Op een laptop blijft het beeld dichtbij de fietser zoals het was en wordt het verderop eenvoudiger. Loopt het niet soepel of wordt de laptop warm: *Zuinige laptop*. Heeft je laptop een snelle losse videokaart: *Desktop*. Geldt alleen voor deze computer. |
-| Beelden per seconde | *Automatisch* tekent op een laptop 60 beelden en gaat naar rustig 30 als dat niet lukt. Op een desktop is er geen grens. |
-| Beeldkwaliteit | Nieuw beeld op een desktop, het lichtere klassieke beeld op een laptop. Je kunt het nieuwe beeld daar ook aanzetten. |
+| Beelden per seconde | *Automatisch* tekent op een laptop 60 beelden en gaat naar rustig 30 als dat niet lukt; met het nieuwe beeld gaat hij meteen voor 30. Op een desktop is er geen grens. |
+| Beeldkwaliteit | Nieuw beeld op een desktop, het lichtere klassieke beeld op een laptop. Met *Nieuw beeld, ook op een laptop* krijgt een laptop dezelfde kleuren, lucht en bomen als de desktop, met eenvoudiger schaduw en 30 beelden per seconde. Of jouw laptop dat bijhoudt, zie je met een Controleronde. |
+| Extra effecten (nieuw beeld) | Op een desktop staat alles aan. Op een laptop alleen wat weinig kost: zonrand, autolak en lantaarns. |
 | Verkeer en mensen (startscherm) | *Rustig* is standaard. *Druk* geeft ongeveer twee keer zoveel wandelaars, fietsers en auto's, *Geen* laat de weg leeg, zonder publiek, ballonnen en dieren. Hapert het beeld, zet dit dan eerst lager. |
 | Deze computer | Bibliotheekmap, trainer en hartslagmeter, werelden bouwen op deze computer |
 | Luchtfoto's | Optioneel. Een Cesium ion-token geeft wereldwijd scherpere luchtfoto's. |
@@ -169,7 +170,7 @@ Met **Eigen gebied toevoegen** zoek je zelf een plaats of berg op. Bewaarde trai
 
 ### Controleronde (ter beoordeling)
 
-Klik in het startscherm op **Controleronde**. De demo rijdt dan vanzelf langs relevante plekken: start en einde, elke paar honderd meter, de scherpste bochten, de steilste stukken, het hoogste punt, en bruggen, kruisingen, begraafplaatsen en bijzondere gebouwen. Op vijf plekken rijdt hij een stukje om haperingen te tellen. Op elke plek wacht hij tot alles geladen is, meet de beeldsnelheid en maakt een screenshot. Op het hoogste punt en op je eigen plekken kijkt hij ook naar links en rechts.
+Klik in het startscherm op **Controleronde**. De demo rijdt dan vanzelf langs relevante plekken: start en einde, elke paar honderd meter, de scherpste bochten, de steilste stukken, het hoogste punt, en bruggen, kruisingen, begraafplaatsen en bijzondere gebouwen. Op vijf plekken rijdt hij een stukje met jouw gewone instellingen om haperingen te tellen, en meet hij wat elk onderdeel kost; het beeld verspringt dan even. Op elke plek wacht hij tot alles geladen is, meet de beeldsnelheid en maakt een screenshot. Op het hoogste punt en op je eigen plekken kijkt hij ook naar links en rechts.
 
 - **Eigen plekken**: vul in het veld ernaast km-posities in, bijvoorbeeld `5,651; 6,505`. Gebruik de afstand uit de zwarte debugbalk.
 - **Stoppen**: Esc. Wat al gemaakt is, wordt bewaard.

@@ -15,6 +15,28 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.19] · Het nieuwe beeld, lichter voor de laptop · 29 december 2026
+Gemaakt door: Claude. ChatGPT vond de schaduwinstelling die de laptop voorbijliep en vroeg om twee soorten metingen in de Controleronde.
+
+Een laptop laat standaard nog het klassieke beeld zien. Kies je bij *Beeldkwaliteit* het nieuwe beeld, dan krijgt hij nu een eigen, lichtere uitvoering met dezelfde kleuren, lucht en materialen als de desktop. Op de desktop verandert er niets.
+
+### Veranderd, alleen op een laptop met het nieuwe beeld
+- **Schaduw:** twee kaarten in plaats van vier, samen een vijfde van de schaduwpunten. Tot nu toe kreeg een laptop de vier grote van de desktop, wat er ook in zijn profiel stond. De voorste is scherp genoeg voor de wielen in de schaduw van je fiets; voorbij 150 meter staat er geen schaduw meer. Auto's, struiken en bomen houden verderop hun gewone schaduw (`SCHADUW` in `profiel.js`, `lagen.js`, `nabijebomen.js`).
+- **30 beelden per seconde** als uitgangspunt, zodat er twee keer zoveel tijd per beeld is. Zelf 60 kiezen kan.
+- **Scherper op een tv:** het venster mag nu 1920 x 1080 beeldpunten hebben. Het beeld wordt daarbinnen iets kleiner getekend en over meerdere beelden scherp opgebouwd.
+- **Zonrand, autolak en lantaarns staan aan.** Die kosten bijna niets. Spiegelend water en lichtbundels blijven uit. *Extra effecten* heeft daarvoor een derde keuze.
+- Omgevingsschaduw en zonnestralen gebruiken minder metingen per beeldpunt.
+
+### Nieuw
+- **De Controleronde meet twee dingen apart:** wat de computer kan zonder grens, en hoe gelijkmatig het beeld is tijdens het rijden met jouw instellingen. Bij dat laatste tellen alleen beelden die echt getekend zijn.
+- **Wat kost het meeste?** Op vijf plekken tekent de ronde hetzelfde beeld steeds zonder één onderdeel (schaduw, gras, bomen, gebouwen). `LEESMIJ.md` krijgt daar een tabel van. Daarmee is na één ronde te zien waar er op een laptop nog iets te winnen is (`kosten.js`). Alleen met WebGPU.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests, met een nieuwe voor het laptopbeeld (`tests/laptopbeeld.mjs`). Plaatjes voor en na van een dorp, een open weg met lage zon en een bos. De desktop gebruikt dezelfde getallen als voorheen; dat staat nu in een test. Een Controleronde is hier helemaal afgereden, zonder videokaart. **Niet getest: een echte laptop.** Hoeveel sneller het is en of 30 beelden haalbaar is, moet zijn Controleronde laten zien.
+
 ## [15.18.2] · Werelden en ritten overleven een storing · 29 december 2026
 Gemaakt door: Claude. Beide problemen zijn gevonden en nagebootst door ChatGPT bij het beoordelen van 15.18.1.
 

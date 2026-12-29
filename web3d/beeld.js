@@ -25,49 +25,49 @@ import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { smaa } from 'three/addons/tsl/display/SMAANode.js';
 import { schaduwvak } from './lagen.js';
+import { SCHADUW, beginVan } from './profiel.js';
 import { vloeiend, ontdruk } from './taa.js';
 import { fx, toon, bundels } from './effecten.js';
 
 // ------------------------------------------------------------------ schaduw
-// Vier schaduwvakken achter elkaar: scherp bij de fietser, grover tot 420 m. Eén vak van 90 m (het oude beeld) liet
-// bomen verderop zonder schaduw staan, en juist die lange schaduwen over weg en veld maken het licht geloofwaardig.
-const FAR = 420,
-  SPLITS = [16, 52, 150, FAR];
+// Schaduwvakken achter elkaar: scherp bij de fietser, verderop grover. Op de desktop vier tot 420 m, op een laptop twee tot
+// 150 m; de getallen staan in SCHADUW (profiel.js). Eén vak van 90 m (het oude beeld) liet bomen verderop zonder schaduw
+// staan, en juist die lange schaduwen over weg en veld maken het licht geloofwaardig.
 // Niet elk vak hoeft elk beeld opnieuw: verderop zie je een paar beelden vertraging niet. Zo wordt er per beeld naast het
-// voorste vak hooguit één ander vak getekend. Draai of spring je, dan gaat een vak meteen mee (RUIM, DRAAI).
-const ELKE = [1, 2, 4, 8],
-  FASE = [0, 1, 2, 4],
-  RUIM = [0, 2.5, 8, 22], // meter verplaatsing van de camera
-  DRAAI = [0, 0.07, 0.07, 0.07]; // radialen
-export function longShadows(sun, camera, renderer) {
-  sun.shadow.mapSize.set(2048, 2048);
+// voorste vak hooguit één ander vak getekend. Draai of spring je, dan gaat een vak meteen mee.
+export function longShadows(sun, camera, renderer, vakken = SCHADUW.vol) {
+  const tot = vakken.map(v => v.tot),
+    begin = beginVan(vakken),
+    ver = tot.at(-1);
   sun.shadow.camera.near = 1;
   sun.shadow.camera.far = 900;
   const csm = new CSMShadowNode(sun, {
-    cascades: SPLITS.length,
-    maxFar: FAR,
+    cascades: vakken.length,
+    maxFar: ver,
     mode: 'custom',
     lightMargin: 260,
-    customSplitsCallback: (n, near, far, target) => SPLITS.forEach(s => target.push(s / far)),
+    customSplitsCallback: (n, near, far, target) => tot.forEach(m => target.push(m / far)),
   });
   csm.fade = true;
   sun.shadow.shadowNode = csm;
   // three legt de vakken pas aan tijdens het eerste beeld; dan zou dat beeld nog geen boomschaduw hebben
   csm._init({ camera, renderer });
   let beeld = 0;
-  const laatst = SPLITS.map(() => ({ p: new Vector3(1e9, 0, 0), q: new Quaternion() }));
+  const laatst = vakken.map(() => ({ p: new Vector3(1e9, 0, 0), q: new Quaternion() }));
   csm.lights.forEach((l, i) => {
     // grovere vakken hebben grotere schaduwpixels: daar moet het vergelijkingspunt verder van het oppervlak af
-    l.shadow.normalBias = [0.025, 0.06, 0.16, 0.42][i];
+    l.shadow.mapSize.setScalar(vakken[i].maat);
+    l.shadow.normalBias = vakken[i].af;
     l.shadow.bias = -0.00012 * (i + 1);
-    l.shadow.radius = [2.6, 1.7, 1.3, 1.1][i];
+    l.shadow.radius = vakken[i].zacht;
     l.shadow.autoUpdate = false; // zie plan()
     l.shadow.needsUpdate = true;
-    schaduwvak(l.shadow.camera, i, SPLITS.length);
+    schaduwvak(l.shadow.camera, i, begin[i]);
   });
   return {
     node: csm,
-    vakken: SPLITS.length,
+    begin,
+    tot,
     /** Welke vakken worden dit beeld getekend? -> [{ i, licht }]. alles = een los beeld (foto): dan allemaal. */
     plan(alles) {
       if (!sun.parent) return [];
@@ -76,12 +76,13 @@ export function longShadows(sun, camera, renderer) {
       csm.updateBefore(); // legt de vakken goed voor dit beeld; three doet dit straks nog eens, met dezelfde uitkomst
       const nu = [];
       csm.lights.forEach((licht, i) => {
-        const o = laatst[i];
+        const o = laatst[i],
+          v = vakken[i];
         if (
           !alles &&
-          beeld % ELKE[i] !== FASE[i] &&
-          o.p.distanceTo(camera.position) < RUIM[i] &&
-          o.q.angleTo(camera.quaternion) < DRAAI[i]
+          beeld % v.elke !== v.fase &&
+          o.p.distanceTo(camera.position) < v.ruim &&
+          o.q.angleTo(camera.quaternion) < v.draai
         )
           return;
         o.p.copy(camera.position);
@@ -99,7 +100,14 @@ export function longShadows(sun, camera, renderer) {
 
 // ------------------------------------------------------------------ nabewerking
 // randen: 'vloeiend' = temporele anti-aliasing met schaalbare resolutie (taa.js), 'eenvoudig' = SMAA zoals tot en met 13.3
-export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend', extra = true) {
+// licht = de laptop: dezelfde kleuren en sfeer, met minder metingen per beeldpunt
+export function modernPass(
+  renderer,
+  scene,
+  camera,
+  shadows,
+  { randen = 'vloeiend', extra = true, licht = false } = {}
+) {
   const taa = randen !== 'eenvoudig';
   const beauty = pass(scene, camera, { samples: 0 }),
     color = beauty.getTextureNode('output'),
@@ -130,7 +138,7 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
   gtao.resolutionScale = 0.5;
   gtao.radius.value = 1.6;
   gtao.thickness.value = 1.6;
-  gtao.samples.value = taa ? 8 : 12; // de vloeiende randen middelen de ruis van meerdere beelden weg
+  gtao.samples.value = licht && taa ? 6 : taa ? 8 : 12; // de vloeiende randen middelen de ruis van meerdere beelden weg
   gtao.useTemporalFiltering = taa;
   gtao.distanceFallOff.value = 0.9;
   const aoTex = gtao.getTextureNode();
@@ -195,15 +203,16 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
   c = isSky.select(skyCol.mul(tegen), mix(c, airCol.mul(tegen), air));
   // zonnestralen: hoeveel lucht is er zichtbaar op de lijn naar de zon?
   let open = float(0);
-  const step = u.sunUV.xy.sub(screenUV).mul(0.055);
-  for (let i = 1; i <= 14; i++)
+  const stralen = licht ? 7 : 14,
+    step = u.sunUV.xy.sub(screenUV).mul(0.77 / stralen);
+  for (let i = 1; i <= stralen; i++)
     open = open.add(
       depth
         .sample(clamp(screenUV.add(step.mul(i)), 0.001, 0.999))
         .r.greaterThanEqual(0.99999)
-        .select(float(1 - i / 22), float(0))
+        .select(float(1 - (i * 14) / stralen / 22), float(0))
     );
-  c = c.add(u.glow.mul(open.div(14)).mul(toward.pow(5)).mul(u.shafts).mul(fx.bundels.mul(-0.55).add(1)));
+  c = c.add(u.glow.mul(open.div(stralen)).mul(toward.pow(5)).mul(u.shafts).mul(fx.bundels.mul(-0.55).add(1)));
   // en de bundels zelf: het helderst als je naar de zon kijkt (Henyey-Greenstein, g = 0,6)
   const naarZon = vp.normalize().dot(u.sunView),
     fase = float(0.64).div(float(1.36).sub(naarZon.mul(1.2)).pow(1.5));
@@ -278,6 +287,10 @@ export function modernPass(renderer, scene, camera, shadows, randen = 'vloeiend'
       kaart.setResolutionScale(f);
       gtao.resolutionScale = 0.5 * f;
       nevelTex?.setResolutionScale(0.5 * f);
+    },
+    /** Proef (kosten.js): zonder omgevingsschaduw. Een piepklein kaartje kost niets en het beeld blijft verder gelijk. */
+    zonderHoek(uit) {
+      gtao.resolutionScale = uit ? 0.02 : 0.5 * (taa ? kaart.getResolutionScale() : 1);
     },
     /** De fietser beweegt met de camera mee en heeft daarom zijn eigen verplaatsing. */
     volg(groep) {
