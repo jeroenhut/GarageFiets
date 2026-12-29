@@ -52,13 +52,15 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 - [ ] **KTX2 pas na een meting op de laptop.** Proef op 28 december: de 72 Europese texturen gaan op de videokaart van 216 naar ongeveer 54 MB. De bestanden worden in de goede kwaliteit wel ruim drie keer zo groot (14 naar ongeveer 52 MB), en in de zuinige kwaliteit ongeveer 10 MB. Alleen doen als videogeheugen echt de rem is.
 - [ ] **Geheugen bij het bouwen**: onderzoek bij grote geheugenpieken hoeveel taken [`Ploeg.verdeel`](../app3d/ploeg.py) tegelijk klaarzet.
 
-#### 15.19 · Vrij fietsen
+#### 15.19 · Mooier beeld op de laptop
 
-- [ ] Kies bij een kruising in een trainingsgebied zelf waar je heen gaat, met toetsen of een knop in beeld. Toon wat er komt: een klim, een vlakke weg of een plaats. Alle wegen liggen er al, en [`bijsturen.py`](../app/bijsturen.py) en `anderePlannen` in [`world3d.js`](../web3d/world3d.js) kunnen de route tijdens de rit al veranderen.
-- [ ] Neem de afslagregels van [Incyclist Services](https://github.com/incyclist/services) (MIT) als voorbeeld: links, flauw rechts, scherp links, rotonde. Kiest de fietser niets, dan blijft hij op dezelfde weg of straatnaam. Reken de volgende kruising steeds vooruit uit.
-- [ ] **Kiezen met de Zwift Click** op het stuur: min is links, plus is rechts. De eigenaar heeft er een. De eerste Click geeft zijn knoppen onversleuteld door; de tweede uitvoering gebruikt een ander bericht. Herken allebei en houd de toetsen als terugval.
-- [ ] Stel een terugweg voor die past bij de tijd die je nog hebt.
-- [ ] Bewaar elke gekozen afslag met `bewaar_route` in [`opname.py`](../app/opname.py), zodat ook een vrije rit na een herstart verdergaat. Voor aangepaste trainingen werkt dat sinds 15.18.2.
+Keuze van de eigenaar op 29 december: dit gaat voor vrij fietsen. Een laptop laat nu het oude, lichtere *klassieke beeld* zien; alle mooie dingen van de laatste maanden zitten in het nieuwe beeld van de desktop. De grenzen in [`profiel.js`](../web3d/profiel.js) zijn op gevoel gekozen. Er is nog geen enkele meting van een laptop.
+
+- [ ] **Eerst meten** op de laptop in de garage: een Controleronde in het klassieke en een in het nieuwe beeld, op dezelfde route. Kijk of de videokaart of de processor de rem is.
+- [ ] **Een laptopversie van het nieuwe beeld**: licht, lucht, kleuren, bomen en gras van de desktop, zonder wat het meeste kost. Meet per onderdeel (schaduw, omgevingsschaduw, gras, bomen) wat het kost en kies daarop. Lukt 60 beelden niet, dan rustig 30.
+- [ ] **Scherper op een tv**: het 3D-beeld is nu begrensd op 1,5 miljoen beeldpunten. Kijk of het nieuwe beeld met opbouwen over meerdere beelden (`taa.js`) er scherper uitziet bij hetzelfde rekenwerk.
+- [ ] **Wat je van dichtbij ziet eerst**: weg, berm, huizen en bomen binnen 60 meter. De verte mag eenvoudig blijven.
+- [ ] Vergelijk voor en na op vaste plekken, met plaatjes en beelden per seconde van de laptop zelf. Het klassieke beeld blijft als terugval.
 
 #### 15.20 · Trainingen die beter passen
 
@@ -78,6 +80,16 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 
 **Klein, als er aanleiding is**: elke bouw in een eigen versiemap, met een bestand dat de actieve versie aanwijst (advies van ChatGPT). Sinds 15.18.2 kan een wereld niet meer half blijven staan. Een versiemap voegt toe dat je tijdens een rit in de oude versie blijft als de pc net een nieuwe neerzet.
 
+#### Uitgesteld · Vrij fietsen
+
+Op verzoek van de eigenaar uitgesteld (29 december). Er ligt een concept met kiezen bij een kruising, een terugweg op tijd en de Zwift Click. Dat werkte in een eerste proefrit en is niet af: het staat op de tak `vrij-fietsen-concept` in de werkmap van Claude, niet op GitHub.
+
+- [ ] Kies bij een kruising in een trainingsgebied zelf waar je heen gaat, met toetsen of een knop in beeld. Toon wat er komt: een klim, een vlakke weg of een plaats. Alle wegen liggen er al, en [`bijsturen.py`](../app/bijsturen.py) en `anderePlannen` in [`world3d.js`](../web3d/world3d.js) kunnen de route tijdens de rit al veranderen.
+- [ ] Neem de afslagregels van [Incyclist Services](https://github.com/incyclist/services) (MIT) als voorbeeld: links, flauw rechts, scherp links, rotonde. Kiest de fietser niets, dan blijft hij op dezelfde weg of straatnaam. Reken de volgende kruising steeds vooruit uit.
+- [ ] **Kiezen met de Zwift Click v2** op het stuur; die heeft de eigenaar. Het zijn twee apparaatjes. De linkerhelft zit bij Zwift op slot en stopt na ongeveer een minuut, tenzij de Zwift-app hem korter dan een dag geleden heeft vrijgegeven. Dat slot laten we met rust. De rechterhelft werkt volgens [andere makers](https://github.com/mighelone/smart-trainer/issues/91) altijd: Z is links, A is rechts, Y is rechtdoor en B is terug. Hij valt na een minuut zonder knopdruk in slaap. Houd de toetsen als terugval.
+- [ ] Stel een terugweg voor die past bij de tijd die je nog hebt.
+- [ ] Bewaar elke gekozen afslag met `bewaar_route` in [`opname.py`](../app/opname.py), zodat ook een vrije rit na een herstart verdergaat. Voor aangepaste trainingen werkt dat sinds 15.18.2.
+
 #### 16 · Mensen en landschap
 
 - [ ] Werk wandelaars uit op het niveau van de renner (`tools/mensen`). Varieer de houding van publiek en de beweging van tegemoetkomende fietsers.
@@ -93,7 +105,7 @@ We schrijven regels na in onze eigen code en vermelden de bron in [THIRD_PARTY.m
 
 | Project | Besluit | Waarom |
 |---|---|---|
-| Incyclist | **Gebruikt** in 15.18, verder in 15.19 | Trainer, afslagen en stuurknoppen zijn goed uitgewerkt |
+| Incyclist | **Gebruikt** in 15.18, verder bij vrij fietsen (uitgesteld) | Trainer, afslagen en stuurknoppen zijn goed uitgewerkt |
 | OSM2World | **Gebruiken**, 15.21 | Regel voor stromend water. Later ook kaartobjecten die wij niet lezen: vlaggenmasten, reclamezuilen, stadsmuren, trams, bergkruisen |
 | meshoptimizer | Gebruiken we al | De compressie. Vereenvoudigen van terrein levert te weinig op (gemeten bij 15.18) |
 | osm2streets | Leren, 15.21 | Kort en leesbaar, maar in Rust en met een koppeling die nog kan veranderen |
