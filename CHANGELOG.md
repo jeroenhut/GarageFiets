@@ -15,6 +15,19 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.20.3] · Kasseien rijden weer als kasseien · 29 december 2026
+Gemaakt door: Claude, na de Controleronde en het logboek van de pc (De Vlaamse finale).
+
+### Opgelost
+- **Wegdek en beschutting ontbraken op gewone routes.** De kaartserver weigerde de vraag (fout 406) omdat de app er zijn naam niet bij zette. Kasseien, grind en klinkers reden daardoor als asfalt, en huizen en bos hielden geen wind tegen. De app gebruikt nu de kaartgegevens die er na het bouwen al liggen; alleen zonder wereld vraagt hij ze op, met naam en reserveservers. Trainingen in een gebied hadden hier geen last van.
+- **Het logboek liep vol als de NAS weg was**: 2244 regels in een half uur. Nu één regel als hij wegvalt en één als hij terug is.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests, met nieuwe voor beide punten. Niet getest: het gevoel op de trainer.
+
 ## [15.20.2] · Trainer en Rit delen, tweede ronde · 29 december 2026
 Gemaakt door: Claude. ChatGPT vond en bootste deze punten na bij het hertoetsen van 15.20.1.
 

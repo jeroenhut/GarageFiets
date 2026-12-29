@@ -1008,9 +1008,9 @@ def is_gebied(slug: str) -> bool:
 
 
 def osm_elementen(slug: str) -> list | None:
-    """Kaartgegevens van het gebied waar deze rit doorheen gaat, als de bouwer ze al heeft opgehaald."""
+    """Kaartgegevens van deze route, of van het gebied waar deze rit doorheen gaat, als de bouwer ze al heeft opgehaald."""
     if not is_rit(slug):
-        return None
+        return (config.read_json_retry(_map(slug) / "osm3d.json", None) or {}).get("elements")
     rit = config.read_json_retry(_map(slug) / "rit.json", {})
     return (config.read_json_retry(_map(rit.get("gebied", "-")) / "osm3d.json", None) or {}).get("elements")
 

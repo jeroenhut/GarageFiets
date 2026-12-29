@@ -151,4 +151,23 @@ assert beurt(wacht, [wacht]), "geen andere computer: dan bouwt de laptop zelf"
 assert not beurt(wacht, [wacht], rijdt=True), "nooit tijdens een rit op de laptop"
 lang = wacht | dict(gepland=nu - 1000)
 assert beurt(lang, [lang, pc]) and not beurt(lang, [lang, pc | dict(state="building", updated=nu - 20)])
+# ---- de NAS een tijd weg: twee regels in het logboek, geen duizenden (29 december: 2244 regels in een half uur)
+import contextlib, io
+
+from app import config as _c
+
+uit, lib = io.StringIO(), _c.library
+
+
+def _weg():
+    raise _c.GeenBibliotheek("NAS weg")
+
+
+with contextlib.redirect_stdout(uit), contextlib.redirect_stderr(uit):
+    _c.library = _weg
+    _sl(1.5)
+    _c.library = lib
+    _sl(1)
+assert uit.getvalue().count("NAS weg") == 1 and "Traceback" not in uit.getvalue(), uit.getvalue()[:500]
+assert uit.getvalue().count("weer bereikbaar") == 1
 print("OK builder")

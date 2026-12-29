@@ -60,6 +60,7 @@ Vernieuwd op 29 december 2026, na een beoordeling door ChatGPT. Wat klaar is sta
 Naar voren gehaald. Hiervoor moeten gebieden opnieuw gebouwd worden; dan is het zonde om eerst alle 27 te bouwen. Op volgorde:
 
 - [ ] **Kruispunten en zijwegen**: vorm, stoepranden, markering en hoogte. Herstel de startboog op de kruising bij Groesbeek (punt 1) en scheve zijwegen op hellingen bij Domaso (35) en Groesbeek (4). Koppel op een helling de linker- en rechterrand aan het midden. Bekijk hoe [osm2streets](https://github.com/a-b-street/osm2streets) (Apache-2.0) de wegranden laat snijden (`geometry/general_case.rs`).
+- [ ] **Gevonden in de Vlaamse finale** (pc, 29 december, 15.20.3 en ouder): stoep die aan het eind boven de grond zweeft (km 28,0), kaal plein in plaats van een zijweg bij de overweg (km 9,65), lichtgrijze grond die in gras overloopt (km 32,6), bleek gras zonder sprieten naast de weg (km 0,96).
 - [ ] **Berm, stoep, oprit, tuin en gevel** op elkaar laten aansluiten. Houd de toegang vrij, onderbreek heggen bij opritten en vul gladde grasvelden met onderdelen uit de [bouwdoos](BOUWDOOS.md).
 - [ ] **Water loopt nooit omhoog**: laat een beek of rivier stroomafwaarts alleen dalen of gelijk blijven, zoals [OSM2World](https://github.com/tordanik/OSM2World) (MIT) voorschrijft. Nu volgt stromend water in [`world.py`](../app3d/world.py) gewoon het terrein. Testplek: de beek bij Rosier (10).
 - [ ] **Daarna een proef met de [BGT](https://api.pdok.nl/lv/bgt/ogc/v1)** (PDOK, CC0) in Groesbeek: de echte vorm van rijbaan, stoep, berm, inrit en sloot. Eerst de algemene regels voor heel Europa, anders wordt het verschil met Nederland te groot. Tweede plek: een gebied dat de eigenaar goed kent, Haren of de VAM-berg.
@@ -99,6 +100,7 @@ Op verzoek van de eigenaar uitgesteld (29 december) tot de laptop goed is. Er li
 | Idee | Pas doen als |
 |---|---|
 | Bomen in de verte als plaatje ([three-impostor](https://github.com/richardmonette/three-impostor)) of eerder eenvoudig | bos op de laptop duidelijk trager is |
+| Materialen op de computer zelf bewaren in plaats van op de NAS | de eerste keer laden op de laptop lang duurt. Op de pc duurt dat na het starten 12 tot 23 seconden, daarna 1 tot 3. Het meeste zit in *Wegdek, muren en modellen* |
 | KTX2-texturen | videogeheugen de rem blijkt. Proef van 28 december: van 216 naar ongeveer 54 MB op de videokaart, maar bestanden in goede kwaliteit van 14 naar ongeveer 52 MB |
 | Tegels in kleinere stappen verwerken, verre wereld in stappen laden | het logboek haperingen bij het laden laat zien ([SNELHEID.md](SNELHEID.md)) |
 | Terrein in de verte lichter | de videokaart op driehoeken vastloopt. In een open testgebied was het 15%, dus de winst is klein |

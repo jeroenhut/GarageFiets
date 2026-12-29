@@ -124,6 +124,7 @@ def _loop(rijdt):
     time.sleep(8)
     laptop = op_accu()
     gekeken = -1e9
+    weg = False  # NAS onbereikbaar: één regel in het logboek als hij wegvalt en één als hij terug is
     while True:
         try:
             loc = config.local()
@@ -132,6 +133,9 @@ def _loop(rijdt):
                     gekeken = time.time()
                     wissels_afmaken(pipeline)
                 standen = {d.name: pipeline.status(d.name) for d in sorted(pipeline.worlds_dir().iterdir())}
+                if weg:
+                    weg = False
+                    print("De bibliotheek is weer bereikbaar")
                 for slug, s in standen.items():
                     nu = time.time()
                     stale = s.get("state") == "building" and nu - s.get("updated", 0) > STALE
@@ -145,6 +149,10 @@ def _loop(rijdt):
                         from . import nacht
 
                         nacht.volgende(rijdt())
+        except config.GeenBibliotheek as e:
+            if not weg:
+                print(e)
+            weg = True
         except Exception:
             traceback.print_exc()
         time.sleep(10)

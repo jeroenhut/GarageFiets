@@ -98,3 +98,9 @@ Verder kan nog:
 
 - **Gebouwen** rekenen op één kern en zijn nu de langste stap. Het toeval komt per pand uit het OSM-nummer, maar de keuzes hangen wel van de volgorde af: `europa.Kit.choose()` kijkt naar eerder gekozen buren (`self.used`) en huizen in een rij delen `rij['jaar']` en `rij['keus']`. Eerst dus alle keuzes op volgorde, daarna pas het tekenen verdelen. Zes keer zo snel zou Zuid-Limburg van 29 naar ongeveer 23,5 minuten brengen.
 - **Eerder kunnen rijden**: de eerste kilometers klaarzetten en verder bouwen terwijl je fietst. Dat scheelt het meeste wachten, maar raakt de hele bouwer. Ontwerp: [VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md](VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md).
+
+### Gemeten op de pc (29 december 2026, 15.20.2)
+
+De Vlaamse finale, 60 plekken, RTX 5060 en i5-14600K, 2560 x 1369, nieuw beeld op de hoogste stand: mediaan 137 beelden per seconde, laagste 97, geen haperingen tijdens het rijden. Een heel beeld kost gemiddeld 14,2 ms als je op de videokaart wacht. Bomen en struiken schelen het meest (2,9 ms), daarna 30% minder scherp (2,0), de verte (1,9), schaduw (1,6) en gebouwen (1,4).
+
+**Let op de processor.** Die is op drukke plekken zo'n 9 van de 17 ms bezig met ongeveer 1000 tekenopdrachten. Op een laptop kan dat de rem zijn, en dan helpt minder scherpte niet, maar minder losse voorwerpen wel.

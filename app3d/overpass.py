@@ -45,11 +45,14 @@ def _een(url: str, q: str, client: httpx.Client | None, timeout: float) -> list:
     return j["elements"]
 
 
-def vraag(q: str, client: httpx.Client | None = None, sleep=None, melding=None, timeout: float = 120) -> list:
+def vraag(
+    q: str, client: httpx.Client | None = None, sleep=None, melding=None, timeout: float = 120, rondes: int = 0
+) -> list:
     """Antwoord op een Overpass-vraag. melding(tekst) vertelt wat er gebeurt als het niet in één keer lukt."""
     sleep = sleep or time.sleep
     fout: Exception | None = None
-    for ronde in range(RONDES):
+    rondes = rondes or RONDES
+    for ronde in range(rondes):
         nu = time.monotonic()
         rij = [s for s in SERVERS if _stuk.get(s, 0) < nu] or SERVERS[:1]
         uit: queue.Queue = queue.Queue()
@@ -78,7 +81,7 @@ def vraag(q: str, client: httpx.Client | None = None, sleep=None, melding=None, 
                 fout = e
             if not isinstance(e, (Druk, httpx.TimeoutException)):
                 _stuk[url] = time.monotonic() + 600
-        if ronde + 1 < RONDES:
+        if ronde + 1 < rondes:
             pauze = min(30, 3 + 3 * ronde)
             if melding:
                 melding(f"OpenStreetMap is druk, over {pauze} s opnieuw")

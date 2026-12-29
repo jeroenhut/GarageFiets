@@ -21,7 +21,6 @@ import numpy as np
 
 from .route import Route, to_local_xy
 
-OVERPASS = "https://overpass-api.de/api/interpreter"
 OFFSETS = np.array([8.0, 15.0, 25.0, 40.0, 60.0])
 WEIGHTS = np.array([1.0, 0.85, 0.65, 0.45, 0.3])
 STEP = 20.0
@@ -63,15 +62,9 @@ def fetch_osm(route: Route, radius: int = 75, client: httpx.Client | None = None
  way(around:15,{pts})["highway"];
 );
 out geom;"""
-    own = client is None
-    client = client or httpx.Client(timeout=180)
-    try:
-        resp = client.post(OVERPASS, data={"data": q})
-        resp.raise_for_status()
-        return resp.json().get("elements", [])
-    finally:
-        if own:
-            client.close()
+    from app3d.overpass import vraag  # met naam erbij (anders weigert de server) en met reserveservers
+
+    return vraag(q, client, rondes=2)  # tijdens het fietsen niet minutenlang blijven proberen
 
 
 # ------------------------------------------------------------------ wegdek

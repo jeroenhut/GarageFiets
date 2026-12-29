@@ -93,6 +93,47 @@ def test_surface():
     assert l1 == "kasseien" and c1 > 0.009 and l2 == "asfalt"
 
 
+def test_gewone_route():
+    """Een gewone route met een gebouwde wereld gebruikt de kaartgegevens van de bouwer; anders vraagt de app ze met zijn naam
+    erbij. Tot 15.20.3 ging dat zonder naam, weigerde de server, en reden kasseien als asfalt."""
+    import json, tempfile
+    from pathlib import Path
+
+    import httpx
+
+    from app import config, server, terrain
+    from app.terrain import Surface
+    from tests.test_core import make_route
+
+    tmp = Path(tempfile.mkdtemp())
+    config.LOCAL_FILE, config.DATA = tmp / "local.json", tmp / "data"
+    config.save({"library_dir": str(tmp / "lib")})
+    rt = make_route()
+    geo = [{"lat": float(a), "lon": float(b)} for a, b in zip(rt.lat, rt.lon)]
+    els = [{"type": "way", "tags": {"highway": "unclassified", "surface": "sett"}, "geometry": geo}]
+    gevraagd = []
+
+    def overpass(r):
+        gevraagd.append(r)
+        return httpx.Response(200 if "Garagefiets" in r.headers["user-agent"] else 406, json={"elements": els})
+
+    client = httpx.Client(transport=httpx.MockTransport(overpass))
+    echt = server.fetch_osm
+    server.fetch_osm = lambda r: terrain.fetch_osm(r, client=client)
+    try:
+        for slug, keer in (("gebouwd", 0), ("nieuw", 1)):
+            d = server.routes_dir() / slug
+            d.mkdir(parents=True)
+            if not keer:
+                (d / "osm3d.json").write_text(json.dumps({"elements": els}), "utf-8")
+            s = server.ensure_shelter(slug, rt)
+            assert s and Surface(s["surface"]).at(100)[2] == "kasseien", slug
+            assert len(gevraagd) == keer
+    finally:
+        server.fetch_osm = echt
+
+
 if __name__ == "__main__":
     test_surface()
+    test_gewone_route()
     print("OK wegdek")
