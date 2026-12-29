@@ -17,7 +17,7 @@ def rijd(w, doel, cadans, watt, sec, leeftijd=0.0):
 
 # ---- 1. gewoon rijden verandert niets, ook een nieuw blok gaat meteen in
 w = Wacht()
-assert set(rijd(w, 280, 90, 200, 5)) == {280} and set(rijd(w, 140, 88, 280, 2)) == {140}
+assert rijd(w, 280, 90, 200, 7)[-1] == 280 and set(rijd(w, 140, 88, 280, 2)) == {140}
 # een korte dip (schakelen, gaan staan) telt niet
 assert set(rijd(w, 280, 30, 250, 1.0) + rijd(w, 280, 85, 250, 5)) == {280}
 
@@ -41,7 +41,13 @@ rijd(w, 280, 90, 280, 3), rijd(w, None, 0, 0, 2)
 assert set(rijd(w, 280, 0, 0, 3)) == {None}
 w = Wacht()
 rijd(w, 280, 90, 280, 3), rijd(w, None, 90, 100, 2)
-assert set(rijd(w, 280, 90, 100, 3)) == {280}
+uit = rijd(w, 280, 90, 100, 7)
+assert 100 <= uit[0] < 110 and uit[-1] == 280, "doorgetrapt in de pauze: opbouwen, geen sprong"
+w = Wacht()
+rijd(w, 280, 90, 280, 3), rijd(w, None, 50, 80, 2)
+assert set(rijd(w, 280, 50, 80, 3)) == {None}, "50 rpm is te weinig om mee te beginnen"
+# wat je al trapt hoeft niet opgebouwd te worden
+assert set(rijd(Wacht(), 180, 90, 182, 3)) == {180}
 
 # ---- 4. geen bericht meer van de trainer: meteen los
 w = Wacht()
@@ -50,7 +56,10 @@ assert set(rijd(w, 280, 90, 280, 2, leeftijd=3.5)) == {None}
 
 # ---- 5. een trainer zonder cadans: dan zegt het vermogen of je trapt
 w = Wacht()
-assert set(rijd(w, 280, 0, 270, 5)) == {280}
+rijd(w, 280, 90, 280, 3)
+assert rijd(w, 280, None, 0, 2)[-1] is None, "geen verse cadans en 0 watt"
+w = Wacht()
+assert None not in rijd(w, 280, 0, 270, 7) and w.tik(280, 0, 270, 0, DT) == 280
 assert rijd(w, 280, 0, 0, 3)[-1] is None and rijd(w, 280, 0, 60, 12)[-1] == 280
 print("regel ok")
 
@@ -94,11 +103,18 @@ K = Kickr()
 trap = {"cadans": 90, "watt": 200, "leeft": True}
 
 
+def pakket(cadans, watt):
+    """Een echt FTMS-bericht. Zonder cadans staat dat veld er niet in."""
+    if cadans is None:
+        return struct.pack("<HHh", 0x0040, 3000, watt)
+    return struct.pack("<HHHh", 0x0044, 3000, cadans * 2, watt)
+
+
 def trappen():
     """Stuurt vier keer per seconde een bericht, zoals een trainer dat doet."""
     while True:
         if trap["leeft"]:
-            K.data.cadence, K.data.power, K.data.updated = trap["cadans"], trap["watt"], time.time()
+            K._on_bike_data(0, pakket(trap["cadans"], trap["watt"]))
         time.sleep(0.05)
 
 
@@ -120,7 +136,7 @@ def loop(ws, sec, *opdrachten):
 
 
 with c.websocket_connect(f"/ws/ride/{slug}") as ws:
-    s = loop(ws, 2.5, {"cmd": "wind", "value": False}, {"cmd": "start"}, {"cmd": "vast", "value": 280})
+    s = loop(ws, 7.5, {"cmd": "wind", "value": False}, {"cmd": "start"}, {"cmd": "vast", "value": 280})
     assert K.erg == 280 and s["vast"] == 280 and not s["erg_los"]
     trap["cadans"] = 30
     s = loop(ws, 3.5)
@@ -131,28 +147,50 @@ with c.websocket_connect(f"/ws/ride/{slug}") as ws:
     assert K.erg is None or K.erg < 220, "niet in één klap terug naar 280"
     s = loop(ws, 6.5)
     assert K.erg == 280 and not s["erg_los"]
-    # Bluetooth weg en terug, en je staat stil: niet meteen 280
-    trap.update(cadans=0, watt=0)
-    K._last_target = K._last_grade = None
-    K.data.cadence = K.data.power = 0.0
-    n = len(K.gestuurd)
-    loop(ws, 0.3)
+    # Bluetooth valt heel even weg en er komt nog niets binnen: geen enkele keer 280 (15.20.2)
     trap["leeft"] = False
-    K.data.updated = 0
-    loop(ws, 2.5)
-    trap["leeft"] = True
-    loop(ws, 3)
-    assert K.erg is None
+    time.sleep(0.1)
+    n, K._weg = len(K.gestuurd), True  # _weg: hier niet zelf opnieuw zoeken
+    K._kwijt(K.client)
+    loop(ws, 0.2)
+    K.connected = K.has_control = True
+    K._last_target = K._last_grade = None
+    K._last_sent = 0.0
+    s = loop(ws, 3)
+    assert s["erg_los"] and not [b for b in K.gestuurd[n:] if b[0] == 0x05], K.gestuurd[n:]
+    # je trapt door: eerst zeker weten, dan opbouwen
+    trap.update(leeft=True, cadans=88, watt=90)
+    n = len(K.gestuurd)
+    loop(ws, 9)
+    erg_ = [struct.unpack("<Bh", b)[1] for b in K.gestuurd[n:] if b[0] == 0x05]
+    assert erg_[0] < 150 and erg_[-1] == 280 and erg_ == sorted(erg_), erg_
+
+    # de trainer stuurt geen cadans meer, alleen 0 watt: de oude 88 telt niet als trappen (15.20.2)
+    trap.update(cadans=None, watt=0)
+    s = loop(ws, 5)
+    assert K.erg is None and s["erg_los"] and s["cadence"] == 0, (K.erg, s["cadence"])
+    trap.update(cadans=0, watt=0)
+    loop(ws, 1)
     # pauze en hervatten bij stilstand
     loop(ws, 1.5, {"cmd": "pause"})
     n = len(K.gestuurd)
     s = loop(ws, 2.5, {"cmd": "start"})
     assert not [b for b in K.gestuurd[n:] if b[0] == 0x05] and s["vast"] == 280
 
+    # pauze, rustig doordraaien op 80 watt, hervatten: opbouwen en geen sprong (15.20.2)
+    trap.update(cadans=70, watt=80)
+    loop(ws, 9)
+    assert K.erg == 280
+    loop(ws, 1.5, {"cmd": "pause"})
+    n = len(K.gestuurd)
+    loop(ws, 9, {"cmd": "start"})
+    erg_ = [struct.unpack("<Bh", b)[1] for b in K.gestuurd[n:] if b[0] == 0x05]
+    assert erg_[0] < 130 and erg_[-1] == 280 and max(b - a for a, b in zip(erg_, erg_[1:])) < 60, erg_
+
     # uitzetten staat meteen in het klad: na een klap komt het oude vermogen niet terug
     rid = s["ride_id"]
     trap.update(cadans=90, watt=200)
-    loop(ws, 1, {"cmd": "vast", "value": 300})
+    loop(ws, 0.5, {"cmd": "vast", "value": 300})
     laatste = lambda: [
         json.loads(r)[1]["vast"]
         for r in (opname.hier() / rid / "klad.jsonl").read_text("utf-8").splitlines()

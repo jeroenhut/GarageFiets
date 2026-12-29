@@ -19,7 +19,7 @@ from fastapi import FastAPI, File, HTTPException, Request, UploadFile, WebSocket
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from pydantic import BaseModel
 
-from . import config, opname, strava, system, training
+from . import config, logboek, opname, strava, system, training
 from .bijsturen import Bijsturen
 from . import standaard
 from . import workout as wo
@@ -1007,6 +1007,8 @@ async def _rijden(ses: Sessie):
         if cmd == "start" and not st["running"] and st["d"] < end:
             if rec.samples:
                 rec.resume(now)
+            else:
+                logboek.regel("rit", f"begin {rec.id}")  # hieraan ziet Rit delen waar een andere rit begint
             st["running"] = True
         elif cmd == "pause" and st["running"]:
             st["running"] = False
@@ -1074,6 +1076,7 @@ async def _rijden(ses: Sessie):
                 traceback.print_exc()
 
     async def opslaan():
+        logboek.regel("rit", f"einde {rec.id}")
         uit = await asyncio.to_thread(rec.save, wind_summary(), zones(), reserve.uitslag())
         return uit or {"error": "Te kort om op te slaan (< 1 minuut)"}
 
@@ -1205,7 +1208,7 @@ async def _rijden(ses: Sessie):
                     W["nieuw"] = W["laatste"]
             t = HUB.trainer
             data = t.data
-            power = 0.0 if time.time() - data.updated > 3 else float(data.power)
+            power, cadans = data.vers(time.time())
             hr = HUB.hr.value or data.heart_rate
             la, lo, ele, heading, grade = rt.at(st["d"])
             crr, rough, surf_label = surface.at(st["d"])
@@ -1244,9 +1247,7 @@ async def _rijden(ses: Sessie):
                     last_sec = sec
                     st["vam_hist"].append((st["elapsed"], st["asc"]))
                     st["vam_hist"] = st["vam_hist"][-61:]
-                    rec.add(
-                        Sample(sec, la, lo, ele, st["d"] - start, st["v"], int(power), int(data.cadence), hr, grade)
-                    )
+                    rec.add(Sample(sec, la, lo, ele, st["d"] - start, st["v"], int(power), int(cadans or 0), hr, grade))
                     rec.bewaar_stand(stand)
                 if st["d"] >= end:
                     st["running"] = False
@@ -1283,7 +1284,7 @@ async def _rijden(ses: Sessie):
                         target = frac * float(ath["ftp"]) * W["int"]
             vast = opt["vast"] if not wk or W["done"] else None
             doel = vast if vast is not None else None if opt["helling"] else target
-            houd = erg.tik(doel if st["running"] else None, data.cadence, power, time.time() - data.updated, dt)
+            houd = erg.tik(doel if st["running"] else None, cadans, power, time.time() - data.updated, dt)
             if houd is not None:
                 await t.set_target_power(houd)
             else:
@@ -1311,7 +1312,7 @@ async def _rijden(ses: Sessie):
                 "d": round(st["d"], 2),
                 "v": round(st["v"], 3),
                 "power": round(power),
-                "cadence": round(data.cadence),
+                "cadence": round(cadans or 0),
                 "hr": hr,
                 "grade": round(grade, 4),
                 "ele": round(ele, 1),

@@ -1,7 +1,7 @@
 """Rit delen (15.20): na het fietsen één zip met alles waar een mens of AI-model van kan leren hoe de rit verliep.
 
-Erin, en alleen van deze ene rit: het logboek (met de vijf minuten ervoor, voor het laden), een korte samenvatting, de
-opmerkingen van onderweg (toets O) en wat de fietser zelf opschrijft. Vermogen en hartslag alleen als hij dat aanvinkt; dan gaan
+Erin, en alleen van deze ene rit: het logboek (met de vijf minuten ervoor, voor het laden, maar nooit tot in een andere rit), een
+korte samenvatting, de opmerkingen van onderweg (toets O, herkend aan het ritnummer) en wat de fietser zelf opschrijft. Vermogen en hartslag alleen als hij dat aanvinkt; dan gaan
 ook het FIT-bestand en de cijfers per ronde mee. Alle tekst gaat door `logboek.schoon`: geen sleutels, e-mail of gebruikersnaam.
 De zip staat op deze computer (data/delen), niet op de NAS: die kan net weg zijn. Hij gaat naar de downloads van de browser.
 """
@@ -61,12 +61,33 @@ def _map(run: str) -> Path:
     return config.DATA / "delen" / run
 
 
-def lees_logboek(tekst: str, slug: str, van: float) -> dict:
+def _stempel(t: float) -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t))
+
+
+def knip(tekst: str, rid: str, van: float, tot: float) -> str:
+    """Alles vanaf het einde van de vorige rit tot het begin van de volgende. De ritlus zet daar 'begin' en 'einde' met het
+    ritnummer neer (app/server.py). Metingen van buiten deze rit gaan er sowieso uit."""
+    uit = []
+    begin, einde = _stempel(van), _stempel(tot + 1)
+    for r in tekst.splitlines():
+        m = re.fullmatch(r"(begin|einde) (\S+)", r[32:]) if r[24:31].strip() == "rit" else None
+        if m and m[2] != rid:
+            if r[:19] <= begin:
+                uit = []
+                continue
+            break
+        if _METING.search(r[32:]) and not begin <= r[:19] <= einde:
+            continue
+        uit.append(r)
+    return "\n".join(uit)
+
+
+def lees_logboek(tekst: str, slug: str, van: float, tot: float) -> dict:
     """Haalt uit het logboek wat er tijdens de rit gebeurde: metingen per 15 seconden, sensoren en fouten."""
     metingen, sensoren, fouten = [], [], []
-    begin = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(van - NA))
     for r in tekst.splitlines():
-        if r[:19] < begin:  # wat ervoor gebeurde staat in logboek.txt, maar telt niet als deze rit
+        if not _stempel(van - 5) <= r[:19] <= _stempel(tot + 5):  # staat wel in logboek.txt, telt niet als deze rit
             continue
         soort, rest = r[24:31].strip(), r[32:]
         m = _METING.search(rest) if soort == "scherm" else None
@@ -109,15 +130,11 @@ def _verslag(s: dict, L: dict, tekst: str, cijfers: bool, versie: str) -> str:
     return "\n".join(uit) + "\n"
 
 
-def _opmerkingen(d: Path, s: dict, tot: float) -> str:
-    """De opmerkingen van deze rit erbij: zelfde route, en gemaakt tussen begin en eind. Is de NAS weg, dan zonder."""
-
-    def hoort(q):
-        t = time.mktime(time.strptime(q["id"][:15], "%Y%m%d-%H%M%S"))
-        return q["meta"].get("slug") == s.get("route") and s["date"] - VOORAF <= t <= tot + 600
-
+def _opmerkingen(d: Path, rid: str) -> str:
+    """De opmerkingen van deze rit erbij, op ritnummer. Zonder nummer (van voor 15.20.2, of uit de demo) is niet zeker bij welke
+    rit hij hoort; die blijft bij Opmerkingen staan. Is de NAS weg, dan zonder."""
     try:
-        tekst = controle._meenemen(d, hoort)
+        tekst = controle._meenemen(d, lambda q: q["meta"].get("rit") == rid)
     except OSError as e:
         print(f"Opmerkingen niet meegenomen: {e}")
         tekst = (
@@ -142,19 +159,20 @@ def maak(b: Delen):
         if not zelfde:
             raise HTTPException(409, "deze zip hoort bij een andere rit")
     d.mkdir(parents=True, exist_ok=True)
-    tot = s.get("einde") or time.time()
-    log = logboek.tussen(s["date"] - VOORAF, tot + NA)
+    # ritten van voor 15.20.1 hebben geen eindtijd. De gereden tijd kan door pauzes te kort zijn, maar nooit te lang
+    van, tot = s["date"], s.get("einde") or s["date"] + s["seconds"]
+    log = knip(logboek.tussen(van - VOORAF, tot + NA), b.rid, van, tot)
     (d / "logboek.txt").write_text(log, "utf-8")
     for naam in ("ride.fit", "rit.json"):
         (d / naam).unlink(missing_ok=True)
     if b.cijfers:
         (d / "ride.fit").write_bytes(fit)
         config.write_json(d / "rit.json", s)
-    L = lees_logboek(log, s.get("route"), s["date"])
+    L = lees_logboek(log, s.get("route"), van, tot)
     versie = (config.ROOT / "VERSION").read_text("utf-8").strip()
     kort = dict(soort="Garagefiets rit", rit=b.rid, versie=versie, route=s.get("route"), afstand_m=s["distance"], **L)
     (d / "logboek.json").write_text(json.dumps(kort, ensure_ascii=False, indent=1), "utf-8")
-    (d / "LEESMIJ.md").write_text(_verslag(s, L, b.tekst, b.cijfers, versie) + _opmerkingen(d, s, tot), "utf-8")
+    (d / "LEESMIJ.md").write_text(_verslag(s, L, b.tekst, b.cijfers, versie) + _opmerkingen(d, b.rid), "utf-8")
     z = Path(shutil.make_archive(str(d), "zip", root_dir=d.parent, base_dir=d.name))
     for oud in sorted((p for p in d.parent.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)[:-BEWAAR]:
         shutil.rmtree(oud, ignore_errors=True)

@@ -1018,6 +1018,7 @@ async function opmerking() {
       p = World.posAt(d);
     const n = await Opmerking.bewaar(beeld, {
       slug: R.slug,
+      rit: D.on ? null : R.ritId, // hieraan ziet Rit delen bij welke rit hij hoort
       naam: R.naam,
       versie: APPV,
       km: +(d / 1000).toFixed(3),

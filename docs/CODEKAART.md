@@ -24,8 +24,8 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `route.py` | 232 | `Route`: GPX lezen, herbemonsteren, afstand, richting, helling, `to_local_xy`. `remove_backtracks` haalt GPS-heen-en-weertjes weg. |
 | `physics.py` | 124 | Fietsmodel: snelheid uit vermogen, helling, rolweerstand, luchtweerstand met wind, traagheid. Bochtsnelheid. |
 | `reserve.py` | 111 | Energiereserve (W′): leeglopen en vullen tijdens de rit, en de waarde uit een vermogenscurve of een hele rit |
-| `trainer.py` | 470 | Bluetooth FTMS (bleak): trainer en hartslag verbinden en vanzelf opnieuw verbinden (`BluetoothSensor`), antwoorden van de trainer lezen (`_opdracht`), vermogen en cadans lezen, helling (SIM) of doelvermogen (ERG) sturen. `SimTrainer` voor tests en demo. |
-| `erg.py` | 59 | Doelvermogen loslaten als je stilvalt, en rustig weer opbouwen |
+| `trainer.py` | 493 | Bluetooth FTMS (bleak): trainer en hartslag verbinden en vanzelf opnieuw verbinden (`BluetoothSensor`), antwoorden van de trainer lezen (`_opdracht`), vermogen en cadans lezen, helling (SIM) of doelvermogen (ERG) sturen. `SimTrainer` voor tests en demo. |
+| `erg.py` | 61 | Doelvermogen loslaten als je stilvalt, en rustig weer opbouwen |
 | `weather.py` | 137 | Actuele wind en windstoten van Open-Meteo op meerdere punten langs de route |
 | `terrain.py` | 341 | Beschutting per 20 m uit OSM: bos, bebouwing, bomenrijen en heggen aan de windkant. Wegdek en rolweerstand. |
 | `standaard.py` | 117 | De standaardtrainingen, als leesbare tekst: een training toevoegen is één regel |
@@ -56,7 +56,7 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `gebiedsbeeld.py` | 372 | Beeld van een trainingsgebied: maquette met de echte hoogtes, wegen en klimmen. De meegeleverde beelden in `web3d/gebieden/` maak je met `tools/gebiedsbeelden.py` |
 | `herhaling.py` | 105 | Twee keer over dezelfde weg of een kruising met zichzelf: één keer tekenen, één hoogte |
 | `controle.py` | 230 | Bewaart een controleronde (screenshots, `logboek.json`, `LEESMIJ.md`) en opmerkingen van onderweg in `<bibliotheek>/controle/`, en maakt er een zip van |
-| `ritdelen.py` | 170 | Na de rit: logboek, opmerkingen en samenvatting in één zip |
+| `ritdelen.py` | 188 | Na de rit: logboek, opmerkingen en samenvatting in één zip |
 | `functies.py` | 651 | Wat voor gebouw is het? OSM-punten en -terreinen aan gebouwen koppelen, puien over gevels verdelen, spullen op straat, speeltuinen, vee, masten, knooppunten, fietsstroken |
 | `tuinen.py` | 201 | Voortuinen tot de stoep: gazon, haag, muurtje of hekje, pad, oprit, planten, soms een boom of terras |
 | `omgeving.py` | 864 | Water op peil, spoor en losse voorwerpen (monumenten, sport, camping, begraafplaats, tuin, dieren) uit OpenStreetMap |
@@ -132,7 +132,7 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `rijlijn.js` | 122 | De vloeiende lijn die de fietser rijdt: plek, richting en kromming; gedempte veer en afstand voor het beeld |
 | `klimkaart.js` | 95 | Kaartvlakken uit de Klimkaart (Natural Earth) en de omrekening van plek naar kaart |
 | `beheer.js` | 638 | Tabbladen: Route maken (maplibre-kaart, tekenen, rondjes, klimmen, segmenten, GPX-import), Ritten, Instellingen |
-| `app3d.js` | 1510 | Rijscherm: startscherm, omslagfoto maken, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
+| `app3d.js` | 1511 | Rijscherm: startscherm, omslagfoto maken, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
 | `world3d.js` | 4692 | De scène: wereld laden, tegels streamen, terrein en weg, instances, fietser, camera, licht, weer, kwaliteit, screenshots. `heightAt`, `posAt`. |
 | `controle.js` | 578 | Controleronde: in de demo automatisch langs relevante plekken, screenshots, metingen (stil zonder grens, rijdend met grens, kosten per onderdeel), verdachte plekken, logboek (zie HANDLEIDING §4) |
 | `kijken.js` | 36 | Opzij en achterom kijken zolang je een toets vasthoudt |

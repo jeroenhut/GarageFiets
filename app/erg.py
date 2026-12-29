@@ -7,7 +7,7 @@ bouwt hij het vermogen pas weer op als je draait. Geldt voor vast vermogen en vo
 
 from __future__ import annotations
 
-LAAG, WEER = 45, 55  # rpm: hieronder loslaten, hierboven weer opbouwen
+LAAG, WEER = 45, 55  # rpm: hieronder loslaten, vanaf hier (weer) opbouwen
 LAAG_W, WEER_W = 25, 40  # hetzelfde in watt, voor een trainer die geen cadans doorgeeft
 GEDULD, DRAAIT = 1.5, 1.5  # s dat het zo moet zijn; een korte dip telt niet
 OPBOUW = 6.0  # s van wat je dan trapt naar het doel
@@ -26,16 +26,18 @@ class Wacht:
         self.op = 0.0
         self.actief = False
 
-    def tik(self, doel: float | None, cadans: float, watt: float, leeftijd: float, dt: float) -> float | None:
-        """Elke ronde van de ritlus. `leeftijd`: seconden sinds het laatste bericht van de trainer."""
-        self.cadans = self.cadans or cadans > 0
+    def tik(self, doel: float | None, cadans: float | None, watt: float, leeftijd: float, dt: float) -> float | None:
+        """Elke ronde van de ritlus. `cadans` is None als er geen verse meting van is; dan zegt het vermogen of je trapt.
+        `leeftijd`: seconden sinds het laatste bericht van de trainer."""
+        self.cadans = self.cadans or bool(cadans)
         if doel is None:  # geen ERG: de volgende keer opnieuw kijken
             self.actief = self.los = False
             self.van, self.telt = None, 0.0
             return None
-        meet, laag, weer = (cadans, LAAG, WEER) if self.cadans else (watt, LAAG_W, WEER_W)
-        if not self.actief:  # begin of hervatten: wie stilstaat, begint licht
-            self.actief, self.los, self.telt = True, meet < laag, 0.0
+        meet, laag, weer = (cadans, LAAG, WEER) if self.cadans and cadans is not None else (watt, LAAG_W, WEER_W)
+        if not self.actief:  # begin of hervatten: stil = los, en wie doortrapt bouwt op vanaf wat hij nu trapt
+            self.actief, self.los, self.telt = True, meet < weer, 0.0
+            self.van, self.op = min(doel, max(BEGIN, watt)), 0.0
         if leeftijd > OUD:  # niets meer gehoord: we weten niet of je trapt
             self.los, self.telt = True, 0.0
         elif self.los:
@@ -53,7 +55,7 @@ class Wacht:
             return None
         if self.van is not None:
             self.op += dt
-            if self.op < OPBOUW:
+            if self.op < OPBOUW and self.van < doel:
                 return min(doel, self.van + (doel - self.van) * self.op / OPBOUW)
             self.van = None
         return doel

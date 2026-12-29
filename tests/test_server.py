@@ -6,7 +6,7 @@ from pathlib import Path
 import cv2, fitdecode, numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import config
+from app import config, erg
 
 tmp = Path(tempfile.mkdtemp())
 config.LOCAL_FILE = tmp / "local.json"
@@ -70,6 +70,7 @@ print("saved", {k: saved[k] for k in ("seconds", "distance", "avg_power", "np", 
 
 # vast vermogen zonder training: aan, per stap bijstellen, binnen grenzen, en uit
 naar_trainer = []
+erg.OPBOUW = 0  # het rustig opbouwen staat in test_erg
 echt_vast = type(srv.HUB.trainer).set_target_power
 
 

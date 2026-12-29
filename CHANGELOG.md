@@ -15,6 +15,21 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.20.2] · Trainer en Rit delen, tweede ronde · 29 december 2026
+Gemaakt door: Claude. ChatGPT vond en bootste deze punten na bij het hertoetsen van 15.20.1.
+
+### Opgelost
+- **Na een korte Bluetooth-uitval vroeg de app meteen weer het volle vermogen**, zonder te weten of je trapte. Nu laat hij bij uitval direct los en wacht hij op nieuwe metingen.
+- **Een oude cadans telde als trappen.** Stuurde de trainer alleen nog vermogen, dan bleef de laatste cadans gelden. Vermogen en cadans onthouden nu elk wanneer ze voor het laatst echt binnenkwamen. Is de cadans ouder dan twee seconden, dan beslist het vermogen (`TrainerData.vers`). Dat geldt ook voor wat je op het scherm ziet en wat er in het FIT-bestand komt.
+- **Hervatten gaat altijd geleidelijk**, ook als je in de pauze rustig doortrapte. Hetzelfde geldt voor het begin van een rit en voor ERG aanzetten: opbouwen vanaf wat je dan trapt, in zes seconden, vanaf 55 omwentelingen.
+- **Rit delen herkent een opmerking aan het ritnummer** in plaats van aan route en tijd. Twee ritten vlak na elkaar op dezelfde route lopen niet meer door elkaar, ook niet in het logboek. Opmerkingen van voor deze versie hebben geen nummer; die blijven bij *Opmerkingen* staan.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests. De proeven van ChatGPT zitten er nu in: korte uitval zonder metingen, berichten zonder cadans, hervatten op 80 watt, twee ritten 25 seconden na elkaar, een rit zonder eindtijd. De eerste daarvan ging voor de reparatie zichtbaar mis. **Niet getest: een echte KICKR.**
+
 ## [15.20.1] · Trainer laat los als je stilvalt, en Rit delen deelt alleen die rit · 29 december 2026
 Gemaakt door: Claude. Alle problemen zijn gevonden en nagebootst door ChatGPT bij het beoordelen van 15.20.
 

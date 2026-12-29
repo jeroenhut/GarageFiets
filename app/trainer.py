@@ -21,13 +21,33 @@ CONTROL_POINT = "00002ad9-0000-1000-8000-00805f9b34fb"
 CPS_MEASUREMENT = "00002a63-0000-1000-8000-00805f9b34fb"  # Cycling Power, als FTMS ontbreekt
 
 
+VERS, VERS_CADANS = 3.0, 2.0  # s dat een meting geldig blijft
+
+
 @dataclass
 class TrainerData:
     power: float = 0.0
     cadence: float = 0.0
     speed_kmh: float = 0.0
     heart_rate: int | None = None
-    updated: float = field(default_factory=time.time)
+    updated: float = field(default_factory=time.time)  # laatste bericht, wat er ook in stond
+    # Per veld wanneer het echt binnenkwam (15.20.2). Een bericht hoeft niet alle velden te hebben; zonder dit bleef een oude
+    # cadans gelden zolang er maar iets binnenkwam.
+    power_op: float = 0.0
+    cadence_op: float = 0.0
+
+    def vers(self, nu: float) -> tuple[float, float | None]:
+        """Vermogen en cadans die nu nog kloppen. Geen vers vermogen telt als 0, geen verse cadans is None."""
+        return (
+            float(self.power) if nu - self.power_op <= VERS else 0.0,
+            float(self.cadence) if nu - self.cadence_op <= VERS_CADANS else None,
+        )
+
+    def leeg(self):
+        """De verbinding is weg: wat er stond geldt niet meer, ook niet na opnieuw verbinden."""
+        self.power = self.cadence = 0.0
+        self.heart_rate = None
+        self.updated = self.power_op = self.cadence_op = 0.0
 
 
 def parse_indoor_bike_data(b: bytes) -> dict:
@@ -96,7 +116,7 @@ class SimTrainer:
 
     @property
     def data(self):
-        self._data.updated = time.time()  # simulator is nooit 'verouderd'
+        self._data.updated = self._data.power_op = self._data.cadence_op = time.time()  # nooit 'verouderd'
         return self._data
 
     async def connect(self):
@@ -350,17 +370,20 @@ class FTMSTrainer(BluetoothSensor):
             self._wacht[1].set_exception(ConnectionError("de verbinding viel weg"))
         if not self.connected:
             self.has_control = False
-            self.data.power = self.data.cadence = 0.0
+            self.data.leeg()
 
     def _on_bike_data(self, _h, data: bytearray):
+        nu = time.time()
         for k, v in parse_indoor_bike_data(bytes(data)).items():
             setattr(self.data, k, v)
-        self.data.updated = time.time()
+            if k in ("power", "cadence"):
+                setattr(self.data, k + "_op", nu)
+        self.data.updated = nu
 
     def _on_cps(self, _h, data: bytearray):
         if len(data) >= 4:
             self.data.power = struct.unpack_from("<h", bytes(data), 2)[0]
-            self.data.updated = time.time()
+            self.data.updated = self.data.power_op = time.time()
 
     async def set_grade(self, grade: float, wind: float = 0.0, crr: float = 0.004, cw: float = 0.39):
         """Stuurt de helling (fractie), hooguit één keer per seconde. Is er niets veranderd, dan herhalen we elke 5

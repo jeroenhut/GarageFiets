@@ -151,7 +151,7 @@ async def proef():
     await t.set_target_power(300)  # de ritlus gaat gewoon door
     await tot(lambda: t.connected)
     assert t.client is not c and NepScanner.gezocht == 3, "niet te zien, onbereikbaar, gelukt"
-    assert not t.kwijt
+    assert not t.kwijt and t.data.updated == 0, "nog niets gehoord na het opnieuw verbinden"
     c.valt_weg()  # een late melding van de oude verbinding telt niet
     assert t.connected
     await t.set_target_power(300)
