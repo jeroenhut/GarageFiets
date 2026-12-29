@@ -5,7 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app import workout
-from app.reserve import Reserve, uit_curve
+from app.reserve import Reserve, uit_curve, uit_rit
 
 r = Reserve(250, 20)
 for _ in range(600):  # een minuut 350 W: 100 W erboven is 6 kJ
@@ -52,6 +52,18 @@ assert uit_curve(secs, watts, 250) == {"kj": 22.0, "seconden": 480, "watt": 296}
 assert uit_curve([], [], 250) is None and uit_curve([300], [None], 250) is None and uit_curve([300], [255], 250) is None
 
 
+# een hele rit: twee keer 4 minuten 50 W boven FTP met een minuut rust vraagt meer dan één blok van 12 kJ, maar minder dan 24
+tijd = list(range(1000))
+rit = [150] * 100 + [300] * 240 + [100] * 60 + [300] * 240 + [150] * 360
+kj = uit_rit(tijd, rit, 250)
+assert 18 < kj < 23, kj
+r = Reserve(250, kj)
+for q in rit:
+    r.tik(q, 1)
+assert 0 <= r.laagste < 200, r.laagste
+assert uit_rit([], [], 250) == 5 and uit_rit(tijd, [150] * 1000, 250) == 5
+
+
 # het antwoord van intervals.icu, nagebootst
 class Antwoord:
     def __init__(self, d):
@@ -67,10 +79,18 @@ class Antwoord:
 def nep(url, **k):
     if url.endswith("sport-settings"):
         return Antwoord([{"types": ["Run"], "ftp": 400}, {"types": ["Ride", "VirtualRide"], "ftp": 250, "max_hr": 190}])
-    assert url.endswith("power-curves.json") and k["params"] == {"curves": "90d", "type": "Ride"}
+    if url.endswith("activities"):
+        return Antwoord(ritten)
+    if "/activity/" in url:
+        gevraagd.append(url)
+        assert k["params"] == {"types": "time,watts"}
+        return Antwoord([{"type": "time", "data": tijd}, {"type": "watts", "data": zwaar if "/a2/" in url else rit}])
+    assert url.endswith("athlete/i1/power-curves.json") and k["params"] == {"curves": "90d", "type": "Ride"}
     return Antwoord({"list": [{"secs": secs, "values": watts}]})
 
 
+zwaar = [150] * 100 + [None] + [350] * 230 + [100] * 60 + [300] * 200 + [150] * 409
+ritten, gevraagd = [{"id": "s1", "type": None}, {"id": "r1", "type": "Run", "icu_max_wbal_depletion": 99999}], []
 echt, workout.httpx.get = workout.httpx.get, nep
 try:
     assert workout.icu_atleet("i1", "sleutel", 200) == {
@@ -79,6 +99,22 @@ try:
         "w_kj": 22.0,
         "uit": {"seconden": 480, "watt": 296},
     }
+    # een rit die meer vroeg dan de beste losse inspanning; alleen de drie diepste ritten worden nagerekend
+    ritten += [
+        {
+            "id": f"a{i}",
+            "type": "Ride",
+            "start_date_local": f"2026-11-0{i}T10:00:00",
+            "icu_max_wbal_depletion": 20000 + i,
+        }
+        for i in range(1, 5)
+    ]
+    a = workout.icu_atleet("i1", "sleutel", 200)
+    assert len(gevraagd) == 3 and not any("/a1/" in q or "/r1/" in q for q in gevraagd), gevraagd
+    assert a["uit"] == {"rit": "2026-11-02"} and 26 < a["w_kj"] < 33 and a["w_kj"] % 0.5 == 0, a
+    # lukt het nakijken van de ritten niet, dan blijft de losse inspanning staan
+    ritten.append("kapot")
+    assert workout.icu_atleet("i1", "sleutel", 200)["w_kj"] == 22.0
     workout.httpx.get = lambda url, **k: Antwoord([] if "sport" in url else {"list": []})
     assert workout.icu_atleet("i1", "sleutel", 200) == {}
 finally:

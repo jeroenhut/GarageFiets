@@ -136,6 +136,7 @@ class BluetoothSensor:
         self.status = "niet verbonden"
         self._apparaat = None
         self._weg = False  # zelf losgekoppeld: niet opnieuw proberen
+        self.kwijt = ""  # "zoekt": weggevallen, de app verbindt opnieuw. "opgegeven": dat lukte een kwartier lang niet
         self._opnieuw: asyncio.Task | None = None
 
     async def _open(self, dev):
@@ -150,6 +151,12 @@ class BluetoothSensor:
         self.client = BleakClient(dev, disconnected_callback=self._kwijt)
         await self.client.connect(timeout=20)
 
+    def _verbonden(self):
+        """Aan het eind van `_open`. Viel de verbinding tijdens het instellen alweer weg, dan is dat een mislukte poging."""
+        if not self.client.is_connected:
+            raise ConnectionError("de verbinding viel meteen weer weg")
+        self.connected, self.kwijt = True, ""
+
     def _kwijt(self, client):
         """Bleak meldt dat de verbinding weg is. Een melding van een oude verbinding telt niet."""
         if client is not self.client:
@@ -157,9 +164,16 @@ class BluetoothSensor:
         was, self.connected = self.connected, False
         if self._weg or not was:  # zelf losgekoppeld, of tijdens het verbinden al mislukt (dat meldt _open zelf)
             return
-        self.status = f"{self.WAT} kwijt, opnieuw verbinden…"
-        if self._opnieuw is None or self._opnieuw.done():
-            self._opnieuw = asyncio.get_running_loop().create_task(self._herverbind())
+        self.kwijt = "zoekt"
+        self.zoek_opnieuw()
+
+    def zoek_opnieuw(self):
+        """Begint met opnieuw verbinden: vanzelf na het wegvallen, of met de knop in beeld als dat een kwartier lang niet
+        lukte. Loopt het al, dan gebeurt er niets."""
+        if not self.kwijt or (self._opnieuw and not self._opnieuw.done()):
+            return
+        self.status, self.kwijt = f"{self.WAT} kwijt, opnieuw verbinden…", "zoekt"
+        self._opnieuw = asyncio.get_running_loop().create_task(self._herverbind())
 
     async def _zoek_terug(self):
         """Hetzelfde apparaat opnieuw in de lucht zoeken. Windows verbindt niet altijd met een oude vondst."""
@@ -184,7 +198,7 @@ class BluetoothSensor:
                 await self._sluit()
             self.status = f"{self.WAT} kwijt, opnieuw verbinden…"
         if not self._weg:
-            self.status = f"{self.WAT} kwijt. Zet hem aan en verbind opnieuw in het menu"
+            self.status, self.kwijt = f"{self.WAT} kwijt. Zet hem aan en verbind opnieuw", "opgegeven"
 
     async def _sluit(self):
         """De verbinding dicht zonder op een antwoord te rekenen."""
@@ -197,7 +211,7 @@ class BluetoothSensor:
 
     async def disconnect(self):
         """Zelf loskoppelen: dan ook niet meer vanzelf terugkomen."""
-        self._weg, self.status = True, "niet verbonden"
+        self._weg, self.status, self.kwijt = True, "niet verbonden", ""
         if self._opnieuw and not self._opnieuw.done():
             self._opnieuw.cancel()
         await self._sluit()
@@ -226,6 +240,7 @@ class FTMSTrainer(BluetoothSensor):
         self._last_target = None
         self._taak: asyncio.Task | None = None
         self._wacht: tuple[int, asyncio.Future] | None = None
+        self._geweigerd = 0.0  # toen weigerde de trainer iets
 
     async def scan(self, timeout=8.0):
         """Zoekt trainers in de buurt, het sterkste signaal eerst."""
@@ -265,8 +280,8 @@ class FTMSTrainer(BluetoothSensor):
             self.has_control = await self._vraag_besturing()
         # na opnieuw verbinden weet de trainer niets meer: de eerstvolgende helling of het doelvermogen gaat meteen mee
         self._last_grade = self._last_target = None
-        self._last_sent = 0.0
-        self.connected = True
+        self._last_sent = self._geweigerd = 0.0
+        self._verbonden()
         self._status_goed()
 
     def _status_goed(self):
@@ -284,14 +299,17 @@ class FTMSTrainer(BluetoothSensor):
     async def _opdracht(self, b: bytes) -> int | None:
         """Schrijft een opdracht en wacht op het antwoord. Geeft de uitslag (1 = gelukt), of None als er niets terugkomt."""
         klaar = asyncio.get_running_loop().create_future()
-        self._wacht = (b[0], klaar)
+        self._wacht = wacht = (b[0], klaar)
         try:
             await self.client.write_gatt_char(CONTROL_POINT, b, response=True)
             return await asyncio.wait_for(klaar, self.ANTWOORD)
         except asyncio.TimeoutError:
             return None
         finally:
-            self._wacht = None
+            if not klaar.cancel() and not klaar.cancelled():
+                klaar.exception()  # gezien; anders klaagt Python dat niemand ernaar keek
+            if self._wacht is wacht:
+                self._wacht = None
 
     def _on_antwoord(self, _h, data: bytearray):
         """0x80, de opdracht waar het over gaat, de uitslag."""
@@ -311,6 +329,7 @@ class FTMSTrainer(BluetoothSensor):
                 gelukt()
                 self._status_goed()
             else:
+                self._geweigerd = time.time()
                 reden = WEIGERING.get(uitslag, "geeft de besturing niet vrij. Staat er nog een andere fietsapp open?")
                 self.status = f"trainer weigert {wat}: hij {reden}"
         except Exception as e:  # tijdelijk weg: de volgende ronde probeert het weer
@@ -326,6 +345,9 @@ class FTMSTrainer(BluetoothSensor):
 
     def _kwijt(self, client):
         super()._kwijt(client)
+        if client is self.client and self._wacht and not self._wacht[1].done():
+            # er liep nog een opdracht: die is niet aangekomen, en 'geen antwoord' zou als gelukt tellen
+            self._wacht[1].set_exception(ConnectionError("de verbinding viel weg"))
         if not self.connected:
             self.has_control = False
             self.data.power = self.data.cadence = 0.0
@@ -370,6 +392,8 @@ class FTMSTrainer(BluetoothSensor):
             return
         w = int(round(watts))
         if self._bezig() or (self._last_target == w and now - self._last_sent < 5):
+            return
+        if now - self._geweigerd < 2:  # niet tien keer per seconde hetzelfde vragen
             return
         if now - self._last_sent < 0.8 and self._last_target is not None and abs(w - self._last_target) < 15:
             return
@@ -437,7 +461,7 @@ class HeartRateMonitor(BluetoothSensor):
     async def _open(self, dev):
         await self._maak_client(dev)
         await self.client.start_notify(HR_MEASUREMENT, self._on_hr)
-        self.connected = True
+        self._verbonden()
         self.status = f"verbonden met {self.name}"
 
     def _on_hr(self, _h, data: bytearray):

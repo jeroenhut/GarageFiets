@@ -7,6 +7,7 @@ gaat de Kickr terug naar de helling van de route.
 
 from __future__ import annotations
 
+import math
 import re
 import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass, field
@@ -208,25 +209,50 @@ def icu_workout(athlete_id: str, api_key: str, event_id) -> Workout:
 
 
 def icu_atleet(athlete_id: str, api_key: str, ftp: float) -> dict:
-    """FTP, maximale hartslag en energiereserve (W′) uit intervals.icu. De reserve komt uit je beste inspanningen van de
-    laatste 90 dagen; wat er ontbreekt blijft weg, dan houdt de app wat er staat."""
+    """FTP, maximale hartslag en energiereserve (W′) uit intervals.icu, van de laatste 90 dagen. Wat er ontbreekt blijft
+    weg, dan houdt de app wat er staat. De reserve is de grootste van twee: je beste losse inspanning, en wat je in een hele
+    rit verbruikte. Voor dat tweede rekenen we de drie ritten na waarin intervals.icu de diepste stand zag, met je FTP van
+    nu; toen stond die misschien anders."""
 
     def haal(pad, **params):
-        r = httpx.get(f"{ICU}/athlete/{athlete_id}/{pad}", auth=icu_auth(api_key), timeout=30, params=params)
+        r = httpx.get(f"{ICU}/{pad}", auth=icu_auth(api_key), timeout=30, params=params)
         r.raise_for_status()
         return r.json()
 
-    sport = next((s for s in haal("sport-settings") or [] if "Ride" in (s.get("types") or [])), {})
+    ik = f"athlete/{athlete_id}"
+    sport = next((s for s in haal(f"{ik}/sport-settings") or [] if "Ride" in (s.get("types") or [])), {})
     uit = {}
     if sport.get("ftp"):
         uit["ftp"] = round(sport["ftp"])
     if sport.get("max_hr"):
         uit["max_hr"] = round(sport["max_hr"])
-    lijst = (haal("power-curves.json", curves="90d", type="Ride") or {}).get("list") or [{}]
-    curve = lijst[0]
-    w = reserve.uit_curve(curve.get("secs") or [], curve.get("values") or [], float(uit.get("ftp") or ftp))
+    ftp = float(uit.get("ftp") or ftp)
+    lijst = (haal(f"{ik}/power-curves.json", curves="90d", type="Ride") or {}).get("list") or [{}]
+    w = reserve.uit_curve(lijst[0].get("secs") or [], lijst[0].get("values") or [], ftp)
     if w:
         uit["w_kj"], uit["uit"] = w["kj"], {"seconden": w["seconden"], "watt": w["watt"]}
+    try:
+        ritten = haal(
+            f"{ik}/activities",
+            oldest=(date.today() - timedelta(days=90)).isoformat(),
+            newest=date.today().isoformat(),
+            fields="id,type,start_date_local,icu_max_wbal_depletion",
+        )
+        diep = [q for q in ritten if q.get("type") in ("Ride", "VirtualRide") and q.get("icu_max_wbal_depletion")]
+        diep.sort(key=lambda q: -q["icu_max_wbal_depletion"])
+        for q in diep[:3]:
+            s = {c["type"]: c.get("data") or [] for c in haal(f"activity/{q['id']}/streams.json", types="time,watts")}
+            kj = math.ceil(2 * reserve.uit_rit(s.get("time") or [], s.get("watts") or [], ftp)) / 2
+            if reserve.GRENS[0] < kj < reserve.GRENS[1] and kj > uit.get("w_kj", 0):
+                uit["w_kj"], uit["uit"] = kj, {"rit": (q.get("start_date_local") or "")[:10]}
+    except (
+        httpx.HTTPError,
+        ValueError,
+        KeyError,
+        TypeError,
+        AttributeError,
+    ) as e:  # dan geldt alleen de losse inspanning
+        print("intervals.icu: ritten nakijken voor de reserve lukte niet:", e)
     return uit
 
 

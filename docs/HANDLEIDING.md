@@ -137,9 +137,9 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 
 **Energiereserve** (onder je vermogen): wat je nog boven je FTP kunt trappen. Boven je FTP loopt de balk leeg, eronder vult hij zich weer, het snelst als je rustig rijdt. In een blok staat er hoeveel er na dat blok over is; het witte streepje geeft dat aan. Buiten een blok staat er hoe lang je dit vermogen nog volhoudt. Het is een schatting: slaap, hitte en een lange rit rekenen niet mee.
 
-Hoe vind je jouw waarde (W′, in kJ)? Druk bij **Instellingen**, *Atleet* op **Ophalen uit intervals.icu**. Dat geeft de reserve die je de laatste 90 dagen hebt laten zien. Ging je in die tijd niet voluit, dan is hij te laag. Beter wordt hij met twee tests op frisse dagen: een keer 3 minuten en een keer 8 tot 12 minuten voluit. Klopt je FTP niet, dan klopt de reserve ook niet. Kom je tijdens een rit onder nul, dan zegt de app na afloop op welke waarde je hem kunt zetten.
+Hoe vind je jouw waarde (W′, in kJ)? Druk bij **Instellingen**, *Atleet* op **Ophalen uit intervals.icu**. Dat geeft de reserve die je de laatste 90 dagen hebt laten zien, in één inspanning of in een hele rit. Ging je in die tijd niet voluit, dan is hij te laag. Staat er al een hogere waarde en is je FTP hetzelfde, dan blijft die staan. Beter wordt hij met twee tests op frisse dagen: een keer 3 minuten en een keer 8 tot 12 minuten voluit. Klopt je FTP niet, dan klopt de reserve ook niet. Kom je tijdens een rit onder nul, dan zegt de app na afloop op welke waarde je hem kunt zetten.
 
-**Trainer kwijt**: valt Bluetooth weg, dan verbindt de app vanzelf opnieuw. Trap door, dan blijft de trainer wakker. De rit loopt verder, zonder vermogen tot hij terug is.
+**Trainer kwijt**: valt Bluetooth weg, dan verbindt de app vanzelf opnieuw. Trap door, dan blijft de trainer wakker. De rit loopt verder, zonder vermogen tot hij terug is. Lukt het een kwartier lang niet, druk dan op **Probeer opnieuw**.
 
 **Workouts**: kies in het startscherm een geplande workout uit intervals.icu of een eigen .zwo-, .erg- of .mrc-bestand. De trainer houdt het doelvermogen vast. Elke stap wordt een ronde in het FIT-bestand.
 

@@ -171,13 +171,24 @@ function zonePreview() {
   html += `<span style="background:${ZC[4]}">Z5 >${lo - 1} bpm</span></div>`;
   $('#zoneTable').innerHTML = html;
 }
+// waar de reserve aan te zien was: een hele rit, of een losse inspanning
+const waar = u =>
+  u.rit
+    ? `je rit van ${new Date(u.rit).toLocaleDateString('nl-NL', { day: 'numeric', month: 'long' })}`
+    : `je ${Math.round(u.seconden / 6) / 10} minuten op ${u.watt} W`;
 // vult de velden alleen in; opslaan doe je zelf
 $('#icuAtleet').onclick = async () => {
   const uit = $('#icuAtleetMsg');
   uit.textContent = 'Ophalen…';
   try {
     const a = await api('/gf/api/atleet/intervals'),
-      deel = [];
+      deel = [],
+      nu = v => parseFloat($(`[data-s="athlete.${v}"]`).value),
+      gezien = a.w_kj;
+    // Wat je liet zien is een ondergrens. Valt je beste test buiten de 90 dagen, dan is je reserve niet opeens kleiner. Is je
+    // FTP anders, dan hoort er wel een andere reserve bij.
+    const houd = gezien < nu('w_kj') && (a.ftp == null || a.ftp === nu('ftp'));
+    if (houd) delete a.w_kj;
     for (const [veld, naam, maat] of [
       ['ftp', 'FTP', 'W'],
       ['w_kj', 'reserve', 'kJ'],
@@ -189,7 +200,7 @@ $('#icuAtleet').onclick = async () => {
     }
     zonePreview();
     uit.textContent = deel.length
-      ? `Ingevuld: ${deel.join(', ')}.${a.uit ? ` De reserve komt uit je ${Math.round(a.uit.seconden / 6) / 10} minuten op ${a.uit.watt} W.` : ''} Nog opslaan.`
+      ? `Ingevuld: ${deel.join(', ')}.${houd ? ` De reserve blijft ${nu('w_kj')} kJ: in de laatste 90 dagen liet je ${gezien} kJ zien, en dat is een ondergrens.` : a.uit ? ` De reserve komt uit ${waar(a.uit)}.` : ''} Nog opslaan.`
       : 'Niets gevonden bij je profiel.';
   } catch (e) {
     uit.textContent = e.message;

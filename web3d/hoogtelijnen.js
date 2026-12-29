@@ -63,7 +63,7 @@ function hoogteBij(p, d) {
   let i = Math.min(n - 1, Math.floor((d / p.dist[n]) * n));
   while (i > 0 && p.dist[i] > d) i--;
   while (i < n - 1 && p.dist[i + 1] <= d) i++;
-  return p.ele[i] + ((p.ele[i + 1] - p.ele[i]) * (d - p.dist[i])) / (p.dist[i + 1] - p.dist[i]);
+  return p.ele[i] + ((p.ele[i + 1] - p.ele[i]) * (d - p.dist[i])) / Math.max(0.01, p.dist[i + 1] - p.dist[i]);
 }
 /**
  * Wat komt eraan? De eerste plek binnen het beeld waar het over 50 meter duidelijk steiler wordt dan nu: { over, pct },

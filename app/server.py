@@ -475,9 +475,11 @@ class Hub:
             ok = await t.connect()
         except Exception as e:
             t.status, ok = f"fout: {e}", False
+        status = t.status
         if not ok:
+            await t.disconnect()  # half verbonden houdt de trainer bezet voor de volgende poging
             self.trainer = SimTrainer()
-        return {"ok": ok, "status": t.status}
+        return {"ok": ok, "status": status}
 
     async def connect_hr(self):
         """Verbindt met de hartslagmeter. Zonder hartslag kun je gewoon rijden."""
@@ -486,6 +488,7 @@ class Hub:
         try:
             ok = await self.hr.connect()
         except Exception as e:
+            await self.hr.disconnect()  # half verbonden houdt de band bezet voor de volgende poging
             self.hr.status, ok = f"fout: {e}", False
         return {"ok": ok, "status": self.hr.status}
 
@@ -495,7 +498,7 @@ class Hub:
         return {
             "trainer": t.status if not isinstance(t, SimTrainer) else "simulator",
             "sim": isinstance(t, SimTrainer),
-            "trainer_ok": t.connected,
+            "trainer_kwijt": getattr(t, "kwijt", ""),
             "hr": self.hr.status,
             "hr_ok": self.hr.connected,
         }
@@ -507,6 +510,15 @@ HUB = Hub()
 @app.post("/api/trainer/connect")
 async def trainer_connect(sim: bool = False):
     return await HUB.connect_trainer(sim)
+
+
+@app.post("/api/trainer/opnieuw")
+async def trainer_opnieuw():
+    """De knop bij *Trainer kwijt*: nog een kwartier proberen. Anders dan bij connect blijft de simulator hier buiten beeld;
+    die zou midden in je rit voor je gaan trappen."""
+    if isinstance(HUB.trainer, FTMSTrainer):
+        HUB.trainer.zoek_opnieuw()
+    return HUB.status()
 
 
 @app.post("/api/hr/connect")

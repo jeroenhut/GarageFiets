@@ -843,12 +843,20 @@ function overReserve(r) {
 }
 /** Valt de trainer onderweg weg, dan zegt het scherm dat, tot hij terug is. De server verbindt vanzelf opnieuw. */
 function toonTrainer(s) {
-  const weg = !!s && !s.sim && s.trainer_ok === false;
-  if (weg === !!R.trainerWeg) return;
-  R.trainerWeg = weg;
-  $('#trainerWeg').hidden = !weg;
-  if (!weg && s) toast('Trainer is er weer');
+  // voor de start staat het al op de startkaart, met een knop om te verbinden
+  const kwijt = R.state === 'riding' ? s?.trainer_kwijt || '' : '',
+    e = $('#trainerWeg'),
+    op = kwijt === 'opgegeven';
+  if (kwijt === (R.trainerKwijt || '')) return;
+  if (!kwijt && s && !s.trainer_kwijt && !s.sim) toast('Trainer is er weer');
+  R.trainerKwijt = kwijt;
+  e.hidden = !kwijt;
+  e.querySelector('button').hidden = !op;
+  e.querySelector('span').textContent = op
+    ? 'Vanzelf verbinden lukte niet. Staat hij aan?'
+    : 'Opnieuw verbinden gaat vanzelf. Trap even door, dan blijft hij wakker.';
 }
+$('#trainerWeg button').onclick = () => api('/gf/api/trainer/opnieuw', { method: 'POST' }).catch(e => toast(e.message));
 /** Foto uit de wereld als achtergrond van het hoofdmenu. Vanzelf bij de eerste keer; met S kies je er zelf een. */
 async function omslag(alleenNieuw) {
   const slug = R.slug;
@@ -1202,6 +1210,9 @@ function demoTick() {
     debugInfo(now);
   } catch {}
   if ((D.n = (D.n || 0) + 1) % 6 === 0) {
+    const training = demoTraining(),
+      rest = training?.plan?.soort === 'interval' && over > 2 ? training.plan.meter / Math.max(1, v) : 0,
+      pct = j => Math.round(100 * Math.max(0, 1 - j / vol));
     onState({
       power: D.w,
       avg_power: D.w,
@@ -1219,10 +1230,12 @@ function demoTick() {
       braking: !!D.braking,
       surface: null,
       wind: { on: false },
-      workout: demoTraining(),
+      workout: training,
       sturing: D.erg === false ? 'helling' : 'vermogen',
       last_lap: D.ronde,
-      reserve: { pct: Math.round(100 * (1 - D.leeg / vol)), nog: over > 5 ? Math.round((vol - D.leeg) / over) : null },
+      reserve: rest
+        ? { pct: pct(D.leeg), na: pct(D.leeg + over * rest) }
+        : { pct: pct(D.leeg), nog: over > 5 ? Math.round((vol - D.leeg) / over) : null },
       demo: true,
     });
   }

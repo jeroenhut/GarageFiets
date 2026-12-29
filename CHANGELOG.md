@@ -15,6 +15,26 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.18.1] · Nagekeken: trainer en energiereserve · 29 december 2026
+Gemaakt door: Claude, bij het controleren van 15.18.
+
+### Opgelost
+- **Energiereserve ophalen uit intervals.icu** gaf een te lage waarde. De app keek alleen naar je beste losse inspanning; in een rit met blokken vlak achter elkaar ga je vaak dieper. Nu rekent hij ook je drie diepste ritten van de laatste 90 dagen na (`uit_rit` in `reserve.py`), met je FTP van nu.
+- **De reserve wordt niet meer vanzelf lager** als een zware rit buiten de 90 dagen valt. Bij een andere FTP hoort wel een andere reserve.
+- ***Trainer kwijt* stond in beeld terwijl je voor het eerst verbond.** De melding komt nu alleen als een trainer die verbonden was tijdens de rit wegvalt. Lukt opnieuw verbinden een kwartier lang niet, dan staat er een knop *Probeer opnieuw*.
+- **Viel Bluetooth weg terwijl er een opdracht liep**, dan telde die als gelukt en stond er *verbonden*. Viel hij weg tijdens het verbinden zelf, dan bleef de app denken dat hij verbonden was en kwam er niets meer binnen.
+- **Weigert een trainer het doelvermogen**, dan vroeg de app het tot tien keer per seconde opnieuw. Nu wacht hij twee seconden.
+- Mislukt het verbinden halverwege, dan laat de app de trainer of hartslagmeter weer los. Anders kon de volgende poging hem niet vinden.
+
+### Veranderd
+- In de demo van een trainingsrit staat nu ook wat er na het blok over is.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests; elke fout is eerst nagebootst en staat nu in `test_trainer` of `test_reserve`. De rekenwijze is vergeleken met intervals.icu op twee echte ritten: de arbeid boven FTP is gelijk en de diepste stand scheelt minder dan 0,2 kJ. Het scherm tijdens een training is bekeken op vier schermmaten. Niet getest: een echte KICKR die wegvalt, en ophalen met een echt account vanuit de app zelf.
+
 ## [15.18] · Energiereserve, hellingmeter en een trainer die terugkomt · 29 december 2026
 Gemaakt door: Claude, op verzoek van Jeroen: de energiereserve naar voren gehaald, een hellingmeter rechtsonder en fijnere stappen op het klimbord.
 

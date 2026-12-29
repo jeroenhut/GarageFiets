@@ -20,6 +20,7 @@ class NepClient:
 
     def __init__(self, dev, disconnected_callback=None):
         self.dev, self.weg, self.meld, self.gestuurd = dev, disconnected_callback, {}, []
+        self.is_connected = False
         ch = [types.SimpleNamespace(uuid=u) for u in (T.INDOOR_BIKE_DATA, T.CONTROL_POINT, T.HR_MEASUREMENT)]
         self.services = [types.SimpleNamespace(characteristics=ch)]
         NepClient.alle.append(self)
@@ -28,6 +29,7 @@ class NepClient:
         if self.dev.kapot:
             self.dev.kapot -= 1
             raise OSError("onbereikbaar")
+        self.is_connected = True
 
     async def start_notify(self, uuid, f):
         self.meld[uuid] = f
@@ -43,6 +45,7 @@ class NepClient:
         self.valt_weg()
 
     def valt_weg(self):
+        self.is_connected = False
         self.weg(self)
 
 
@@ -99,7 +102,10 @@ assert P(alles) == {"speed_kmh": 36.0, "cadence": 90.0, "power": 250, "heart_rat
 async def proef():
     # ---- 2. verbinden, helling, en niet dubbel sturen
     t = T.FTMSTrainer()
-    assert await t.connect() and t.has_control and t.status == "verbonden met KICKR CORE 1"
+    taak = asyncio.create_task(t.connect())
+    await asyncio.sleep(0)
+    assert not t.connected and not t.kwijt, "de eerste keer verbinden is niet 'kwijt'"
+    assert await taak and t.has_control and t.status == "verbonden met KICKR CORE 1"
     c = t.client
     assert c.gestuurd == [b"\x00", b"\x07"]
     await t.set_grade(0.05)
@@ -121,7 +127,12 @@ async def proef():
     await t.set_target_power(280)
     await klaar(t)
     assert "weigert het doelvermogen" in t.status and t._last_target is None, t.status
-    t._last_sent = 0
+    n = len(c.gestuurd)
+    for _ in range(20):
+        await t.set_target_power(280)
+        await asyncio.sleep(0.001)
+    assert len(c.gestuurd) == n, "na een weigering niet blijven hameren"
+    t._last_sent = t._geweigerd = 0
     await t.set_target_power(280)
     await klaar(t)
     assert t._last_target == 280 and t.status == "verbonden met KICKR CORE 1"
@@ -136,15 +147,27 @@ async def proef():
     # ---- 6. Bluetooth valt weg midden in een blok: vermogen op nul, vanzelf terug, en meteen weer het doelvermogen
     t.data.power, KICKR.kapot = 280, 1
     c.valt_weg()
-    assert not t.connected and t.data.power == 0 and "opnieuw verbinden" in t.status
+    assert not t.connected and t.data.power == 0 and "opnieuw verbinden" in t.status and t.kwijt == "zoekt"
     await t.set_target_power(300)  # de ritlus gaat gewoon door
     await tot(lambda: t.connected)
     assert t.client is not c and NepScanner.gezocht == 3, "niet te zien, onbereikbaar, gelukt"
+    assert not t.kwijt
     c.valt_weg()  # een late melding van de oude verbinding telt niet
     assert t.connected
     await t.set_target_power(300)
     await klaar(t)
     assert t.client.gestuurd == [b"\x00", b"\x07", struct.pack("<Bh", 0x05, 300)]
+
+    # ---- 6b. hij valt weg terwijl er een opdracht loopt: die telt niet als gelukt
+    NepClient.stil, t._last_sent = True, 0
+    await t.set_target_power(320)
+    await asyncio.sleep(0)
+    t.client.valt_weg()
+    await klaar(t)
+    assert "opnieuw verbinden" in t.status and t._last_target == 300, (t.status, t._last_target)
+    NepClient.stil = False
+    await tot(lambda: t.connected)
+    assert t._last_target is None
 
     # ---- 7. einde van de rit: meteen vlak, ook vlak na een andere opdracht
     await t.laat_los()
@@ -164,6 +187,36 @@ async def proef():
     except OSError:
         pass
     assert t._opnieuw is None
+
+    # ---- 9b. valt hij weg tijdens het instellen, dan is hij niet verbonden
+    t, NepClient.stil, n = T.FTMSTrainer(), True, len(NepClient.alle)
+    taak = asyncio.create_task(t.connect())
+    await tot(lambda: len(NepClient.alle) > n and len(NepClient.alle[-1].gestuurd) == 2)
+    NepClient.alle[-1].valt_weg()
+    try:
+        await taak
+        raise AssertionError("moet mislukken")
+    except ConnectionError:
+        pass
+    assert not t.connected
+    NepClient.stil = False
+
+    # ---- 9c. blijft hij te lang weg, dan houdt het proberen op en zegt het scherm dat
+    t = T.FTMSTrainer()
+    assert await t.connect()
+    t.GEDULD, KICKR.kapot = 0.05, 10**6
+    t.client.valt_weg()
+    await tot(lambda: t._opnieuw.done())
+    assert t.kwijt == "opgegeven" and "verbind opnieuw" in t.status
+    KICKR.kapot, t.GEDULD = 0, 60
+    t.zoek_opnieuw()  # de knop in beeld
+    assert t.kwijt == "zoekt"
+    await tot(lambda: t.connected)
+    assert not t.kwijt
+    taak = t._opnieuw
+    t.zoek_opnieuw()  # al verbonden: niets doen
+    assert t._opnieuw is taak
+    await t.disconnect()
 
     # ---- 10. de hartslagmeter net zo
     h = T.HeartRateMonitor()

@@ -86,3 +86,26 @@ def uit_curve(secs: list, watts: list, ftp: float) -> dict | None:
     if not beste or beste["kj"] < GRENS[0]:
         return None
     return {**beste, "kj": min(GRENS[1], round(beste["kj"] * 2) / 2)}
+
+
+def uit_rit(tijd: list, watts: list, ftp: float) -> float:
+    """De kleinste reserve (kJ) waarmee je in deze rit nooit onder nul komt. Dat zegt meer dan één losse inspanning: bij
+    blokken vlak achter elkaar ga je vaak dieper. `tijd` in seconden; ook dit is een ondergrens."""
+
+    def laagste(kj: float) -> float:
+        r, vorig = Reserve(ftp, kj), tijd[0]
+        for t, p in zip(tijd, watts):
+            r.tik(p or 0, max(0, t - vorig))
+            vorig = t
+        return r.laagste
+
+    if not tijd or laagste(GRENS[0]) >= 0:
+        return GRENS[0]
+    te_klein, goed = GRENS
+    while goed - te_klein > 0.05:
+        midden = (te_klein + goed) / 2
+        if laagste(midden) < 0:
+            te_klein = midden
+        else:
+            goed = midden
+    return goed
