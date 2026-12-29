@@ -27,7 +27,7 @@ ruff check .                               # Python-lint
 | Onderdeel | Code | Test |
 |---|---|---|
 | Route, GPX, heen-en-weertjes | `app/route.py` | `test_core` |
-| Rit, trainer, fysica, FIT | `app/server.py` (`rijden`), `app/opname.py`, `app/trainer.py`, `app/physics.py`, `app/fitfile.py` | `test_server`, `test_workout`, `test_opname` |
+| Rit, trainer, fysica, FIT | `app/server.py` (`rijden`), `app/opname.py`, `app/trainer.py`, `app/reserve.py`, `app/physics.py`, `app/fitfile.py` | `test_server`, `test_trainer`, `test_reserve`, `test_workout`, `test_opname` |
 | Trainen: advies, ritten, gebieden | `app/training.py`, `app3d/gebied.py`, `app3d/trainen.py`, `web3d/trainen.js` | `test_training` (`nepgebied`) |
 | Wind en beschutting | `app/weather.py`, `app/terrain.py` | `test_wind` |
 | Wereld bouwen | `app3d/pipeline.py`, `app3d/world.py` | `test_world`, `test_pipeline` |
@@ -69,6 +69,7 @@ ruff check .                               # Python-lint
 | Gebouw dat geen huis is (box, silo, tankstation) | `app3d/bijzonder.py` (`test_functies`) | gebouwenlus in `app3d/world.py` |
 | Publiek, ballonnen, vogels, kudde, rook | `web3d/sfeer.js` | `web3d/leven.js` (modellen) |
 | Bloemen of hek langs de weg | `web3d/berm.js` | `web3d/gras.js`, `web3d/undergrowth.js` |
+| Hellingmeter of energiereserve klopt niet | `web3d/hoogtelijnen.js`; `app/reserve.py` | `toonReserve` in `web3d/app3d.js` (`test_reserve`, `tests/klim.mjs`) |
 | Klimbord toont geen of een verkeerde klim, profiel te grof | `vindKlimmen` in `web3d/klim.js` (`tests/klim.mjs`) | `road.names` in `app3d/world.py` |
 | Training tijdens het rijden (blokken, poorten, ERG, rondes) | `web3d/trainingbeeld.js`, `web3d/poorten.js` | `vliegIn` en de rit in `web3d/app3d.js` |
 | Beeld of beschrijving van een gebied | `lang`, `aard` en `beeld` in `app3d/gebieden.json`; `app3d/gebiedsbeeld.py` | `tools/gebiedsbeelden.py` |

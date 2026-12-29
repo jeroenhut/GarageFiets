@@ -26,6 +26,7 @@ from . import workout as wo
 from . import generator as gen
 from .fitfile import Sample
 from .physics import A_BRAKE, TIRES, Bike, corner_profile, lucht_dichtheid, step, tire_factor, wind_watts
+from .reserve import Reserve
 from .route import Route, route_from_coords, route_from_gpx
 from .trainer import FTMSTrainer, HeartRateMonitor, SimTrainer
 from .terrain import Shelter, Surface, compute_shelter, compute_surface, fetch_osm
@@ -494,6 +495,7 @@ class Hub:
         return {
             "trainer": t.status if not isinstance(t, SimTrainer) else "simulator",
             "sim": isinstance(t, SimTrainer),
+            "trainer_ok": t.connected,
             "hr": self.hr.status,
             "hr_ok": self.hr.connected,
         }
@@ -584,6 +586,18 @@ def ride_to_intervals(rid: str):
         raise HTTPException(400, "Vul eerst je intervals.icu Athlete ID en API key in bij Instellingen")
     try:
         return _upload_to(rides_dir() / safe(rid), "intervals")
+    except Exception as e:
+        raise HTTPException(502, f"intervals.icu: {e}")
+
+
+@app.get("/api/atleet/intervals")
+def atleet_van_intervals():
+    """FTP, maximale hartslag en energiereserve uit intervals.icu, als voorstel voor het scherm Instellingen."""
+    icu = config.shared()["intervals"]
+    if not (icu["athlete_id"] and icu["api_key"]):
+        raise HTTPException(400, "Vul eerst je intervals.icu Athlete ID en API key in, en sla ze op")
+    try:
+        return wo.icu_atleet(icu["athlete_id"], icu["api_key"], float(config.shared()["athlete"]["ftp"]))
     except Exception as e:
         raise HTTPException(502, f"intervals.icu: {e}")
 
@@ -880,6 +894,7 @@ async def _rijden(ses: Sessie):
         "last_lap": None,
         "demo": False,
     }
+    reserve = Reserve(ath["ftp"], ath.get("w_kj"))
     auto_lap = float(sh.get("auto_lap_km", 0) or 0) * 1000
     W = {"wk": None, "t": 0.0, "i": -1, "int": 1.0, "done": False, "err": None, "sent_profile": False, "plan": None}
     W |= {
@@ -1014,7 +1029,7 @@ async def _rijden(ses: Sessie):
                 traceback.print_exc()
 
     async def opslaan():
-        uit = await asyncio.to_thread(rec.save, wind_summary(), zones())
+        uit = await asyncio.to_thread(rec.save, wind_summary(), zones(), reserve.uitslag())
         return uit or {"error": "Te kort om op te slaan (< 1 minuut)"}
 
     def stand():
@@ -1028,6 +1043,7 @@ async def _rijden(ses: Sessie):
             "nu": rec.samples[-1].t,
             "wind": wind_summary(),
             "zones": zones(),
+            "reserve": reserve.bewaar(),
         }
 
     async def herstel(oud: dict):
@@ -1039,6 +1055,8 @@ async def _rijden(ses: Sessie):
         for k in ("pz", "hz"):
             if len(oud.get(k) or []) == len(st[k]):
                 st[k] = oud[k]
+        reserve.herstel(oud.get("reserve"))
+        reserve.tik(0, max(0.0, time.time() - (oud.get("nu") or time.time())))  # ook met de app uit rust je uit
         if W["plan"] and oud.get("plan"):
             W["plan"].k, W["plan"].x = oud["plan"]["k"], oud["plan"]["x"]
             W["plan"].ander(oud["plan"]["delen"])
@@ -1102,6 +1120,7 @@ async def _rijden(ses: Sessie):
                 if st["running"] and rec.samples:
                     rec.pause(time.time() - dt)
                     rec.resume(time.time())
+                reserve.tik(0, dt)
                 dt = 0.1
             if ses.stop or (ses.ws is None and (klaar_met(rec, st) or now - ses.weg_sinds > opname.WACHT)):
                 ses.stop = True  # vanaf nu kan niemand hier nog bij aansluiten
@@ -1113,9 +1132,9 @@ async def _rijden(ses: Sessie):
                     rec.bewaar_stand(stand, direct=True)
                 if not onbeheerd:
                     onbeheerd = True
-                    await HUB.trainer.set_target_power(None)
-                    await HUB.trainer.set_grade(0.0)
+                    await HUB.trainer.laat_los()
                 st["v"] = 0.0
+                reserve.tik(0, dt)
                 continue
             onbeheerd = False
             if ses.hervat:  # een browser die net binnenkomt weet nog niets
@@ -1171,6 +1190,7 @@ async def _rijden(ses: Sessie):
                     st["running"] = False
                     st["saved"] = await opslaan()
                     last = time.perf_counter()
+            reserve.tik(power if st["running"] else 0.0, dt)
             # workout (ERG): doelvermogen naar de trainer; anders echte helling en wind (realisme 100%)
             target = None
             wk = W["wk"]
@@ -1218,6 +1238,7 @@ async def _rijden(ses: Sessie):
             vam = max(0, round(st.get("vam_s", 0.0)))
             L = st["lap"]
             lap_sec = st["elapsed"] - L["el"]
+            training_nu = workout_state(W, target, float(ath["ftp"]), st["d"])
             msg = {
                 "d": round(st["d"], 2),
                 "v": round(st["v"], 3),
@@ -1242,7 +1263,8 @@ async def _rijden(ses: Sessie):
                 },
                 "last_lap": st["last_lap"],
                 "auto_lap_km": auto_lap / 1000,
-                "workout": workout_state(W, target, float(ath["ftp"]), st["d"]),
+                "workout": training_nu,
+                "reserve": reserve.stand(target, (training_nu or {}).get("left")),
                 "sturing": "helling" if opt["helling"] else "vermogen",
                 "surface": {"label": surf_label, "rough": rough, "crr": crr},
                 "braking": st.get("braking", False) and st["running"],
@@ -1285,12 +1307,12 @@ async def _rijden(ses: Sessie):
                 if msg.get("nieuwe_rit") is W["nieuw"]:
                     W["nieuw"] = None
         # klaar met deze rit, of te lang niemand gezien
-        if await asyncio.to_thread(rec.save, wind_summary(), zones()) is None:
+        if await asyncio.to_thread(rec.save, wind_summary(), zones(), reserve.uitslag()) is None:
             rec.weg()
     finally:
         # Bij een fout of als het programma stopt blijft het klad staan: opname.py maakt er later een rit van.
         recv.cancel()
-        await HUB.trainer.set_grade(0.0)
+        await HUB.trainer.laat_los()
 
 
 def klaar_met(rec: opname.Recorder, st: dict) -> bool:

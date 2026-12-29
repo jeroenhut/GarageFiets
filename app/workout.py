@@ -14,6 +14,8 @@ from datetime import date, timedelta
 
 import httpx
 
+from . import reserve
+
 
 @dataclass
 class Step:
@@ -203,6 +205,29 @@ def icu_workout(athlete_id: str, api_key: str, event_id) -> Workout:
     r = httpx.get(f"{ICU}/athlete/{athlete_id}/events/{event_id}/download.zwo", auth=icu_auth(api_key), timeout=30)
     r.raise_for_status()
     return parse_zwo(r.text)
+
+
+def icu_atleet(athlete_id: str, api_key: str, ftp: float) -> dict:
+    """FTP, maximale hartslag en energiereserve (W′) uit intervals.icu. De reserve komt uit je beste inspanningen van de
+    laatste 90 dagen; wat er ontbreekt blijft weg, dan houdt de app wat er staat."""
+
+    def haal(pad, **params):
+        r = httpx.get(f"{ICU}/athlete/{athlete_id}/{pad}", auth=icu_auth(api_key), timeout=30, params=params)
+        r.raise_for_status()
+        return r.json()
+
+    sport = next((s for s in haal("sport-settings") or [] if "Ride" in (s.get("types") or [])), {})
+    uit = {}
+    if sport.get("ftp"):
+        uit["ftp"] = round(sport["ftp"])
+    if sport.get("max_hr"):
+        uit["max_hr"] = round(sport["max_hr"])
+    lijst = (haal("power-curves.json", curves="90d", type="Ride") or {}).get("list") or [{}]
+    curve = lijst[0]
+    w = reserve.uit_curve(curve.get("secs") or [], curve.get("values") or [], float(uit.get("ftp") or ftp))
+    if w:
+        uit["w_kj"], uit["uit"] = w["kj"], {"seconden": w["seconden"], "watt": w["watt"]}
+    return uit
 
 
 def icu_upload(athlete_id: str, api_key: str, fit_path, name: str, description: str = "") -> dict:

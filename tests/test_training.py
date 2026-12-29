@@ -335,7 +335,7 @@ trainer_mod.time = gf.time
 tik = lambda: setattr(Klok, "t", Klok.t + 0.5)
 stap0 = gf.step
 gf.step = lambda *q, **k: (tik(), stap0(*q, **k))[1]
-rondes, toppen, doel = {}, [], []
+rondes, toppen, doel, reserve = {}, [], [], []
 with c.websocket_connect(f"/gf/ws/ride/{j['slug']}") as ws:
     ws.send_text(json.dumps({"cmd": "wind", "value": False}))
     ws.send_text(json.dumps({"cmd": "bijsturen", "value": False}))  # eerst zoals gepland
@@ -347,6 +347,7 @@ with c.websocket_connect(f"/gf/ws/ride/{j['slug']}") as ws:
         P = (s["workout"] or {}).get("plan")
         if P and P["soort"] == "interval":
             doel.append(s["workout"]["target"])
+            reserve.append((s["reserve"]["pct"], s["reserve"].get("na"), s["workout"]["left"]))
         if vorig and P and vorig["soort"] == "interval" and P["soort"] != "interval":
             toppen.append((s["d"], s["ele"]))
         vorig = P
@@ -355,6 +356,13 @@ with c.websocket_connect(f"/gf/ws/ride/{j['slug']}") as ws:
         if s["finished"]:
             break
 assert s["finished"], "rit niet uitgereden"
+# de energiereserve loopt leeg in een blok, en het scherm voorspelt hem goed (15.18)
+eind = next(i for i, q in enumerate(reserve) if q[2] < 2)
+halverwege = reserve[eind // 2]
+assert halverwege[0] > reserve[eind][0] + 5, (halverwege, reserve[eind])
+assert abs(halverwege[1] - reserve[eind][0]) <= 6, (halverwege, reserve[eind])
+uit = s["saved"]["reserve"]
+assert uit["laagste"] <= min(q[0] for q in reserve) + 1 and uit["boven_ftp_kj"] > 5, uit
 blok = [b for b in rw["rit"]["blokken"] if b["soort"] == "interval"]
 assert len(rondes) == 4 and len(toppen) == 4, (rondes, toppen)
 for q, b, (d, ele) in zip(rondes.values(), blok, toppen):

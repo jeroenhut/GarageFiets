@@ -13,6 +13,8 @@ De eigen code van Garagefiets valt onder **GPL-3.0-or-later** ([LICENSE](LICENSE
 | Overpass, letter van het menu en het dashboard (The Overpass Project Authors) | `web3d/vendor/overpass/` | SIL OFL 1.1 (`LICENSE`) |
 | meshoptimizer encoder/decoder (Arseny Kapoulkine) | `tools/meshopt_*.mjs` | MIT (`tools/LICENSE-meshoptimizer.md`) |
 
+**Alleen het idee, geen code:** hoe de app met de antwoorden van een trainer omgaat en opnieuw verbindt, is bekeken bij [Incyclist Devices](https://github.com/incyclist/devices) (© Incyclist, MIT). De energiereserve volgt de gepubliceerde rekenwijze van Froncioni, Clarke en Skiba (W′-balans), die ook [GoldenCheetah](https://github.com/GoldenCheetah/GoldenCheetah) gebruikt.
+
 Python-pakketten worden bij de installatie uit PyPI gehaald en niet meegeleverd (zie `requirements.txt`). Het zijn open-sourcepakketten onder BSD, MIT, Apache-2.0 of LGPL.
 
 ## Modellen en texturen (in `web3d/packs/`)

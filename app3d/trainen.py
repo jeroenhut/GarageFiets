@@ -66,6 +66,10 @@ _net: dict = {}
 
 def net_van(slug: str):
     """Wegennet uit het geheugen, opnieuw lezen als het bestand veranderd is."""
+    return pipeline.eenmaal(("net", slug), lambda: _net_van(slug))
+
+
+def _net_van(slug: str):
     p = gebied.net_pad(slug)
     try:
         t = (str(p), p.stat().st_mtime_ns)
@@ -190,12 +194,13 @@ def beschrijf(g: dict, ftp: float, bike) -> dict:
 def gebieden():
     """Alle trainingsgebieden met hun stand."""
     ftp, bike = gebied.fietser()
-    return dict(
-        ftp=round(ftp),
-        gewicht=bike.rider_kg,
-        bouwt_hier=bool(config.local().get("render_here")),
-        gebieden=[beschrijf(g, ftp, bike) for g in alle()],
-    )
+    with pipeline.overzicht():
+        return dict(
+            ftp=round(ftp),
+            gewicht=bike.rider_kg,
+            bouwt_hier=bool(config.local().get("render_here")),
+            gebieden=[beschrijf(g, ftp, bike) for g in alle()],
+        )
 
 
 MATEN = {  # voor een eigen gebied: straal (km), lengte van het wegennet (km), intervallen (s)

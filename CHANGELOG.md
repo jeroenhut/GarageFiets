@@ -15,6 +15,38 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.18] · Energiereserve, hellingmeter en een trainer die terugkomt · 29 december 2026
+Gemaakt door: Claude, op verzoek van Jeroen: de energiereserve naar voren gehaald, een hellingmeter rechtsonder en fijnere stappen op het klimbord.
+
+### Rijden
+- **Energiereserve in beeld** (W′, `app/reserve.py`): hoeveel arbeid je nog boven je FTP kunt doen. Boven je FTP loopt de balk leeg, eronder vult hij zich weer. Tijdens een blok staat erbij hoeveel er na dat blok over is, met een streepje op de balk; rijd je vrij, dan hoe lang je dit vermogen nog volhoudt. Na de rit zie je hoe diep je ging. Kom je onder nul, dan zegt de app dat je reserve groter is dan je had ingesteld, en hoeveel. Het is een schatting.
+- **De waarde instellen** kan bij Instellingen, Atleet. Met *Ophalen uit intervals.icu* rekent de app hem uit je beste inspanningen van de laatste 90 dagen: de meeste arbeid boven je FTP in één keer, tussen 2 en 20 minuten. FTP en maximale hartslag komen mee. Er wordt pas iets bewaard als je op Opslaan drukt.
+- **Hellingmeter rechtsonder** (`web3d/hoogtelijnen.js`): het percentage met de weg van 80 m achter je tot 420 m voor je. De schaal ligt vast, dus 10% ziet er altijd even steil uit. Wordt het duidelijk steiler, dan staat erbij hoe steil en over hoeveel meter.
+- **Klimbord in stappen van 100 meter**, en 50 meter bij een korte klim (`venster` in `klim.js`). Eerst waren het altijd hooguit tien vakken, dus op een lange klim een kilometer per vak. Past de hele klim niet, dan schuift het bord met je mee en staat de hele klim als smalle balk eronder.
+
+### Trainer
+- **Valt Bluetooth weg, dan verbindt de app vanzelf opnieuw**, een kwartier lang, voor de trainer en de hartslagmeter. Zolang staat er *Trainer kwijt* in beeld. Is hij terug, dan krijgt hij meteen weer het doelvermogen of de helling.
+- **De app luistert naar het antwoord van de trainer.** Dat werd weggegooid. Heeft een ander programma de besturing overgenomen, dan vraagt de app die terug en stuurt de opdracht nog eens. Weigert de trainer, dan staat dat bij de status. Een opdracht telt pas als hij is aangenomen.
+- **Een half bericht geeft geen fout meer**: wat er wel in staat wordt gebruikt.
+- Wachten op Bluetooth houdt de rit niet meer op.
+- Idee: vergelijking met [Incyclist Devices](https://github.com/incyclist/devices) (MIT). De code is eigen.
+
+### Soepeler
+- **Bomen dichtbij** gaan per soort naar de videokaart, alleen als er bij die soort iets verandert. Een tegel die ver weg geladen wordt, laat de bomen om je heen met rust.
+- **Gebouwdetails** gaan alleen naar de videokaart als er voor minstens één stuk iets anders gekozen is. Tot nu toe elke tien meter alles.
+- **Het hoogteprofiel onderin** wordt één keer getekend in plaats van tien keer per seconde.
+- **Trainen op een NAS**: het scherm bekeek bij elke verversing ruim 3300 keer een bestand of map. Nu 330 keer.
+
+### Niet gedaan
+- **Terrein in de verte lichter.** Gemeten in een open testgebied, klassiek beeld: de zes geladen tegels hebben samen 146.000 terreindriehoeken, van de miljoen die er per beeld getekend worden. Lichter maken van de verste helft scheelt dan hooguit een paar procent, met kans op grond die door de weg heen steekt.
+- **Tempo op 75, 90 en 144 Hz** is nagelopen en blijft zoals het was. **KTX2** wacht op een meting op de laptop.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests, met nieuwe voor de trainer (een nagebootste KICKR die opdrachten weigert, niet antwoordt en halverwege een blok wegvalt), de energiereserve, het klimbord en het bijwerken van bomen en gebouwdetails (`test_trainer`, `test_reserve`, `klim.mjs`, `zuinig.mjs`). In een nagebootste training met vier blokken klopte de voorspelling voor het eind van het blok. Bekeken in een testwereld, in het nieuwe en het klassieke beeld. Niet getest: een echte KICKR die wegvalt, *Ophalen uit intervals.icu* met een echt account (het antwoord is nagebootst), en hoeveel soepeler het op de laptop is.
+
 ## [15.17] · Kasseien, eigen kleuren in de verte en betrouwbaarder bouwen · 27 december 2026
 Gemaakt door: Claude, na de testrondes Groot-Limburg (15.16) en Vlaamse finale (15.15), en na een beoordeling van 15.16 door ChatGPT.
 

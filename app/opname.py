@@ -181,7 +181,9 @@ class Recorder:
         _bezig.discard(self.id)
 
     # -------------------------------------------------------------- opslaan
-    def save(self, wind_info: dict | None = None, zones: dict | None = None) -> dict | None:
+    def save(
+        self, wind_info: dict | None = None, zones: dict | None = None, reserve: dict | None = None
+    ) -> dict | None:
         """Eerst een complete rit op deze computer, daarna naar de bibliotheek. None: te kort."""
         with self._bewaar:
             if self.uitslag or self._klaar:
@@ -203,6 +205,7 @@ class Recorder:
                 **summarize(self.samples, ftp),
                 "wind": wind_info,
                 "zones": zones or None,
+                "reserve": reserve,
                 "laps": self._rondes(laps, ftp),
             }
             config.write_json(self.dir / "summary.json", summary)

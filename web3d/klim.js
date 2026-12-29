@@ -34,7 +34,8 @@ const VERLOOP = [
   [0.115, 0xc4, 0x30, 0x2b],
   [0.17, 0x7c, 0x1a, 0x3c],
 ];
-function vloeiend(g) {
+/** Kleur zonder sprongen, voor het klimbord en de hellingmeter. */
+export function vloeiend(g) {
   const i = Math.max(
       1,
       Math.min(VERLOOP.length - 1, g >= 0.17 ? VERLOOP.length - 1 : VERLOOP.findIndex(v => v[0] > g))
@@ -108,8 +109,7 @@ function straat(namen, k) {
 // ------------------------------------------------------------------ het bord
 const el = id => document.getElementById(id),
   meters = m => (m >= 1000 ? (m / 1000).toFixed(1).replace('.', ',') + ' km' : Math.max(0, Math.round(m)) + ' m'),
-  klok = s => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`,
-  STAPPEN = [25, 50, 100, 200, 250, 500, 1000, 2000];
+  klok = s => `${Math.floor(s / 60)}:${String(Math.round(s) % 60).padStart(2, '0')}`;
 /** Helling om elk punt van de klim, gemeten over ongeveer `over` meter. */
 export function fijn(k, over = 50) {
   const stap = (k.tot - k.van) / k.deel.length,
@@ -121,36 +121,62 @@ export function fijn(k, over = 50) {
     return (k.h[b] - k.h[a]) / ((b - a) * stap);
   });
 }
-/** Vakken met een ronde maat (50 m, 100 m, ...), hooguit tien: [{ van, tot, pct }]. */
-export function vakken(k) {
-  const L = k.tot - k.van,
-    stap = STAPPEN.find(q => L / q <= 10.4) || 5000,
-    h = d => {
-      const f = Math.max(0, Math.min(1, (d - k.van) / L)) * k.deel.length,
-        i = Math.min(k.deel.length - 1, Math.floor(f));
-      return k.h[i] + (k.h[i + 1] - k.h[i]) * (f - i);
-    },
-    uit = [];
+/** Hoogte op `d` meter van de route, binnen de klim. */
+function hoogteOp(k, d) {
+  const f = Math.max(0, Math.min(1, (d - k.van) / (k.tot - k.van))) * k.deel.length,
+    i = Math.min(k.deel.length - 1, Math.floor(f));
+  return k.h[i] + (k.h[i + 1] - k.h[i]) * (f - i);
+}
+/** Vakken van `stap` meter met hun gemiddelde helling: [{ van, tot, pct, h0, h1 }]. */
+export function vakken(k, stap = 100) {
+  const uit = [];
   for (let a = k.van; a < k.tot - 0.01; a += stap) {
     let b = Math.min(k.tot, a + stap);
     if (k.tot - b < 0.45 * stap) b = k.tot; // geen snipper aan het eind
-    uit.push({ van: a, tot: b, pct: (h(b) - h(a)) / (b - a), h0: h(a), h1: h(b) });
+    const h0 = hoogteOp(k, a),
+      h1 = hoogteOp(k, b);
+    uit.push({ van: a, tot: b, pct: (h1 - h0) / (b - a), h0, h1 });
     if (b === k.tot) break;
   }
   return uit;
 }
-/** Klim als vloeiende lijn met een gekleurd vlak eronder, zoals klimsites hem tekenen. */
-function tekenKlim(k, breed, hoog, dpr) {
-  const c = document.createElement('canvas');
+/**
+ * Welk stuk van de klim staat op het bord? Er passen `max` vakken naast elkaar. Een korte klim past in vakken van 50 meter,
+ * een langere in vakken van 100 meter. Past ook dat niet, dan schuift het bord per vak met je mee en staat de hele klim als
+ * smalle balk eronder.
+ */
+export function venster(k, d, max) {
+  const L = k.tot - k.van;
+  // de hele klim in beeld is prettiger dan schuiven: vakken van 100 meter mogen daar iets smaller voor zijn
+  if (L / 50 <= max + 0.45) return { van: k.van, tot: k.tot, stap: 50, heel: true };
+  if (L / 100 <= max * 1.25) return { van: k.van, tot: k.tot, stap: 100, heel: true };
+  const vak = Math.floor((d - k.van) / 100 - 0.12 * max),
+    van = k.van + 100 * Math.max(0, Math.min(vak, Math.ceil(L / 100 - 0.45) - max));
+  return { van, tot: k.tot - van < (max + 0.45) * 100 ? k.tot : van + max * 100, stap: 100, heel: false };
+}
+/** Het stuk van de klim binnen het venster, met om de 10 meter een hoogte. */
+function uitsnede(k, w) {
+  if (w.heel) return k;
+  const n = Math.max(2, Math.round((w.tot - w.van) / 10)),
+    stap = (w.tot - w.van) / n,
+    h = Array.from({ length: n + 1 }, (_, j) => hoogteOp(k, w.van + j * stap));
+  return { van: w.van, tot: w.tot, h, deel: h.slice(1).map((y, j) => (y - h[j]) / stap) };
+}
+/**
+ * Klim als vloeiende lijn met een gekleurd vlak eronder, zoals klimsites hem tekenen. `w` zegt welk stuk (zie venster).
+ */
+function tekenKlim(heel, w, breed, hoog, dpr) {
+  const c = document.createElement('canvas'),
+    k = uitsnede(heel, w);
   c.width = breed;
   c.height = hoog;
   const x = c.getContext('2d'),
     links = 40 * dpr,
     rechts = breed - 40 * dpr,
     boven = 26 * dpr,
-    onder = hoog - 2 * dpr,
+    onder = hoog - (w.heel ? 2 : BALK + 5) * dpr,
     laag = Math.min(...k.h),
-    span = Math.max(8, Math.max(...k.h) - laag),
+    span = Math.max(w.heel ? 8 : 30, Math.max(...k.h) - laag),
     X = d => links + ((rechts - links) * (d - k.van)) / (k.tot - k.van),
     Y = h => onder - 10 * dpr - ((onder - 10 * dpr - boven) * (h - laag)) / span,
     P = k.h.map((h, i) => [X(k.van + ((k.tot - k.van) * i) / (k.h.length - 1)), Y(h)]);
@@ -176,7 +202,7 @@ function tekenKlim(k, breed, hoog, dpr) {
   vlak.lineTo(P.at(-1)[0], onder);
   vlak.lineTo(P[0][0], onder);
   vlak.closePath();
-  const V = vakken(k),
+  const V = vakken(k, w.stap),
     G = fijn(k),
     n = G.length - 1;
   // het vlak onder de lijn: elke 10 m zijn eigen kleur
@@ -191,13 +217,13 @@ function tekenKlim(k, breed, hoog, dpr) {
   naarOnder.addColorStop(0, 'rgba(255,255,255,0)');
   naarOnder.addColorStop(1, 'rgba(255,248,232,0.3)');
   x.fillStyle = naarOnder;
-  x.fillRect(0, 0, breed, hoog);
+  x.fillRect(0, 0, breed, onder);
   // hoogtelijnen op ronde hoogtes en een streep op elke ronde afstand
   x.fillStyle = 'rgba(255,255,255,0.28)';
   const om = [5, 10, 20, 25, 50, 100, 200].find(q => span / q <= 5.5) || 500;
   for (let h = Math.ceil((laag + 1) / om) * om; h < laag + span; h += om) x.fillRect(0, Y(h), breed, Math.max(1, dpr));
-  x.fillStyle = 'rgba(255,255,255,0.8)';
-  V.slice(1).forEach(v => x.fillRect(X(v.van) - 0.75 * dpr, 0, 1.5 * dpr, hoog));
+  x.fillStyle = 'rgba(255,255,255,0.6)';
+  V.slice(1).forEach(v => x.fillRect(X(v.van) - 0.5 * dpr, 0, dpr, hoog));
   x.restore();
   // de weg zelf
   x.beginPath();
@@ -211,13 +237,13 @@ function tekenKlim(k, breed, hoog, dpr) {
   x.textBaseline = 'middle';
   V.forEach(v => {
     const b = X(v.tot) - X(v.van),
-      m = Math.min(15 * dpr, b * 0.55);
-    if (b < 15 * dpr) return;
+      m = Math.min(15 * dpr, b * 0.44);
+    if (b < 18 * dpr) return;
     x.font = `800 ${m}px Overpass, sans-serif`;
     const y = Math.min(onder - 11 * dpr, (Y(v.h0) + Y(v.h1)) / 2 + 20 * dpr);
     x.lineWidth = 3 * dpr;
     x.strokeStyle = 'rgba(30,22,40,0.55)';
-    const t = b > 34 * dpr ? (v.pct * 100).toFixed(1).replace('.', ',') : Math.round(v.pct * 100) + '';
+    const t = b > 22 * dpr ? (v.pct * 100).toFixed(1).replace('.', ',') : Math.round(v.pct * 100) + '';
     x.strokeText(t, (X(v.van) + X(v.tot)) / 2, y);
     x.fillStyle = '#fff';
     x.fillText(t, (X(v.van) + X(v.tot)) / 2, y);
@@ -254,11 +280,25 @@ function tekenKlim(k, breed, hoog, dpr) {
     x.fillStyle = '#33263f';
     x.fillText(tekst, vx + w / 2, vy + h / 2 + dpr);
   };
-  vlag(P[0][0], P[0][1], Math.round(k.h[0]) + ' m', -1);
-  vlag(P.at(-1)[0], P.at(-1)[1], Math.round(k.h.at(-1)) + ' m', 1);
-  return { c, X, Y };
+  if (k.van === heel.van) vlag(P[0][0], P[0][1], Math.round(k.h[0]) + ' m', -1);
+  if (k.tot === heel.tot) vlag(P.at(-1)[0], P.at(-1)[1], Math.round(k.h.at(-1)) + ' m', 1);
+  const XB = d => links + ((rechts - links) * (d - heel.van)) / (heel.tot - heel.van);
+  if (!w.heel) {
+    // de hele klim als balk, met een kader om het stuk dat erboven staat
+    const top = hoog - (BALK - 2) * dpr;
+    for (const v of vakken(heel, 100)) {
+      x.fillStyle = vloeiend(v.pct);
+      const u = Math.floor(XB(v.van));
+      x.fillRect(u, top, Math.ceil(XB(v.tot)) - u, (BALK - 4) * dpr);
+    }
+    x.strokeStyle = '#fbf0da';
+    x.lineWidth = 2 * dpr;
+    x.strokeRect(XB(k.van), top - dpr, XB(k.tot) - XB(k.van), (BALK - 2) * dpr);
+  }
+  return { c, X, Y, XB, onder };
 }
 
+const BALK = 13; // px, de balk met de hele klim onder een lang bord
 let nu = null,
   plaat = null;
 /** Bij elke status van de rit: het bord bijwerken. tijdTot(van, tot) schat hoelang je daar nog over doet (s). */
@@ -274,9 +314,7 @@ export function toonKlim(klimmen, d, helling, tijdTot) {
   }
   const voor = k.van - d,
     hier = Math.max(d, k.van),
-    f = ((hier - k.van) / (k.tot - k.van)) * k.deel.length,
-    i = Math.min(k.deel.length - 1, Math.floor(f)),
-    h = k.h[i] + (k.h[i + 1] - k.h[i]) * Math.min(1, f - i),
+    h = hoogteOp(k, hier),
     top = k.h.at(-1),
     s = tijdTot?.(hier, k.tot);
   el('nuPct').textContent = (helling * 100).toFixed(1).replace('.', ',').replace('-', '−') + '%';
@@ -294,10 +332,11 @@ export function toonKlim(klimmen, d, helling, tijdTot) {
     B = Math.round(c.clientWidth * dpr),
     H = Math.round(c.clientHeight * dpr);
   if (!B || !H) return;
-  if (!plaat || plaat.B !== B || plaat.H !== H) {
-    plaat = { ...tekenKlim(k, B, H, dpr), B, H };
-    c.width = B;
-    c.height = H;
+  const w = venster(k, hier, Math.max(8, Math.min(24, Math.floor((B / dpr - 80) / 29))));
+  if (!plaat || plaat.B !== B || plaat.H !== H || plaat.van !== w.van) {
+    plaat = { ...tekenKlim(k, w, B, H, dpr), B, H, van: w.van };
+    if (c.width !== B) c.width = B;
+    if (c.height !== H) c.height = H;
   }
   const x = c.getContext('2d'),
     px = plaat.X(hier),
@@ -308,14 +347,15 @@ export function toonKlim(klimmen, d, helling, tijdTot) {
     // wat je gehad hebt, wordt donker
     x.globalCompositeOperation = 'source-atop';
     x.fillStyle = 'rgba(30,22,40,0.55)';
-    x.fillRect(plaat.X(k.van), 0, px - plaat.X(k.van), H);
+    x.fillRect(plaat.X(w.van), 0, px - plaat.X(w.van), plaat.onder);
+    if (!w.heel) x.fillRect(plaat.XB(k.van), plaat.onder, plaat.XB(hier) - plaat.XB(k.van), H);
     x.globalCompositeOperation = 'source-over';
   }
   x.strokeStyle = 'rgba(251,240,218,0.9)';
   x.lineWidth = 2 * dpr;
   x.beginPath();
   x.moveTo(px, py);
-  x.lineTo(px, H);
+  x.lineTo(px, plaat.onder);
   x.stroke();
   x.beginPath();
   x.arc(px, py, 7 * dpr, 0, 7);

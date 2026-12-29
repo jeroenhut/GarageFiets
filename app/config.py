@@ -13,6 +13,7 @@ import copy
 import json
 import os
 import socket
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -69,6 +70,7 @@ SHARED_DEFAULT = {
     "athlete": {
         "weight": 75.0,
         "ftp": 250,
+        "w_kj": 20.0,  # energiereserve W′: arbeid boven FTP (kJ), zie app/reserve.py
         "max_hr": 185,
         # bovengrenzen in % FTP voor Z1..Z6 (Z7 = alles daarboven), Coggan
         "power_zones": [55, 75, 90, 105, 120, 150],
@@ -117,8 +119,6 @@ def _deep_update(base: dict, upd: dict, template: dict):
 def read_json_retry(p: Path, default=None):
     """JSON lezen dat op de NAS net vervangen kan worden: bij 'Toegang geweigerd' of een half
     geschreven bestand even wachten en opnieuw proberen."""
-    import time
-
     for i in range(6):
         try:
             return json.loads(p.read_text("utf-8"))
@@ -142,7 +142,6 @@ def _read(p: Path) -> dict:
 def write_json(p: Path, data):
     """Schrijft via een tijdelijk bestand, zodat een gelijktijdige lezer (andere pc) nooit half bestand ziet."""
     import threading
-    import time
 
     p.parent.mkdir(parents=True, exist_ok=True)
     tmp = p.with_name(f".{p.name}.{socket.gethostname()}.{os.getpid()}.{threading.get_ident()}.tmp")
@@ -174,14 +173,26 @@ class GeenBibliotheek(OSError):
     """De map met routes en ritten is er niet, bijvoorbeeld omdat de NAS uit staat."""
 
 
+_gezien: dict[Path, float] = {}
+
+
+def zorg_voor(p: Path) -> Path:
+    """Maakt een map als hij er nog niet is, en controleert dat hooguit eens per drie seconden. Op een NAS kost elke controle
+    een ritje over het netwerk, en het scherm Trainen vraagt dezelfde map honderden keren achter elkaar op."""
+    if time.monotonic() - _gezien.get(p, -9.0) >= 3:
+        p.mkdir(parents=True, exist_ok=True)
+        _gezien[p] = time.monotonic()
+    return p
+
+
 def library() -> Path:
     """De map met routes, werelden, ritten en gedeelde instellingen. Staat vaak op een NAS; is die weg, dan komt er een
     GeenBibliotheek met een uitleg voor de gebruiker."""
     d = local()["library_dir"].strip()
     p = Path(d) if d else (ROOT / "data" / "library" if (ROOT / "data" / "library").exists() else DATA / "library")
     try:
-        (p / "routes").mkdir(parents=True, exist_ok=True)
-        (p / "rides").mkdir(parents=True, exist_ok=True)
+        zorg_voor(p / "routes")
+        zorg_voor(p / "rides")
     except OSError as e:
         raise GeenBibliotheek(
             f"De map {p} met je routes is niet bereikbaar. Staat de NAS aan en is de schijf verbonden? Herlaad daarna de pagina."

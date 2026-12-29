@@ -22,14 +22,15 @@ function maat(v) {
   return maten.get(v);
 }
 
-// Een set InstancedMeshes, één per onderdeel van elke variant. Wordt alleen herschreven als er andere bomen in staan.
-class Groep {
+// Een set InstancedMeshes, één per onderdeel van elke variant. Een variant wordt alleen herschreven als er andere bomen in staan.
+export class Groep {
   constructor(scene, laag, schaduw) {
     Object.assign(this, { scene, laag, schaduw, pool: new Map(), vorige: [], aantal: 0 });
   }
   /**
    * Legt de bomen klaar voor de videokaart, gegroepeerd per model. Is de lijst gelijk aan de vorige, dan gebeurt er
-   * niets.
+   * niets. Anders gaan alleen de modellen waar iets aan verandert opnieuw naar de videokaart: komt er een eik in beeld, dan
+   * blijven de beuken staan (15.18).
    */
   vul(items, kies, stand = b => b.m) {
     if (items.length && items.length === this.vorige.length && items.every((b, i) => b === this.vorige[i])) return;
@@ -58,8 +59,14 @@ class Groep {
         });
         this.pool.set(v, ims);
       }
+      const er = ims.er || [];
+      ims.er = ms;
+      if (er.length === ms.length && ms.every((m, k) => m === er[k])) {
+        for (const im of ims) im.visible = true;
+        continue;
+      }
       for (const im of ims) {
-        for (let k = 0; k < ms.length; k++) im.setMatrixAt(k, ms[k]);
+        for (let k = 0; k < ms.length; k++) if (er[k] !== ms[k]) im.setMatrixAt(k, ms[k]);
         im.count = ms.length;
         im.visible = true;
         im.instanceMatrix.needsUpdate = true;

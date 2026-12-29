@@ -7,8 +7,9 @@ import shutil
 import subprocess
 import time
 import traceback
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
-
 
 from app import config, logboek
 
@@ -18,15 +19,42 @@ from .world import build_world
 
 
 def worlds_dir() -> Path:
-    d = config.library() / "worlds"
-    d.mkdir(parents=True, exist_ok=True)
-    return d
+    return config.zorg_voor(config.library() / "worlds")
 
 
 _LAST_STATUS: dict[str, dict] = {}
 
 
+_overzicht: ContextVar[dict | None] = ContextVar("overzicht", default=None)
+
+
+@contextmanager
+def overzicht():
+    """Binnen dit blok wordt elk bestand op de NAS hooguit één keer bekeken. Voor schermen die alle gebieden tegelijk laten
+    zien; elke nieuwe vraag begint weer met verse gegevens."""
+    oud = _overzicht.set({})
+    try:
+        yield
+    finally:
+        _overzicht.reset(oud)
+
+
+def eenmaal(sleutel, haal):
+    """Uitkomst van `haal()`, binnen een overzicht maar één keer opgevraagd."""
+    k = _overzicht.get()
+    if k is None:
+        return haal()
+    if sleutel not in k:
+        k[sleutel] = haal()
+    return k[sleutel]
+
+
 def status(slug: str) -> dict:
+    """Voortgang van de bouw van een wereld; leeg als er nooit gebouwd is."""
+    return dict(eenmaal(("status", slug), lambda: _status(slug)))
+
+
+def _status(slug: str) -> dict:
     """Voortgang lezen. Op de NAS kan het bestand heel even op slot zitten terwijl de bouw het
     vervangt (Windows: Toegang geweigerd): dan kort opnieuw proberen, anders de vorige stand."""
     p = worlds_dir() / slug / "status.json"
@@ -71,7 +99,9 @@ def heel(slug: str, s: dict | None = None) -> bool:
     """Kun je in deze wereld rijden? Ja als hij klaar is, en ook als hij opnieuw gebouwd wordt terwijl hij al klaar was: de
     nieuwe komt pas op zijn plek als hij af is (zie neerzetten)."""
     s = status(slug) if s is None else s
-    return (s.get("state") == "done" or bool(s.get("heel"))) and (worlds_dir() / slug / "world.json").is_file()
+    if s.get("state") != "done" and not s.get("heel"):
+        return False
+    return eenmaal(("wereld", slug), (worlds_dir() / slug / "world.json").is_file)
 
 
 def inplannen(slug: str) -> dict:

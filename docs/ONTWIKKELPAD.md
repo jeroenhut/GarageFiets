@@ -40,30 +40,17 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 - [x] **Kasseien, beton en grind volgens de kaart** (`wegdek.py`), en de juiste foto op verre bomen en heuvels (`eigenShader`). Gevonden in de testrondes Vlaamse finale en Groot-Limburg.
 - [ ] Bouw één of twee gebieden opnieuw. Controleer bij een training van 90 minuten of de ronde sluit, de laserhoogtes en verre heuvels kloppen en de nachtelijke bouw goed afloopt.
 
-#### 15.18 · Betrouwbare trainer, sneller bouwen en soepeler fietsen
+#### 15.18 · Energiereserve, betrouwbare trainer en soepeler fietsen (klaar, 29 december)
 
-**Trainer eerst** (gevonden door [`trainer.py`](../app/trainer.py) te vergelijken met [Incyclist Devices](https://github.com/incyclist/devices), MIT)
-
-- [ ] **Vanzelf opnieuw verbinden** als Bluetooth tijdens een rit wegvalt, voor trainer en hartslagmeter. Nu moet de fietser zelf op verbinden drukken. Zet daarna helling of doelvermogen meteen terug.
-- [ ] **Antwoord van de trainer lezen.** De app gooit het antwoord op een opdracht nu weg. Weigert de trainer, vraag dan opnieuw de besturing aan en meld het als dat niet lukt.
-- [ ] **Half bericht overslaan.** Een te kort pakket geeft nu een fout in `parse_indoor_bike_data`. Gebruik wat er wel in staat.
-
-**Bouwen en laden**
-
-- [x] **Luchtfoto’s eerst.** Probeer in [`Ortho.render`](../app3d/ortho.py) bij gewone wereldtegels de bronvakken per rij en kolom te bepalen en rechthoeken te verwerken. Controleer gelijke pixels en bronkeuze, ook bij witte stukken langs landsgrenzen. Behoud de algemene methode voor afwijkende rasters. *Klaar in 15.17 (`_vakken`), met een test op gelijke beeldpunten op vier plekken.*
-- [ ] **Geheugen vrijgeven.** Elke foto van 1024 × 1024 kost ongecomprimeerd 3 MiB. Bewaar in [`_build_world`](../app3d/world.py) alleen beelden die nog nodig zijn voor dakkleuren. *(Klaar in 15.17.)* Onderzoek bij grote geheugenpieken ook hoeveel taken [`Ploeg.verdeel`](../app3d/ploeg.py) tegelijk klaarzet.
-- [ ] **Minder schijfcontroles op de NAS.** Deel de status per gebied tussen [Trainen](../app3d/trainen.py) en [nachtbouw](../app3d/nacht.py). Haal voor het overzicht zo mogelijk alleen de samenvatting op. Controleer dat een gebied dat op de andere pc klaar is vanzelf verschijnt.
-
-**Tijdens de rit**
-
-- [ ] **Begin bij het bos.** Werk in [`Groep.vul`](../web3d/nabijebomen.js) alleen gewijzigde boomvarianten bij. Controleer ook schaduw en bomen die terug in beeld komen. Laat [`updateNearTrees`](../web3d/world3d.js) bij laden én lossen alleen opnieuw kiezen als de tegel de nabije bomen kan beïnvloeden.
-- [ ] **Gebouwdetails.** Houd in [`updateDetails`](../web3d/lod.js) per groep bij of die volledig, vereenvoudigd of verborgen is. Werk de indexbuffer alleen bij als de selectie verandert.
-- [ ] **Laptop.** Controleer in [`Tempo.mag`](../web3d/profiel.js) de afweging tussen gelijkmatige beelden en stroomverbruik op 75, 90 en 144 Hz. Streef naar stabiele 30 beelden/s en waar haalbaar 60. Gebruik het [logboek](../web3d/logboek.js) om haperingen tussen werkelijk getekende beelden te herkennen. Overweeg lichtere schaduwen voor het nieuwe beeld als daar aanleiding voor is.
-
-- [ ] **Terrein in de verte lichter** met de vereenvoudiger van [meshoptimizer](https://github.com/zeux/meshoptimizer) (MIT), die de tegelranden vasthoudt. Proef op 28 december: met hooguit 5 cm afwijking blijft in Marktdorp 15% en in Bergweide 26% van de terreindriehoeken over. Alleen de vorm is geproefd, nog niet of de grondkleuren goed blijven en hoeveel beelden per seconde het oplevert. Gebouwen worden er niet lichter van.
+- [x] **Trainer**: vanzelf opnieuw verbinden, antwoord lezen, besturing terugvragen, half bericht verdragen ([`trainer.py`](../app/trainer.py)). Nog te zien met de echte KICKR.
+- [x] **Energiereserve** (W′) tijdens de rit, naar voren gehaald uit 15.20 ([`reserve.py`](../app/reserve.py)).
+- [x] **Hellingmeter** rechtsonder en een klimbord in stappen van 100 meter.
+- [x] **Bos en gebouwdetails**: alleen bijwerken wat verandert ([`nabijebomen.js`](../web3d/nabijebomen.js), [`lod.js`](../web3d/lod.js)).
+- [x] **Minder schijfcontroles op de NAS**: van 3378 naar 332 per verversing van het scherm Trainen, geteld met 20 gebouwde gebieden (`overzicht` in [`pipeline.py`](../app3d/pipeline.py)).
+- [x] **`Tempo.mag` op 75, 90 en 144 Hz** nagelopen: een beeld van gelijke stappen gaat voor precies 60 of 30. Blijft zo.
+- [ ] **Terrein in de verte lichter**: niet gedaan. In een open testgebied is het terrein 15% van de getekende driehoeken in het klassieke beeld, dus de winst is hooguit een paar procent. Pas opnieuw bekijken als een ritlogboek laat zien dat de videokaart van de laptop op driehoeken vastloopt.
 - [ ] **KTX2 pas na een meting op de laptop.** Proef op 28 december: de 72 Europese texturen gaan op de videokaart van 216 naar ongeveer 54 MB. De bestanden worden in de goede kwaliteit wel ruim drie keer zo groot (14 naar ongeveer 52 MB), en in de zuinige kwaliteit ongeveer 10 MB. Alleen doen als videogeheugen echt de rem is.
-
-**Waarom deze volgorde?** In [15.16](https://github.com/jeroenhut/GarageFiets/commit/936383e9e2eee7da804b68037ef86783ecc32245) kostte het omrekenen van een nagebootste luchtfoto in een CPU-proef mediaan 555 ms. De proef met rechthoeken kostte 168 ms met dezelfde pixels. Over 90 m daalde het aantal matrixschrijfacties voor zichtbare bomen met 62% in Bergweide, 73% in Marktdorp en 9% in Veldzoom. Deze deelproeven zeggen nog niets over de totale bouwtijd of de beeldsnelheid. Gebruik voor de praktijk de bestaande [bouwtijden en ritlogboeken](SNELHEID.md), met bijzondere aandacht voor Bielefeld, Veluwezoom en Domaso.
+- [ ] **Geheugen bij het bouwen**: onderzoek bij grote geheugenpieken hoeveel taken [`Ploeg.verdeel`](../app3d/ploeg.py) tegelijk klaarzet.
 
 #### 15.19 · Vrij fietsen
 
@@ -75,7 +62,7 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 #### 15.20 · Trainingen die beter passen
 
 - [ ] Geef bij gelijkwaardige rondes voorrang aan wegen en rijrichtingen die de fietser lokaal minder recent reed. Houd duur, trainingsblokken en toegestane rijrichting leidend. Zorg dat het ook zonder ritgeschiedenis werkt.
-- [ ] Toon tijdens intervallen hoeveel energie boven de drempel er nog over is (W'), naar het model dat ook [GoldenCheetah](https://github.com/GoldenCheetah/GoldenCheetah) gebruikt. Zeg erbij dat het een schatting is.
+- [ ] Toon na de rit de **hartslagdrift** (loopt je hartslag op bij gelijk vermogen?) bij rustige ritten vanaf 40 minuten, zoals intervals.icu dat doet. Bij intervallen zegt hij niets, dus dan niet tonen.
 - [ ] Laat na de rit per blok zien of het doel gehaald is, met vermogen en hartslag.
 - [ ] Zet de training van vandaag uit intervals.icu klaar in een gebied dat al gebouwd is.
 
@@ -102,11 +89,11 @@ We schrijven regels na in onze eigen code en vermelden de bron in [THIRD_PARTY.m
 
 | Project | Besluit | Waarom |
 |---|---|---|
-| Incyclist | **Gebruiken**, 15.18 en 15.19 | Trainer, afslagen en stuurknoppen zijn goed uitgewerkt |
+| Incyclist | **Gebruikt** in 15.18, verder in 15.19 | Trainer, afslagen en stuurknoppen zijn goed uitgewerkt |
 | OSM2World | **Gebruiken**, 15.21 | Regel voor stromend water. Later ook kaartobjecten die wij niet lezen: vlaggenmasten, reclamezuilen, stadsmuren, trams, bergkruisen |
-| meshoptimizer | **Uitbreiden**, 15.18 | De compressie gebruiken we al; vereenvoudigen helpt bij terrein |
+| meshoptimizer | Gebruiken we al | De compressie. Vereenvoudigen van terrein levert te weinig op (gemeten bij 15.18) |
 | osm2streets | Leren, 15.21 | Kort en leesbaar, maar in Rust en met een koppeling die nog kan veranderen |
-| GoldenCheetah | Een onderdeel, 15.20 | Alleen de energiereserve; andere analyse staat in intervals.icu |
+| GoldenCheetah | Rekenwijze gebruikt, 15.18 | Alleen de energiereserve; andere analyse staat in intervals.icu |
 | KTX2 / Basis Universal | Eerst meten, 15.18 | Vier keer minder videogeheugen, maar niet bewezen dat dat de rem is |
 | Straight Skeleton | Later | Klein genoeg voor L- en U-vormige daken zonder gemeten vorm |
 | PyOsmium | Alleen als Overpass vaak uitvalt | Leest in een proef 11 MB per seconde; een groot landbestand kost dan minuten per keer en er zijn bestanden van meerdere landen nodig. Een gebied wordt nu maar een keer opgehaald |

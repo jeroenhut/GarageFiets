@@ -203,7 +203,7 @@ async function haalGebieden() {
       if (!$('#train').classList.contains('on')) return;
       const klaar = gebieden.filter(g => g.gemeten).length;
       await haalGebieden().catch(() => {});
-      haalNacht();
+      if (performance.now() - nachtKeek > 9000) haalNacht();
       if (gebieden.filter(g => g.gemeten).length !== klaar) await vraagAdvies();
       else teken();
     }, 2500);
@@ -211,11 +211,13 @@ async function haalGebieden() {
 }
 // ------------------------------------------------------------------ alles in één keer (app3d/nacht.py)
 let nacht = null,
-  nachtPoll = null;
+  nachtPoll = null,
+  nachtKeek = 0;
 const uren = u => (u < 1.5 ? `${Math.max(10, Math.round((u * 60) / 10) * 10)} minuten` : `${nl(Math.round(u))} uur`);
 /** Haalt op hoe ver *Alle gebieden bouwen* is. */
 async function haalNacht() {
   clearTimeout(nachtPoll);
+  nachtKeek = performance.now();
   try {
     nacht = await doe.api('/api3d/nacht');
   } catch {

@@ -26,7 +26,7 @@ Op een NAS: open de share eerst één keer in Verkenner en laat Windows je wacht
 
 | Onderdeel | Wat je instelt |
 |---|---|
-| Atleet | Gewicht, FTP, maximale hartslag, vermogens- en hartslagzones (standaard Coggan) |
+| Atleet | Gewicht, FTP, energiereserve W′ (met *Ophalen uit intervals.icu*), maximale hartslag, vermogens- en hartslagzones (standaard Coggan) |
 | Fietsen | Je fietsen met gewicht, CdA en banden (race of gravel). In het startscherm kies je welke je rijdt. Daaronder: wat kleding, helm, bidons en gereedschap samen wegen (standaard 3 kg). |
 | Rijden | Wind aan/uit, afremmen voor bochten, automatische rondes, screenshots per km, geluid |
 | Soort computer (Instellingen, Beeld) | *Automatisch herkennen* is standaard; eronder staat wat er herkend is. Op een laptop blijft het beeld dichtbij de fietser zoals het was en wordt het verderop eenvoudiger. Loopt het niet soepel of wordt de laptop warm: *Zuinige laptop*. Heeft je laptop een snelle losse videokaart: *Desktop*. Geldt alleen voor deze computer. |
@@ -131,7 +131,15 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 - **Bochten**: per 10 m wordt de bochtstraal berekend. Je remt af tot een realistische bochtsnelheid (zijwaarts 3,5 m/s², remmen 1,7 m/s²).
 - **Snelheid**: uit vermogen, gewicht, helling, rolweerstand en luchtweerstand, zoals in Zwift en ROUVY.
 
-**Klimbord**: vanaf 150 m voor een klim verschijnt midden boven in beeld de naam, hoe ver het nog is tot de top en het profiel. De kleur verandert elke 10 m mee met de helling, het cijfer is het gemiddelde van dat vak en *max* wijst de steilste 50 m aan. Een klim telt mee vanaf 12 hoogtemeters en gemiddeld 2,8%. De straatnaam staat erbij in werelden die met 15.0 of nieuwer gebouwd zijn.
+**Klimbord**: vanaf 150 m voor een klim verschijnt midden boven in beeld de naam, hoe ver het nog is tot de top en het profiel. De kleur verandert elke 10 m mee met de helling, het cijfer is het gemiddelde van dat vak en *max* wijst de steilste 50 m aan. Een vak is 100 m, en 50 m bij een klim tot ongeveer een kilometer. Past een lange klim niet, dan schuift het bord met je mee; de balk eronder is de hele klim, met een kader om het stuk dat je ziet. Een klim telt mee vanaf 12 hoogtemeters en gemiddeld 2,8%. De straatnaam staat erbij in werelden die met 15.0 of nieuwer gebouwd zijn.
+
+**Hellingmeter** (rechtsonder): hoe steil het nu is, en de weg van 80 m achter je tot 420 m voor je. De lijntjes staan om de 100 m. Staat er *9% over 150 m*, dan wordt het daar steiler.
+
+**Energiereserve** (onder je vermogen): wat je nog boven je FTP kunt trappen. Boven je FTP loopt de balk leeg, eronder vult hij zich weer, het snelst als je rustig rijdt. In een blok staat er hoeveel er na dat blok over is; het witte streepje geeft dat aan. Buiten een blok staat er hoe lang je dit vermogen nog volhoudt. Het is een schatting: slaap, hitte en een lange rit rekenen niet mee.
+
+Hoe vind je jouw waarde (W′, in kJ)? Druk bij **Instellingen**, *Atleet* op **Ophalen uit intervals.icu**. Dat geeft de reserve die je de laatste 90 dagen hebt laten zien. Ging je in die tijd niet voluit, dan is hij te laag. Beter wordt hij met twee tests op frisse dagen: een keer 3 minuten en een keer 8 tot 12 minuten voluit. Klopt je FTP niet, dan klopt de reserve ook niet. Kom je tijdens een rit onder nul, dan zegt de app na afloop op welke waarde je hem kunt zetten.
+
+**Trainer kwijt**: valt Bluetooth weg, dan verbindt de app vanzelf opnieuw. Trap door, dan blijft de trainer wakker. De rit loopt verder, zonder vermogen tot hij terug is.
 
 **Workouts**: kies in het startscherm een geplande workout uit intervals.icu of een eigen .zwo-, .erg- of .mrc-bestand. De trainer houdt het doelvermogen vast. Elke stap wordt een ronde in het FIT-bestand.
 

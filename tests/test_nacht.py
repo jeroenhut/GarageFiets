@@ -104,5 +104,20 @@ inrij = []
 trainen.in_rij = lambda g: inrij.append(g["id"])
 nacht.zet(dict(aan=True, wijze="kaart"))
 assert nacht.volgende() == "gebied-een" and inrij == ["een"] and nacht.stand()["totaal"] == 2
+
+# ---- 6. een overzicht kijkt elk bestand op de NAS één keer aan, het volgende overzicht kijkt opnieuw (15.18)
+gelezen = []
+echt_lezen, pipeline._status = (
+    pipeline._status,
+    lambda slug: gelezen.append(slug) or {"state": "done", "pct": len(gelezen)},
+)
+with pipeline.overzicht():
+    a = pipeline.status("x")
+    a["pct"] = 99  # wie de stand aanpast, past niet die van een ander aan
+    assert pipeline.status("x")["pct"] == 1 and gelezen == ["x"]
+with pipeline.overzicht():
+    assert pipeline.status("x")["pct"] == 2
+assert pipeline.status("x")["pct"] == 3 and pipeline.status("x")["pct"] == 4, "buiten een overzicht altijd vers"
+pipeline._status = echt_lezen
 assert gf.list_routes(), "de bibliotheek is nog heel"
 print("OK alles in één keer")

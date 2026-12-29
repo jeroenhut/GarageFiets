@@ -23,7 +23,7 @@ More images: [docs/BEELDEN.md](docs/BEELDEN.md) (in Dutch).
 
 - **Routes**: import a GPX file, draw your own on the map (BRouter), find a loop of a chosen length, pick a well-known climb or fetch a Strava segment.
 - **3D world generation**: built from OpenStreetMap, lidar elevation (AHN in the Netherlands, Mapterhorn in the rest of Europe, IGN, your own GeoTIFFs), ESA WorldCover and optional aerial imagery. Regional house styles, tree species by region and altitude, verges, walls, guard rails, place-name signs, and cobbles where the map has them.
-- **Riding**: Bluetooth FTMS trainers and heart rate monitors, real gradient on the trainer, live wind with shelter from trees and buildings, rolling resistance per road surface, braking for corners, laps and sound.
+- **Riding**: Bluetooth FTMS trainers and heart rate monitors, real gradient on the trainer, live wind with shelter from trees and buildings, rolling resistance per road surface, braking for corners, laps and sound. A gradient meter shows the road ahead, and a live anaerobic reserve (W′ balance) shows how much is left in the tank.
 - **Structured training**: ERG workouts (.zwo, .erg, .mrc, intervals.icu). Choose a workout and the app designs a ride through a real area, placing each interval on a climb that fits your FTP and weight.
 - **After the ride**: a FIT file with laps, zones and screenshots, with automatic upload to Strava and intervals.icu.
 - **Graphics**: three.js with WebGPU and a WebGL 2 fallback. Quality adapts to your hardware, including laptops with integrated graphics.

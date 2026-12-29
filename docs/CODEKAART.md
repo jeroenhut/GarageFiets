@@ -17,13 +17,14 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 
 | Bestand | Regels | Doet |
 |---|---:|---|
-| `server.py` | 1307 | FastAPI-app. Instellingen, routes (opslaan, GPX-import, BRouter, generator, klimmen, Strava-segment), systeem en updates, workouts, sensoren, ritten (lijst, FIT, screenshots, uploads), Strava-OAuth en de **rit-websocket** `ride()`. Klasse `Sessie`: een rit die een weggevallen browser overleeft. `_rijden()`: 10 Hz lus met trainer, fysica, wind, workout en opname. Klasse `Hub`: verbonden sensoren. |
+| `server.py` | 1329 | FastAPI-app. Instellingen, routes (opslaan, GPX-import, BRouter, generator, klimmen, Strava-segment), systeem en updates, workouts, sensoren, ritten (lijst, FIT, screenshots, uploads), Strava-OAuth en de **rit-websocket** `ride()`. Klasse `Sessie`: een rit die een weggevallen browser overleeft. `_rijden()`: 10 Hz lus met trainer, fysica, wind, workout en opname. Klasse `Hub`: verbonden sensoren. |
 | `start.py` | 206 | Starten vanuit `start.bat`: poort 8001 vastleggen, een oudere versie sluiten, scherm openen |
-| `opname.py` | 337 | `Recorder`: elke seconde op deze computer bewaren, verder rijden uit het klad, opslaan als FIT en daarna naar de bibliotheek |
-| `config.py` | 216 | Instellingen. `LOCAL_DEFAULT` (deze computer, `local.json`) en `SHARED_DEFAULT` (bibliotheek, `settings.json`). `library()`, `shared()`, `save()`, `write_json()` (atomair schrijven, ook op een NAS). |
+| `opname.py` | 340 | `Recorder`: elke seconde op deze computer bewaren, verder rijden uit het klad, opslaan als FIT en daarna naar de bibliotheek |
+| `config.py` | 226 | Instellingen. `LOCAL_DEFAULT` (deze computer, `local.json`) en `SHARED_DEFAULT` (bibliotheek, `settings.json`). `library()`, `shared()`, `save()`, `write_json()` (atomair schrijven, ook op een NAS). |
 | `route.py` | 232 | `Route`: GPX lezen, herbemonsteren, afstand, richting, helling, `to_local_xy`. `remove_backtracks` haalt GPS-heen-en-weertjes weg. |
 | `physics.py` | 124 | Fietsmodel: snelheid uit vermogen, helling, rolweerstand, luchtweerstand met wind, traagheid. Bochtsnelheid. |
-| `trainer.py` | 302 | Bluetooth FTMS (bleak): trainer en hartslag verbinden, vermogen en cadans lezen, helling (SIM) of doelvermogen (ERG) sturen. `SimTrainer` voor tests en demo. |
+| `reserve.py` | 88 | Energiereserve (W′): leeglopen en vullen tijdens de rit, en de waarde uit een vermogenscurve |
+| `trainer.py` | 446 | Bluetooth FTMS (bleak): trainer en hartslag verbinden en vanzelf opnieuw verbinden (`BluetoothSensor`), antwoorden van de trainer lezen (`_opdracht`), vermogen en cadans lezen, helling (SIM) of doelvermogen (ERG) sturen. `SimTrainer` voor tests en demo. |
 | `weather.py` | 137 | Actuele wind en windstoten van Open-Meteo op meerdere punten langs de route |
 | `terrain.py` | 341 | Beschutting per 20 m uit OSM: bos, bebouwing, bomenrijen en heggen aan de windkant. Wegdek en rolweerstand. |
 | `standaard.py` | 117 | De standaardtrainingen, als leesbare tekst: een training toevoegen is één regel |
@@ -31,7 +32,7 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `lussen.py` | 187 | Echte rondes in een wegennet: de rand van een paar vakken op de kaart (`Vakken`) |
 | `wegennet.py` | 343 | Het wegennet van een gebied, en wegen ertussen die een ronde maken in plaats van heen en weer (`omweg`, `sluiten`, `rondheid`) |
 | `bijsturen.py` | 197 | Tijdens een training: kom je te vroeg of te laat bij de volgende klim, dan een andere weg ernaartoe |
-| `workout.py` | 221 | Workouts lezen (.zwo, .erg, .mrc), intervals.icu (geplande workouts, upload) |
+| `workout.py` | 246 | Workouts lezen (.zwo, .erg, .mrc), intervals.icu (geplande workouts, upload, FTP en energiereserve) |
 | `fitfile.py` | 377 | FIT-bestanden schrijven (Garmin FIT-protocol): records, rondes, sessie |
 | `strava.py` | 119 | Strava OAuth en upload |
 | `generator.py` | 321 | Rondjes zoeken (BRouter in 8 richtingen, score op lengte en overlap), klimmenlijst, polyline-decoder, Strava-segment |
@@ -42,11 +43,11 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | Bestand | Regels | Doet |
 |---|---:|---|
 | `server.py` | 363 | **Het programma.** Mount `app.server` onder `/gf`, serveert `web3d/` als `/static3d`, werelden (`/worlds/...`), modellen en materialen, `/api3d/worlds` (lijst en bouwopdracht), `map2d.json` (zo nodig achteraf gemaakt). Start de bouwer. |
-| `trainen.py` | 444 | API van het tabblad Trainen (`/api3d/trainen/...`): gebieden, in kaart brengen, advies, voorstellen, rit bewaren |
+| `trainen.py` | 449 | API van het tabblad Trainen (`/api3d/trainen/...`): gebieden, in kaart brengen, advies, voorstellen, rit bewaren |
 | `gebied.py` | 1317 | Trainingsgebied: wegen ophalen, klimmen zoeken, compact wegennet, bouwroute (postbodeprobleem), en de lijn van een rit door de gebouwde wereld |
 | `rondenet.py` | 183 | Een bekende ronde door de wereld van een trainingsgebied: klimmen terugvinden in het net en verbinden |
 | `toerlus.py` | 358 | De gesloten grote ronde door een gebied (`wiel`) en een tweede weg naar losse stukken (`zonder_schakels`) |
-| `nacht.py` | 276 | Alles in één keer bouwen: wat is er te doen, in welke volgorde, wanneer, en de pc wakker houden (`/api3d/nacht`) |
+| `nacht.py` | 281 | Alles in één keer bouwen: wat is er te doen, in welke volgorde, wanneer, en de pc wakker houden (`/api3d/nacht`) |
 | `karakter.py` | 91 | Muren, daken, luiken en vakwerk van een gebied, uit `web3d/karakter.json` |
 | `rondes.py`, `rondes.json` | 271 | Rondes over bekende klimmen bij Vrij fietsen: klimmen op naam terugzoeken in het wegennet en er een ronde van maken |
 | `gebieden.json` | 29 | De catalogus: 27 grote gebieden met beschrijving, landschapstype en bekende klimmen, naar de Klimkaart van de eigenaar |
@@ -85,7 +86,7 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `../app/logboek.py` | 271 | Logboek per dag, sleutels eruit, zip om op te sturen |
 | `builder.py` | 144 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim in `status.json`; een laptop laat het aan de pc over |
 | `bouwproces.py` | 61 | Het eigen programma waarin één wereld gebouwd wordt, met hartslag en lagere voorrang |
-| `pipeline.py` | 284 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
+| `pipeline.py` | 314 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
 | `klok.py` | 99 | Tijd per stap van een bouw, en een schatting van vertrekken na vijf kilometer |
 | `world.py` | 2220 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
 | `overpass.py` | 86 | Een vraag stellen aan OpenStreetMap: welke server, wachten bij drukte |
@@ -114,11 +115,12 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 
 | Bestand | Regels | Doet |
 |---|---:|---|
-| `index.html` | 821 | De pagina: navigatie, schermen, HUD, importmap voor three.js |
+| `index.html` | 841 | De pagina: navigatie, schermen, HUD, importmap voor three.js |
 | `style3d.css` | | Opmaak |
-| `klim.js` | 327 | Klimmen uit het hoogteprofiel halen, het klimbord midden boven in beeld (lijn, percentages, resterende tijd), en de kleuren per helling |
+| `klim.js` | 367 | Klimmen uit het hoogteprofiel halen, het klimbord midden boven in beeld (lijn, percentages per 100 m, resterende tijd), en de kleuren per helling |
+| `hoogtelijnen.js` | 131 | Het hele hoogteprofiel onderin en de hellingmeter rechtsonder |
 | `menu.js` | 653 | **Hoofdmenu**: routelijst, hoogteprofiel als landschap, omslagfoto, bouwen, GPX toevoegen, 'Over deze wereld' |
-| `trainen.js` | 812 | **Tabblad Trainen**: workout kiezen, kaart en lijst met gebieden, voorgestelde ritten met profiel en tabel |
+| `trainen.js` | 814 | **Tabblad Trainen**: workout kiezen, kaart en lijst met gebieden, voorgestelde ritten met profiel en tabel |
 | `trainingbeeld.js` | 230 | De training tijdens de rit: kaart met doel en meter, blokkenbalk, aftellen, automatische rondes, ERG aan en uit, vermogen per 2% |
 | `poorten.js` | 239 | De training in de wereld: poorten aan begin en eind van een blok, gekleurde lijnen langs de weg, afstandsborden |
 | `osmkaart.js` | 111 | OpenStreetMap als ondergrond op een canvas, met bronvermelding |
@@ -127,9 +129,9 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `vlucht.js` | 37 | Baan van de openingsvlucht over de wereld (`tests/vlucht.mjs`) |
 | `rijlijn.js` | 122 | De vloeiende lijn die de fietser rijdt: plek, richting en kromming; gedempte veer en afstand voor het beeld |
 | `klimkaart.js` | 95 | Kaartvlakken uit de Klimkaart (Natural Earth) en de omrekening van plek naar kaart |
-| `beheer.js` | 603 | Tabbladen: Route maken (maplibre-kaart, tekenen, rondjes, klimmen, segmenten, GPX-import), Ritten, Instellingen |
-| `app3d.js` | 1361 | Rijscherm: startscherm, omslagfoto maken, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
-| `world3d.js` | 4611 | De scène: wereld laden, tegels streamen, terrein en weg, instances, fietser, camera, licht, weer, kwaliteit, screenshots. `heightAt`, `posAt`. |
+| `beheer.js` | 627 | Tabbladen: Route maken (maplibre-kaart, tekenen, rondjes, klimmen, segmenten, GPX-import), Ritten, Instellingen |
+| `app3d.js` | 1374 | Rijscherm: startscherm, omslagfoto maken, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
+| `world3d.js` | 4613 | De scène: wereld laden, tegels streamen, terrein en weg, instances, fietser, camera, licht, weer, kwaliteit, screenshots. `heightAt`, `posAt`. |
 | `controle.js` | 505 | Controleronde: in de demo automatisch langs relevante plekken, screenshots, metingen (stil en rijdend), verdachte plekken, logboek (zie HANDLEIDING §4) |
 | `opmerking.js` | 136 | Opmerkingen onderweg (toets O) en het blad om beelden te beoordelen |
 | `rondes.js` | 66 | De rondes over bekende klimmen in de lijst bij Vrij fietsen |
@@ -149,7 +151,7 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `profiel.js` | 134 | Laptop of desktop: videokaart herkennen, grenzen per stand, tempo en beeldpunten ([SNELHEID.md](SNELHEID.md)) |
 | `tegelplan.js` | 39 | Welke tegels laden, in welke volgorde, en hoe ver het is |
 | `wegindex.js` | 43 | Snel opzoeken of een plek op de route ligt |
-| `nabijebomen.js` | 176 | Kiest per beeld en per schaduwvak welke bomen dichtbij getekend worden |
+| `nabijebomen.js` | 183 | Kiest per beeld en per schaduwvak welke bomen dichtbij getekend worden |
 | `lagen.js` | 23 | Welk voorwerp hoort in welk schaduwvak (three.js-lagen) |
 | `raster.js` | 53 | Hoogte en grondkleur van het geladen terrein, compact opgeslagen |
 | `delen.js` | 18 | Dubbele texturen uit hetzelfde modelpakket samenvoegen |
@@ -173,7 +175,7 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `undergrowth.js` | 247 | Gras, bloemen, graan en bosbodem rond de fietser, live geplaatst |
 | `europa.js` | 309 | Europese planten, veldmodules en strooiobjecten |
 | `vlaggen.js` | 75 | Kleuren van de vlag per land; het doek zelf maakt `vlag()` in `europa.js` |
-| `lod.js` | 59 | Detail per afstand (gedeelde indexbuffers) |
+| `lod.js` | 68 | Detail per afstand (gedeelde indexbuffers) |
 | `lario.js`, `larioStops.js` | 280, 120 | Ongebruikt sinds 15.3 (de rit Domaso is eruit); kan weg |
 | `rider.js` | 108 | Renner op de fiets: trappen, sturen, voeten op de pedalen |
 | `renner.js` | 326 | Het lichaam met skelet, kleding inkleuren (`palet`), jaargetijden (`KLEDING`) |

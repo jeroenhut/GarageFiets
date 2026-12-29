@@ -37,20 +37,29 @@ export function registerDetails(tile, name, mesh) {
   g.setIndex(index);
   (tile.details ??= []).push({ parts, limit, g, index, mesh });
 }
-/** Kiest welke stukken er nu getekend worden. Doet pas iets als je tien meter verder bent. */
+/**
+ * Kiest welke stukken er nu getekend worden: vol, eenvoudig of niet. Doet pas iets als je tien meter verder bent, en stuurt
+ * alleen iets naar de videokaart als de keuze voor minstens één stuk anders is (15.18).
+ */
 export function updateDetails(tile, x, z, quality) {
   if (!tile.details || ((x - tile.dx) ** 2 + (z - tile.dz) ** 2 < 100 && quality === tile.quality)) return;
   tile.dx = x;
   tile.dz = z;
   tile.quality = quality;
   for (const { parts, limit, g, index, mesh } of tile.details) {
-    let size = 0;
+    let anders = false;
     for (const part of parts) {
-      const dist = (x - part.x) ** 2 + (z - part.z) ** 2;
-      if (dist > (quality * limit + 18) ** 2) continue;
-      const use = dist < (quality * 52 + 18) ** 2 ? part.full : part.flat;
-      index.array.set(use, size);
-      size += use.length;
+      const dist = (x - part.x) ** 2 + (z - part.z) ** 2,
+        nu = dist > (quality * limit + 18) ** 2 ? null : dist < (quality * 52 + 18) ** 2 ? part.full : part.flat;
+      if (nu !== part.nu) anders = true;
+      part.nu = nu;
+    }
+    if (!anders) continue;
+    let size = 0;
+    for (const { nu } of parts) {
+      if (!nu) continue;
+      index.array.set(nu, size);
+      size += nu.length;
     }
     mesh.visible = size > 0;
     g.setDrawRange(0, size);

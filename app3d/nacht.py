@@ -61,7 +61,7 @@ def nacht_nu(t: float | None = None) -> bool:
 def gemeten(slug: str):
     """Het laatst gemeten wegennet, waar de volgende wereld mee gebouwd wordt. Dat kan nieuwer zijn dan het net van de wereld
     die er staat (trainen.net_van)."""
-    n = gebied.gemeten_net(slug)
+    n = pipeline.eenmaal(("gemeten", slug), lambda: gebied.gemeten_net(slug))
     return SimpleNamespace(data=n) if n else None
 
 
@@ -243,6 +243,11 @@ def houd_wakker(aan: bool):
 @router.get("")
 def stand():
     """Hoe ver is het bouwen van alles, voor het scherm Training."""
+    with pipeline.overzicht():
+        return _stand()
+
+
+def _stand() -> dict:
     s = lees()
     lijst = werk(s["wijze"])
     nu = next((q for q in lijst if q["stand"] == "bezig"), None)

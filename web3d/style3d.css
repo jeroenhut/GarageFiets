@@ -721,10 +721,90 @@ body.vlucht #minimap {
   margin-top: 0.5vh;
   text-shadow: 0 0 5px #000;
 }
+#reserve {
+  --r: #2bb673;
+  margin: 0 0 1.2vh;
+  font-size: 1.7vh;
+  text-shadow:
+    0 0 3px #1e1628,
+    0 0 7px rgba(30, 22, 40, 0.9);
+}
+#reserve[data-stand='laag'] {
+  --r: #e3b02f;
+}
+#reserve[data-stand='leeg'] {
+  --r: #ff5b4a;
+}
+#reserve .kop {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5vw;
+  white-space: nowrap;
+}
+#resPct {
+  font-size: 2.2vh;
+}
+#resTxt {
+  margin-left: auto;
+  font-size: 1.5vh;
+  color: #f3ead9;
+}
+#resTxt.let {
+  color: #ffab4a;
+  font-weight: 800;
+}
+#reserve .balk {
+  position: relative;
+  height: 1.3vh;
+  margin-top: 0.4vh;
+  border-radius: 0.65vh;
+  overflow: hidden;
+  background: rgba(30, 22, 40, 0.72);
+}
+#resBalk {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--r);
+  transition:
+    width 0.3s linear,
+    background 0.6s;
+}
+#resNa {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: #fff;
+}
+#trainerWeg {
+  position: absolute;
+  z-index: 11;
+  left: 50%;
+  top: 33vh;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4vh;
+  padding: 1.4vh 2vw;
+  border-radius: 12px;
+  border-bottom: 0.7vh solid #ff5b4a;
+  background: rgba(30, 22, 40, 0.9);
+  font-size: 1.9vh;
+  text-align: center;
+}
+#trainerWeg[hidden] {
+  display: none;
+}
+#trainerWeg b {
+  font-size: 3vh;
+}
 #br {
   position: absolute;
   right: 1.6vw;
   bottom: 2.2vh;
+  width: 16.5vw;
+  min-width: 230px;
   text-align: right;
   text-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
 }
@@ -744,6 +824,36 @@ body.vlucht #minimap {
 .gr i {
   font-size: 2.6vh;
   font-weight: 800;
+}
+#helling {
+  margin-top: 0.6vh;
+  padding: 0.6vh 0 0;
+  border-radius: 12px;
+  overflow: hidden;
+  text-align: left;
+  background: rgba(30, 22, 40, 0.62);
+}
+#helling .gr {
+  display: flex;
+  align-items: baseline;
+  gap: 0.2vw;
+  padding: 0 0.8vw;
+}
+#helling .gr b {
+  font-size: 4.5vh;
+  line-height: 1.1;
+}
+#straks {
+  margin-left: auto;
+  font-size: 1.6vh;
+  font-weight: 700;
+  color: #ffd45e;
+  white-space: nowrap;
+}
+#hellingLijn {
+  display: block;
+  width: 100%;
+  height: 11vh;
 }
 #surf {
   color: #f2c418;

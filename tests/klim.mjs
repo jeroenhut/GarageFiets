@@ -1,6 +1,7 @@
 // Klimmen uit het hoogteprofiel halen (web3d/klim.js): begin, eind, naam en geen valse klimmen op vlakke wegen.
 import assert from 'node:assert/strict';
-import { fijn, vakken, vindKlimmen, hellingKleur, hellingLicht } from '../web3d/klim.js';
+import { fijn, vakken, venster, vindKlimmen, hellingKleur, hellingLicht } from '../web3d/klim.js';
+import { straks } from '../web3d/hoogtelijnen.js';
 
 const profiel = (stukken, stap = 10) => {
   const dist = [0],
@@ -57,5 +58,30 @@ k = vindKlimmen(profiel([[200, 0], [600, 0.05], [60, 0.14], [600, 0.05], [400, 0
 const G = fijn(k);
 assert.ok((k.tot - k.van) / k.deel.length < 13, 'elke 10 m een punt');
 assert.ok(Math.max(...G) > 0.12, `steilste stuk ${Math.max(...G)}`);
-assert.ok(Math.max(...vakken(k).map(v => v.pct)) < 0.1); // in de vakken met cijfers is dat uitgesmeerd
+assert.ok(Math.max(...vakken(k, 250).map(v => v.pct)) < 0.1); // in grote vakken is dat uitgesmeerd
+// 15.18: een korte klim in vakken van 50 m, een langere in vakken van 100 m
+assert.deepEqual(venster(k, k.van, 24).stap, 100);
+assert.deepEqual(venster({ van: 100, tot: 900 }, 100, 19), { van: 100, tot: 900, stap: 50, heel: true });
+let V = vakken(k);
+assert.ok(V.slice(0, -1).every(v => Math.abs(v.tot - v.van - 100) < 0.01));
+assert.ok(V.at(-1).tot === k.tot && V.at(-1).tot - V.at(-1).van < 145);
+// een klim van 8 km past niet: het bord schuift per 100 m mee, laat altijd zien waar je bent en eindigt op de top
+const lang = { van: 300, tot: 8330 };
+let vorige = null;
+for (let d = 300; d < 8330; d += 7) {
+  const w = venster(lang, d, 19);
+  assert.ok(!w.heel && w.stap === 100 && w.van <= d && w.tot > d, `${d}: ${w.van}-${w.tot}`);
+  assert.ok(w.van >= lang.van && w.tot <= lang.tot && (w.van - lang.van) % 100 === 0);
+  assert.ok(w.tot - w.van > 1700 && w.tot - w.van < 2000);
+  if (vorige) assert.ok(w.van - vorige.van === 0 || w.van - vorige.van === 100);
+  vorige = w;
+}
+assert.equal(vorige.tot, lang.tot);
+// de hellingmeter waarschuwt voor de eerste steile plek die eraan komt
+const steil = profiel([[500, 0.02], [200, 0.1], [300, 0.02], [200, 0.13], [500, 0]]); // prettier-ignore
+let s = straks(steil, 300);
+assert.ok(Math.abs(s.over - 200) <= 10 && Math.abs(s.pct - 0.1) < 0.005, JSON.stringify(s));
+assert.equal(straks(steil, 560), null); // je zit er al op, en het wordt niet steiler
+assert.equal(straks(steil, 1690), null); // einde van de route
+assert.equal(straks(profiel([[2000, 0.01]]), 100), null);
 console.log('klimmen in orde');

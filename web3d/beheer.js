@@ -171,6 +171,30 @@ function zonePreview() {
   html += `<span style="background:${ZC[4]}">Z5 >${lo - 1} bpm</span></div>`;
   $('#zoneTable').innerHTML = html;
 }
+// vult de velden alleen in; opslaan doe je zelf
+$('#icuAtleet').onclick = async () => {
+  const uit = $('#icuAtleetMsg');
+  uit.textContent = 'Ophalen…';
+  try {
+    const a = await api('/gf/api/atleet/intervals'),
+      deel = [];
+    for (const [veld, naam, maat] of [
+      ['ftp', 'FTP', 'W'],
+      ['w_kj', 'reserve', 'kJ'],
+      ['max_hr', 'maximale hartslag', ''],
+    ]) {
+      if (a[veld] == null) continue;
+      $(`[data-s="athlete.${veld}"]`).value = a[veld];
+      deel.push(`${naam} ${a[veld]} ${maat}`.trim());
+    }
+    zonePreview();
+    uit.textContent = deel.length
+      ? `Ingevuld: ${deel.join(', ')}.${a.uit ? ` De reserve komt uit je ${Math.round(a.uit.seconden / 6) / 10} minuten op ${a.uit.watt} W.` : ''} Nog opslaan.`
+      : 'Niets gevonden bij je profiel.';
+  } catch (e) {
+    uit.textContent = e.message;
+  }
+};
 $('#saveCfg').onclick = async () => {
   // Alleen opslaan wat echt is ingevuld: een leeg of ongeldig getal laat de oude waarde staan
   // (anders kan een half geladen scherm FTP of zones wissen).

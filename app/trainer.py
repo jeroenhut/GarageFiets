@@ -1,13 +1,16 @@
 """Smart trainer via Bluetooth FTMS (Wahoo KICKR CORE en andere FTMS-trainers).
 
 - Leest vermogen, cadans en snelheid (Indoor Bike Data, 0x2AD2).
-- Stuurt de helling in simulatiemodus (Fitness Machine Control Point, 0x2AD9, opcode 0x11).
+- Stuurt de helling in simulatiemodus (Fitness Machine Control Point, 0x2AD9, opcode 0x11), en leest of de trainer die aanneemt.
+- Verbindt vanzelf opnieuw als Bluetooth wegvalt (15.18). Het idee van antwoorden nalopen en herstellen komt uit Incyclist
+  Devices (MIT, https://github.com/incyclist/devices); de code is van onszelf.
 
 Zonder trainer kun je de SimTrainer gebruiken: vermogen met de pijltjestoetsen.
 """
 
 from __future__ import annotations
 
+import asyncio
 import struct
 import time
 from dataclasses import dataclass, field
@@ -28,34 +31,36 @@ class TrainerData:
 
 
 def parse_indoor_bike_data(b: bytes) -> dict:
-    """Ontleed een FTMS Indoor Bike Data-pakket (Bluetooth SIG, FTMS 4.9)."""
-    flags = struct.unpack_from("<H", b, 0)[0]
-    i = 2
-    out = {}
-    if not flags & 0x0001:  # 'More Data' = 0 -> momentane snelheid aanwezig
-        out["speed_kmh"] = struct.unpack_from("<H", b, i)[0] / 100
-        i += 2
-    if flags & 0x0002:
-        i += 2  # gemiddelde snelheid
-    if flags & 0x0004:
-        out["cadence"] = struct.unpack_from("<H", b, i)[0] / 2
-        i += 2
-    if flags & 0x0008:
-        i += 2  # gemiddelde cadans
-    if flags & 0x0010:
-        i += 3  # totale afstand
-    if flags & 0x0020:
-        i += 2  # weerstandsniveau
-    if flags & 0x0040:
-        out["power"] = struct.unpack_from("<h", b, i)[0]
-        i += 2
-    if flags & 0x0080:
-        i += 2  # gemiddeld vermogen
-    if flags & 0x0100:
-        i += 5  # energie
-    if flags & 0x0200:
-        out["heart_rate"] = b[i]
-        i += 1
+    """Ontleed een FTMS Indoor Bike Data-pakket (Bluetooth SIG, FTMS 4.9).
+
+    De eerste twee bytes zeggen welke velden erin zitten, in een vaste volgorde. Is een pakket te kort, dan tellen de velden
+    die er wel helemaal in staan; tot en met 15.17 gaf dat een fout."""
+    out: dict = {}
+    if len(b) < 2:
+        return out
+    flags, i = struct.unpack_from("<H", b, 0)[0], 2
+    # (staat het veld erin, lengte, naam, soort getal, deler); zonder naam slaan we het over
+    velden = (
+        (not flags & 0x0001, 2, "speed_kmh", "<H", 100),  # 'More Data' = 0: snelheid nu
+        (flags & 0x0002, 2, None, "", 1),  # gemiddelde snelheid
+        (flags & 0x0004, 2, "cadence", "<H", 2),
+        (flags & 0x0008, 2, None, "", 1),  # gemiddelde cadans
+        (flags & 0x0010, 3, None, "", 1),  # totale afstand
+        (flags & 0x0020, 2, None, "", 1),  # weerstandsniveau
+        (flags & 0x0040, 2, "power", "<h", 1),
+        (flags & 0x0080, 2, None, "", 1),  # gemiddeld vermogen
+        (flags & 0x0100, 5, None, "", 1),  # energie
+        (flags & 0x0200, 1, "heart_rate", "<B", 1),
+    )
+    for er, lang, naam, vorm, deler in velden:
+        if not er:
+            continue
+        if i + lang > len(b):
+            break
+        if naam:
+            v = struct.unpack_from(vorm, b, i)[0]
+            out[naam] = v / deler if deler > 1 else v
+        i += lang
     return out
 
 
@@ -100,6 +105,10 @@ class SimTrainer:
     async def set_grade(self, grade: float, wind: float = 0.0, crr: float = 0.004, cw: float = 0.39):
         self.grade = grade
 
+    async def laat_los(self):
+        await self.set_target_power(None)
+        self.grade = 0.0
+
     def adjust_power(self, delta: float):
         d = self.data
         d.power = max(0, min(1200, d.power + delta))
@@ -109,21 +118,114 @@ class SimTrainer:
         pass
 
 
-class FTMSTrainer:
-    """Een slimme trainer via Bluetooth, met het open FTMS-protocol. Leest vermogen, cadans en snelheid, en stuurt een
-    helling (SIM) of een doelvermogen (ERG)."""
+class BluetoothSensor:
+    """Wat een trainer en een hartslagmeter gemeen hebben: verbinden, en vanzelf opnieuw verbinden als Bluetooth wegvalt
+    (15.18). Tot en met 15.17 moest je daarvoor midden in de rit van de fiets.
 
-    def __init__(self, name_hint: str = "KICKR"):
+    Een kind-klasse vult `_open(dev)` in: verbinden met een gevonden apparaat en de meldingen aanzetten."""
+
+    WAT = "sensor"
+    PAUZES = (0.5, 1, 2, 4, 8)  # s tussen de pogingen; de laatste blijft gelden
+    GEDULD = 15 * 60  # s: daarna staat hij waarschijnlijk uit
+
+    def __init__(self, name_hint: str = ""):
         self.name_hint = name_hint.lower()
         self.name = ""
         self.client = None
-        self.data = TrainerData()
         self.connected = False
+        self.status = "niet verbonden"
+        self._apparaat = None
+        self._weg = False  # zelf losgekoppeld: niet opnieuw proberen
+        self._opnieuw: asyncio.Task | None = None
+
+    async def _open(self, dev):
+        raise NotImplementedError
+
+    async def _maak_client(self, dev):
+        """Verbindt met het apparaat en onthoudt het, zodat we het later terug kunnen vinden."""
+        from bleak import BleakClient
+
+        self._apparaat, self._weg = dev, False
+        self.name = dev.name or dev.address
+        self.client = BleakClient(dev, disconnected_callback=self._kwijt)
+        await self.client.connect(timeout=20)
+
+    def _kwijt(self, client):
+        """Bleak meldt dat de verbinding weg is. Een melding van een oude verbinding telt niet."""
+        if client is not self.client:
+            return
+        was, self.connected = self.connected, False
+        if self._weg or not was:  # zelf losgekoppeld, of tijdens het verbinden al mislukt (dat meldt _open zelf)
+            return
+        self.status = f"{self.WAT} kwijt, opnieuw verbinden…"
+        if self._opnieuw is None or self._opnieuw.done():
+            self._opnieuw = asyncio.get_running_loop().create_task(self._herverbind())
+
+    async def _zoek_terug(self):
+        """Hetzelfde apparaat opnieuw in de lucht zoeken. Windows verbindt niet altijd met een oude vondst."""
+        from bleak import BleakScanner
+
+        return await BleakScanner.find_device_by_address(self._apparaat.address, timeout=6.0)
+
+    async def _herverbind(self):
+        """Blijft proberen tot het lukt, tot je zelf loskoppelt, of tot het apparaat een kwartier weg is."""
+        begin, n = time.monotonic(), 0
+        while not self._weg and time.monotonic() - begin < self.GEDULD:
+            await asyncio.sleep(self.PAUZES[min(n, len(self.PAUZES) - 1)])
+            n += 1
+            try:
+                dev = await self._zoek_terug()
+                if dev is not None and not self._weg:
+                    await self._open(dev)
+                    if self.connected:
+                        return
+            except Exception as e:  # half gelukt: opruimen en nog eens
+                print(f"{self.WAT} opnieuw verbinden, poging {n}: {e}")
+                await self._sluit()
+            self.status = f"{self.WAT} kwijt, opnieuw verbinden…"
+        if not self._weg:
+            self.status = f"{self.WAT} kwijt. Zet hem aan en verbind opnieuw in het menu"
+
+    async def _sluit(self):
+        """De verbinding dicht zonder op een antwoord te rekenen."""
+        client, self.client, self.connected = self.client, None, False
+        if client:
+            try:
+                await client.disconnect()
+            except Exception:
+                pass
+
+    async def disconnect(self):
+        """Zelf loskoppelen: dan ook niet meer vanzelf terugkomen."""
+        self._weg, self.status = True, "niet verbonden"
+        if self._opnieuw and not self._opnieuw.done():
+            self._opnieuw.cancel()
+        await self._sluit()
+
+
+# antwoorden van de trainer op een opdracht (FTMS 4.16.2.22)
+GELUKT, GEEN_BESTURING = 0x01, 0x05
+WEIGERING = {0x02: "kent deze opdracht niet", 0x03: "vindt de waarde ongeldig", 0x04: "kon het niet uitvoeren"}
+
+
+class FTMSTrainer(BluetoothSensor):
+    """Een slimme trainer via Bluetooth, met het open FTMS-protocol. Leest vermogen, cadans en snelheid, en stuurt een
+    helling (SIM) of een doelvermogen (ERG).
+
+    Opdrachten gaan op de achtergrond (`_stuur`), een tegelijk. De ritlus van de server wacht er dus nooit op."""
+
+    WAT = "trainer"
+    ANTWOORD = 1.5  # s wachten op het antwoord; sommige trainers antwoorden nooit
+
+    def __init__(self, name_hint: str = "KICKR"):
+        super().__init__(name_hint)
+        self.data = TrainerData()
         self.has_control = False
         self._last_grade = None
         self._last_sent = 0.0
         self._last_target = None
-        self.status = "niet verbonden"
+        self._taak: asyncio.Task | None = None
+        self._wacht: tuple[int, asyncio.Future] | None = None
 
     async def scan(self, timeout=8.0):
         """Zoekt trainers in de buurt, het sterkste signaal eerst."""
@@ -139,55 +241,109 @@ class FTMSTrainer:
         return [d for d, _ in res]
 
     async def connect(self):
-        """Zoekt en verbindt, en vraagt daarna de besturing aan. Zonder die aanvraag negeert een trainer elke helling.
-        `status` is meteen de tekst voor het scherm."""
-        from bleak import BleakClient
-
+        """Zoekt en verbindt met de trainer in de buurt. `status` is meteen de tekst voor het scherm."""
         self.status = "zoeken…"
         devs = await self.scan()
         if not devs:
             self.status = "geen trainer gevonden (trainer wakker? Wahoo-app gesloten?)"
             return False
-        dev = devs[0]
-        self.name = dev.name or dev.address
-        self.status = f"verbinden met {self.name}…"
-        self.client = BleakClient(dev, disconnected_callback=self._on_disconnect)
-        await self.client.connect(timeout=20)
+        self.status = f"verbinden met {devs[0].name or devs[0].address}…"
+        await self._open(devs[0])
+        return True
+
+    async def _open(self, dev):
+        """Verbindt, zet de meldingen aan en vraagt de besturing. Zonder die aanvraag negeert een trainer elke helling."""
+        await self._maak_client(dev)
         chars = {c.uuid.lower() for s in self.client.services for c in s.characteristics}
         if INDOOR_BIKE_DATA in chars:
             await self.client.start_notify(INDOOR_BIKE_DATA, self._on_bike_data)
         elif CPS_MEASUREMENT in chars:
             await self.client.start_notify(CPS_MEASUREMENT, self._on_cps)
+        self.has_control = False
         if CONTROL_POINT in chars:
-            await self.client.start_notify(CONTROL_POINT, lambda *_: None)  # indicaties (antwoorden)
-            await self.client.write_gatt_char(CONTROL_POINT, b"\x00", response=True)  # request control
-            await self.client.write_gatt_char(CONTROL_POINT, b"\x07", response=True)  # start/resume
-            self.has_control = True
+            await self.client.start_notify(CONTROL_POINT, self._on_antwoord)
+            self.has_control = await self._vraag_besturing()
+        # na opnieuw verbinden weet de trainer niets meer: de eerstvolgende helling of het doelvermogen gaat meteen mee
+        self._last_grade = self._last_target = None
+        self._last_sent = 0.0
         self.connected = True
+        self._status_goed()
+
+    def _status_goed(self):
         self.status = f"verbonden met {self.name}" + (
             "" if self.has_control else " (alleen lezen, geen FTMS-besturing: firmware bijwerken)"
         )
+
+    async def _vraag_besturing(self) -> bool:
+        """Opcode 0x00 (besturing) en 0x07 (start). Geen antwoord telt als goed: dat doen niet alle trainers."""
+        if await self._opdracht(b"\x00") not in (None, GELUKT):
+            return False
+        await self._opdracht(b"\x07")
         return True
 
-    def _on_disconnect(self, _):
-        self.connected = False
-        self.has_control = False
-        self.status = "verbinding verbroken"
+    async def _opdracht(self, b: bytes) -> int | None:
+        """Schrijft een opdracht en wacht op het antwoord. Geeft de uitslag (1 = gelukt), of None als er niets terugkomt."""
+        klaar = asyncio.get_running_loop().create_future()
+        self._wacht = (b[0], klaar)
+        try:
+            await self.client.write_gatt_char(CONTROL_POINT, b, response=True)
+            return await asyncio.wait_for(klaar, self.ANTWOORD)
+        except asyncio.TimeoutError:
+            return None
+        finally:
+            self._wacht = None
+
+    def _on_antwoord(self, _h, data: bytearray):
+        """0x80, de opdracht waar het over gaat, de uitslag."""
+        if len(data) >= 3 and data[0] == 0x80 and self._wacht:
+            code, klaar = self._wacht
+            if data[1] == code and not klaar.done():
+                klaar.set_result(data[2])
+
+    async def _stuur(self, b: bytes, wat: str, gelukt):
+        """Stuurt een helling of doelvermogen. Is de besturing afgepakt (Wahoo-app, of de trainer sliep), dan vragen we die
+        opnieuw en sturen we nog een keer. `gelukt()` onthoudt pas wat er gestuurd is als de trainer het heeft aangenomen."""
+        try:
+            uitslag = await self._opdracht(b)
+            if uitslag == GEEN_BESTURING and await self._vraag_besturing():
+                uitslag = await self._opdracht(b)
+            if uitslag in (None, GELUKT):
+                gelukt()
+                self._status_goed()
+            else:
+                reden = WEIGERING.get(uitslag, "geeft de besturing niet vrij. Staat er nog een andere fietsapp open?")
+                self.status = f"trainer weigert {wat}: hij {reden}"
+        except Exception as e:  # tijdelijk weg: de volgende ronde probeert het weer
+            if self.connected:
+                self.status = f"{wat} sturen mislukt: {e}"
+
+    def _op_de_achtergrond(self, *a):
+        self._last_sent = time.time()
+        self._taak = asyncio.get_running_loop().create_task(self._stuur(*a))
+
+    def _bezig(self) -> bool:
+        return self._taak is not None and not self._taak.done()
+
+    def _kwijt(self, client):
+        super()._kwijt(client)
+        if not self.connected:
+            self.has_control = False
+            self.data.power = self.data.cadence = 0.0
 
     def _on_bike_data(self, _h, data: bytearray):
-        d = parse_indoor_bike_data(bytes(data))
-        for k, v in d.items():
+        for k, v in parse_indoor_bike_data(bytes(data)).items():
             setattr(self.data, k, v)
         self.data.updated = time.time()
 
     def _on_cps(self, _h, data: bytearray):
-        self.data.power = struct.unpack_from("<h", bytes(data), 2)[0]
-        self.data.updated = time.time()
+        if len(data) >= 4:
+            self.data.power = struct.unpack_from("<h", bytes(data), 2)[0]
+            self.data.updated = time.time()
 
     async def set_grade(self, grade: float, wind: float = 0.0, crr: float = 0.004, cw: float = 0.39):
         """Stuurt de helling (fractie), hooguit één keer per seconde. Is er niets veranderd, dan herhalen we elke 5
         seconden, voor als een bericht verloren ging."""
-        if not (self.connected and self.has_control):
+        if not (self.connected and self.has_control) or self._bezig():
             return
         now = time.time()
         key = (round(grade, 3), round(wind, 1), round(crr, 4), round(cw, 2))
@@ -195,13 +351,11 @@ class FTMSTrainer:
             return
         if now - self._last_sent < 1.0:
             return
-        try:
-            await self.client.write_gatt_char(
-                CONTROL_POINT, sim_params_command(grade, crr=crr, cw=cw, wind=wind), response=True
-            )
-            self._last_grade, self._last_sent = key, now
-        except Exception as e:  # trainer kan tijdelijk weigeren
-            self.status = f"helling sturen mislukt: {e}"
+
+        def gelukt():
+            self._last_grade = key
+
+        self._op_de_achtergrond(sim_params_command(grade, crr=crr, cw=cw, wind=wind), "de helling", gelukt)
 
     async def set_target_power(self, watts):
         """ERG-modus (FTMS opcode 0x05). None = terug naar simulatie (helling)."""
@@ -215,23 +369,26 @@ class FTMSTrainer:
                 self._last_sent = 0.0
             return
         w = int(round(watts))
-        if self._last_target == w and now - self._last_sent < 5:
+        if self._bezig() or (self._last_target == w and now - self._last_sent < 5):
             return
         if now - self._last_sent < 0.8 and self._last_target is not None and abs(w - self._last_target) < 15:
             return
-        try:
-            await self.client.write_gatt_char(CONTROL_POINT, struct.pack("<Bh", 0x05, w), response=True)
-            self._last_target, self._last_sent = w, now
-        except Exception as e:
-            self.status = f"doelvermogen sturen mislukt: {e}"
 
-    async def disconnect(self):
-        if self.client:
-            try:
-                await self.client.disconnect()
-            except Exception:
-                pass
-        self.connected = False
+        def gelukt():
+            self._last_target = w
+
+        self._op_de_achtergrond(struct.pack("<Bh", 0x05, w), "het doelvermogen", gelukt)
+
+    async def laat_los(self):
+        """Einde van de rit, of niemand kijkt: vlak, en niet wachten tot het weer mag. Anders blijft de trainer op de
+        laatste helling staan."""
+        if self._bezig():
+            await asyncio.wait([self._taak], timeout=3)
+        self._last_target = self._last_grade = None
+        self._last_sent = 0.0
+        await self.set_grade(0.0)
+        if self._bezig():
+            await asyncio.wait([self._taak], timeout=3)
 
 
 # ------------------------------------------------------------------ hartslagmeter
@@ -245,17 +402,15 @@ def parse_hr(b: bytes) -> int:
     return struct.unpack_from("<H", b, 1)[0] if flags & 0x01 else b[1]
 
 
-class HeartRateMonitor:
+class HeartRateMonitor(BluetoothSensor):
     """Bluetooth-hartslagmeter (borstband of horloge dat hartslag uitzendt)."""
 
+    WAT = "hartslagmeter"
+
     def __init__(self, name_hint: str = ""):
-        self.name_hint = name_hint.lower()
-        self.name = ""
-        self.client = None
+        super().__init__(name_hint)
         self.bpm: int | None = None
         self.updated = 0.0
-        self.connected = False
-        self.status = "niet verbonden"
 
     @property
     def value(self) -> int | None:
@@ -264,7 +419,7 @@ class HeartRateMonitor:
     async def connect(self):
         """Zoekt en verbindt een hartslagmeter. Met een naam bij Instellingen alleen die, anders het sterkste
         signaal."""
-        from bleak import BleakClient, BleakScanner
+        from bleak import BleakScanner
 
         self.status = "zoeken…"
         found = await BleakScanner.discover(timeout=8.0, return_adv=True)
@@ -276,27 +431,16 @@ class HeartRateMonitor:
         if not cands:
             self.status = "geen hartslagmeter gevonden (band nat maken en omdoen; horloge: 'hartslag uitzenden' aan)"
             return False
-        dev = max(cands, key=lambda c: c[1])[0]
-        self.name = dev.name or dev.address
-        self.client = BleakClient(dev, disconnected_callback=lambda _: self._lost())
-        await self.client.connect(timeout=20)
+        await self._open(max(cands, key=lambda c: c[1])[0])
+        return True
+
+    async def _open(self, dev):
+        await self._maak_client(dev)
         await self.client.start_notify(HR_MEASUREMENT, self._on_hr)
         self.connected = True
         self.status = f"verbonden met {self.name}"
-        return True
-
-    def _lost(self):
-        self.connected = False
-        self.status = "hartslagmeter kwijt"
 
     def _on_hr(self, _h, data: bytearray):
-        self.bpm = parse_hr(bytes(data))
-        self.updated = time.time()
-
-    async def disconnect(self):
-        if self.client:
-            try:
-                await self.client.disconnect()
-            except Exception:
-                pass
-        self.connected = False
+        if len(data) >= (3 if data and data[0] & 0x01 else 2):
+            self.bpm = parse_hr(bytes(data))
+            self.updated = time.time()

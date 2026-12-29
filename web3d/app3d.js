@@ -9,7 +9,8 @@ import * as Opmerking from './opmerking.js';
 import * as Menu from './menu.js';
 import * as Bouwbalk from './bouwbalk.js';
 import * as Trainen from './trainen.js';
-import { hellingKleur, hellingLicht, toonKlim, vindKlimmen } from './klim.js';
+import { hellingLicht, toonKlim, vindKlimmen } from './klim.js';
+import { straks, tekenHelling, tekenProfiel } from './hoogtelijnen.js';
 import { zoomKaart } from './minimap.js';
 import * as Training from './trainingbeeld.js';
 import * as Kaart from './routekaart.js';
@@ -300,7 +301,7 @@ async function openRide(slug, naam) {
   progress.hidden = true;
   show('startCard');
   connect(slug);
-  drawProfile(0);
+  tekenProfiel($('#prof'), R.prof, R.W.rit?.blokken, 0);
   setLight(savedLight, true);
   if (!Menu.heeftFoto(slug)) eersteOmslag(slug);
 }
@@ -722,7 +723,7 @@ function onState(s) {
   $('#spd').textContent = (s.v * 3.6).toFixed(1);
   $('#hr').textContent = s.hr ?? '--';
   $('#cad').textContent = s.cadence;
-  $('#grade').textContent = (s.grade * 100).toFixed(1).replace('-0.0', '0.0');
+  $('#grade').textContent = (s.grade * 100).toFixed(1).replace('-0.0', '0.0').replace('.', ',').replace('-', '−');
   $('#grade').parentElement.style.setProperty('--h', hellingLicht(s.grade));
   $('#clock').textContent = (() => {
     const t = Math.round(s.elapsed),
@@ -769,7 +770,14 @@ function onState(s) {
   try {
     if (!s.demo) Sound.update(s);
   } catch {}
-  drawProfile(s.d);
+  if (R.prof) {
+    tekenProfiel($('#prof'), R.prof, R.W?.rit?.blokken, s.d);
+    tekenHelling($('#hellingLijn'), R.prof, s.d);
+    const st = straks(R.prof, s.d);
+    $('#straks').textContent = st ? `${Math.round(st.pct * 100)}% over ${Math.round(st.over / 10) * 10} m` : '';
+  }
+  toonReserve(s.reserve);
+  toonTrainer(s.sensors);
   // op een blok telt het vermogen van de training, anders wat je de laatste drie seconden trapt
   const watt = (s.workout?.plan?.soort === 'interval' && s.workout.target) || Math.max(80, p3);
   toonKlim(R.klimmen, s.d, s.grade, (van, tot) => reistijd(watt, van, tot));
@@ -784,6 +792,7 @@ function onState(s) {
       R.state = 'done';
       $('#doneTxt').innerHTML =
         `${km2(s.saved.distance)} km · ${fmt(s.saved.seconds)} · gem ${Math.round(s.saved.avg_power)} W · NP ${Math.round(s.saved.np)} W${s.saved.tss ? ' · TSS ' + Math.round(s.saved.tss) : ''}<br>${s.saved.nog_hier ? 'De map met je ritten (NAS) is nu niet bereikbaar. Je rit staat veilig op deze computer en gaat er vanzelf heen' : 'FIT staat bij Ritten'}${CFG.shared.strava.auto_upload || CFG.shared.intervals.auto_upload ? ' en wordt automatisch geüpload' : ''}.`;
+      $('#doneTxt').innerHTML += overReserve(s.saved.reserve);
       if (R.klim?.length)
         $('#doneTxt').innerHTML += `<table class="tTabel"><tbody>${R.klim
           .map(
@@ -808,38 +817,37 @@ function onState(s) {
   World.state.running = s.running;
 })();
 
-/** Tekent het hoogteprofiel onderin met je plek op `d` meter. */
-function drawProfile(d) {
-  const c = $('#prof'),
-    p = R.prof;
-  if (!p) return;
-  const Wd = (c.width = c.clientWidth * devicePixelRatio),
-    H = (c.height = c.clientHeight * devicePixelRatio),
-    x = c.getContext('2d');
-  const L = p.dist.at(-1),
-    emin = Math.min(...p.ele),
-    span = Math.max(Math.max(...p.ele) - emin, 25);
-  const X = v => 10 + ((Wd - 20) * v) / L,
-    Y = e => H - 2 - (H * 0.8 * (e - emin)) / span;
-  for (let i = 1; i < p.dist.length; i++) {
-    x.fillStyle = hellingKleur(p.grade[i]);
-    x.globalAlpha = p.dist[i] <= d ? 1 : 0.55;
-    x.beginPath();
-    x.moveTo(X(p.dist[i - 1]), H);
-    x.lineTo(X(p.dist[i - 1]), Y(p.ele[i - 1]));
-    x.lineTo(X(p.dist[i]), Y(p.ele[i]));
-    x.lineTo(X(p.dist[i]), H);
-    x.fill();
-  }
-  x.globalAlpha = 1;
-  for (const b of R.W?.rit?.blokken || []) {
-    // trainingsrit: streep in de kleur van de training onder elke klim
-    if (b.soort !== 'interval') continue;
-    x.fillStyle = { maximaal: '#35b594', omslag: '#7d9dff' }[b.kracht] || '#c08bdc';
-    x.fillRect(X(b.van), H - 5 * devicePixelRatio, X(b.tot) - X(b.van), 5 * devicePixelRatio);
-  }
-  x.fillStyle = '#fff';
-  x.fillRect(X(d) - devicePixelRatio, 0, 2 * devicePixelRatio, H);
+/** De energiereserve onder het vermogen, en wat hij op dit moment betekent. */
+function toonReserve(r) {
+  $('#reserve').hidden = !r;
+  if (!r) return;
+  const waarschuw = (r.na ?? r.pct) < 20;
+  $('#resBalk').style.width = r.pct + '%';
+  $('#resNa').hidden = r.na == null || r.na >= r.pct;
+  $('#resNa').style.left = (r.na ?? 0) + '%';
+  $('#resPct').textContent = r.pct + '%';
+  $('#reserve').dataset.stand = r.pct < 15 ? 'leeg' : r.pct < 40 ? 'laag' : 'goed';
+  $('#resTxt').textContent =
+    r.na != null ? `na dit blok ${r.na}%` : r.nog != null ? `nog ${fmt(r.nog)} op dit vermogen` : '';
+  $('#resTxt').classList.toggle('let', waarschuw);
+}
+/** Op het eindscherm: hoe diep je ging. Alleen als je echt boven je FTP hebt gereden. */
+function overReserve(r) {
+  if (!r || r.boven_ftp_kj < 1) return '';
+  const kj = v => String(v).replace('.', ',');
+  return `<br>${kj(r.boven_ftp_kj)} kJ boven je FTP. Je reserve zakte tot ${r.laagste}%.${
+    r.voorstel
+      ? ` Je ging er zelfs onderdoor, dus hij is groter dan ${kj(r.w_kj)} kJ: zet hem bij Instellingen op ${kj(r.voorstel)}.`
+      : ''
+  }`;
+}
+/** Valt de trainer onderweg weg, dan zegt het scherm dat, tot hij terug is. De server verbindt vanzelf opnieuw. */
+function toonTrainer(s) {
+  const weg = !!s && !s.sim && s.trainer_ok === false;
+  if (weg === !!R.trainerWeg) return;
+  R.trainerWeg = weg;
+  $('#trainerWeg').hidden = !weg;
+  if (!weg && s) toast('Trainer is er weer');
 }
 /** Foto uit de wereld als achtergrond van het hoofdmenu. Vanzelf bij de eerste keer; met S kies je er zelf een. */
 async function omslag(alleenNieuw) {
@@ -1100,6 +1108,7 @@ function startDemo() {
     d: 0,
     t: 0,
     kj: 0,
+    leeg: 0,
     last: performance.now(),
     zones: [0, 0, 0, 0, 0, 0, 0],
     ridden: 0,
@@ -1180,6 +1189,10 @@ function demoTick() {
   D.vam = (D.vam || 0) + (v * g * 3600 - (D.vam || 0)) * Math.min(1, dt / 4); // stijgsnelheid nu, ±4 s gedempt
   const a = CFG.shared.athlete;
   D.zones[zoneOf(D.w, a.ftp, a.power_zones)] += dt;
+  // de energiereserve van de demo, dezelfde rekenwijze als app/reserve.py
+  const vol = (a.w_kj || 20) * 1000,
+    over = D.w - a.ftp;
+  D.leeg = over > 0 ? Math.min(vol, (D.leeg || 0) + over * dt) : (D.leeg || 0) * Math.exp((over * dt) / vol);
   World.state.d = D.d;
   World.state.v = v;
   World.state.cadence = 88;
@@ -1209,6 +1222,7 @@ function demoTick() {
       workout: demoTraining(),
       sturing: D.erg === false ? 'helling' : 'vermogen',
       last_lap: D.ronde,
+      reserve: { pct: Math.round(100 * (1 - D.leeg / vol)), nog: over > 5 ? Math.round((vol - D.leeg) / over) : null },
       demo: true,
     });
   }

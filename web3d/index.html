@@ -286,8 +286,18 @@
         <div>
           <h2>Atleet</h2>
           <label>Gewicht (kg)</label><input data-s="athlete.weight" type="number" step="0.1" /> <label>FTP (watt)</label
-          ><input data-s="athlete.ftp" type="number" /> <label>Maximale hartslag</label
-          ><input data-s="athlete.max_hr" type="number" /> <label>Vermogenszones: bovengrens Z1–Z6 in % FTP</label>
+          ><input data-s="athlete.ftp" type="number" /> <label>Energiereserve W′ (kJ boven je FTP)</label
+          ><input data-s="athlete.w_kj" type="number" min="5" max="60" step="0.5" />
+          <div class="mut">
+            Zo veel arbeid kun je boven je FTP doen voordat je leeg bent. Meestal tussen 15 en 25 kJ. Een test van 3
+            minuten en een van 8 tot 12 minuten voluit, op twee frisse dagen, geven de beste waarde.
+          </div>
+          <div class="row">
+            <button class="b" type="button" id="icuAtleet">Ophalen uit intervals.icu</button
+            ><span class="mut" id="icuAtleetMsg" role="status"></span>
+          </div>
+          <label>Maximale hartslag</label><input data-s="athlete.max_hr" type="number" />
+          <label>Vermogenszones: bovengrens Z1–Z6 in % FTP</label>
           <div class="zin" id="pzIn"></div>
           <label>Hartslagzones: bovengrens Z1–Z4 in % max</label>
           <div class="zin" id="hzIn"></div>
@@ -561,6 +571,9 @@
           </div>
         </div>
       </div>
+      <div id="trainerWeg" role="alert" hidden>
+        <b>Trainer kwijt</b><span>Opnieuw verbinden gaat vanzelf. Trap even door, dan blijft hij wakker.</span>
+      </div>
       <div id="blokMeld" role="status"><b></b><span></span></div>
       <div id="aftel" aria-hidden="true"></div>
       <div id="titel" aria-hidden="true"><b></b><span></span></div>
@@ -592,6 +605,10 @@
           <div class="avg"><span class="mut">GEM</span><b id="pwAvg">0</b></div>
         </div>
         <div class="zbar" id="zbar"></div>
+        <div id="reserve" title="Energiereserve: wat je nog boven je FTP kunt trappen" hidden>
+          <div class="kop"><span>Reserve</span><b id="resPct">100%</b><span id="resTxt"></span></div>
+          <div class="balk"><i id="resBalk"></i><i id="resNa" hidden></i></div>
+        </div>
         <div class="row3">
           <div><b id="spd">0.0</b><span>km/u</span></div>
           <div><b id="hr">--</b><span>bpm</span></div>
@@ -607,9 +624,12 @@
       </div>
       <div id="br">
         <div id="brake">Remmen voor de bocht</div>
-        <div class="gr"><b id="grade">0.0</b><i>%</i></div>
         <div class="mut" id="surf"></div>
         <div class="mut" id="rname"></div>
+        <div id="helling">
+          <div class="gr"><b id="grade">0,0</b><i>%</i><span id="straks"></span></div>
+          <canvas id="hellingLijn" aria-hidden="true"></canvas>
+        </div>
       </div>
 
       <div id="ov" class="ov">

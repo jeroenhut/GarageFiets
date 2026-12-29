@@ -491,13 +491,14 @@ function updateCover(d) {
 const HI_TREES = 60;
 let vakken4 = null; // de vier schaduwvakken van het nieuwe beeld (beeld.js)
 let bomen = null; // nabijebomen.js: kiest per beeld en per schaduwvak welke bomen getekend worden
-let nearAt = { x: 1e9, z: 1e9, n: -1 };
+const BOOMSTRAAL = 210; // m; verder weg staat er nooit een volledige boom
+let nearAt = { x: 1e9, z: 1e9 }; // waar de bomen voor het laatst gekozen zijn
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 /** Kiest welke bomen dichtbij genoeg zijn voor het volledige model; de rest blijft een foto. */
 function updateNearTrees(x, z) {
-  if (Math.hypot(x - nearAt.x, z - nearAt.z) < 8 && nearAt.n === tiles.size) return;
-  nearAt = { x, z, n: tiles.size };
-  const R = Q.modern ? 210 * Math.min(1, 0.4 + 0.6 * Q.density) : 90 + 70 * Q.density,
+  if (Math.hypot(x - nearAt.x, z - nearAt.z) < 8) return;
+  nearAt = { x, z };
+  const R = Q.modern ? BOOMSTRAAL * Math.min(1, 0.4 + 0.6 * Q.density) : 90 + 70 * Math.min(1.7, Q.density),
     cap = Q.software
       ? 38
       : Q.integrated
@@ -1445,7 +1446,7 @@ export async function loadWorld(s, canvas, stap = () => {}) {
   if (Q.software && Q.auto && Q.shadows) setShadow(0);
   bomen?.ruim();
   bomen = null;
-  nearAt.n = -1;
+  nearAt.x = 1e9;
   scene.fog = W.lario
     ? new THREE.FogExp2(0xa8c6df, 0.000115)
     : new THREE.Fog(
@@ -3048,13 +3049,14 @@ async function loadTile(t, pogingen = 0) {
     scene.add(rec.group);
     tegelsKlaar++;
     rookPlekken();
-    nearAt.n = -1;
     if (pogingen) console.info('tegel', t.id, 'alsnog geladen');
     rec.state = 'ready';
     // Gras, bloemen en ondergroei staan tot 72 m voor je en 40 m naast de weg. Een tegel verderop verandert daar niets aan;
-    // tot 15.9 werd bij elke tegel alles opnieuw uitgerekend.
-    const hier = posAt(lastDistance ?? state.d);
-    if (tileDist(t, hier.x, hier.z) < 140) grassAt = coverAt = -1e9;
+    // tot 15.9 werd bij elke tegel alles opnieuw uitgerekend. Voor de bomen dichtbij geldt hetzelfde (15.18).
+    const hier = posAt(lastDistance ?? state.d),
+      ver = tileDist(t, hier.x, hier.z);
+    if (ver < 140) grassAt = coverAt = -1e9;
+    if (ver < BOOMSTRAAL + 20) nearAt.x = 1e9;
   } catch (e) {
     rec.pogingen++;
     if (rec.pogingen <= 3) console.error('tegel', t.id, `poging ${rec.pogingen}`, String(e && e.stack));
