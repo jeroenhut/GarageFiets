@@ -130,9 +130,10 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `rijlijn.js` | 122 | De vloeiende lijn die de fietser rijdt: plek, richting en kromming; gedempte veer en afstand voor het beeld |
 | `klimkaart.js` | 95 | Kaartvlakken uit de Klimkaart (Natural Earth) en de omrekening van plek naar kaart |
 | `beheer.js` | 638 | Tabbladen: Route maken (maplibre-kaart, tekenen, rondjes, klimmen, segmenten, GPX-import), Ritten, Instellingen |
-| `app3d.js` | 1388 | Rijscherm: startscherm, omslagfoto maken, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
+| `app3d.js` | 1407 | Rijscherm: startscherm, omslagfoto maken, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
 | `world3d.js` | 4689 | De scène: wereld laden, tegels streamen, terrein en weg, instances, fietser, camera, licht, weer, kwaliteit, screenshots. `heightAt`, `posAt`. |
 | `controle.js` | 577 | Controleronde: in de demo automatisch langs relevante plekken, screenshots, metingen (stil zonder grens, rijdend met grens, kosten per onderdeel), verdachte plekken, logboek (zie HANDLEIDING §4) |
+| `toetsen.js` | 73 | Lijst van alle sneltoetsen, voor het fietsmenu en Instellingen |
 | `opmerking.js` | 136 | Opmerkingen onderweg (toets O) en het blad om beelden te beoordelen |
 | `rondes.js` | 66 | De rondes over bekende klimmen in de lijst bij Vrij fietsen |
 | `wegmasker.js` | 78 | Masker van zijwegen: houdt live geplaatst gras en struiken van de weg |

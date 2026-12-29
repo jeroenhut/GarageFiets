@@ -1821,6 +1821,31 @@ table.bikes td {
 table.bikes td:first-child {
   width: 40%;
 }
+#toetsCard .toetsen {
+  columns: 2;
+  column-gap: 26px;
+}
+.toetsen > div {
+  break-inside: avoid;
+}
+.toetsen h3 {
+  margin: 10px 0 0;
+  font-size: 15px;
+}
+.ov #toetsCard {
+  width: min(760px, 92vw);
+}
+#toetsCard table.keys {
+  font-size: 15px;
+}
+.toetsen td:first-child {
+  white-space: nowrap;
+}
+@media (max-width: 700px) {
+  #toetsCard .toetsen {
+    columns: 1;
+  }
+}
 table.keys {
   font-size: 13px;
   margin: 6px 0;

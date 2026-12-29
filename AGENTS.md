@@ -94,7 +94,7 @@ ruff check .                               # Python-lint
 | Zijwegen, kruisingen, stoepen, kades, kier langs de weg | `app3d/straatvlak.py` (vorm), `app3d/grond.py` (terrein), `web3d/wegmasker.js` | `_verge_rows` in `app3d/world.py` (`test_zijwegen`) |
 | Minimap | `web3d/minimap.js` | `app3d/kaart.py` |
 | Linksom over een rotonde, tegen een eenrichtingsweg in | `rijrichting`, `_rotondes`, `_terugweg` in `app3d/gebied.py` (`test_rijrichting`) | `Net.dicht` in `app/wegennet.py` |
-| Pauze, menu, toetsen tijdens de rit | `pauzeer`, `openMenu`, `keydown` in `web3d/app3d.js` | `.ov` in `web3d/style3d.css` |
+| Pauze, menu, toetsen tijdens de rit (nieuwe toets ook in `web3d/toetsen.js`) | `pauzeer`, `openMenu`, `keydown` in `web3d/app3d.js` | `.ov` in `web3d/style3d.css` |
 | Verkeerde vlag | `web3d/vlaggen.js`, `vlag` in `web3d/europa.js` | `/api3d/land` in `app3d/server.py` |
 | Bomen in de laptopstand (klassiek beeld) | `web3d/woodland.js`, `tools/woodland.py` | `web3d/packs/woodland` |
 | Grote kaart, kaart bij een trainingsrit, OpenStreetMap | `web3d/osmkaart.js` | `web3d/routekaart.js`, `web3d/ritkaart.js` |

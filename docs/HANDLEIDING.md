@@ -107,14 +107,17 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 |---|---|
 | Spatie | Pauze, en weer verder (of de knop **PAUZE** rechtsboven) |
 | Esc / M | Menu open of dicht. Je rijdt gewoon door |
+| ? | Alle sneltoetsen in beeld, ook tijdens het rijden (of **Sneltoetsen** in het menu) |
 | L | Nieuwe ronde |
 | + / − | Vermogen van de hele training 2% hoger of lager (ook met de knoppen naast **ERG**) |
-| N | Workoutstap overslaan |
+| E | ERG aan of uit tijdens een training |
+| N | Workoutstap overslaan (alleen bij een losse workout) |
 | S | Screenshot, wordt ook de achtergrond in het hoofdmenu |
 | O | Opmerking: bewaart beeld, plek en metingen. Toelichten kan na de rit |
 | G | Geluid aan/uit |
 | H | Alles verbergen (voor foto's) |
-| K | Kaart: dichtbij / hele route / uit |
+| J | Grote kaart van de hele route |
+| K | Minimap: dichtbij / hele route / uit |
 | , / . | Kaart uitzoomen / inzoomen (ook met − en + bij de kaart, of scrollen) |
 | C, [ en ] | Camerastand, camera dichterbij/verder |
 | T / B | Licht (late middag, middag, ochtend, avond, actuele zon) / weer |

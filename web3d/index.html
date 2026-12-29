@@ -328,68 +328,7 @@
             Zwift Click/Play koppel je via de gratis app <b>BikeControl</b> (Windows): kies <i>Keyboard</i> en wijs per
             knop een toets toe.
           </div>
-          <table class="keys">
-            <tr>
-              <td>spatie</td>
-              <td>pauze, en weer verder</td>
-            </tr>
-            <tr>
-              <td>Esc / M</td>
-              <td>menu open of dicht (je rijdt door)</td>
-            </tr>
-            <tr>
-              <td>L</td>
-              <td>nieuwe ronde</td>
-            </tr>
-            <tr>
-              <td>+ / −</td>
-              <td>vermogen van de training 2% hoger of lager</td>
-            </tr>
-            <tr>
-              <td>, / .</td>
-              <td>minimap uitzoomen of inzoomen</td>
-            </tr>
-            <tr>
-              <td>N</td>
-              <td>workoutstap overslaan (niet bij Trainen)</td>
-            </tr>
-            <tr>
-              <td>S</td>
-              <td>screenshot</td>
-            </tr>
-            <tr>
-              <td>O</td>
-              <td>opmerking: bewaart beeld en plek, toelichten kan na de rit</td>
-            </tr>
-            <tr>
-              <td>G</td>
-              <td>geluid aan/uit</td>
-            </tr>
-            <tr>
-              <td>E</td>
-              <td>ERG aan/uit tijdens een training</td>
-            </tr>
-            <tr>
-              <td>J</td>
-              <td>kaart van de hele route</td>
-            </tr>
-            <tr>
-              <td>K</td>
-              <td>kaart: dichtbij, hele route, uit</td>
-            </tr>
-            <tr>
-              <td>C / [ / ]</td>
-              <td>camera</td>
-            </tr>
-            <tr>
-              <td>T / B</td>
-              <td>licht / weer</td>
-            </tr>
-            <tr>
-              <td>H</td>
-              <td>alles verbergen</td>
-            </tr>
-          </table>
+          <div class="toetsen"></div>
         </div>
         <div>
           <h2>Beeld</h2>
@@ -763,12 +702,7 @@
               style="flex: 1; min-width: 14em"
             />
           </div>
-          <div class="mut">
-            spatie = pauze, Esc/M = menu, H = alles verbergen (foto's), T = licht, B = weer, L = ronde, +/− = vermogen
-            van de training 2% hoger of lager, komma/punt = minimap uit- of inzoomen, N = stap overslaan, S =
-            screenshot, G = geluid, F = fps tonen, C = camerastand, K = kaart, J = hele route, E = ERG aan of uit, [ en
-            ] = camera dichterbij/verder.
-          </div>
+          <div class="mut">Druk tijdens het fietsen op <b>?</b> voor alle sneltoetsen.</div>
         </div>
         <div class="card" id="menuCard" hidden>
           <h2 id="menuTitel">Menu</h2>
@@ -800,6 +734,7 @@
             <button class="b p big" id="resume">Verder fietsen</button
             ><button class="b" id="kaartKnop">Kaart van de route</button
             ><button class="b" id="lapBtn">Nieuwe ronde</button><button class="b" id="shot">Screenshot</button
+            ><button class="b" id="toetsKnop" type="button">Sneltoetsen</button
             ><button class="b opmKnop" type="button">Opmerkingen</button
             ><button class="b logKnop" type="button">Logboek opslaan</button>
           </div>
@@ -807,6 +742,11 @@
             <button class="b danger" id="stop">Stoppen en opslaan</button
             ><button class="b" id="leave">Rit verlaten</button>
           </div>
+        </div>
+        <div class="card" id="toetsCard" hidden>
+          <h2>Sneltoetsen</h2>
+          <div class="toetsen"></div>
+          <button class="b p" id="toetsDicht" type="button">Sluiten</button>
         </div>
         <div class="card" id="pauzeCard" hidden>
           <h2>Gepauzeerd</h2>

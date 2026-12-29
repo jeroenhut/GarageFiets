@@ -15,6 +15,21 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.19.1] · Sneltoetsen in beeld · 29 december 2026
+Gemaakt door: Claude, op verzoek van de eigenaar.
+
+### Nieuw
+- **Alle sneltoetsen in het fietsmenu**: knop *Sneltoetsen*, of druk op **?**. De lijst staat opzij en je rijdt gewoon door. Instellingen toont dezelfde lijst (`toetsen.js`).
+
+### Opgelost
+- Met **T** kwam je nooit terug bij *Late middag*, de standaard.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Nieuwe test `tests/toetsen.mjs`: elke toets in de code staat in de lijst en andersom. Openen, sluiten en doorrijden bekeken in de demo. Niet getest: met een echte trainer.
+
 ## [15.19] · Het nieuwe beeld, lichter voor de laptop · 29 december 2026
 Gemaakt door: Claude. ChatGPT vond de schaduwinstelling die de laptop voorbijliep en vroeg om twee soorten metingen in de Controleronde.
 

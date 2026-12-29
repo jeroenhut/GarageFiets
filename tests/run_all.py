@@ -68,6 +68,7 @@ NODE = [
     "tests/regelaar.mjs",
     "tests/profiel.mjs",
     "tests/laptopbeeld.mjs",
+    "tests/toetsen.mjs",
     "tests/verteland.mjs",
     "tests/klim.mjs",
     "tests/zuinig.mjs",

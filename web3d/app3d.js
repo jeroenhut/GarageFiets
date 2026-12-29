@@ -15,6 +15,7 @@ import { zoomKaart } from './minimap.js';
 import * as Training from './trainingbeeld.js';
 import * as Kaart from './routekaart.js';
 import { computer, kiesProfiel } from './profiel.js';
+import { tekenToetsen } from './toetsen.js';
 const seasonMenu = document.querySelector('#season');
 seasonMenu.value = seasonSetting();
 seasonMenu.onchange = () => localStorage.setItem('gf3d.season', seasonMenu.value);
@@ -430,9 +431,9 @@ $('#opnieuw').onclick = () => {
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 function show(id) {
   $('#ov').hidden = !id;
-  ['startCard', 'menuCard', 'pauzeCard', 'doneCard'].forEach(c => ($('#' + c).hidden = c !== id));
+  ['startCard', 'menuCard', 'toetsCard', 'pauzeCard', 'doneCard'].forEach(c => ($('#' + c).hidden = c !== id));
   // het menu staat tijdens het rijden opzij, zodat je de weg blijft zien
-  $('#ov').classList.toggle('opzij', id === 'menuCard' && R.state === 'riding');
+  $('#ov').classList.toggle('opzij', ['menuCard', 'toetsCard'].includes(id) && R.state === 'riding');
   zetPauzeKnop();
 }
 async function fs() {
@@ -503,6 +504,19 @@ function openMenu() {
   show('menuCard');
 }
 const sluitMenu = () => show(R.state === 'paused' ? 'pauzeCard' : null);
+// sneltoetsen: vanuit het menu of met ?, ook terwijl je doorrijdt
+document.querySelectorAll('.toetsen').forEach(tekenToetsen);
+const toetsenOpen = () => !$('#ov').hidden && !$('#toetsCard').hidden;
+function toetsenAanUit() {
+  if (toetsenOpen()) return sluitMenu();
+  if (R.state !== 'riding' && R.state !== 'paused') return;
+  document.body.classList.remove('idle');
+  show('toetsCard');
+}
+$('#toetsKnop').onclick = $('#toetsDicht').onclick = e => {
+  e.currentTarget.blur(); // anders drukt de spatiebalk de knop nog een keer in
+  toetsenAanUit();
+};
 $('#resume').onclick = $('#pauzeVerder').onclick = () => {
   fs();
   fietsVerder();
@@ -652,6 +666,11 @@ document.addEventListener('keydown', e => {
   }
   if (k === 'j' || k === 'J') return kaartAanUit();
   if (k === 'Escape' && Kaart.isOpen()) return Kaart.sluit();
+  if (k === '?' || k === '/' || (k === 'Escape' && toetsenOpen())) {
+    e.preventDefault();
+    if (!e.repeat) toetsenAanUit();
+    return;
+  }
   if ((k === 'e' || k === 'E') && !$('#wo').hidden) return $('#ergKnop').click();
   if (k === ' ') {
     e.preventDefault();
@@ -1346,7 +1365,7 @@ document.addEventListener('keydown', e => {
     toast('Weer: ' + weatherMenu.selectedOptions[0].textContent);
   }
   if (k === 't' || k === 'T') {
-    const o = ['middag', 'ochtend', 'avond', 'echt'];
+    const o = [...$('#light').options].map(q => q.value);
     setLight(o[(o.indexOf($('#light').value) + 1) % o.length]);
   }
   if (k.toLowerCase() === 'p' && !e.repeat && !e.ctrlKey && !e.metaKey && R.W?.lario)
