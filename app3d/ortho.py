@@ -68,6 +68,7 @@ SOURCES = [
         15,
     ),
 ]
+FOTO = 1  # verhoog dit als dezelfde plek voortaan een andere foto moet geven; dan worden oude foto's niet hergebruikt
 UA = {"User-Agent": "Garagefiets/9 (prive gebruik)"}
 
 
@@ -108,7 +109,8 @@ class Ortho:
         self.tiles: dict = {}
         self.dead: set[str] = set()
         self.wit: dict = {}  # (bron, x, y op zoom 13) -> aantal lege foto's; bij 12 slaan we de bron daar over
-        self.last_src = ""
+        self.last_src = ""  # bron die het meeste van de laatste foto gaf
+        self.zuiver = False  # kwam die laatste foto helemaal uit de beste bron?
         self._here = None
         self._bing = None
 
@@ -287,6 +289,8 @@ class Ortho:
         """Beeld op een raster van lat/lon-punten (H, W). Zoom volgt uit de gewenste resolutie."""
         clat, clon = float(np.mean(lat)), float(np.mean(lon))
         self._here = (clat, clon)
+        self.zuiver = False
+        beste = self.source(clat, clon)
         for _ in range(len(SOURCES)):
             src = self.source(clat, clon)
             if src is None:
@@ -305,6 +309,7 @@ class Ortho:
                 van[naam] = van.get(naam, 0) + stuk.size // 3
             if got.mean() > 0.9:
                 self.last_src = max(van, key=van.get)
+                self.zuiver = bool(got.all()) and list(van) == [beste[0]]
                 return out
             if src[0] in self.dead:
                 continue

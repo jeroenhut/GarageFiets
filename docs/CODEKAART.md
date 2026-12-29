@@ -1,6 +1,6 @@
 # Codekaart
 
-Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDING.md). Voor het grote plaatje zie [ARCHITECTUUR.md](ARCHITECTUUR.md). De regelaantallen zijn bij benadering (versie 15.16) en geven aan hoe groot een bestand is.
+Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDING.md). Voor het grote plaatje zie [ARCHITECTUUR.md](ARCHITECTUUR.md). De regelaantallen zijn bij benadering (versie 15.21) en geven aan hoe groot een bestand is.
 
 ## Starten en installeren (hoofdmap)
 
@@ -27,7 +27,7 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `trainer.py` | 493 | Bluetooth FTMS (bleak): trainer en hartslag verbinden en vanzelf opnieuw verbinden (`BluetoothSensor`), antwoorden van de trainer lezen (`_opdracht`), vermogen en cadans lezen, helling (SIM) of doelvermogen (ERG) sturen. `SimTrainer` voor tests en demo. |
 | `erg.py` | 61 | Doelvermogen loslaten als je stilvalt, en rustig weer opbouwen |
 | `weather.py` | 137 | Actuele wind en windstoten van Open-Meteo op meerdere punten langs de route |
-| `terrain.py` | 341 | Beschutting per 20 m uit OSM: bos, bebouwing, bomenrijen en heggen aan de windkant. Wegdek en rolweerstand. |
+| `terrain.py` | 334 | Beschutting per 20 m uit OSM: bos, bebouwing, bomenrijen en heggen aan de windkant. Wegdek en rolweerstand. |
 | `standaard.py` | 117 | De standaardtrainingen, als leesbare tekst: een training toevoegen is één regel |
 | `training.py` | 1020 | **Trainen**: workout in blokken verdelen, klimtijd en kJ, ritten ontwerpen, advies per gebied, en `Plan` dat tijdens de rit het blok aan de weg koppelt |
 | `lussen.py` | 187 | Echte rondes in een wegennet: de rand van een paar vakken op de kaart (`Vakken`) |
@@ -48,7 +48,8 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `gebied.py` | 1320 | Trainingsgebied: wegen ophalen, klimmen zoeken, compact wegennet, bouwroute (postbodeprobleem), en de lijn van een rit door de gebouwde wereld |
 | `rondenet.py` | 183 | Een bekende ronde door de wereld van een trainingsgebied: klimmen terugvinden in het net en verbinden |
 | `toerlus.py` | 358 | De gesloten grote ronde door een gebied (`wiel`) en een tweede weg naar losse stukken (`zonder_schakels`) |
-| `nacht.py` | 281 | Alles in één keer bouwen: wat is er te doen, in welke volgorde, wanneer, en de pc wakker houden (`/api3d/nacht`) |
+| `wijzigingen.py` | 63 | Welke versie veranderde iets aan de werelden, en voor welke werelden geldt dat? Bepaalt wat opnieuw gebouwd wordt |
+| `nacht.py` | 286 | Alles in één keer bouwen: wat is er te doen, in welke volgorde, wanneer, en de pc wakker houden (`/api3d/nacht`) |
 | `karakter.py` | 91 | Muren, daken, luiken en vakwerk van een gebied, uit `web3d/karakter.json` |
 | `rondes.py`, `rondes.json` | 271 | Rondes over bekende klimmen bij Vrij fietsen: klimmen op naam terugzoeken in het wegennet en er een ronde van maken |
 | `gebieden.json` | 29 | De catalogus: 27 grote gebieden met beschrijving, landschapstype en bekende klimmen, naar de Klimkaart van de eigenaar |
@@ -64,7 +65,7 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `bijzonder.py` | 550 | Eigen vormen voor gebouwen die geen huis zijn: garageboxen, bouwplaatsen, stacaravans, tanks, tankstations, woonboten enz. |
 | `gebouwdata.py` | 1226 | Echte gebouwen ophalen: 3DBAG, 3D Tiles (Duitsland, Zwitserland), BD TOPO, EUBUCCO en eigen CityGML/CityJSON. Alles naar één vorm, met cache per vakje |
 | `dakvorm.py` | 659 | Echte gebouwen koppelen aan OSM en aankleden: gevels tot de echte daklijn, overstek, goot, dakkapel, schoorsteen, zonnepanelen, bouwjaar |
-| `zijwegen.py` | 693 | Zijwegen: hoogte, aansluitingen, belijning, terrein eronder vlak leggen |
+| `zijwegen.py` | 710 | Zijwegen: hoogte, aansluitingen, belijning, terrein eronder vlak leggen |
 | `straatvlak.py` | 447 | Alle verharding van een tegel als één vlak: wegen, paden, stoepranden, stoepen, berm en kade, met ronde hoeken en zonder overlap |
 | `grond.py` | 313 | Eén doorlopende grond: aansluiting op de route, terrassen onder huizen, oevers, en het terrein met de verharding eruit gesneden |
 | `vloeiend.py` | 108 | Hoekige kaartlijnen omzetten in vloeiende bochten (route en zijwegen) |
@@ -86,17 +87,20 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `../tests/test_dorp.py` | 94 | Water op de kaart, voortuinen en echte namen op gevels |
 | `voortgang.py` | 64 | Alle bouwen bij elkaar voor de balk bovenin (`/api3d/bouw`) |
 | `../app/logboek.py` | 271 | Logboek per dag, sleutels eruit, zip om op te sturen |
-| `builder.py` | 157 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim in `status.json`; een laptop laat het aan de pc over |
+| `builder.py` | 165 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim in `status.json`; een laptop laat het aan de pc over |
 | `bouwproces.py` | 61 | Het eigen programma waarin één wereld gebouwd wordt, met hartslag en lagere voorrang |
-| `pipeline.py` | 390 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
+| `pipeline.py` | 396 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
 | `klok.py` | 99 | Tijd per stap van een bouw, en een schatting van vertrekken na vijf kilometer |
-| `world.py` | 2220 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
-| `overpass.py` | 86 | Een vraag stellen aan OpenStreetMap: welke server, wachten bij drukte |
+| `world.py` | 2049 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
+| `overpass.py` | 89 | Een vraag stellen aan OpenStreetMap: welke server, wachten bij drukte |
 | `osm3d.py` | 349 | Wat we van OpenStreetMap vragen (in vakken van 6 km, met cache), plaatsnamen, landgebruikklassen, wegstijl, gebouwparameters |
 | `dem.py` | 431 | Hoogte: `Hoogtemodel` gebruikt het AHN (PDOK) in Nederland, laserhoogtes van Mapterhorn in de rest van Europa (`Laser`), en anders Terrarium-tegels (AWS Open Data) |
 | `elevation.py` | 264 | Hoogteprofiel verbeteren: eigen GeoTIFF's, IGN Frankrijk, bruggen en tunnels, uitschieters, gladmaken |
 | `landcover.py` | 106 | ESA WorldCover (10 m) per stukje lezen via HTTP-range-requests |
-| `ortho.py` | 366 | Luchtfoto's per land (PDOK, IGN, swisstopo, basemap.at, PNOA, Bing via Cesium ion, anders Sentinel-2 cloudless) |
+| `ortho.py` | 371 | Luchtfoto's per land (PDOK, IGN, swisstopo, basemap.at, PNOA, Bing via Cesium ion, anders Sentinel-2 cloudless) |
+| `pandtekenen.py` | 285 | Eén gebouw tekenen (gevels, dak, sokkel), los van de keuzes, zodat het over meer processen kan |
+| `hergebruik.py` | 107 | Luchtfoto's en gelijke tegels laten staan als een wereld opnieuw gebouwd wordt |
+| `../tests/test_hergebruik.py` | 214 | Proeven: alleen bouwen wat nodig is, en met hergebruik precies dezelfde wereld |
 | `ploeg.py` | 106 | Bouwwerk over meer processen verdelen, en Windows op volle kracht zetten |
 | `wegdek.py` | 140 | Waar ligt op de route geen asfalt: kasseien, klinkers, beton of grind volgens de kaart (`dek.json`) |
 | `verteland.py` | 169 | Bossen, hagen, dorpen en kerken op het verre land, tot ruim 5 km (`verte.pts`) |
@@ -117,12 +121,12 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 
 | Bestand | Regels | Doet |
 |---|---:|---|
-| `index.html` | 841 | De pagina: navigatie, schermen, HUD, importmap voor three.js |
+| `index.html` | 807 | De pagina: navigatie, schermen, HUD, importmap voor three.js |
 | `style3d.css` | | Opmaak |
 | `klim.js` | 367 | Klimmen uit het hoogteprofiel halen, het klimbord midden boven in beeld (lijn, percentages per 100 m, resterende tijd), en de kleuren per helling |
 | `hoogtelijnen.js` | 131 | Het hele hoogteprofiel onderin en de hellingmeter rechtsonder |
-| `menu.js` | 653 | **Hoofdmenu**: routelijst, hoogteprofiel als landschap, omslagfoto, bouwen, GPX toevoegen, 'Over deze wereld' |
-| `trainen.js` | 814 | **Tabblad Trainen**: workout kiezen, kaart en lijst met gebieden, voorgestelde ritten met profiel en tabel |
+| `menu.js` | 654 | **Hoofdmenu**: routelijst, hoogteprofiel als landschap, omslagfoto, bouwen, GPX toevoegen, 'Over deze wereld' |
+| `trainen.js` | 819 | **Tabblad Trainen**: workout kiezen, kaart en lijst met gebieden, voorgestelde ritten met profiel en tabel |
 | `trainingbeeld.js` | 230 | De training tijdens de rit: kaart met doel en meter, blokkenbalk, aftellen, automatische rondes, ERG aan en uit, vermogen per 2% |
 | `poorten.js` | 239 | De training in de wereld: poorten aan begin en eind van een blok, gekleurde lijnen langs de weg, afstandsborden |
 | `osmkaart.js` | 111 | OpenStreetMap als ondergrond op een canvas, met bronvermelding |

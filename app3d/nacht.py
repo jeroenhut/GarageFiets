@@ -21,13 +21,11 @@ from fastapi import APIRouter, HTTPException
 from app import config
 from app import server as gf
 
-from . import gebied, pipeline, rondenet, rondes, trainen
+from . import gebied, pipeline, rondenet, rondes, trainen, wijzigingen
 from .dem import GROF
 
 router = APIRouter(prefix="/api3d/nacht")
 VAN, TOT = 23, 7  # uur
-# een gebied van voor deze versie komt opnieuw aan de beurt. Verhoog dit als bouwen iets nieuws oplevert
-SINDS = (15, 16)
 POGINGEN = 2  # zo vaak proberen we iets; daarna slaan we het over en staat het in de lijst
 SCHIJF = 12e9  # bytes die minstens vrij moeten blijven
 PER_KM = 28.0  # s bouwtijd per km bouwroute, zolang er nog niets gemeten is (Zuid-Limburg: 63,7 km in 29 min)
@@ -75,20 +73,21 @@ def oude_regels(n) -> bool:
     return bool(n) and (n.data.get("info") or {}).get("regels", 1) < gebied.REGELS
 
 
-def _versie(t) -> tuple:
-    return tuple(int(q) for q in str(t or "0").split(".") if q.isdigit())
-
-
 def werk(wijze: str = "door") -> list[dict]:
-    """Alles wat bij de opdracht hoort: [{id, soort, naam, slug, km, stand}]. stand: klaar, bezig, fout of open."""
+    """Alles wat bij de opdracht hoort: [{id, soort, naam, slug, km, stand, oud, nieuw, duur}]. stand: klaar, bezig, fout of
+    open. oud: er staat een wereld, maar opnieuw bouwen levert iets op; `nieuw` zegt wat. duur: s van de vorige bouw."""
     uit = []
 
-    def erbij(soort, id_, naam, slug, km, vernieuw=False):
+    def erbij(soort, id_, naam, slug, km):
         s = pipeline.status(slug)
         heel, bezig = pipeline.heel(slug, s), pipeline.bezig(s)
-        oud = vernieuw and heel and (_versie(s.get("app")) < SINDS or oude_regels(trainen.net_van(slug)))
+        nieuw = wijzigingen.nodig(slug, s) if heel else []
+        if heel and soort == "gebied" and not nieuw and oude_regels(trainen.net_van(slug)):
+            nieuw = ["een beter wegennet"]
+        oud = bool(nieuw)
         stand = "bezig" if bezig else "fout" if s.get("state") == "error" else "klaar" if heel and not oud else "open"
-        uit.append(dict(id=id_, soort=soort, naam=naam, slug=slug, km=km, stand=stand, oud=oud))
+        duur = ((s.get("stats") or {}).get("tijden") or {}).get("totaal") if oud else None
+        uit.append(dict(id=id_, soort=soort, naam=naam, slug=slug, km=km, stand=stand, oud=oud, nieuw=nieuw, duur=duur))
 
     for g in gebied.GEBIEDEN + trainen.eigen_gebieden():
         slug = gebied.slug_van(g["id"])
@@ -104,10 +103,14 @@ def werk(wijze: str = "door") -> list[dict]:
                 if w == "fout"
                 else "open"
             )
-            uit.append(dict(id=g["id"], soort="gebied", naam=g["naam"], slug=slug, km=g["km"], stand=stand, oud=False))
+            uit.append(
+                dict(
+                    id=g["id"], soort="gebied", naam=g["naam"], slug=slug, km=g["km"], stand=stand, oud=False, nieuw=[]
+                )
+            )
             continue
         n = trainen.net_van(slug)
-        erbij("gebied", g["id"], g["naam"], slug, n.data["bouwlengte"] / 1000 if n else 1.6 * g["km"], True)
+        erbij("gebied", g["id"], g["naam"], slug, n.data["bouwlengte"] / 1000 if n else 1.6 * g["km"])
     if wijze == "kaart":
         return uit
     for r in rondes.RONDES:  # wat niet in een gebied ligt
@@ -141,7 +144,7 @@ def resterend(lijst: list[dict], wijze: str) -> float:
             deel = 1.0
             if q["stand"] == "bezig" and not per:
                 deel = 1 - (pipeline.status(q["slug"]).get("pct") or 0) / 100
-            s += (per or VASTE_TIJD + snel * q["km"]) * deel
+            s += (per or q.get("duur") or VASTE_TIJD + snel * q["km"]) * deel
     return s
 
 
@@ -260,6 +263,8 @@ def _stand() -> dict:
         totaal=len(lijst),
         nu=dict(naam=nu["naam"], stap=st.get("stage") or "", pct=st.get("pct") or 0) if nu else None,
         mislukt=[q["naam"] for q in lijst if q["stand"] == "fout"],
+        bijwerken=sum(q["oud"] and q["stand"] == "open" for q in lijst),
+        waarom=list(dict.fromkeys(t for q in lijst if q["stand"] == "open" for t in q["nieuw"])),
         uren={w: round(resterend(lijst if w == s["wijze"] else werk(w), w) / 3600, 1) for w in ("door", "kaart")}
         if not s["aan"]
         else {s["wijze"]: round(resterend(lijst, s["wijze"]) / 3600, 1)},

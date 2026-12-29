@@ -66,9 +66,19 @@ dag, laat, vroeg = (time.mktime((2026, 12, 27, u, 30, 0, 0, 0, -1)) for u in (14
 assert not nacht.nacht_nu(dag) and nacht.nacht_nu(laat) and nacht.nacht_nu(vroeg)
 nacht.zet(dict(aan=True, wijze="nacht"))
 assert nacht.volgende(nu=dag) is None and nacht.lees()["aan"], "overdag wacht hij"
+q = nacht.stand()
+assert (q["klaar"], q["bijwerken"], q["waarom"]) == (3, 1, ["echte rondes in plaats van heen en weer"]), q
 assert nacht.volgende(nu=laat) == "gebied-twee", "die is van voor 15.16"
 af("gebied-twee")
 assert nacht.volgende(nu=vroeg) is None and nacht.stand()["melding"] == "Alles staat klaar."
+
+# ook een eigen route of losse ronde komt opnieuw aan de beurt, maar alleen als een nieuwere versie daar iets aan verandert
+pipeline.set_status("mijn-rondje", app="15.15", stats=dict(tijden=dict(totaal=60)))
+assert not [q for q in nacht.werk() if q["oud"]], "15.16 ging alleen over gebieden"
+pipeline.set_status("mijn-rondje", app="15.13.2")
+q = [q for q in nacht.werk() if q["oud"]]
+assert [(w["naam"], w["duur"]) for w in q] == [("Mijn rondje", 60)] and nacht.resterend(q, "door") == 60, q
+af("mijn-rondje")
 
 # een wegennet van oude makelij telt ook als oud, al is de wereld met deze versie gebouwd
 from types import SimpleNamespace

@@ -96,8 +96,29 @@ Sinds 15.12 staat na elke bouw een overzicht in het logboek (`app3d/klok.py`), o
 
 Verder kan nog:
 
-- **Gebouwen** rekenen op één kern en zijn nu de langste stap. Het toeval komt per pand uit het OSM-nummer, maar de keuzes hangen wel van de volgorde af: `europa.Kit.choose()` kijkt naar eerder gekozen buren (`self.used`) en huizen in een rij delen `rij['jaar']` en `rij['keus']`. Eerst dus alle keuzes op volgorde, daarna pas het tekenen verdelen. Zes keer zo snel zou Zuid-Limburg van 29 naar ongeveer 23,5 minuten brengen.
+- **Keuzes per gebouw** staan nog op één kern. Ze hangen van de volgorde af: `europa.Kit.choose()` kijkt naar eerder gekozen buren (`self.used`) en huizen in een rij delen `rij['jaar']` en `rij['keus']`. Het tekenen is sinds 15.21 wel verdeeld (`pandtekenen.py`).
+- **Bergen in de verte** (6 tot 15 s) hangen niet van huizen of bomen af en kunnen naast de rest lopen.
 - **Eerder kunnen rijden**: de eerste kilometers klaarzetten en verder bouwen terwijl je fietst. Dat scheelt het meeste wachten, maar raakt de hele bouwer. Ontwerp: [VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md](VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md).
+
+### Opnieuw bouwen (15.21)
+
+Uit het logboek van de eigenaar, met alle gegevens al opgehaald (15.20.2, i5-14600K):
+
+| Stap | Groot-Limburg (18.294 panden) | Vlaamse finale (9.011 panden) | Sinds 15.21 |
+|---|---:|---:|---|
+| Gebouwen | 150 s | 44 s | tekenen verdeeld over 6 processen |
+| Luchtfoto's | 30 s | 47 s | blijven staan |
+| Wereld klaarzetten | 28 s | 14 s | alleen gewijzigde tegels |
+| De rest | 173 s | 85 s | gelijk |
+| **Samen** | **381 s** | **190 s** | |
+
+Op de testcomputer met twee kernen gingen gebouwen van 38,5 naar 28 seconden (Rijk van Nijmegen, 9 km) en van 27,8 naar 17,5 (Bad Iburg, 7 km). Op de pc nog niet gemeten; vergelijk daarvoor de regel *Bouwtijd* in het logboek.
+
+Afspraken die hierbij horen:
+
+- Hergebruik mag de uitkomst nooit veranderen. `test_zelfde_wereld` in `test_hergebruik` bouwt een dorp drie keer en vergelijkt elk bestand.
+- Verandert er iets aan de luchtfoto's, verhoog dan `FOTO` in `ortho.py`. De test vraagt daar om.
+- Verandert er iets aan de werelden zelf, zet de versie dan in `wijzigingen.py`.
 
 ### Gemeten op de pc (29 december 2026, 15.20.2)
 

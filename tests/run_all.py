@@ -30,6 +30,7 @@ PY = [  # (module, langzaam?)
     ("tests.test_verteland", False),
     ("tests.test_vangnet", False),
     ("tests.test_snelbouw", False),
+    ("tests.test_hergebruik", False),
     ("tests.test_lussen", False),
     ("tests.test_uitleg", False),
     ("tests.test_gebouwen", False),

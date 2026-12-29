@@ -16,7 +16,7 @@ from pathlib import Path
 
 from app import config, logboek
 
-from . import elevation, klok, osm3d, wegdek
+from . import elevation, hergebruik, klok, osm3d, wegdek
 from .dem import DEM, Hoogtemodel
 from .world import build_world
 
@@ -161,6 +161,9 @@ def neerzetten(van: Path, naar: Path):
         nieuw, oud = naar / ".nieuw", naar / ".oud"
         for d in (nieuw, oud):
             shutil.rmtree(d, ignore_errors=True)
+        codes = hergebruik.vingers(van)
+        verwijs = hergebruik.Verwijzer(naar, codes)
+        (van / hergebruik.VINGERS).write_text(json.dumps(codes, separators=(",", ":")), "utf-8")
         paren = []
         for p in van.rglob("*"):
             doel = nieuw / p.relative_to(van)
@@ -170,7 +173,9 @@ def neerzetten(van: Path, naar: Path):
                 doel.parent.mkdir(parents=True, exist_ok=True)
                 paren.append((p, doel))
         with ThreadPoolExecutor(8) as pool:
-            list(pool.map(lambda q: _volhouden(shutil.copyfile, *q), paren))
+            list(pool.map(lambda q: verwijs(*q) or _volhouden(shutil.copyfile, *q), paren))
+        if verwijs.aantal:
+            print(f"{naar.name}: {verwijs.aantal} van de {len(codes)} tegelbestanden waren gelijk gebleven")
         config.write_json(naar / MERK, dict(host=socket.gethostname(), app=system.version(), tijd=time.time()))
         for keer in range(3):  # een NAS die even hapert
             try:
@@ -202,7 +207,7 @@ def _wissel(naar: Path):
             try:
                 _volhouden(doel.rename, oud / p.name)
             except OSError:  # de oude map blijft bezet: dan bestand voor bestand eroverheen
-                shutil.copytree(p, doel, dirs_exist_ok=True)
+                shutil.copytree(p, doel, dirs_exist_ok=True, copy_function=hergebruik.kopieer)
                 continue
         _volhouden(p.replace, doel)
     merk.unlink(missing_ok=True)
@@ -341,6 +346,7 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
             far_dem=far_dem,
             ortho=ortho,
             gebouwen=gebouwen,
+            vorige=worlds_dir() / slug,
             progress=lambda st, f: prog(st, 0.45 + 0.55 * f),
         )
         stats["gebouwbronnen"] = verslag

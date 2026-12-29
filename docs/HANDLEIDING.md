@@ -172,7 +172,7 @@ Tijdens de rit telt het venster af in meters: tot de top of tot de volgende klim
 
 **De route past zich aan.** Rijd je in de rust harder of zachter dan gepland, dan wordt de weg naar de volgende klim langer of korter, zodat je blok op tijd begint. Soms wordt het een andere klim die even goed past. Je krijgt er een melding van en ziet het op de kaart. Wil je dat niet, zet *Route* op de startkaart dan op **Blijft zoals gepland**.
 
-**Alle gebieden bouwen.** Links onderaan bij Training. Dit staat los van de training die je gekozen hebt: elk gebied wordt helemaal gebouwd. Kies *elke nacht van 23.00 tot 7.00 uur*, *nu, tot alles klaar is* of *alleen de kaarten*. Laat de pc en Garagefiets aan staan; de pc valt dan niet in slaap. Je kunt het ook op de laptop aanzetten: de pc doet het werk. Onder de knop zie je hoe ver het is. Wat om 7 uur nog bezig is, wordt afgemaakt.
+**Alle gebieden bouwen.** Links onderaan bij Training. Dit staat los van de training die je gekozen hebt: elk gebied wordt helemaal gebouwd. Kies *elke nacht van 23.00 tot 7.00 uur*, *nu, tot alles klaar is* of *alleen de kaarten*. Laat de pc en Garagefiets aan staan; de pc valt dan niet in slaap. Je kunt het ook op de laptop aanzetten: de pc doet het werk. Hij kijkt eerst wat er al staat: werelden die nog goed zijn slaat hij over, en het venster zegt welke verouderd zijn en waarom. Onder de knop zie je hoe ver het is. Wat om 7 uur nog bezig is, wordt afgemaakt.
 
 Met **Eigen gebied toevoegen** zoek je zelf een plaats of berg op. Bewaarde trainingen staan in het hoofdmenu onder *Trainingen*.
 

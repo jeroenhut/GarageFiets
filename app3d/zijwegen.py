@@ -152,6 +152,19 @@ class Kleur:
         return c
 
 
+def _kleden(g, *lijst) -> list:
+    """Losse vlakken [(rand, kleur, lift)] op de grond `g` leggen -> per vlak (midden, plek, kleur), of None als er niets is."""
+    from shapely import Polygon, make_valid
+
+    uit = []
+    for rand, kleur, lift in lijst:
+        d = straatvlak.driehoeken(make_valid(Polygon(rand)), g.x0, g.z0, g.cel / 3)
+        P = d.reshape(-1, 2)
+        plek = np.stack([P[:, 0], g.y(P, lift), P[:, 1]], 1) if len(d) else None
+        uit.append((P.mean(0), plek, np.tile(kleur, (len(P), 1))) if len(d) else None)
+    return uit
+
+
 class SideRoads:
     """Alle wegen naast de route: hoogte, aansluitingen, kruispunten, strepen, en het terrein eronder vlak gelegd.
     `grond` geeft de hoogte van de grond en de lijn van de route (grond.py)."""
@@ -179,6 +192,7 @@ class SideRoads:
             if len(P) >= 2:
                 self.roads.append({"P": P, "w": float(w), "col": col, "t": t, "hw": hw, "kind": surface_of(t)})
         self.corridor = corridor
+        self._hoeken = None  # hetzelfde als on_route, klaar om in te zoeken
         self.on_route = []  # (routepunt, plek, breedte, richting, hoekstraal) van echte aansluitingen
         self.junctions = []  # (punt op de wegrand, richting van de route af, weg)
         self.drawn = None  # KD-boom van de getekende zijwegen (voor on_road)
@@ -297,16 +311,18 @@ class SideRoads:
                 )
             )
 
-    def kleed(self, kind, rand, kleur, lift=0.05):
-        """Los verhard vlak (tuinpad, plein voor een winkel) dat de grond volgt. rand: omtrek (N x 2)."""
-        from shapely import Polygon, make_valid
-
-        g = self.grond
-        d = straatvlak.driehoeken(make_valid(Polygon(rand)), g.x0, g.z0, g.cel / 3)
-        if len(d):
-            P = d.reshape(-1, 2)
-            m = P.mean(0)
-            self.T(*m)[kind].append((np.stack([P[:, 0], g.y(P, lift), P[:, 1]], 1), np.tile(kleur, (len(P), 1))))
+    def kleden(self, lijst):
+        """Losse verharde vlakken en gazons (tuinpad, plein voor een winkel) die de grond volgen, verdeeld over de processen.
+        lijst: [(soort, omtrek N x 2, kleur, lift)]; ze komen in deze volgorde in de tegels."""
+        groepen = [[q[1:] for q in lijst[i : i + 16]] for i in range(0, len(lijst), 16)]
+        uit = (
+            self.ploeg.verdeel(_kleden, self.grond, groepen)
+            if self.ploeg
+            else (_kleden(self.grond, *g) for g in groepen)
+        )
+        for (kind, *_), stuk in zip(lijst, (q for groep in uit for q in groep)):
+            if stuk:
+                self.T(*stuk[0])[kind].append(stuk[1:])
 
     # ---------------------------------------------------------------- kruispunten
     def _armen(self, alles=False):
@@ -681,10 +697,11 @@ class SideRoads:
         # aansluitvlakken met hun afgeronde hoeken
         p = np.stack([x, z], 1)
         if self.on_route:
-            C = np.array([o[1] for o in self.on_route])
-            U = np.array([o[3] for o in self.on_route])
-            W, rad = np.array([o[2] for o in self.on_route]), np.array([o[4] for o in self.on_route])
-            _, js = cKDTree(C).query(p, k=[1, 2] if len(C) > 1 else [1])
+            if self._hoeken is None or len(self._hoeken[0]) != len(self.on_route):  # dit wordt duizenden keren gevraagd
+                C, W, U, rad = (np.array([o[i] for o in self.on_route]) for i in (1, 2, 3, 4))
+                self._hoeken = C, W, U, rad, cKDTree(C)
+            C, W, U, rad, boom = self._hoeken
+            _, js = boom.query(p, k=[1, 2] if len(C) > 1 else [1])
             for j in js.T:
                 q = p - C[j]
                 out = (q * U[j]).sum(1)

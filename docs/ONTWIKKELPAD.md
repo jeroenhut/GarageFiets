@@ -57,7 +57,7 @@ Vernieuwd op 29 december 2026, na een beoordeling door ChatGPT. Wat klaar is sta
 
 #### Stap 1 · Geloofwaardige wegen en overgangen
 
-Naar voren gehaald. Hiervoor moeten gebieden opnieuw gebouwd worden; dan is het zonde om eerst alle 27 te bouwen. Op volgorde:
+Naar voren gehaald. Hiervoor moeten gebieden opnieuw gebouwd worden; dan is het zonde om eerst alle 27 te bouwen. Zet de versie in [`wijzigingen.py`](../app3d/wijzigingen.py); dan bouwt de app alleen wat nodig is. Op volgorde:
 
 - [ ] **Kruispunten en zijwegen**: vorm, stoepranden, markering en hoogte. Herstel de startboog op de kruising bij Groesbeek (punt 1) en scheve zijwegen op hellingen bij Domaso (35) en Groesbeek (4). Koppel op een helling de linker- en rechterrand aan het midden. Bekijk hoe [osm2streets](https://github.com/a-b-street/osm2streets) (Apache-2.0) de wegranden laat snijden (`geometry/general_case.rs`).
 - [ ] **Gevonden in de Vlaamse finale** (pc, 29 december, 15.20.3 en ouder): stoep die aan het eind boven de grond zweeft (km 28,0), kaal plein in plaats van een zijweg bij de overweg (km 9,65), lichtgrijze grond die in gras overloopt (km 32,6), bleek gras zonder sprieten naast de weg (km 0,96).
@@ -133,7 +133,7 @@ Code bekeken op 28 december 2026 (lijst van ChatGPT, nagelopen door Claude). We 
 
 Niet als los project, maar steeds het deel waar een stap toch aan werkt.
 
-- [ ] **`app3d/world.py` opsplitsen** (2220 regels, eind december 2026). Begin bij stap 1 met de wegen. Eerst tests per deel, dan splitsen.
+- [ ] **`app3d/world.py` opsplitsen** (2050 regels). Het tekenen van gebouwen staat sinds 15.21 los (`pandtekenen.py`). Verder bij stap 1 met de wegen. Eerst tests per deel, dan splitsen.
 - [ ] **`web3d/world3d.js` opsplitsen** (4692 regels en groeiend). Begin met kwaliteit en meten (`maakRegelaar`, `meting`, `kosten`) bij het bijstellen op de laptop; daarna terrein, weg en camera.
 - [ ] **De trainerbesturing los van de ritlus** in [`server.py`](../app/server.py), bij stap 2. `erg.py` is het begin.
 - [ ] **Visuele regressietest**: vaste standpunten automatisch fotograferen en vergelijken met referentiebeelden.

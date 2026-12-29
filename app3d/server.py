@@ -20,7 +20,7 @@ from fastapi.staticfiles import StaticFiles
 from app import config, logboek
 from app import server as gf
 
-from . import pipeline
+from . import pipeline, wijzigingen
 
 HOST = socket.gethostname()
 WEB = config.ROOT / "web3d"
@@ -123,6 +123,7 @@ def worlds():
                 "ronde": bool(r.get("ronde")),  # een bekende ronde; met rit erbij loopt hij door een trainingsgebied
                 "gebied": r.get("gebied"),
                 "world": s,
+                "nieuw": wijzigingen.nodig(r.get("rit") or r["slug"], s) if s.get("state") == "done" else [],
                 "ready": pipeline.heel(r.get("rit") or r["slug"], s),
             }
         )

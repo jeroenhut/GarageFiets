@@ -15,6 +15,27 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.21] · Slimmer en sneller opnieuw bouwen · 29 december 2026
+Gemaakt door: Claude, op verzoek van de eigenaar, met de bouwtijden uit zijn logboek.
+
+### Nieuw
+- **Eerst kijken wat er al staat.** *Alle gebieden bouwen* controleert elke wereld: gebieden, losse rondes en eigen routes. Wat nog goed is, slaat hij over. Het venster zegt hoeveel werelden verouderd zijn en wat er nieuw aan is. Bij een route staat dat ook onder de knop met details. De lijst staat in `app3d/wijzigingen.py`; een versie kan daar ook alleen gelden voor werelden met bijvoorbeeld kasseien of bruggen.
+- **Luchtfoto's blijven staan** als een wereld opnieuw gebouwd wordt en de plek en de bron gelijk zijn (`app3d/hergebruik.py`). Dat geldt vanaf de tweede bouw met deze versie: oudere werelden weten niet uit welke bron hun foto kwam.
+- **Alleen wat veranderd is gaat naar de bibliotheek.** Gelijk gebleven tegels en foto's worden niet nog eens over het netwerk gestuurd.
+
+### Veranderd
+- **Gebouwen tekenen gaat over meer processen** (`app3d/pandtekenen.py`), net als de wegen en het terrein al deden. Gebouwen waren bij opnieuw bouwen de langste stap, ongeveer 40% van de tijd, en gebruikten één kern. Ook tuinpaden en gazons worden verdeeld. Dit helpt bij elke bouw, ook de eerste.
+- De dakkleur komt altijd uit de bewaarde foto. Een dak kan daardoor een tikje anders van kleur zijn dan in 15.20.
+
+### Opgelost
+- Twee delen van één pand konden dezelfde dakvorm delen. Schoof het huis opzij voor de weg, dan schoof het dak van het tweede deel twee keer.
+
+### Opnieuw bouwen nodig?
+Nee. Losse rondes en eigen routes van voor 15.14 komen bij *Alle gebieden bouwen* wel opnieuw aan de beurt; tot nu toe gebeurde dat alleen bij gebieden.
+
+### Getest
+Alle tests, met nieuwe in `test_hergebruik`. Twee stukken met echte kaartgegevens (Rijk van Nijmegen en Bad Iburg, samen 5011 panden) gebouwd met 15.20.3 en met deze versie, met één en met twee processen: elke tegel is byte voor byte gelijk. Niet getest: de tijdwinst op de pc van de eigenaar, en verwijzingen naar bestanden op zijn NAS (kan die dat niet, dan wordt er gewoon gekopieerd).
+
 ## [15.20.3] · Kasseien rijden weer als kasseien · 29 december 2026
 Gemaakt door: Claude, na de Controleronde en het logboek van de pc (De Vlaamse finale).
 

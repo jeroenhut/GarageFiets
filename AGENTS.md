@@ -13,7 +13,7 @@ De korte ingang. Begin hier. Lees de rest alleen als de taak erom vraagt: [docs/
 - **Gedeelde onderdelen** (hoogteprofiel, trainer, ritopslag, wereldindeling): onderzoek ook de gevolgen voor de rest.
 - Ben je het oneens met de koers? Zeg het en leg uit waarom ([ONTWIKKELPAD §5](docs/ONTWIKKELPAD.md#5-een-ander-pad-voorstellen)).
 - **Uitleg hoort bij de code.** Nieuwe functie of klasse: docstring of `/** */` met wat eruit komt en waarom. Verandert het gedrag, dan verandert de uitleg mee. Lees de code voordat je haar uitlegt; raad niet op grond van de naam. Afspraken: [CONTRIBUTING.md](CONTRIBUTING.md#codestijl).
-- **Afronden:** commit met een duidelijke beschrijving (wat, waarom, getest, opnieuw bouwen nodig?). Onafgemaakt of overdracht: werk `docs/STAND.md` bij. Een uitgave: `VERSION` verhogen en een blok in `CHANGELOG.md`.
+- **Afronden:** commit met een duidelijke beschrijving (wat, waarom, getest, opnieuw bouwen nodig?). Onafgemaakt of overdracht: werk `docs/STAND.md` bij. Een uitgave: `VERSION` verhogen en een blok in `CHANGELOG.md`. Moeten werelden opnieuw, zet de versie dan ook in `app3d/wijzigingen.py`, met `geldt` als het maar om een deel van de werelden gaat.
 
 ## Starten en testen
 
@@ -83,7 +83,7 @@ ruff check .                               # Python-lint
 | De eigenaar stuurt een logboek (`garagefiets-logboek-….zip`) | Zoek eerst op `FOUT`, dan op `haperingen` en `vorige stap`; `stand.json` = stand van de werelden | `app/logboek.py`, `web3d/logboek.js` |
 | Voortgang van bouwen of laden klopt niet | `web3d/bouwbalk.js`, `app3d/voortgang.py`; laden: `laadStap` en `landschap` in `web3d/app3d.js` | `set_status` in `app3d/pipeline.py` |
 | Hoofdmenu | `web3d/menu.js`, `web3d/style3d.css` | [docs/STIJL.md](docs/STIJL.md) |
-| Bouwen duurt lang | tijden per stap in het logboek (`bouw`), [docs/SNELHEID.md](docs/SNELHEID.md) | `app3d/ploeg.py`, `teken()` in `app3d/straatvlak.py`, `vooruit()` in `app3d/ortho.py` |
+| Bouwen duurt lang | tijden per stap in het logboek (`bouw`), [docs/SNELHEID.md](docs/SNELHEID.md) | `app3d/ploeg.py`, `teken()` in `app3d/straatvlak.py` en `app3d/pandtekenen.py`, `vooruit()` in `app3d/ortho.py`, `app3d/hergebruik.py` |
 | Traag, haperingen, laptop of desktop verkeerd herkend, 30 of 60 beelden | `web3d/profiel.js` (`tests/profiel.mjs`, `tests/laptopbeeld.mjs`), [docs/SNELHEID.md](docs/SNELHEID.md) | `maakRegelaar`, `init`, `loop` in `web3d/world3d.js`; `web3d/regelaar.js` |
 | Stukken landschap laden niet of te laat, balk blijft staan | `web3d/tegelplan.js` | `streamTiles`, `loadTile` in `web3d/world3d.js` |
 | Spiegeling in water, lichtbundels, zonrand, lantaarnlicht, hoekschaduw | `web3d/effecten.js`, [docs/EFFECTEN.md](docs/EFFECTEN.md) | `pond`, `lak`, `lamp` in `web3d/gpu.js`; `web3d/reflection.js`; `web3d/beeld.js` |
@@ -102,6 +102,7 @@ ruff check .                               # Python-lint
 | Verkeerd wegdek op de route (kasseien, beton, grind) | `dek.json` van de wereld, `app3d/wegdek.py` (`test_wegdek`) | `buildRoad` en `betonKenmerk` in `web3d/world3d.js`, `wegdek()` in `web3d/gpu.js` |
 | Alles van één soort heeft dezelfde verkeerde foto of kleur | `eigenShader` in `web3d/gpu.js` | elk materiaal met een eigen `...Node` moet een eigen naam hebben |
 | Training geweigerd na opnieuw bouwen | `net_pad`, `past` en `rit_data` in `app3d/gebied.py` (`test_training`) | `rit` in `app3d/trainen.py` |
+| Welke werelden opnieuw moeten na een nieuwe versie | `WIJZIGINGEN` in `app3d/wijzigingen.py` (`test_hergebruik`) | `werk()` in `app3d/nacht.py` |
 | Alle gebieden bouwen (alles in één keer) | `app3d/nacht.py` (`test_nacht`) | `_loop` in `app3d/builder.py`, `web3d/trainen.js` |
 | Bekende ronde door een trainingsgebied | `app3d/rondenet.py` (`test_rondes`) | `bekende_klimmen` in `app3d/gebied.py` |
 | Bouwen start niet, of de verkeerde computer bouwt | `app3d/builder.py` | `app3d/bouwproces.py` |

@@ -69,7 +69,7 @@ Die scheiding is de belangrijkste ontwerpkeuze. Alles wat duur is, gebeurt bij h
 3. **Hoogte** (`dem.py`, `elevation.py`). Volgorde: eigen GeoTIFF's in `dem/` > IGN (Frankrijk, 1 m) > AHN (Nederland) > laserhoogtes van Mapterhorn (rest van Europa) > Terrarium/SRTM (±30 m, telt boomtoppen mee als grond). Bruggen en tunnels uit OSM worden rechtgetrokken, uitschieters verwijderd en het profiel glad gemaakt. Het verbeterde profiel wordt in de route teruggeschreven (`route.orig.gpx` blijft bewaard).
 4. **Landgebruik aanvullen** (`landcover.py`). Waar OSM niets weet, vult ESA WorldCover (10 m, wereldwijd) bos, weide, akker, rots, sneeuw en water aan.
 5. **Materialen en modellen** (`assets.py`, `models.py`). Eenmalig CC0-texturen (ambientCG) en een luchtkoepel (Poly Haven) naar `library/assets`.
-6. **Wereld bouwen** (`world.py`, `build_world`). Zie hieronder.
+6. **Wereld bouwen** (`world.py`, `build_world`). Zie hieronder. Staat er al een versie van deze wereld, dan blijven luchtfoto's die nog kloppen staan en gaan alleen gewijzigde tegels naar de bibliotheek (`hergebruik.py`).
 7. **Verre omgeving** (`far.py`). Bergen tot ±14 km als één lichte mesh, met satellietkleur. Bos op het satellietbeeld krijgt 14 m reliëf (boomkruinen).
 8. **Kaartlaag** (`kaart.py`). `map2d.json` voor de minimap, afgeleid uit de gebouwde geometrie zelf, zodat kaart en 3D altijd overeenkomen.
 9. **Comprimeren** (`tools/compress.mjs`, alleen als Node.js aanwezig is). Meshopt-versies van de tegels.
