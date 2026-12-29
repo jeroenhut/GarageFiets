@@ -64,6 +64,7 @@ class Recorder:
         self.lap_marks: list[tuple[int, str]] = []  # (index eerste sample van nieuwe ronde, oorzaak)
         self.demo = False  # demo: niets bewaren
         self.stand: dict = {}  # laatste volledige stand (zie bewaar_stand)
+        self.route: dict | None = None  # onderweg aangepaste route (zie bewaar_route)
         self.uitslag: dict | None = None
         self._f = None
         self._stand_op = 0.0
@@ -130,6 +131,11 @@ class Recorder:
         self.stand = {**maak(), "pauzes": self.pauses, "rondes": self.lap_marks}
         self._schrijf(["stand", self.stand])
 
+    def bewaar_route(self, route: dict):
+        """De route is tijdens de rit veranderd. Die gaat één keer het klad in, niet elke vijf seconden: hij is groot."""
+        self.route = route
+        self._schrijf(["route", route])
+
     @classmethod
     def uit_klad(cls, rid: str) -> Recorder | None:
         """Opent een onderbroken rit opnieuw uit het klad. None als er niets te lezen valt of als de rit al open is."""
@@ -152,6 +158,8 @@ class Recorder:
                     rec.samples.append(Sample(*w))
                 elif soort == "stand":
                     rec.stand = w[0]
+                elif soort == "route":
+                    rec.route = w[0]
             except (ValueError, TypeError, IndexError, AttributeError):
                 continue  # halve regel
         if rec is None:

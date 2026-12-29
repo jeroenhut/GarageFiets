@@ -3,6 +3,7 @@ Alles met nagebootste gegevens (tests/nepgebied.py), dus zonder internet. Draaie
 
 import asyncio
 import json
+import time as klok_echt
 import sys
 import tempfile
 import time
@@ -429,6 +430,75 @@ met, wat = rijd_mee(True)
 assert not geen and wat, "er is niet bijgestuurd"
 assert np.abs(met).mean() < np.abs(zonder).mean(), (zonder, met)
 print("bijsturen ok", zonder, met, wat)
+
+
+# het programma stopt nadat de route is aangepast: daarna rijd je op dezelfde aangepaste route verder (15.18.2)
+def open_rit(nr=""):
+    return c.websocket_connect(f"/gf/ws/ride/{j['slug']}{nr}")
+
+
+def stop_programma(rid):
+    """Een storing in de ritlus: er wordt niets meer afgerond, net als bij een stroomstoring."""
+
+    def stuk(*q, **k):
+        raise RuntimeError("programma gestopt")
+
+    goed, gf.step = gf.step, stuk
+    for _ in range(500):
+        if rid not in gf.SESSIES:
+            break
+        klok_echt.sleep(0.02)
+    gf.step = goed
+    assert rid not in gf.SESSIES, "de rit stopt niet"
+
+
+with open_rit() as ws:
+    for q in (
+        {"cmd": "wind", "value": False},
+        {"cmd": "sturing", "value": "helling"},
+        {"cmd": "power", "delta": 110},
+        {"cmd": "start"},
+    ):
+        ws.send_text(json.dumps(q))
+    anders = None
+    for _ in range(20000):
+        s = json.loads(ws.receive_text())
+        anders = s.get("nieuwe_rit") or anders
+        if anders and s["d"] > anders["vanaf"] + 40:
+            break
+    assert anders, "er is niet bijgestuurd"
+    rid = s["ride_id"]
+    stop_programma(rid)
+klad = gf.opname.Recorder.uit_klad(rid)
+assert klad.route and gf.kan_verder(klad)
+# de rit liep in versnelde tijd nog even door: het klad weet waar hij echt stopte, en over welke route
+d0, k0 = klad.samples[-1].dist, klad.stand["plan"]["k"]
+_, lijn0, delen0 = GB.uitlijnen(klad.route["rit"])
+net0 = klad.route["net"]
+klad.route["net"] = net0 + 1
+assert not gf.kan_verder(klad), "het gebied is opnieuw gemeten: de wegnummers kloppen niet meer"
+klad.route, klad.stand["anders"] = None, True
+assert not gf.kan_verder(klad), "klad van een oudere versie"
+klad.sluit()
+with open_rit() as ws:
+    s = json.loads(ws.receive_text())
+    assert s["ride_id"] == rid and s["verder"]["herstart"] and not s["running"], s.get("verder")
+    R = s["nieuwe_rit"]
+    assert -1 < s["d"] - d0 < 80, (s["d"], d0)
+    assert s["workout"]["plan"]["soort"] == delen0[k0]["soort"], (s["workout"]["plan"], k0)
+    assert R["rit"]["length"] == lijn0["length"] and [b["van"] for b in R["rit"]["blokken"]] == [
+        b["van"] for b in delen0
+    ]
+    assert R["rit"]["length"] != rw["rit"]["length"], "dit is de aangepaste route, niet de geplande"
+    ws.send_text(json.dumps({"cmd": "power", "delta": 110}))
+    ws.send_text(json.dumps({"cmd": "start"}))
+    for _ in range(20000):
+        s = json.loads(ws.receive_text())
+        if s["finished"]:
+            break
+    assert s["finished"]
+    assert s["saved"]["distance"] > d0
+print("aangepaste route hervat ok", round(d0), "m")
 gf.asyncio.to_thread, gf.asyncio.sleep = echte_draad, echt_slapen
 
 # opnieuw bouwen, wissen

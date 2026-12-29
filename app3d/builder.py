@@ -108,16 +108,29 @@ def bouw(slug: str):
         )
 
 
+def wissels_afmaken(pipeline):
+    """Ging de pc uit terwijl een nieuwe wereld de oude verving? Dan staat hij compleet klaar en maken we dat eerst af."""
+    for d in sorted(pipeline.worlds_dir().iterdir()):
+        try:
+            pipeline.afmaken(d.name)
+        except OSError as e:  # ook WordtVernieuwd: een andere computer is ermee bezig
+            print(f"{d.name}: neerzetten nog niet afgemaakt: {e}")
+
+
 def _loop(rijdt):
     """De achtergronddraad die wachtende werelden bouwt, één tegelijk. `rijdt` vertelt of er iemand fietst."""
     from . import pipeline
 
     time.sleep(8)
     laptop = op_accu()
+    gekeken = -1e9
     while True:
         try:
             loc = config.local()
             if loc.get("render_here") or loc.get("auto_render"):
+                if time.time() - gekeken > 600:
+                    gekeken = time.time()
+                    wissels_afmaken(pipeline)
                 standen = {d.name: pipeline.status(d.name) for d in sorted(pipeline.worlds_dir().iterdir())}
                 for slug, s in standen.items():
                     nu = time.time()

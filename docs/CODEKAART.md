@@ -17,9 +17,9 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 
 | Bestand | Regels | Doet |
 |---|---:|---|
-| `server.py` | 1341 | FastAPI-app. Instellingen, routes (opslaan, GPX-import, BRouter, generator, klimmen, Strava-segment), systeem en updates, workouts, sensoren, ritten (lijst, FIT, screenshots, uploads), Strava-OAuth en de **rit-websocket** `ride()`. Klasse `Sessie`: een rit die een weggevallen browser overleeft. `_rijden()`: 10 Hz lus met trainer, fysica, wind, workout en opname. Klasse `Hub`: verbonden sensoren. |
+| `server.py` | 1368 | FastAPI-app. Instellingen, routes (opslaan, GPX-import, BRouter, generator, klimmen, Strava-segment), systeem en updates, workouts, sensoren, ritten (lijst, FIT, screenshots, uploads), Strava-OAuth en de **rit-websocket** `ride()`. Klasse `Sessie`: een rit die een weggevallen browser overleeft. `_rijden()`: 10 Hz lus met trainer, fysica, wind, workout en opname. Klasse `Hub`: verbonden sensoren. |
 | `start.py` | 206 | Starten vanuit `start.bat`: poort 8001 vastleggen, een oudere versie sluiten, scherm openen |
-| `opname.py` | 340 | `Recorder`: elke seconde op deze computer bewaren, verder rijden uit het klad, opslaan als FIT en daarna naar de bibliotheek |
+| `opname.py` | 348 | `Recorder`: elke seconde op deze computer bewaren, verder rijden uit het klad, opslaan als FIT en daarna naar de bibliotheek |
 | `config.py` | 227 | Instellingen. `LOCAL_DEFAULT` (deze computer, `local.json`) en `SHARED_DEFAULT` (bibliotheek, `settings.json`). `library()`, `shared()`, `save()`, `write_json()` (atomair schrijven, ook op een NAS). |
 | `route.py` | 232 | `Route`: GPX lezen, herbemonsteren, afstand, richting, helling, `to_local_xy`. `remove_backtracks` haalt GPS-heen-en-weertjes weg. |
 | `physics.py` | 124 | Fietsmodel: snelheid uit vermogen, helling, rolweerstand, luchtweerstand met wind, traagheid. Bochtsnelheid. |
@@ -42,9 +42,9 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 
 | Bestand | Regels | Doet |
 |---|---:|---|
-| `server.py` | 363 | **Het programma.** Mount `app.server` onder `/gf`, serveert `web3d/` als `/static3d`, werelden (`/worlds/...`), modellen en materialen, `/api3d/worlds` (lijst en bouwopdracht), `map2d.json` (zo nodig achteraf gemaakt). Start de bouwer. |
+| `server.py` | 367 | **Het programma.** Mount `app.server` onder `/gf`, serveert `web3d/` als `/static3d`, werelden (`/worlds/...`), modellen en materialen, `/api3d/worlds` (lijst en bouwopdracht), `map2d.json` (zo nodig achteraf gemaakt). Start de bouwer. |
 | `trainen.py` | 449 | API van het tabblad Trainen (`/api3d/trainen/...`): gebieden, in kaart brengen, advies, voorstellen, rit bewaren |
-| `gebied.py` | 1317 | Trainingsgebied: wegen ophalen, klimmen zoeken, compact wegennet, bouwroute (postbodeprobleem), en de lijn van een rit door de gebouwde wereld |
+| `gebied.py` | 1320 | Trainingsgebied: wegen ophalen, klimmen zoeken, compact wegennet, bouwroute (postbodeprobleem), en de lijn van een rit door de gebouwde wereld |
 | `rondenet.py` | 183 | Een bekende ronde door de wereld van een trainingsgebied: klimmen terugvinden in het net en verbinden |
 | `toerlus.py` | 358 | De gesloten grote ronde door een gebied (`wiel`) en een tweede weg naar losse stukken (`zonder_schakels`) |
 | `nacht.py` | 281 | Alles in één keer bouwen: wat is er te doen, in welke volgorde, wanneer, en de pc wakker houden (`/api3d/nacht`) |
@@ -84,9 +84,9 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `../tests/test_dorp.py` | 94 | Water op de kaart, voortuinen en echte namen op gevels |
 | `voortgang.py` | 64 | Alle bouwen bij elkaar voor de balk bovenin (`/api3d/bouw`) |
 | `../app/logboek.py` | 271 | Logboek per dag, sleutels eruit, zip om op te sturen |
-| `builder.py` | 144 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim in `status.json`; een laptop laat het aan de pc over |
+| `builder.py` | 157 | Achtergronddraad: pakt wachtende werelden op als *bouwen op deze computer* aan staat. Claim in `status.json`; een laptop laat het aan de pc over |
 | `bouwproces.py` | 61 | Het eigen programma waarin één wereld gebouwd wordt, met hartslag en lagere voorrang |
-| `pipeline.py` | 314 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
+| `pipeline.py` | 390 | Eén bouw van begin tot eind (zie ARCHITECTUUR §3). Status bijwerken, hoogte verbeteren, comprimeren. |
 | `klok.py` | 99 | Tijd per stap van een bouw, en een schatting van vertrekken na vijf kilometer |
 | `world.py` | 2220 | **Wereldbouwer** `build_world`: terrein met berm, weg en kruisingen, gebouwen, water, begroeiing, objecten, controle, tegels schrijven. `h_at` = hoogte op de driehoek. |
 | `overpass.py` | 86 | Een vraag stellen aan OpenStreetMap: welke server, wachten bij drukte |

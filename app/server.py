@@ -822,6 +822,19 @@ SESSIES: dict[str, Sessie] = {}
 _taken: set[asyncio.Task] = set()  # anders ruimt Python een lopende taak op
 
 
+def kan_verder(rec: opname.Recorder) -> bool:
+    """Weten we genoeg om deze onderbroken rit te hervatten? Is de route onderweg aangepast, dan alleen als het wegennet nog
+    hetzelfde is: de nummers van de wegen kloppen alleen daarbij."""
+    if not rec.samples or not rec.stand:
+        return False
+    if not rec.route:
+        return not rec.stand.get("anders")  # klad van voor 15.18.2: de nieuwe route staat er niet in
+    from app3d import gebied
+
+    net = gebied.net_van(rec.route["rit"]["gebied"]) or {}
+    return net.get("gemaakt", 0) == rec.route["net"]
+
+
 async def _sessie_voor(slug: str, rit: str) -> Sessie:
     """De rit die nog openstaat, anders een nieuwe. rit: het nummer dat deze browser al had."""
     s = SESSIES.get(rit)
@@ -836,7 +849,7 @@ async def _sessie_voor(slug: str, rit: str) -> Sessie:
     for rid in await asyncio.to_thread(opname.onderbroken, slug):
         if rec is None and not opname.oud(rid):
             rec = await asyncio.to_thread(opname.Recorder.uit_klad, rid)
-            if rec and (not rec.samples or not rec.stand or rec.stand.get("anders")):
+            if rec and not await asyncio.to_thread(kan_verder, rec):
                 rec.sluit()  # niet genoeg om verder te rijden: gewoon opslaan
                 rec = None
     asyncio.create_task(asyncio.to_thread(opname.ruim_op, True))
@@ -1059,6 +1072,13 @@ async def _rijden(ses: Sessie):
         }
 
     async def herstel(oud: dict):
+        if rec.route and W["plan"]:
+            r = rec.route
+            net = W["bij"].net.data if W["bij"] else await asyncio.to_thread(gebied.net_van, r["rit"]["gebied"])
+            wereld, lijn, delen = await asyncio.to_thread(gebied.uitlijnen, r["rit"], net)
+            andere_route(r["rit"], wereld, lijn, delen, r["tekst"], r["vanaf"])
+            if W["bij"]:
+                W["bij"].rit = r["rit"]
         for k in ("d", "elapsed", "kj", "asc", "prev_ele", "lap", "last_lap"):
             st[k] = oud.get(k, st[k])
         # het klad heeft elke seconde een punt, de volledige stand is hooguit een paar seconden ouder
@@ -1071,7 +1091,8 @@ async def _rijden(ses: Sessie):
         reserve.tik(0, max(0.0, time.time() - (oud.get("nu") or time.time())))  # ook met de app uit rust je uit
         if W["plan"] and oud.get("plan"):
             W["plan"].k, W["plan"].x = oud["plan"]["k"], oud["plan"]["x"]
-            W["plan"].ander(oud["plan"]["delen"])
+            if not rec.route:  # anders staan de blokken hierboven al goed, ook als de stand net iets ouder is
+                W["plan"].ander(oud["plan"]["delen"])
         wo_ = oud.get("workout") or {}
         if not W["plan"] and wo_.get("ref"):
             try:
@@ -1088,17 +1109,9 @@ async def _rijden(ses: Sessie):
             "max_hr": ath["max_hr"],
         }
 
-    async def stuur_bij():
-        """Kom je te vroeg of te laat bij het volgende blok, dan krijgt de rest van de route een andere lijn."""
+    def andere_route(rit2: dict, wereld: dict, lijn: dict, delen: list, tekst: str, vanaf: float):
+        """Vanaf nu geldt deze lijn: voor de fysica, de wind, de blokken en het scherm."""
         nonlocal rt, end, cd, cv, prof_d
-        voorstel = await asyncio.to_thread(
-            W["bij"].kijk, W["plan"], st["d"], st["v"], float(np.mean(W["watt"] or [0])), st["elapsed"]
-        )
-        if not voorstel:
-            return
-        rit2 = voorstel["rit"]
-        wereld, lijn, delen = await asyncio.to_thread(gebied.uitlijnen, rit2, W["bij"].net.data)
-        gebied.aansluiten(W["lijn"], lijn, st["d"])
         W["lijn"] = lijn
         rt = gebied.lijn_als_route(rit2, wereld, lijn)
         end = rt.length
@@ -1110,11 +1123,25 @@ async def _rijden(ses: Sessie):
         prof = rt.to_dict(step=10)
         prof_d = prof["dist"]
         W["nieuw"] = W["laatste"] = dict(
-            rit=gebied.voor_speler(rit2, lijn, delen),
-            profile=prof,
-            tekst=voorstel["tekst"],
-            vanaf=round(st["d"] + voorstel["over"] * 0.95 - 25),
+            rit=gebied.voor_speler(rit2, lijn, delen), profile=prof, tekst=tekst, vanaf=vanaf
         )
+
+    async def stuur_bij():
+        """Kom je te vroeg of te laat bij het volgende blok, dan krijgt de rest van de route een andere lijn."""
+        voorstel = await asyncio.to_thread(
+            W["bij"].kijk, W["plan"], st["d"], st["v"], float(np.mean(W["watt"] or [0])), st["elapsed"]
+        )
+        if not voorstel:
+            return
+        rit2 = voorstel["rit"]
+        wereld, lijn, delen = await asyncio.to_thread(gebied.uitlijnen, rit2, W["bij"].net.data)
+        gebied.aansluiten(W["lijn"], lijn, st["d"])
+        vanaf = round(st["d"] + voorstel["over"] * 0.95 - 25)
+        andere_route(rit2, wereld, lijn, delen, voorstel["tekst"], vanaf)
+        # meteen bewaren: stopt het programma hierna, dan rijd je op deze route verder
+        net = W["bij"].net.data.get("gemaakt", 0)
+        rec.bewaar_route(dict(rit=rit2, net=net, tekst="Je rijdt verder op je aangepaste route", vanaf=vanaf))
+        rec.bewaar_stand(stand, direct=True)
 
     if ses.herstart:
         await herstel(rec.stand)

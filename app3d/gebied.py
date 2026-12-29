@@ -1276,8 +1276,11 @@ def is_rit(slug: str) -> bool:
 
 def rit_data(slug: str):
     """(rit, wereld van het gebied, lijn, blokken). Wordt opnieuw berekend als het gebied opnieuw is gebouwd."""
+    from . import pipeline
+
     d = _map(slug)
     rit = json.loads((d / "rit.json").read_text("utf-8"))
+    pipeline.afmaken(rit["gebied"])
     ws = config.library() / "worlds" / rit["gebied"] / "world.json"
     if not ws.is_file():
         raise FileNotFoundError("Het gebied van deze training is nog niet gebouwd")

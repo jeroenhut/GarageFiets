@@ -58,6 +58,88 @@ assert [p.name for p in (w / "tiles").iterdir()] == ["nieuw.glb"] and not list(w
 pipeline.set_status("berg", state="error")
 assert pipeline.heel("berg"), "mislukt opnieuw bouwen: de vorige wereld staat er nog"
 
+# ---- 3b. de NAS valt weg tijdens het omwisselen: na elke stap die kan mislukken is de wereld daarna toch helemaal nieuw
+import os
+
+
+def wereld(d, wat):
+    (d / "tiles").mkdir(parents=True)
+    (d / "tiles" / f"{wat}.glb").write_text(wat)
+    for n in ("far.glb", "net.json", "world.json"):
+        (d / n).write_text(json.dumps(wat))
+
+
+def soort(d):
+    return {json.loads((d / n).read_text()) for n in ("far.glb", "net.json", "world.json")} | {
+        p.stem for p in (d / "tiles").iterdir()
+    }
+
+
+stappen, echt_doe, slaap = 0, pipeline._volhouden, pipeline.time.sleep
+pipeline.time.sleep = lambda s: None
+for kapot in range(1, 7):
+    w, n = pipeline.worlds_dir() / f"storing-{kapot}", tmp / f"n{kapot}"
+    wereld(w, "oud")
+    wereld(n, "nieuw")
+    pipeline.set_status(w.name, state="building")
+    teller = [0]
+
+    def doe(f, *a):
+        if f is not pipeline.shutil.copyfile:
+            teller[0] += 1
+            if teller[0] >= kapot:
+                raise OSError("NAS weg")
+        return echt_doe(f, *a)
+
+    pipeline._volhouden = doe
+    mislukt = False
+    try:
+        pipeline.neerzetten(n, w)
+    except OSError:
+        mislukt = True
+        stappen += 1
+        pipeline.set_status(w.name, state="error", error="NAS weg")
+    pipeline._volhouden = echt_doe
+    if mislukt:
+        assert pipeline.afmaken(w.name), kapot
+        s = pipeline.status(w.name)
+        assert s["state"] == "done" and not s["error"] and pipeline.heel(w.name), s
+    assert soort(w) == {"nieuw"} and not list(w.glob(".*")), (kapot, soort(w))
+    assert not pipeline.afmaken(w.name), "niets meer te doen"
+assert stappen >= 4, stappen
+
+# een andere computer is net bezig: afblijven, en na drie minuten stilte overnemen
+w = pipeline.worlds_dir() / "bezig"
+wereld(w, "oud")
+wereld(w / ".nieuw", "nieuw")
+(w / pipeline.MERK).write_text("{}")
+try:
+    pipeline.afmaken("bezig")
+    raise AssertionError("moet wachten")
+except pipeline.WordtVernieuwd:
+    assert soort(w) == {"oud"}
+os.utime(w / pipeline.MERK, (0, 0))
+builder.wissels_afmaken(pipeline)
+assert soort(w) == {"nieuw"}
+# mislukt al het klaarzetten, dan staat er geen merkteken en blijft de oude wereld gewoon staan
+w = pipeline.worlds_dir() / "half"
+wereld(w, "oud")
+
+
+def kapotte_kopie(f, *a):
+    raise OSError("NAS weg")
+
+
+pipeline._volhouden = kapotte_kopie
+try:
+    pipeline.neerzetten(tmp / "n1", w)
+    raise AssertionError("moet mislukken")
+except OSError:
+    pass
+pipeline._volhouden = echt_doe
+assert not pipeline.afmaken("half") and soort(w) == {"oud"}
+pipeline.time.sleep = slaap
+
 # ---- 4. laptop en pc
 nu = 1e6
 wacht = dict(state="queued", gepland=nu - 60, updated=nu - 60)

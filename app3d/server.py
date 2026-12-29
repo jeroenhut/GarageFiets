@@ -202,6 +202,10 @@ def world_json(slug: str):
     """De beschrijving van een wereld. Een trainingsrit heeft geen eigen wereld: die krijgt de wereld van zijn gebied,
     met zijn eigen route."""
     p = world_root(slug) / "world.json"
+    try:
+        pipeline.afmaken(p.parent.name, p.parent, wacht=6)
+    except pipeline.WordtVernieuwd as e:
+        raise HTTPException(409, str(e)) from e
     if not p.exists():
         raise HTTPException(404, "Wereld nog niet gebouwd")
     _upgrade_far(p)

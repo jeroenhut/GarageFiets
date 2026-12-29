@@ -58,10 +58,12 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 - [ ] Neem de afslagregels van [Incyclist Services](https://github.com/incyclist/services) (MIT) als voorbeeld: links, flauw rechts, scherp links, rotonde. Kiest de fietser niets, dan blijft hij op dezelfde weg of straatnaam. Reken de volgende kruising steeds vooruit uit.
 - [ ] **Kiezen met de Zwift Click** op het stuur: min is links, plus is rechts. De eigenaar heeft er een. De eerste Click geeft zijn knoppen onversleuteld door; de tweede uitvoering gebruikt een ander bericht. Herken allebei en houd de toetsen als terugval.
 - [ ] Stel een terugweg voor die past bij de tijd die je nog hebt.
+- [ ] Bewaar elke gekozen afslag met `bewaar_route` in [`opname.py`](../app/opname.py), zodat ook een vrije rit na een herstart verdergaat. Voor aangepaste trainingen werkt dat sinds 15.18.2.
 
 #### 15.20 · Trainingen die beter passen
 
 - [ ] Geef bij gelijkwaardige rondes voorrang aan wegen en rijrichtingen die de fietser lokaal minder recent reed. Houd duur, trainingsblokken en toegestane rijrichting leidend. Zorg dat het ook zonder ritgeschiedenis werkt.
+- [ ] **Haal je de top?** Vergelijk op een klim de energiereserve met de tijd tot de top, en zeg het als hij eerder leeg is. Idee van ChatGPT. Erbij zetten dat het een schatting is.
 - [ ] Toon na de rit de **hartslagdrift** (loopt je hartslag op bij gelijk vermogen?) bij rustige ritten vanaf 40 minuten, zoals intervals.icu dat doet. Bij intervallen zegt hij niets, dus dan niet tonen.
 - [ ] Laat na de rit per blok zien of het doel gehaald is, met vermogen en hartslag.
 - [ ] Zet de training van vandaag uit intervals.icu klaar in een gebied dat al gebouwd is.
@@ -73,6 +75,8 @@ De eerste twee fouten zijn in 15.16 nagebootst. Leg beide vast in een regressiet
 - [ ] **Water loopt nooit omhoog**: laat een beek of rivier stroomafwaarts alleen dalen of gelijk blijven, zoals [OSM2World](https://github.com/tordanik/OSM2World) (MIT) voorschrijft. Nu volgt stromend water in [`world.py`](../app3d/world.py) gewoon het terrein. Koppel bij wegen op een helling de linker- en rechterrand aan het midden.
 - [ ] Bekijk voor rommelige kruispunten hoe [osm2streets](https://github.com/a-b-street/osm2streets) (Apache-2.0) de wegranden laat snijden (`geometry/general_case.rs`).
 - [ ] Proef in Groesbeek met de [BGT](https://api.pdok.nl/lv/bgt/ogc/v1) (PDOK, CC0): de echte vorm van rijbaan, stoep, berm, inrit en sloot. Vergelijk met het beeld uit OpenStreetMap voordat andere Nederlandse gebieden volgen. Buiten Nederland verandert er niets.
+
+**Klein, als er aanleiding is**: elke bouw in een eigen versiemap, met een bestand dat de actieve versie aanwijst (advies van ChatGPT). Sinds 15.18.2 kan een wereld niet meer half blijven staan. Een versiemap voegt toe dat je tijdens een rit in de oude versie blijft als de pc net een nieuwe neerzet.
 
 #### 16 · Mensen en landschap
 

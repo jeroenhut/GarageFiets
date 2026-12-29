@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
+import socket
 import subprocess
+import threading
 import time
 import traceback
 from contextlib import contextmanager
@@ -131,27 +134,69 @@ def _volhouden(doe, *a):
             time.sleep(0.25 * (i + 1))
 
 
+MERK = ".wissel"  # staat in de map van een wereld zolang de oude en de nieuwe versie omwisselen
+VERS = 180  # s: zo lang geldt een wissel als bezig; daarna mag een ander hem afmaken
+_wissel_slot = threading.RLock()
+
+
+class WordtVernieuwd(FileNotFoundError):
+    """Een andere computer zet net een nieuwe versie van deze wereld neer."""
+
+
 def neerzetten(van: Path, naar: Path):
-    """De gebouwde wereld van deze computer naar de bibliotheek. Eerst alles ernaast, dan omwisselen, world.json als laatste.
-    Tot dat moment staat de vorige wereld er nog en kun je erin rijden."""
+    """De gebouwde wereld van deze computer naar de bibliotheek. Eerst alles ernaast, dan omwisselen. Tot dat moment staat
+    de vorige wereld er nog en kun je erin rijden.
+
+    Omwisselen is een rij kleine stappen. Valt de NAS daar tussenin weg, of gaat de pc uit, dan zou de helft oud en de helft
+    nieuw zijn. Daarom komt er eerst een merkteken te staan: vanaf dan is de nieuwe versie compleet aanwezig, en maakt
+    `afmaken` de wissel later af. Alles wat een wereld opent, roept dat eerst aan (15.18.2)."""
     from concurrent.futures import ThreadPoolExecutor
 
-    nieuw, oud = naar / ".nieuw", naar / ".oud"
-    for d in (nieuw, oud):
-        shutil.rmtree(d, ignore_errors=True)
-    paren = []
-    for p in van.rglob("*"):
-        doel = nieuw / p.relative_to(van)
-        if p.is_dir():
-            doel.mkdir(parents=True, exist_ok=True)
-        else:
-            doel.parent.mkdir(parents=True, exist_ok=True)
-            paren.append((p, doel))
-    with ThreadPoolExecutor(8) as pool:
-        list(pool.map(lambda q: _volhouden(shutil.copyfile, *q), paren))
+    from app import system
+
+    with _wissel_slot:
+        afmaken(
+            naar.name, naar, wacht=VERS + 10
+        )  # is een vorige keer blijven steken? Dan eerst dat, anders gooien we de helft weg
+        nieuw, oud = naar / ".nieuw", naar / ".oud"
+        for d in (nieuw, oud):
+            shutil.rmtree(d, ignore_errors=True)
+        paren = []
+        for p in van.rglob("*"):
+            doel = nieuw / p.relative_to(van)
+            if p.is_dir():
+                doel.mkdir(parents=True, exist_ok=True)
+            else:
+                doel.parent.mkdir(parents=True, exist_ok=True)
+                paren.append((p, doel))
+        with ThreadPoolExecutor(8) as pool:
+            list(pool.map(lambda q: _volhouden(shutil.copyfile, *q), paren))
+        config.write_json(naar / MERK, dict(host=socket.gethostname(), app=system.version(), tijd=time.time()))
+        for keer in range(3):  # een NAS die even hapert
+            try:
+                return _wissel(naar)
+            except OSError:
+                if keer == 2:
+                    try:
+                        os.utime(naar / MERK, (0, 0))  # we geven het op: wie de wereld opent, mag het meteen afmaken
+                    except OSError:
+                        pass
+                    raise
+                time.sleep(5)
+
+
+def _wissel(naar: Path):
+    """Zet alles uit .nieuw op zijn plek. Kan op elk punt afbreken en later gewoon opnieuw beginnen."""
+    nieuw, oud, merk = naar / ".nieuw", naar / ".oud", naar / MERK
     oud.mkdir(parents=True, exist_ok=True)
     laatst = ("net.json", "world.json")  # die twee horen bij elkaar en gaan vlak na elkaar om
-    for p in sorted(nieuw.iterdir(), key=lambda p: laatst.index(p.name) if p.name in laatst else -1):
+    over = (
+        sorted(nieuw.iterdir(), key=lambda p: laatst.index(p.name) if p.name in laatst else -1)
+        if nieuw.is_dir()
+        else []
+    )
+    for p in over:
+        os.utime(merk, (time.time(),) * 2)  # nog bezig
         doel = naar / p.name
         if p.is_dir() and doel.exists():
             try:
@@ -160,8 +205,39 @@ def neerzetten(van: Path, naar: Path):
                 shutil.copytree(p, doel, dirs_exist_ok=True)
                 continue
         _volhouden(p.replace, doel)
+    merk.unlink(missing_ok=True)
     for d in (nieuw, oud):
         shutil.rmtree(d, ignore_errors=True)
+
+
+def afmaken(slug: str, map_: Path | None = None, wacht: float = 0.0) -> bool:
+    """Maakt een blijven steken wissel van een wereld af. Geeft True als er iets te doen was. Is een andere computer of het
+    bouwprogramma er net mee bezig, dan wachten we hooguit `wacht` seconden, en volgt WordtVernieuwd."""
+    naar = map_ or worlds_dir() / slug
+    merk = naar / MERK
+    if not merk.is_file():
+        return False
+    eind = time.monotonic() + wacht
+    with _wissel_slot:
+        while True:
+            try:
+                bezig_ = abs(time.time() - merk.stat().st_mtime) < VERS
+            except FileNotFoundError:  # de ander is klaar
+                return False
+            if not bezig_:
+                break
+            if time.monotonic() >= eind:
+                raise WordtVernieuwd("Deze wereld wordt net vernieuwd. Probeer het over een paar minuten nog eens.")
+            time.sleep(0.5)
+        info = config.read_json_retry(merk, {})
+        _wissel(naar)
+    print(f"{slug}: het neerzetten van de nieuwe wereld was onderbroken en is nu afgemaakt")
+    s = status(slug)
+    if s and s.get("state") != "done" and s.get("state") != "queued":
+        set_status(
+            slug, state="done", stage="klaar", pct=100, error=None, heel=True, app=info.get("app"), built=time.time()
+        )
+    return True
 
 
 def improve_elevation(slug: str, route, routes_dir: Path, dem, elements):

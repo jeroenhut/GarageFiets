@@ -15,6 +15,19 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.18.2] · Werelden en ritten overleven een storing · 29 december 2026
+Gemaakt door: Claude. Beide problemen zijn gevonden en nagebootst door ChatGPT bij het beoordelen van 15.18.1.
+
+### Opgelost
+- **Een nieuwe wereld komt er helemaal of helemaal niet.** Viel de NAS weg terwijl een nieuwe wereld de oude verving, dan bleef er een mengsel achter: nieuw wegennet en nieuwe tegels bij een oude beschrijving. Nu staat er een merkteken (`.wissel`) zodra de nieuwe versie compleet klaarligt. Blijft het omwisselen steken, dan maakt de app het af zodra iemand die wereld opent, of de pc bij het starten (`afmaken` in `pipeline.py`). Is een andere computer er net mee bezig, dan zegt de app dat.
+- **Een training waarvan de route onderweg is aangepast, gaat na een herstart verder** op die aangepaste route, met dezelfde blokken. Tot nu toe begon er een nieuwe rit; wat je gereden had was wel bewaard. Alleen als het gebied intussen opnieuw gemeten is, kan het niet: dan kloppen de wegnummers niet meer.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests. Nieuw in `test_builder`: de NAS valt weg bij elke stap van het omwisselen, en daarna is de wereld steeds helemaal nieuw. Nieuw in `test_training`: het programma stopt na een aangepaste route en de rit wordt daarna op dezelfde route uitgereden. Niet getest: een echte NAS die wegvalt.
+
 ## [15.18.1] · Nagekeken: trainer en energiereserve · 29 december 2026
 Gemaakt door: Claude, bij het controleren van 15.18.
 
