@@ -210,6 +210,7 @@ class Recorder:
                 "route": self.slug,
                 "name": self.name,
                 "date": self.samples[0].t,
+                "einde": self.samples[-1].t,
                 **summarize(self.samples, ftp),
                 "wind": wind_info,
                 "zones": zones or None,

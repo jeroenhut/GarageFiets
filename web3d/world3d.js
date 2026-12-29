@@ -4184,6 +4184,8 @@ const doelNu = () => Math.min(60, schermHz / deelVoor(schermHz, Q.tempo));
 /** Stelt de automatische kwaliteit in voor deze computer: welke stappen er zijn en in welke volgorde. */
 function maakRegelaar() {
   const eens = (naam, doe) => ({ naam, doe }),
+    zien = (naam, doe) => ({ naam, doe, zichtbaar: true }), // pas als het lang te traag blijft
+    klassiek = (naam, doe, stap = zien) => (Q.modern ? [] : [stap(naam, doe)]), // het nieuwe beeld houdt zijn schaduw altijd
     omlaag = (k, v) => () => (Q[k] = Math.min(Q[k], v)),
     doel = doelNu(),
     binnen = binnenschaal();
@@ -4216,9 +4218,9 @@ function maakRegelaar() {
             ]
           : []),
         eens('scherpte', () => (regelaar.schaal.min *= 0.8)),
-        eens('gras', omlaag('grass', 0.4)),
-        eens('bomen', omlaag('density', 0.5)),
-        eens('schaduw', () => !Q.modern && setShadow(0)),
+        zien('gras', omlaag('grass', 0.4)),
+        zien('bomen', omlaag('density', 0.5)),
+        ...klassiek('schaduw', () => setShadow(0)),
       ],
     });
   }
@@ -4227,9 +4229,9 @@ function maakRegelaar() {
       doel,
       schaal: { min: 0.67, max: 1, nu },
       trappen: [
-        eens('gras', omlaag('grass', 0.6)),
+        zien('gras', omlaag('grass', 0.6)),
         eens('zicht', omlaag('drawDist', 900)),
-        eens('bomen', omlaag('density', 0.7)),
+        zien('bomen', omlaag('density', 0.7)),
         eens('zicht ver', omlaag('drawDist', 650)),
       ],
     });
@@ -4237,12 +4239,12 @@ function maakRegelaar() {
     doel,
     schaal: { min: 0.7, max: Math.max(0.7, Q.pixelRatio), nu: Q.pixelRatio },
     trappen: [
-      eens('hoekschaduw', () => !Q.modern && (Q.ao = false)),
-      eens('gras', omlaag('grass', 0.35)),
+      ...klassiek('hoekschaduw', () => (Q.ao = false), eens),
+      zien('gras', omlaag('grass', 0.35)),
       eens('zicht', omlaag('drawDist', 500)),
-      eens('bomen', omlaag('density', 0.35)),
+      zien('bomen', omlaag('density', 0.35)),
       // alleen het klassieke beeld op een trage laptop, en dan de hele rit: aan en uit springen is erger dan geen schaduw
-      eens('schaduw', () => !Q.modern && setShadow(0)),
+      ...klassiek('schaduw', () => setShadow(0)),
     ],
   });
 }
@@ -4545,7 +4547,7 @@ export async function meting(top = 6, aantal = 16) {
  * Wat kost elk onderdeel op deze computer? Voor de controleronde: hetzelfde beeld, steeds zonder één onderdeel (kosten.js).
  * Alleen met WebGPU, want daar is te zien wanneer de videokaart klaar is.
  */
-export async function kosten(n) {
+export async function kosten(n, achterstevoren = false) {
   const rij = renderer?.backend?.device?.queue;
   if (!gpu3.active || !rij || !W) return null;
   const f = Q.schaal ?? 1,
@@ -4559,7 +4561,7 @@ export async function kosten(n) {
     };
   const delen = [
     [
-      'schaduwkaarten',
+      'schaduwkaarten bijwerken',
       () => {
         const auto = sun.shadow.autoUpdate;
         Q.zonderSchaduw = true;
@@ -4568,7 +4570,7 @@ export async function kosten(n) {
       },
     ],
     ...(composer?.zonderHoek
-      ? [['omgevingsschaduw', () => (composer.zonderHoek(true), () => composer.zonderHoek(false))]]
+      ? [['omgevingsschaduw berekenen', () => (composer.zonderHoek(true), () => composer.zonderHoek(false))]]
       : []),
     ['30% minder scherp', () => (zetSchaal(f * 0.7), () => zetSchaal(f))],
     ['gras en berm', weg(o => [lawn?.mesh, berm?.groep, grass, grass3d].includes(o))],
@@ -4591,7 +4593,8 @@ export async function kosten(n) {
         return performance.now() - t0;
       },
       delen,
-      n
+      n,
+      achterstevoren
     );
   } finally {
     Q.suspended = was;

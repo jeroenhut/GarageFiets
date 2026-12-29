@@ -15,6 +15,28 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.20.1] · Trainer laat los als je stilvalt, en Rit delen deelt alleen die rit · 29 december 2026
+Gemaakt door: Claude. Alle problemen zijn gevonden en nagebootst door ChatGPT bij het beoordelen van 15.20.
+
+### Opgelost
+- **De trainer bleef een hoog vermogen vragen als je stilviel.** Bij vast vermogen en bij ERG in een training wordt het dan steeds zwaarder, tot je de pedalen niet meer rond krijgt. Zakt je cadans anderhalve seconde onder 45, of komt er drie seconden niets binnen van de trainer, dan laat hij nu los en voelt de weg vlak. Trap je weer 55 of meer, dan bouwt het vermogen in zes seconden op. Dat geldt ook na een pauze en na het opnieuw verbinden van Bluetooth. Geeft een trainer geen cadans door, dan telt het vermogen (`erg.py`).
+- **Vast vermogen dat je net had uitgezet, kon na een vastloper terugkomen.** Elke wijziging wordt nu meteen bewaard.
+- **Rit delen nam te veel mee**: logboeken van drie dagen en opmerkingen van andere ritten, soms met wat je daar over vermogen had opgeschreven. Nu alleen deze rit, van vijf minuten ervoor tot een minuut erna. E-mailadressen en gebruikersnamen met een spatie worden weggehaald, ook uit opmerkingen (`ritdelen.py`, `logboek.py`).
+- **Twee ritten in dezelfde seconde** konden dezelfde zip krijgen. Elke zip heeft nu een eigen naam en hoort bij één rit.
+- **Rit delen werkte niet als de NAS weg was.** De zip staat nu op de computer zelf.
+- **De automatische kwaliteit op een laptop liep vast op 58% scherpte** en kwam niet meer bij de volgende stap (fout sinds 15.19).
+- **Een druk kruispunt kost geen gras en bomen meer.** Die gaan pas weg als het minstens twaalf seconden achter elkaar te traag is.
+- **De tabel *Wat kost het meeste?*** gaf een laptop die warm werd de verkeerde volgorde. De vergelijking schuift nu mee met de tijd en de volgorde draait per plek om.
+
+### Bekend, niet veranderd
+De overgang tussen de twee schaduwkaarten op 18 meter kan tijdens het rijden zichtbaar zijn. Dat is alleen op de laptop zelf te zien.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests, met nieuwe voor elk punt hierboven. De echte ritlus met een nagebootste KICKR: wegzakken, stilstaan, wegvallen, pauze, hervatten. Een rit in de browser met de simulator. **Niet getest: een echte KICKR.** De grenzen van 45 en 55 omwentelingen zijn een keuze.
+
 ## [15.20] · Rit delen, rondkijken en vast vermogen · 29 december 2026
 Gemaakt door: Claude, op verzoek van de eigenaar.
 

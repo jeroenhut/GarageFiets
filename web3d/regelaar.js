@@ -5,8 +5,10 @@
 //   3. Levert minder scherpte niets op, dan is niet de videokaart maar de processor de rem. De scherpte gaat dan meteen
 //      terug (tot 15.4 bleef het beeld in dat geval de hele rit onscherp zonder dat het sneller ging).
 // Lukt een stap omhoog niet, dan onthoudt de regelaar dat en wacht hij steeds langer voor hij het nog eens probeert.
+const GEDULD = 8; // metingen van 1,5 s achter elkaar te traag, voor er iets verdwijnt wat je van dichtbij ziet
+const rond = v => Math.round(v * 100) / 100;
 export class Regelaar {
-  // schaal: { min, max, nu }; trappen: [{ naam, doe }] van minst naar meest zichtbaar
+  // schaal: { min, max, nu }; trappen: [{ naam, doe, zichtbaar }] van minst naar meest zichtbaar
   constructor({ schaal, trappen, doel = 60 }) {
     Object.assign(this, { schaal, trappen, doel });
     this.tijden = [];
@@ -58,8 +60,9 @@ export class Regelaar {
    * voorlopig niet nog eens. Zo blijft het beeld niet heen en weer gaan.
    */
   omlaag(snel) {
+    const s = this.schaal,
+      hoeLang = this.laag;
     this.laag = this.hoog = 0;
-    const s = this.schaal;
     if (this.proef && this.klok < this.proef.tot) {
       // de laatste stap omhoog was te veel: terug, en voorlopig niet nog eens
       s.nu = this.proef.van;
@@ -68,15 +71,21 @@ export class Regelaar {
       this.straf = Math.min(600, this.straf * 4);
       return this.zet();
     }
-    if (s.nu > s.min + 0.001 && this.klok >= this.processor) {
+    // tekenwerk loopt mee met het aantal beeldpunten (schaal in het kwadraat); in één of twee stappen raak
+    const lager = rond(Math.max(s.min, Math.min(s.nu - 0.05, s.nu * Math.max(0.8, Math.sqrt(snel / this.doel)))));
+    // vergelijken na het afronden: een ondergrens van 0,576 werd anders telkens weer 0,58 (15.19)
+    if (lager < s.nu && this.klok >= this.processor) {
       this.meting = { van: s.nu, snel };
-      // tekenwerk loopt mee met het aantal beeldpunten (schaal in het kwadraat); in één of twee stappen raak
-      s.nu = Math.max(s.min, Math.min(s.nu - 0.05, s.nu * Math.max(0.8, Math.sqrt(snel / this.doel))));
+      s.nu = lager;
       this.rust = this.klok + this.straf;
       return this.zet();
     }
     const trap = this.trappen.find(q => !this.gedaan.includes(q.naam));
     if (!trap) return false;
+    if (trap.zichtbaar && hoeLang < GEDULD) {
+      this.laag = hoeLang; // gras en bomen komen niet terug: eerst zeker weten dat het geen druk kruispunt is
+      return false;
+    }
     this.gedaan.push(trap.naam);
     trap.doe();
     return this.zet();
@@ -90,7 +99,7 @@ export class Regelaar {
     return this.zet();
   }
   zet() {
-    this.schaal.nu = Math.round(this.schaal.nu * 100) / 100;
+    this.schaal.nu = rond(this.schaal.nu);
     this.wachtTot = this.klok + 1.5; // na een wissel hapert het beeld even; dat telt niet
     return true;
   }

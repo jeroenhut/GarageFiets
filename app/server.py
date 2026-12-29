@@ -23,6 +23,7 @@ from . import config, opname, strava, system, training
 from .bijsturen import Bijsturen
 from . import standaard
 from . import workout as wo
+from .erg import Wacht
 from . import generator as gen
 from .fitfile import Sample
 from .physics import A_BRAKE, TIRES, Bike, corner_profile, lucht_dichtheid, step, tire_factor, wind_watts
@@ -977,6 +978,7 @@ async def _rijden(ses: Sessie):
     surface = Surface(terr.get("surface"))
     prof_d = rt.to_dict(step=10)["dist"]
     sent_version = -1
+    erg = Wacht()
     if opt["wind"]:
         asyncio.create_task(wind.refresh(force=True))
     if "surface" not in terr:  # oudere route: beschutting en wegdek alsnog ophalen
@@ -1066,6 +1068,8 @@ async def _rijden(ses: Sessie):
             msg = await ses.post.get()
             try:
                 await opdracht(msg)
+                if msg.get("cmd") in ("vast", "intensity", "workout", "skip"):
+                    rec.bewaar_stand(stand, direct=True)  # na een klap mag een oud doelvermogen niet terugkomen
             except Exception:  # één kapotte opdracht mag de bediening niet stilleggen
                 traceback.print_exc()
 
@@ -1278,15 +1282,18 @@ async def _rijden(ses: Sessie):
                     if frac is not None:
                         target = frac * float(ath["ftp"]) * W["int"]
             vast = opt["vast"] if not wk or W["done"] else None
-            if vast is not None and st["running"]:
-                await t.set_target_power(vast)
-            elif target is not None and st["running"] and not opt["helling"]:
-                await t.set_target_power(target)
+            doel = vast if vast is not None else None if opt["helling"] else target
+            houd = erg.tik(doel if st["running"] else None, data.cadence, power, time.time() - data.updated, dt)
+            if houd is not None:
+                await t.set_target_power(houd)
             else:
                 await t.set_target_power(None)
+                buiten = (
+                    st["running"] and not erg.los
+                )  # stilgevallen bij ERG: vlak, dan kom je ook op een klim weer op gang
                 await t.set_grade(
-                    grade if st["running"] else 0.0,
-                    wind=w["head"] if st["running"] else 0.0,
+                    grade if buiten else 0.0,
+                    wind=w["head"] if buiten else 0.0,
                     crr=crr if st["running"] else 0.004,
                     cw=bike.rho
                     * bike.cda,  # de trainer rekent met jouw luchtweerstand, niet met een gemiddelde fietser
@@ -1327,6 +1334,7 @@ async def _rijden(ses: Sessie):
                 "workout": training_nu,
                 "reserve": reserve.stand(target, (training_nu or {}).get("left")),
                 "vast": vast,
+                "erg_los": erg.los,
                 "sturing": "helling" if opt["helling"] else "vermogen",
                 "surface": {"label": surf_label, "rough": rough, "crr": crr},
                 "braking": st.get("braking", False) and st["running"],

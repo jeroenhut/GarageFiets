@@ -1,16 +1,18 @@
 """Rit delen (15.20): na het fietsen één zip met alles waar een mens of AI-model van kan leren hoe de rit verliep.
 
-Erin: het logboek van de laatste dagen (app/logboek.py), een korte samenvatting, de opmerkingen van onderweg (toets O) en wat
-de fietser zelf opschrijft. Vermogen en hartslag alleen als hij dat aanvinkt; dan gaan ook het FIT-bestand en de cijfers per
-ronde mee. De zip komt in <bibliotheek>/controle, naast de controlerondes, en gaat naar de downloads van de browser.
+Erin, en alleen van deze ene rit: het logboek (met de vijf minuten ervoor, voor het laden), een korte samenvatting, de
+opmerkingen van onderweg (toets O) en wat de fietser zelf opschrijft. Vermogen en hartslag alleen als hij dat aanvinkt; dan gaan
+ook het FIT-bestand en de cijfers per ronde mee. Alle tekst gaat door `logboek.schoon`: geen sleutels, e-mail of gebruikersnaam.
+De zip staat op deze computer (data/delen), niet op de NAS: die kan net weg zijn. Hij gaat naar de downloads van de browser.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import secrets
+import shutil
 import time
-from datetime import datetime
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException
@@ -23,9 +25,11 @@ from app import server as gf
 from . import controle
 
 router = APIRouter(prefix="/api3d/delen")
-# '18:03:12.123 scherm  18:03:12 rit: k_tour op 512 m (riding): 30 beelden/s (scherm 60), traagste 41 ms, 0 haperingen, ...'
+VOORAF, NA, BEWAAR = 300, 60, 5  # s logboek voor en na de rit; aantal zips dat blijft staan
+# '2026-12-29 18:03:12.123 scherm  18:03:12 rit: k_tour op 512 m (riding): 30 beelden/s (scherm 60), traagste 41 ms, ...'
 _METING = re.compile(
-    r" op (\d+) m \(\w+\): (\d+) beelden/s .*?traagste (\d+) ms, (\d+) haperingen.*?schaal ([\d.]+).*?trager gezet: (\[.*?\])"
+    r" rit: (\S+) op (\d+) m \(\w+\): (\d+) beelden/s .*?traagste (\d+) ms, (\d+) haperingen.*?schaal ([\d.]+)"
+    r".*?trager gezet: (\[.*?\])"
 )
 
 
@@ -36,36 +40,43 @@ class Delen(BaseModel):
     run: str = ""  # nog een keer inpakken: dezelfde map, zodat de opmerkingen erin blijven
 
 
-def _rit(rid: str) -> Path:
-    """De map van een rit: in de bibliotheek, of nog op deze computer als de NAS weg is."""
-    for d in (opname.hier() / gf.safe(rid), gf.rides_dir() / gf.safe(rid)):
-        if (d / "summary.json").is_file():
-            return d
+def _rit(rid: str) -> tuple[dict, bytes]:
+    """Samenvatting en FIT-bestand. Eerst op deze computer kijken, pas daarna op de NAS: die kan weg zijn. Een rit kan net
+    onder je handen verhuizen, vandaar dat beide plekken elkaar opvangen."""
+    naam = gf.safe(rid)
+    for plek in (opname.hier, gf.rides_dir):
+        try:
+            d = plek() / naam
+            return json.loads((d / "summary.json").read_text("utf-8")), (d / "ride.fit").read_bytes()
+        except config.GeenBibliotheek:
+            raise
+        except (OSError, ValueError):
+            continue
     raise HTTPException(404, "Deze rit is niet gevonden")
 
 
-def lees_logboek(teksten: dict[str, str], van: float, tot: float) -> dict:
-    """Haalt uit de logboeken wat er tijdens de rit gebeurde: metingen per 15 seconden, sensoren en fouten."""
+def _map(run: str) -> Path:
+    if not re.fullmatch(r"rit-\d{8}-\d{6}-[0-9a-f]{8}", run):
+        raise HTTPException(400, "ongeldige naam")
+    return config.DATA / "delen" / run
+
+
+def lees_logboek(tekst: str, slug: str, van: float) -> dict:
+    """Haalt uit het logboek wat er tijdens de rit gebeurde: metingen per 15 seconden, sensoren en fouten."""
     metingen, sensoren, fouten = [], [], []
-    for naam, tekst in sorted(teksten.items()):
-        dag = re.fullmatch(r"logboek-(\d{4}-\d\d-\d\d)\.txt", naam)
-        if not dag:
+    begin = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(van - NA))
+    for r in tekst.splitlines():
+        if r[:19] < begin:  # wat ervoor gebeurde staat in logboek.txt, maar telt niet als deze rit
             continue
-        for r in tekst.splitlines():
-            try:
-                t = datetime.strptime(f"{dag[1]} {r[:8]}", "%Y-%m-%d %H:%M:%S").timestamp()
-            except ValueError:
-                continue
-            if not van - 60 <= t <= tot:
-                continue
-            soort, rest = r[13:20].strip(), r[21:]
-            m = _METING.search(rest) if soort == "scherm" else None
-            if m:
-                metingen.append((int(m[1]), int(m[2]), int(m[3]), int(m[4]), float(m[5]), m[6]))
-            elif soort == "sensor":
-                sensoren.append(f"{r[:8]} {rest}")
-            elif "FOUT" in rest or "Traceback" in rest:
-                fouten.append(f"{r[:8]} {rest[:300]}")
+        soort, rest = r[24:31].strip(), r[32:]
+        m = _METING.search(rest) if soort == "scherm" else None
+        if m:
+            if m[1] == slug:
+                metingen.append((int(m[2]), int(m[3]), int(m[4]), int(m[5]), float(m[6]), m[7]))
+        elif soort == "sensor":
+            sensoren.append(f"{r[11:19]} {rest}")
+        elif "FOUT" in rest or "Traceback" in rest:
+            fouten.append(f"{r[11:19]} {rest[:300]}")
     return dict(metingen=metingen, sensoren=sensoren, fouten=fouten)
 
 
@@ -79,7 +90,7 @@ def _verslag(s: dict, L: dict, tekst: str, cijfers: bool, versie: str) -> str:
         "- Vermogen en hartslag: " + ("in `ride.fit` en `rit.json`" if cijfers else "niet meegestuurd"),
     ]
     if tekst.strip():
-        uit += ["\n## Hoe het ging, volgens de fietser\n", tekst.strip()[:4000]]
+        uit += ["\n## Hoe het ging, volgens de fietser\n", logboek.schoon(tekst.strip()[:4000])]
     uit.append("\n## Soepelheid\n")
     if M:
         fps = sorted(m[1] for m in M)
@@ -98,35 +109,62 @@ def _verslag(s: dict, L: dict, tekst: str, cijfers: bool, versie: str) -> str:
     return "\n".join(uit) + "\n"
 
 
+def _opmerkingen(d: Path, s: dict, tot: float) -> str:
+    """De opmerkingen van deze rit erbij: zelfde route, en gemaakt tussen begin en eind. Is de NAS weg, dan zonder."""
+
+    def hoort(q):
+        t = time.mktime(time.strptime(q["id"][:15], "%Y%m%d-%H%M%S"))
+        return q["meta"].get("slug") == s.get("route") and s["date"] - VOORAF <= t <= tot + 600
+
+    try:
+        tekst = controle._meenemen(d, hoort)
+    except OSError as e:
+        print(f"Opmerkingen niet meegenomen: {e}")
+        tekst = (
+            controle.opmerkingen_tekst(d) + "\nNieuwe opmerkingen konden niet mee: de bibliotheek is niet bereikbaar.\n"
+        )
+    for p in (d / "opmerkingen").glob("*.json"):
+        p.write_text(logboek.schoon(p.read_text("utf-8")), "utf-8")
+    return logboek.schoon(tekst)
+
+
 @router.post("")
 def maak(b: Delen):
     """Maakt de zip van een rit. Geeft de naam, waarmee de browser hem ophaalt."""
-    rit = _rit(b.rid)
-    s = json.loads((rit / "summary.json").read_text("utf-8"))
-    run = b.run or f"rit-{time.strftime('%Y%m%d-%H%M%S')}"
-    if not re.fullmatch(r"rit-\d{8}-\d{6}", run):
-        raise HTTPException(400, "ongeldige naam")
-    d = controle._root() / run
-    d.mkdir(exist_ok=True)
-    teksten = dict(logboek.inhoud())
-    for naam, t in teksten.items():
-        (d / naam).write_text(t, "utf-8")
+    s, fit = _rit(b.rid)
+    run = b.run or f"rit-{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(4)}"
+    d = _map(run)
+    if b.run:  # opnieuw inpakken mag alleen voor dezelfde rit
+        try:
+            zelfde = json.loads((d / "logboek.json").read_text("utf-8"))["rit"] == b.rid
+        except (OSError, ValueError, KeyError):
+            zelfde = False
+        if not zelfde:
+            raise HTTPException(409, "deze zip hoort bij een andere rit")
+    d.mkdir(parents=True, exist_ok=True)
+    tot = s.get("einde") or time.time()
+    log = logboek.tussen(s["date"] - VOORAF, tot + NA)
+    (d / "logboek.txt").write_text(log, "utf-8")
     for naam in ("ride.fit", "rit.json"):
         (d / naam).unlink(missing_ok=True)
     if b.cijfers:
-        (d / "ride.fit").write_bytes((rit / "ride.fit").read_bytes())
+        (d / "ride.fit").write_bytes(fit)
         config.write_json(d / "rit.json", s)
-    L = lees_logboek(teksten, s["date"], time.time())
+    L = lees_logboek(log, s.get("route"), s["date"])
     versie = (config.ROOT / "VERSION").read_text("utf-8").strip()
-    kort = dict(soort="Garagefiets rit", versie=versie, route=s.get("route"), afstand_m=s["distance"], **L)
-    r = controle.done(run, controle.Done(log=kort, text=_verslag(s, L, b.tekst, b.cijfers, versie)))
-    controle.cleanup()
-    return {k: r[k] for k in ("run", "mb")}
+    kort = dict(soort="Garagefiets rit", rit=b.rid, versie=versie, route=s.get("route"), afstand_m=s["distance"], **L)
+    (d / "logboek.json").write_text(json.dumps(kort, ensure_ascii=False, indent=1), "utf-8")
+    (d / "LEESMIJ.md").write_text(_verslag(s, L, b.tekst, b.cijfers, versie) + _opmerkingen(d, s, tot), "utf-8")
+    z = Path(shutil.make_archive(str(d), "zip", root_dir=d.parent, base_dir=d.name))
+    for oud in sorted((p for p in d.parent.iterdir() if p.is_dir()), key=lambda p: p.stat().st_mtime)[:-BEWAAR]:
+        shutil.rmtree(oud, ignore_errors=True)
+        oud.with_suffix(".zip").unlink(missing_ok=True)
+    return {"run": run, "mb": round(z.stat().st_size / 1e6, 1)}
 
 
 @router.get("/{run}.zip")
 def haal(run: str):
-    z = controle._dir(run).with_suffix(".zip")
+    z = _map(run).with_suffix(".zip")
     if not z.is_file():
         raise HTTPException(404, "zip niet gevonden")
     return FileResponse(z, media_type="application/zip", filename=f"garagefiets-{run}.zip")

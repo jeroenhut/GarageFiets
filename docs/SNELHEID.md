@@ -39,7 +39,7 @@ Tot en met 15.18 kreeg een laptop hier de vier schaduwkaarten van de desktop; Ch
 
 Verwacht geen wonderen van de schaduw alleen: verre vakken werden al gespreid bijgewerkt. In een dorp ging het van ongeveer 457 naar 416 tekenopdrachten per beeld, en van 67 naar 13 MB aan schaduwkaarten.
 
-**Als het op een laptop te traag gaat** (`maakRegelaar` in `web3d/world3d.js`), in deze volgorde: iets minder scherp, verte tot 1000 m, landschap tot 460 m, 30 beelden (en dan weer volle scherpte), nog minder scherp, minder gras, minder bomen, geen schaduw. Elke stap hooguit één keer per keer dat de app open is. In het logboek staan ze achter *trager gezet*.
+**Als het op een laptop te traag gaat** (`maakRegelaar` in `web3d/world3d.js`), in deze volgorde: iets minder scherp, verte tot 1000 m, landschap tot 460 m, 30 beelden (en dan weer volle scherpte), nog minder scherp, minder gras, minder bomen (die twee pas na 12 seconden achter elkaar te traag), en in het klassieke beeld geen schaduw. Elke stap hooguit één keer per keer dat de app open is. In het logboek staan ze achter *trager gezet*.
 
 ## Hoe een computer wordt herkend
 

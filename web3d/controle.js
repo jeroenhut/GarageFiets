@@ -347,6 +347,7 @@ export async function runTour(ctx, extraKm = []) {
     const rij = new Set(
       [0.08, 0.28, 0.5, 0.72, 0.92].map(f => Math.min(points.length - 1, Math.round(f * points.length)))
     );
+    let keer = 0;
     D.hold = true;
     World.voluit(true); // een grens van 30 beelden zegt niets over wat de computer kan
     errs.length = 0;
@@ -404,7 +405,7 @@ export async function runTour(ctx, extraKm = []) {
       if (rij.has(i) && World.kosten && !stop)
         try {
           ctx.setDemoText('CONTROLERONDE, onderdelen meten. Het beeld verspringt even; dat hoort zo');
-          kosten = await World.kosten();
+          kosten = await World.kosten(undefined, keer++ % 2 === 1); // om en om van voor naar achter
         } catch (e) {
           kosten = { fout: String(e).slice(0, 120) };
         }
@@ -524,7 +525,7 @@ export function kostenTabel(P) {
       .map(([wat, ms]) => `| ${wat} | ${ms.toFixed(1)} ms | ${Math.round((100 * ms) / heel)}% |`);
   return `## Wat kost het meeste?
 
-Een heel beeld kost hier gemiddeld ${heel.toFixed(1)} ms. Voor 30 beelden per seconde mag dat 33 ms zijn, voor 60 beelden 16 ms. De tabel laat zien hoeveel het scheelt als je één onderdeel weglaat; de getallen tellen niet op.
+Een heel beeld kost hier gemiddeld ${heel.toFixed(1)} ms. Voor 30 beelden per seconde mag dat 33 ms zijn, voor 60 beelden 16 ms. De tabel laat zien hoeveel het scheelt als je één onderdeel overslaat; de getallen tellen niet op. De tijd is van processor en videokaart samen, en er wordt op elk beeld gewacht. Gebruik hem dus om grote verschillen te vinden: 4 ms hier is niet precies 4 ms tijdens een rit.
 
 | Zonder | Scheelt | Deel |
 |---|---|---|

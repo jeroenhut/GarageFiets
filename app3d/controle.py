@@ -134,13 +134,20 @@ def opmerking_weg(oid: str):
     return {"ok": True}
 
 
-def _meenemen(d: Path) -> str:
-    """Open opmerkingen in deze map zetten. Geeft de tekst voor LEESMIJ.md."""
-    rij = opmerkingen()
-    if rij:
-        (d / "opmerkingen").mkdir(exist_ok=True)
-        for p in _open().iterdir():
-            shutil.move(str(p), str(d / "opmerkingen" / p.name))
+def _meenemen(d: Path, hoort=lambda q: True) -> str:
+    """Open opmerkingen in deze map zetten. Geeft de tekst voor LEESMIJ.md. `hoort` kiest welke; de rest blijft openstaan."""
+    for q in opmerkingen():
+        if hoort(q):
+            (d / "opmerkingen").mkdir(exist_ok=True)
+            for soort in (".jpg", ".json"):
+                p = _open() / f"{q['id']}{soort}"
+                if p.is_file():
+                    shutil.move(str(p), str(d / "opmerkingen" / p.name))
+    return opmerkingen_tekst(d)
+
+
+def opmerkingen_tekst(d: Path) -> str:
+    """De opmerkingen die al in deze map staan, voor LEESMIJ.md."""
     alles = [json.loads(p.read_text("utf-8")) for p in sorted((d / "opmerkingen").glob("*.json"))]
     if not alles:
         return ""

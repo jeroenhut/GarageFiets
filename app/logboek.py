@@ -42,6 +42,9 @@ def map_() -> Path:
 
 
 _VORMEN = [
+    # eerst tot de volgende schuine streep (een gebruikersnaam kan spaties hebben), dan pas tot de eerste spatie
+    (re.compile(r"(?i)([a-z]:[\\/]+users[\\/]+)[^\\/\"':*?<>|\n]+(?=[\\/])"), r"\1..."),
+    (re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+"), "[e-mail]"),
     (re.compile(r"(?i)([a-z]:[\\/]+users[\\/]+|/home/|/Users/)[^\\/\s\"']+"), r"\1..."),
     (re.compile(r"eyJ[\w-]{10,}(\.[\w-]+)*"), "[sleutel]"),
     (re.compile(r"(?i)(bearer\s+)[\w.~+/=-]+"), r"\1[sleutel]"),
@@ -241,6 +244,29 @@ def _werelden() -> dict:
         except Exception as e:
             uit[p.parent.name] = {"state": "onleesbaar", "error": str(e)}
     return uit
+
+
+def tussen(van: float, tot: float) -> str:
+    """Alleen de regels van dit stuk tijd, met de dag ervoor. Voor het delen van één rit."""
+    geheimen()
+    uit = []
+    with _slot:
+        for p in sorted(map_().glob("logboek-*.txt")):
+            dag = p.stem[8:]
+            if (
+                not time.strftime("%Y-%m-%d", time.localtime(van))
+                <= dag
+                <= time.strftime("%Y-%m-%d", time.localtime(tot))
+            ):
+                continue
+            for r in p.read_text("utf-8", errors="replace").splitlines():
+                try:
+                    t = time.mktime(time.strptime(f"{dag} {r[:8]}", "%Y-%m-%d %H:%M:%S"))
+                except ValueError:
+                    continue
+                if van <= t <= tot:
+                    uit.append(f"{dag} {r}")
+    return schoon("\n".join(uit))
 
 
 def inhoud():

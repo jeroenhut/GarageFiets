@@ -150,9 +150,9 @@ Hoe vind je jouw waarde (W′, in kJ)? Druk bij **Instellingen**, *Atleet* op **
 
 Een workout uit het startscherm loopt op de klok: je sprint kan dus in een afdaling vallen. Wil je dat elk blok op een klim ligt, gebruik dan **Training**.
 
-**Vast vermogen**: druk zonder training op E en de trainer houdt vast wat je op dat moment trapt, ook bergop. Snelheid en landschap volgen gewoon de route. Verandert je cadans sterk, dan past de trainer de weerstand aan. Uit met E; daarna voel je de helling weer.
+**Vast vermogen**: druk zonder training op E en de trainer houdt vast wat je op dat moment trapt, ook bergop. Snelheid en landschap volgen gewoon de route. Val je stil of zakt je cadans onder 45, dan laat de trainer los. Trap je weer minstens 55, dan bouwt het vermogen in een paar seconden op. In een training gaat dat net zo. Uit met E; daarna voel je de helling weer.
 
-**Rit delen met Claude**: staat op het eindscherm na *Stoppen en opslaan*. Schrijf op wat je opviel, kies of vermogen en hartslag mee mogen, en klik **Maak zipbestand**. Hij staat bij je downloads en in `controle` in je bibliotheek. Ging je al terug naar het menu? Gebruik dan *Opmerkingen* en *Logboek opslaan*.
+**Rit delen met Claude**: staat op het eindscherm na *Stoppen en opslaan*. Schrijf op wat je opviel, kies of vermogen en hartslag mee mogen, en klik **Maak zipbestand**. Hij staat bij je downloads. Er zit alleen in wat bij deze rit hoort. Ging je al terug naar het menu? Gebruik dan *Opmerkingen* en *Logboek opslaan*.
 
 **Zwift-knoppen**: de gratis app BikeControl zet Zwift Click/Play/Ride-knoppen om in toetsen.
 

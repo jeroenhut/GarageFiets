@@ -67,3 +67,61 @@ assert(q.log.length <= 11, `wachten: ${JSON.stringify(q.log)}`);
 // televisie van 50 Hz: meer dan 50 kan niet, dus niets terugschroeven
 assert.equal(rit({ vast: 4, pixels: 6, hz: 50, doel: 50, wacht: true }).log.length, 0);
 console.log('OK regelaar');
+
+// ------------------------------------------------------------------ 15.20.1, gevonden door ChatGPT
+// de laptopstand van het nieuwe beeld: 0,72 x 0,8 = 0,576 werd afgerond 0,58, en dat bleef 'nog lager' kunnen
+{
+  const gedaan = [],
+    stap = (naam, doe = () => {}, zichtbaar = false) => ({ naam, zichtbaar, doe: () => (gedaan.push(naam), doe()) }),
+    r = new Regelaar({
+      doel: 30,
+      schaal: { min: 0.72, max: 1, nu: 0.85 },
+      trappen: [
+        stap('verte'),
+        stap('scherpte', () => (r.schaal.min *= 0.8)),
+        stap('gras', undefined, true),
+        stap('bomen', undefined, true),
+      ],
+    }),
+    tijd = {};
+  let vorig = null,
+    dubbel = 0;
+  for (let t = 0; t < 120;) {
+    const s = r.schaal.nu,
+      dt = 1 / (s > 0.73 ? 15 : s > 0.59 ? 19 : 24);
+    t += dt;
+    if (r.tik(dt)) {
+      const nu = `${r.schaal.nu} ${gedaan}`;
+      if (nu === vorig) dubbel++;
+      vorig = nu;
+    }
+    for (const g of gedaan) tijd[g] ??= t;
+  }
+  assert.equal(dubbel, 0, 'elke stap verandert iets');
+  assert.deepEqual(gedaan, ['verte', 'scherpte', 'gras', 'bomen'], 'hij loopt niet vast op 58%');
+  assert.equal(r.schaal.nu, 0.58);
+  assert(
+    tijd.gras - tijd.scherpte > 10 && tijd.bomen - tijd.gras > 10,
+    'wat je ziet gaat pas weg als het traag blijft'
+  );
+}
+// een druk kruispunt van 15 seconden kost geen gras of bomen
+{
+  const gedaan = [],
+    r = new Regelaar({
+      doel: 30,
+      schaal: { min: 0.72, max: 1, nu: 0.85 },
+      trappen: ['verte', 'zicht', 'gras', 'bomen'].map((naam, i) => ({
+        naam,
+        zichtbaar: i > 1,
+        doe: () => gedaan.push(naam),
+      })),
+    });
+  for (let t = 0; t < 120;) {
+    const dt = 1 / (t > 40 && t < 55 ? 22 : 30);
+    r.tik(dt);
+    t += dt;
+  }
+  assert(!gedaan.includes('gras'), gedaan.join());
+}
+console.log('OK regelaar op een laptop');

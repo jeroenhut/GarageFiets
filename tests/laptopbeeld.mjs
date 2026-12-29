@@ -175,3 +175,26 @@ assert.match(
 );
 assert.equal(kostenTabel([P[0]]), '', 'zonder meting geen lege tabel');
 console.log('laptopbeeld ok');
+
+// ------------------------------------------------------------------ 15.20.1: een laptop die warm wordt
+// Elk beeld iets trager, en geen enkel onderdeel kost iets. Dan mag er ook niets uitkomen (ChatGPT vond +3,5 tot -3,5 ms).
+{
+  const namen = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
+    meet = async om => {
+      let n = 0;
+      const volgorde = [],
+        k = await meetKosten(
+          async () => 10 + 0.06 * n++,
+          namen.map(w => [w, () => (volgorde.push(w), () => {})]),
+          12,
+          om
+        );
+      return { k, volgorde };
+    },
+    { k, volgorde } = await meet(false);
+  assert(k.na - k.alles > 7, 'de proef wordt echt trager');
+  for (const z of k.zonder) assert(Math.abs(z.scheelt) <= 0.6, `${z.wat}: ${z.scheelt}`);
+  assert.deepEqual(volgorde, namen);
+  assert.deepEqual((await meet(true)).volgorde, [...namen].reverse(), 'om en om de andere kant op');
+}
+console.log('warme laptop ok');

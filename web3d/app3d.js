@@ -599,12 +599,12 @@ function vastAanUit() {
   send({ cmd: 'vast', value: w });
   toast(`Vast vermogen: ${w} watt. Aanpassen met + en −, uit met E`);
 }
-function toonVast(w) {
+function toonVast(w, los) {
   $('#vast').hidden = !w;
   $('#vastMenu').textContent = w ? 'Vast vermogen uit' : 'Vast vermogen';
-  if (!w || +$('#vast').dataset.w === w) return;
-  $('#vast').dataset.w = w;
-  $('#vastKnop b').textContent = `${w} W`;
+  const tekst = `${w} W${los ? ', trap aan' : ''}`;
+  if (!w || $('#vastKnop b').textContent === tekst) return;
+  $('#vastKnop b').textContent = tekst;
   localStorage.setItem('gf3d.vast', w);
 }
 for (const [id, doe] of [
@@ -893,7 +893,10 @@ function onState(s) {
   }
   toonReserve(s.reserve);
   toonTrainer(s.sensors);
-  toonVast(s.vast);
+  toonVast(s.vast, s.erg_los);
+  if (s.erg_los && !R.ergLos && s.elapsed > 10)
+    toast('Weerstand losgelaten. Trap rustig aan, dan bouwt het vermogen vanzelf op');
+  R.ergLos = s.erg_los;
   // op een blok telt het vermogen van de training, anders wat je de laatste drie seconden trapt
   const watt = (s.workout?.plan?.soort === 'interval' && s.workout.target) || Math.max(80, p3);
   toonKlim(R.klimmen, s.d, s.grade, (van, tot) => reistijd(watt, van, tot));

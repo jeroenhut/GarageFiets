@@ -27,7 +27,7 @@ ruff check .                               # Python-lint
 | Onderdeel | Code | Test |
 |---|---|---|
 | Route, GPX, heen-en-weertjes | `app/route.py` | `test_core` |
-| Rit, trainer, fysica, FIT | `app/server.py` (`rijden`), `app/opname.py`, `app/trainer.py`, `app/reserve.py`, `app/physics.py`, `app/fitfile.py` | `test_server`, `test_trainer`, `test_reserve`, `test_workout`, `test_opname` |
+| Rit, trainer, fysica, FIT | `app/server.py` (`rijden`), `app/opname.py`, `app/trainer.py`, `app/erg.py`, `app/reserve.py`, `app/physics.py`, `app/fitfile.py` | `test_server`, `test_trainer`, `test_erg`, `test_reserve`, `test_workout`, `test_opname` |
 | Trainen: advies, ritten, gebieden | `app/training.py`, `app3d/gebied.py`, `app3d/trainen.py`, `web3d/trainen.js` | `test_training` (`nepgebied`) |
 | Wind en beschutting | `app/weather.py`, `app/terrain.py` | `test_wind` |
 | Wereld bouwen | `app3d/pipeline.py`, `app3d/world.py` | `test_world`, `test_pipeline` |
