@@ -15,6 +15,21 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.20] · Rit delen, rondkijken en vast vermogen · 29 december 2026
+Gemaakt door: Claude, op verzoek van de eigenaar.
+
+### Nieuw
+- **Rit delen met Claude**, op het eindscherm. Eén zip met het logboek, je opmerkingen van onderweg, wat je zelf opschrijft en een samenvatting (`LEESMIJ.md`: soepelheid, traagste plekken, sensoren en fouten tijdens deze rit). Vermogen en hartslag gaan alleen mee als je dat aanvinkt (`ritdelen.py`).
+- **Vast vermogen zonder training**: E zet het aan op wat je nu trapt, + en − veranderen het met 5 watt, E zet het uit. In de pauze laat de trainer los. Een training gaat altijd voor.
+- **Rondkijken**: houd A (links), D (rechts) of X (achterom) vast. Een korte tik kijkt twee seconden (`kijken.js`).
+- **Geluid harder en zachter** met 0 en 9, en een schuif in het fietsmenu. Elke computer onthoudt zijn eigen stand.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests, met nieuwe voor delen, kijken en vast vermogen. Een rit in de browser met de simulator, van start tot gedownloade zip. **Niet getest: een echte KICKR** op vast vermogen, en hoe hard het geluid klinkt.
+
 ## [15.19.1] · Sneltoetsen in beeld · 29 december 2026
 Gemaakt door: Claude, op verzoek van de eigenaar.
 

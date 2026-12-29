@@ -243,16 +243,14 @@ def _werelden() -> dict:
     return uit
 
 
-@router.get("/zip")
-def zip_():
-    """Het logboek van de laatste dagen en de stand van de werelden, in één bestand om op te sturen."""
+def inhoud():
+    """De bestanden om op te sturen, als (naam, tekst): het logboek van de laatste dagen en de stand van de werelden."""
     geheimen()
-    b = io.BytesIO()
-    with _slot, zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+    with _slot:
         for p in [*sorted(map_().glob("logboek-*.txt"))[-3:], map_() / "crash.txt"]:
             if p.is_file() and p.stat().st_size:
                 # nog een keer schoonmaken: een sleutel kan later zijn ingesteld
-                z.writestr(p.name, schoon(p.read_text("utf-8", errors="replace")))
+                yield p.name, schoon(p.read_text("utf-8", errors="replace"))
         info = dict(
             versie=(config.ROOT / "VERSION").read_text("utf-8").strip(),
             gemaakt=time.strftime("%Y-%m-%d %H:%M"),
@@ -264,7 +262,16 @@ def zip_():
             info["werelden"] = _werelden()
         except Exception as e:
             info["werelden"] = f"niet te lezen: {e}"
-        z.writestr("stand.json", schoon(json.dumps(info, ensure_ascii=False, indent=1)))
+        yield "stand.json", schoon(json.dumps(info, ensure_ascii=False, indent=1))
+
+
+@router.get("/zip")
+def zip_():
+    """Het logboek van de laatste dagen in één bestand."""
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        for naam, tekst in inhoud():
+            z.writestr(naam, tekst)
     naam = time.strftime("garagefiets-logboek-%Y%m%d-%H%M.zip")
     return Response(
         b.getvalue(), media_type="application/zip", headers={"Content-Disposition": f'attachment; filename="{naam}"'}

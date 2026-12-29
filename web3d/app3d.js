@@ -16,6 +16,7 @@ import * as Training from './trainingbeeld.js';
 import * as Kaart from './routekaart.js';
 import { computer, kiesProfiel } from './profiel.js';
 import { tekenToetsen } from './toetsen.js';
+import { Kijken } from './kijken.js';
 const seasonMenu = document.querySelector('#season');
 seasonMenu.value = seasonSetting();
 seasonMenu.onchange = () => localStorage.setItem('gf3d.season', seasonMenu.value);
@@ -568,9 +569,11 @@ $('#ergKnop').onclick = () => {
   zetErg($('#ergKnop').getAttribute('aria-pressed') !== 'true');
   $('#ergKnop').blur(); // anders zet de spatiebalk ERG om in plaats van te pauzeren
 };
+/** Is er een training bezig? Dan gelden E, + en − daarvoor, anders voor vast vermogen. */
+const traint = () => !$('#wo').hidden && !R.last?.workout?.done;
 /** Vermogen van de hele training 2% hoger of lager, zoals bij andere fietsapps. */
 function kracht(kant) {
-  if ($('#wo').hidden) return;
+  if (!traint()) return R.last?.vast ? send({ cmd: 'vast', delta: 5 * kant }) : undefined;
   D.kracht = Math.round(Math.min(1.5, Math.max(0.5, (D.kracht || 1) + 0.02 * kant)) * 100) / 100;
   send({ cmd: 'intensity', delta: 0.02 * kant });
 }
@@ -582,6 +585,97 @@ for (const [id, kant] of [
     kracht(kant);
     $(id).blur();
   };
+// Vast vermogen zonder training: begint bij wat je nu trapt, of bij de vorige keer als je nog stil staat
+function vastAanUit() {
+  const s = R.last;
+  if (D.on || !s || !['riding', 'paused'].includes(R.state)) return;
+  if (traint()) return toast('Tijdens een training bepaalt de training het vermogen');
+  if (s.vast) {
+    send({ cmd: 'vast', value: null });
+    return toast('Vast vermogen uit: de trainer volgt de helling');
+  }
+  const trap = R.pw.length ? R.pw.reduce((a, b) => a + b, 0) / R.pw.length : 0,
+    w = Math.round((trap >= 60 ? trap : +localStorage.getItem('gf3d.vast') || 150) / 5) * 5;
+  send({ cmd: 'vast', value: w });
+  toast(`Vast vermogen: ${w} watt. Aanpassen met + en −, uit met E`);
+}
+function toonVast(w) {
+  $('#vast').hidden = !w;
+  $('#vastMenu').textContent = w ? 'Vast vermogen uit' : 'Vast vermogen';
+  if (!w || +$('#vast').dataset.w === w) return;
+  $('#vast').dataset.w = w;
+  $('#vastKnop b').textContent = `${w} W`;
+  localStorage.setItem('gf3d.vast', w);
+}
+for (const [id, doe] of [
+  ['#vastMin', () => kracht(-1)],
+  ['#vastPlus', () => kracht(1)],
+  ['#vastKnop', vastAanUit],
+  ['#vastMenu', vastAanUit],
+])
+  $(id).onclick = () => {
+    doe();
+    $(id).blur();
+  };
+// geluidssterkte in procenten, alleen voor deze computer
+let volume = +(localStorage.getItem('gf3d.volume') ?? 60);
+function zetGeluid(v, meld) {
+  volume = Math.max(0, Math.min(100, v));
+  localStorage.setItem('gf3d.volume', volume);
+  Sound.setVolume(volume / 100);
+  $('#volume').value = volume;
+  $('#volumeL').textContent = `${volume}%`;
+  if (!meld) return;
+  if (!$('#soundOn').checked && volume) {
+    $('#soundOn').checked = true;
+    Sound.setEnabled(true);
+  }
+  toast(`Geluid ${volume}%`);
+}
+zetGeluid(volume);
+$('#volume').oninput = () => zetGeluid(+$('#volume').value);
+// opzij en achterom kijken
+const kijken = new Kijken(h => World.setLook(h));
+document.addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || D.hold || inVlucht()) return;
+  if (['riding', 'paused'].includes(R.state) && !['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName))
+    kijken.neer(e.key.toLowerCase());
+});
+document.addEventListener('keyup', e => kijken.op(e.key.toLowerCase()));
+window.addEventListener('blur', () => kijken.los());
+(function kijkLus(nu, vorig = nu) {
+  requestAnimationFrame(t => kijkLus(t, nu));
+  if (nu) kijken.tik(Math.min(0.1, (nu - vorig) / 1000));
+})(0);
+// rit delen: logboek, opmerkingen en een samenvatting in één zip
+$('#deelKnop').onclick = async () => {
+  const knop = $('#deelKnop'),
+    stand = $('#deelStand');
+  knop.disabled = true;
+  stand.textContent = 'Bezig met inpakken…';
+  try {
+    await Logboek.stuur();
+    const r = await api('/api3d/delen', {
+      method: 'POST',
+      body: JSON.stringify({
+        rid: R.deel.rid,
+        run: R.deel.run || '',
+        tekst: $('#deelTekst').value,
+        cijfers: $('#deelCijfers').checked,
+      }),
+    });
+    R.deel.run = r.run;
+    const a = Object.assign(document.createElement('a'), { href: `/api3d/delen/${r.run}.zip`, download: '' });
+    document.body.append(a);
+    a.click();
+    a.remove();
+    stand.textContent = `garagefiets-${r.run}.zip staat bij je downloads (${String(r.mb).replace('.', ',')} MB). Sleep hem in je gesprek met Claude.`;
+  } catch (e) {
+    stand.textContent = `Inpakken lukt niet: ${e.message}`;
+  } finally {
+    knop.disabled = false;
+  }
+};
 // minimap: knoppen, scrollen en de toetsen , en .
 $('#kaartIn').onclick = () => zoomKaart(-1);
 $('#kaartUit').onclick = () => zoomKaart(1);
@@ -658,7 +752,7 @@ document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement && R.state === 'riding') openMenu();
 });
 document.addEventListener('keydown', e => {
-  if (!$('#ride').classList.contains('on') || ['INPUT', 'SELECT'].includes(e.target.tagName)) return;
+  if (!$('#ride').classList.contains('on') || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
   const k = e.key;
   if (inVlucht()) {
     e.preventDefault();
@@ -671,7 +765,9 @@ document.addEventListener('keydown', e => {
     if (!e.repeat) toetsenAanUit();
     return;
   }
-  if ((k === 'e' || k === 'E') && !$('#wo').hidden) return $('#ergKnop').click();
+  if (k === 'e' || k === 'E') return e.repeat ? undefined : traint() ? $('#ergKnop').click() : vastAanUit();
+  if (k === '9') zetGeluid(volume - 10, true);
+  if (k === '0') zetGeluid(volume + 10, true);
   if (k === ' ') {
     e.preventDefault();
     if (R.state !== 'idle' && !e.repeat) $('#pauzeBtn').click();
@@ -797,6 +893,7 @@ function onState(s) {
   }
   toonReserve(s.reserve);
   toonTrainer(s.sensors);
+  toonVast(s.vast);
   // op een blok telt het vermogen van de training, anders wat je de laatste drie seconden trapt
   const watt = (s.workout?.plan?.soort === 'interval' && s.workout.target) || Math.max(80, p3);
   toonKlim(R.klimmen, s.d, s.grade, (van, tot) => reistijd(watt, van, tot));
@@ -819,6 +916,9 @@ function onState(s) {
               `<tr><td>${i + 1}</td><td>${esc(k.naam)}</td><td><b>${fmt(k.time)}</b></td><td>${k.avg_power} W</td><td>${k.kj} kJ</td><td>${k.vam} m/u</td></tr>`
           )
           .join('')}</tbody></table>`;
+      R.deel = { rid: s.saved.id };
+      $('#deelTekst').value = '';
+      $('#deelCijfers').checked = false;
       show('doneCard');
     }
   }
@@ -972,7 +1072,7 @@ function setCam(m, quiet) {
 }
 document.querySelectorAll('.camR').forEach(r => (r.oninput = () => setCam(+r.value, true)));
 document.addEventListener('keydown', e => {
-  if (!$('#ride').classList.contains('on') || ['INPUT', 'SELECT'].includes(e.target.tagName)) return;
+  if (!$('#ride').classList.contains('on') || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
   const cur = +$('.camR').value;
   if (e.key === 'c' || e.key === 'C') setCam(CAM_PRESETS.find(p => p > cur + 0.01) ?? CAM_PRESETS[0]);
   if (e.key === ']') setCam(Math.min(20, cur + 1));
@@ -1354,7 +1454,7 @@ $('#tour').onclick = async () => {
   );
 };
 document.addEventListener('keydown', e => {
-  if (!$('#ride').classList.contains('on') || ['INPUT', 'SELECT'].includes(e.target.tagName)) return;
+  if (!$('#ride').classList.contains('on') || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
   const k = e.key;
   if (k === 'h' || k === 'H') document.body.classList.toggle('nohud');
   if ((k === 'k' || k === 'K') && World.cycleMap)

@@ -13,6 +13,7 @@ export const TOETSEN = [
       ['S', 'screenshot', ['s']],
       ['O', 'opmerking: bewaart beeld en plek', ['o']],
       ['G', 'geluid aan of uit', ['g']],
+      ['9 en 0', 'geluid zachter of harder', ['9', '0']],
     ],
   ],
   [
@@ -20,6 +21,7 @@ export const TOETSEN = [
     [
       ['+ en −', '2% zwaarder of lichter', ['+', '=', '-']],
       ['E', 'ERG aan of uit', ['e']],
+      ['E, + en −', 'zonder training: vast vermogen, per 5 W', ['e', '+', '-']],
       ['N', 'stap overslaan (alleen losse workout)', ['n']],
     ],
   ],
@@ -34,6 +36,8 @@ export const TOETSEN = [
   [
     'Beeld',
     [
+      ['A en D', 'naar links of rechts kijken', ['a', 'd']],
+      ['X', 'achterom kijken', ['x']],
       ['C', 'volgende camerastand', ['c']],
       ['[ en ]', 'camera dichterbij of verder', ['[', ']']],
       ['T', 'ander licht', ['t']],

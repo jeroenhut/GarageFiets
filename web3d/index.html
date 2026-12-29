@@ -549,6 +549,11 @@
           <div class="kop"><span>Reserve</span><b id="resPct">100%</b><span id="resTxt"></span></div>
           <div class="balk"><i id="resBalk"></i><i id="resNa" hidden></i></div>
         </div>
+        <div id="vast" hidden>
+          <button id="vastMin" type="button" aria-label="5 watt minder" title="5 watt minder (toets −)">−</button
+          ><button id="vastKnop" type="button" title="Vast vermogen uitzetten (toets E)">Vast <b></b></button
+          ><button id="vastPlus" type="button" aria-label="5 watt meer" title="5 watt meer (toets +)">+</button>
+        </div>
         <div class="row3">
           <div><b id="spd">0.0</b><span>km/u</span></div>
           <div><b id="hr">--</b><span>bpm</span></div>
@@ -707,6 +712,14 @@
         <div class="card" id="menuCard" hidden>
           <h2 id="menuTitel">Menu</h2>
           <div class="sens">
+            <span>Geluid</span
+            ><input type="range" id="volume" min="0" max="100" step="5" aria-label="Geluidssterkte" /><span
+              class="mut"
+              id="volumeL"
+            ></span
+            ><span></span>
+          </div>
+          <div class="sens">
             <span>Camera</span><input type="range" class="camR" min="0" max="20" step="0.5" /><span
               class="mut camL"
             ></span
@@ -733,6 +746,7 @@
           <div class="row">
             <button class="b p big" id="resume">Verder fietsen</button
             ><button class="b" id="kaartKnop">Kaart van de route</button
+            ><button class="b" id="vastMenu" type="button">Vast vermogen</button
             ><button class="b" id="lapBtn">Nieuwe ronde</button><button class="b" id="shot">Screenshot</button
             ><button class="b" id="toetsKnop" type="button">Sneltoetsen</button
             ><button class="b opmKnop" type="button">Opmerkingen</button
@@ -756,6 +770,16 @@
         <div class="card" id="doneCard" hidden>
           <h2>🏁 Rit opgeslagen</h2>
           <div id="doneTxt" class="mut"></div>
+          <div id="delen">
+            <h3>Rit delen met Claude</h3>
+            <label for="deelTekst">Hoe ging het? Wat viel op?</label
+            ><textarea id="deelTekst" rows="2" placeholder="Bijvoorbeeld: weerstand liep achter in blok 3"></textarea>
+            <label class="chk"><input type="checkbox" id="deelCijfers" /> Vermogen en hartslag meesturen</label>
+            <div class="row"><button class="b" id="deelKnop" type="button">Maak zipbestand</button></div>
+            <div class="mut" id="deelStand" role="status">
+              Met het logboek en je opmerkingen van onderweg. Zet daar eerst iets bij via Opmerkingen, als je wilt.
+            </div>
+          </div>
           <div class="row">
             <button class="b p" id="doneBack">Naar routes</button
             ><button class="b opmKnop" type="button">Opmerkingen</button>

@@ -505,6 +505,7 @@ class Hub:
 
 
 HUB = Hub()
+VAST = 50, 600  # W, grenzen voor vast vermogen zonder training
 
 
 @app.post("/api/trainer/connect")
@@ -933,6 +934,7 @@ async def _rijden(ses: Sessie):
         "nieuw": None,
     }
     opt["bijsturen"] = True  # de route past zich aan je tempo aan (app/bijsturen.py)
+    opt["vast"] = None  # vast vermogen in watt, zonder training (toets E)
     opt["helling"] = False  # True: de trainer volgt de echte helling, ook tijdens een workout
 
     from app3d import gebied
@@ -986,6 +988,17 @@ async def _rijden(ses: Sessie):
         p = wind.points[0]
         return {"speed_10m": round(p[1], 1), "gusts_10m": round(p[2], 1), "from": p[3], "temp": wind.temp}
 
+    def zet_vast(msg: dict):
+        """Vast vermogen aan (`value` in watt), uit (`value` leeg) of een stap erbij of eraf (`delta`). Een training gaat voor."""
+        if W["wk"] and not W["done"]:
+            return
+        w = msg.get("value")
+        if "delta" in msg:
+            if opt["vast"] is None:
+                return
+            w = opt["vast"] + float(msg["delta"])
+        opt["vast"] = None if w is None else round(min(VAST[1], max(VAST[0], float(w))))
+
     async def opdracht(msg: dict):
         cmd = msg.get("cmd")
         now = time.time()
@@ -1017,11 +1030,14 @@ async def _rijden(ses: Sessie):
             new_lap("manual")
         elif cmd == "sturing":
             opt["helling"] = msg.get("value") == "helling"
+        elif cmd == "vast":
+            zet_vast(msg)
         elif cmd == "bijsturen":
             opt["bijsturen"] = bool(msg.get("value"))
         elif cmd == "workout" and (W["plan"] or (msg.get("begin") and rec.samples)):
             pass  # een trainingsrit heeft zijn eigen workout, en na opnieuw verbinden loopt de oude door
         elif cmd == "workout":
+            opt["vast"] = None
             try:
                 W.update(
                     ref=msg.get("ref"),
@@ -1065,6 +1081,7 @@ async def _rijden(ses: Sessie):
             "workout": {k: W.get(k) for k in ("ref", "t", "i", "int", "done")},
             "plan": {"k": P.k, "x": P.x, "delen": P.delen} if P else None,
             "anders": W["anders"],
+            "vast": opt["vast"],
             "nu": rec.samples[-1].t,
             "wind": wind_summary(),
             "zones": zones(),
@@ -1093,6 +1110,8 @@ async def _rijden(ses: Sessie):
             W["plan"].k, W["plan"].x = oud["plan"]["k"], oud["plan"]["x"]
             if not rec.route:  # anders staan de blokken hierboven al goed, ook als de stand net iets ouder is
                 W["plan"].ander(oud["plan"]["delen"])
+        if oud.get("vast"):
+            zet_vast({"value": oud["vast"]})
         wo_ = oud.get("workout") or {}
         if not W["plan"] and wo_.get("ref"):
             try:
@@ -1258,7 +1277,10 @@ async def _rijden(ses: Sessie):
                         W["i"] = i
                     if frac is not None:
                         target = frac * float(ath["ftp"]) * W["int"]
-            if target is not None and st["running"] and not opt["helling"]:
+            vast = opt["vast"] if not wk or W["done"] else None
+            if vast is not None and st["running"]:
+                await t.set_target_power(vast)
+            elif target is not None and st["running"] and not opt["helling"]:
                 await t.set_target_power(target)
             else:
                 await t.set_target_power(None)
@@ -1304,6 +1326,7 @@ async def _rijden(ses: Sessie):
                 "auto_lap_km": auto_lap / 1000,
                 "workout": training_nu,
                 "reserve": reserve.stand(target, (training_nu or {}).get("left")),
+                "vast": vast,
                 "sturing": "helling" if opt["helling"] else "vermogen",
                 "surface": {"label": surf_label, "rough": rough, "crr": crr},
                 "braking": st.get("braking", False) and st["running"],

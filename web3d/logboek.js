@@ -29,7 +29,7 @@ export function noteer(soort, ...wat) {
   if (wacht.length > 400) wacht.splice(0, 100);
 }
 /** Stuurt de wachtende regels naar de server. */
-async function stuur() {
+export async function stuur() {
   if (bezig || !wacht.length) return;
   bezig = true;
   const regels = wacht.splice(0, 200);

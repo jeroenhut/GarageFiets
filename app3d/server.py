@@ -49,8 +49,9 @@ def strava_callback(code: str = "", error: str = ""):
     return gf.strava_callback(code, error)
 
 
-from . import controle  # noqa: E402
+from . import controle, ritdelen  # noqa: E402
 
+app.include_router(ritdelen.router)  # na de rit: logboek en opmerkingen in één zip
 app.include_router(controle.router)  # controleronde: screenshots + logboek (web3d/controle.js)
 
 from . import gebied, nacht, rondes, trainen, voortgang, wegdek  # noqa: E402

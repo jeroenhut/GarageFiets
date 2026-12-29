@@ -142,6 +142,7 @@ window.Sound = (() => {
   function setVolume(v) {
     volume = v;
     if (ctx && enabled) set(master.gain, v, 0.1);
+    return v;
   }
   function pause() {
     if (ctx) {

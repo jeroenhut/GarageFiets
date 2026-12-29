@@ -68,6 +68,36 @@ with c.websocket_connect(f"/ws/ride/{slug}") as ws:
             break
 print("saved", {k: saved[k] for k in ("seconds", "distance", "avg_power", "np", "tss")})
 
+# vast vermogen zonder training: aan, per stap bijstellen, binnen grenzen, en uit
+naar_trainer = []
+echt_vast = type(srv.HUB.trainer).set_target_power
+
+
+async def luister(self, w):
+    naar_trainer.append(w)
+    return await echt_vast(self, w)
+
+
+type(srv.HUB.trainer).set_target_power = luister
+with c.websocket_connect(f"/ws/ride/{slug}") as ws:
+
+    def doe(*opdrachten):
+        for q in opdrachten:
+            ws.send_text(json.dumps(q))
+        for _ in range(8):
+            s = json.loads(ws.receive_text())
+        return s["vast"], naar_trainer[-1]
+
+    doe({"cmd": "wind", "value": False}, {"cmd": "demo"}, {"cmd": "start"})
+    assert doe({"cmd": "vast", "delta": 5}) == (None, None), "bijstellen kan pas als het aan staat"
+    assert doe({"cmd": "vast", "value": 180}) == (180, 180)
+    assert doe({"cmd": "sturing", "value": "helling"}, {"cmd": "vast", "delta": 5}) == (185, 185)
+    assert doe({"cmd": "pause"}) == (185, None), "in de pauze laat de trainer los"
+    assert doe({"cmd": "start"}, {"cmd": "vast", "value": 5000}) == (600, 600)
+    assert doe({"cmd": "vast", "value": None}) == (None, None)
+type(srv.HUB.trainer).set_target_power = echt_vast
+print("vast vermogen ok")
+
 # demo: springen en niet opslaan; wind aan zonder weerdata mag de rit niet laten crashen
 with c.websocket_connect(f"/ws/ride/{slug}") as ws:
     ws.send_text(json.dumps({"cmd": "wind", "value": True}))

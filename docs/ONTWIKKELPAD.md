@@ -64,7 +64,7 @@ Keuze van de eigenaar op 29 december: dit gaat voor vrij fietsen. Een laptop laa
 - [ ] **Wat je van dichtbij ziet eerst**: weg, berm, huizen en bomen binnen 60 meter. De verte mag eenvoudig blijven.
 - [ ] Vergelijk voor en na op vaste plekken, met beelden per seconde van de laptop zelf. Het klassieke beeld blijft als terugval.
 
-#### 15.20 · Trainingen die beter passen
+#### 15.21 · Trainingen die beter passen
 
 - [ ] Geef bij gelijkwaardige rondes voorrang aan wegen en rijrichtingen die de fietser lokaal minder recent reed. Houd duur, trainingsblokken en toegestane rijrichting leidend. Zorg dat het ook zonder ritgeschiedenis werkt.
 - [ ] **Haal je de top?** Vergelijk op een klim de energiereserve met de tijd tot de top, en zeg het als hij eerder leeg is. Idee van ChatGPT. Erbij zetten dat het een schatting is.
@@ -72,7 +72,7 @@ Keuze van de eigenaar op 29 december: dit gaat voor vrij fietsen. Een laptop laa
 - [ ] Laat na de rit per blok zien of het doel gehaald is, met vermogen en hartslag.
 - [ ] Zet de training van vandaag uit intervals.icu klaar in een gebied dat al gebouwd is.
 
-#### 15.21 · Geloofwaardige overgangen langs de weg
+#### 15.22 · Geloofwaardige overgangen langs de weg
 
 - [ ] Herstel de startboog op de kruising bij Groesbeek (punt 1), de oplopende beek bij Rosier (10) en scheve zijwegen op hellingen bij Domaso (35) en Groesbeek (4). Gebruik de [bekende testplekken](STAND.md) om de algemene regels te controleren.
 - [ ] Laat berm, stoep, oprit, tuin en gevel op elkaar aansluiten. Houd de toegang vrij, onderbreek heggen bij opritten en vul gladde grasvelden met passende onderdelen uit de [bouwdoos](BOUWDOOS.md).

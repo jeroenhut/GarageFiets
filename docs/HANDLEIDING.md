@@ -110,11 +110,12 @@ Zonder trainer kun je **Demo (zelf rijdend)** kiezen. Dan wordt er niets opgesla
 | ? | Alle sneltoetsen in beeld, ook tijdens het rijden (of **Sneltoetsen** in het menu) |
 | L | Nieuwe ronde |
 | + / − | Vermogen van de hele training 2% hoger of lager (ook met de knoppen naast **ERG**) |
-| E | ERG aan of uit tijdens een training |
+| E | ERG aan of uit tijdens een training. Zonder training: vast vermogen aan of uit, + en − per 5 W |
 | N | Workoutstap overslaan (alleen bij een losse workout) |
 | S | Screenshot, wordt ook de achtergrond in het hoofdmenu |
 | O | Opmerking: bewaart beeld, plek en metingen. Toelichten kan na de rit |
-| G | Geluid aan/uit |
+| G, 9 en 0 | Geluid aan/uit, zachter, harder (ook met de schuif in het menu) |
+| A, D, X | Naar links, naar rechts of achterom kijken: vasthouden, of kort tikken voor twee seconden |
 | H | Alles verbergen (voor foto's) |
 | J | Grote kaart van de hele route |
 | K | Minimap: dichtbij / hele route / uit |
@@ -148,6 +149,10 @@ Hoe vind je jouw waarde (W′, in kJ)? Druk bij **Instellingen**, *Atleet* op **
 **Workouts**: kies in het startscherm een geplande workout uit intervals.icu of een eigen .zwo-, .erg- of .mrc-bestand. De trainer houdt het doelvermogen vast. Elke stap wordt een ronde in het FIT-bestand.
 
 Een workout uit het startscherm loopt op de klok: je sprint kan dus in een afdaling vallen. Wil je dat elk blok op een klim ligt, gebruik dan **Training**.
+
+**Vast vermogen**: druk zonder training op E en de trainer houdt vast wat je op dat moment trapt, ook bergop. Snelheid en landschap volgen gewoon de route. Verandert je cadans sterk, dan past de trainer de weerstand aan. Uit met E; daarna voel je de helling weer.
+
+**Rit delen met Claude**: staat op het eindscherm na *Stoppen en opslaan*. Schrijf op wat je opviel, kies of vermogen en hartslag mee mogen, en klik **Maak zipbestand**. Hij staat bij je downloads en in `controle` in je bibliotheek. Ging je al terug naar het menu? Gebruik dan *Opmerkingen* en *Logboek opslaan*.
 
 **Zwift-knoppen**: de gratis app BikeControl zet Zwift Click/Play/Ride-knoppen om in toetsen.
 

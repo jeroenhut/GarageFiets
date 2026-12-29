@@ -2604,3 +2604,40 @@ table.laps tr.best td {
     grid-column: auto;
   }
 }
+
+/* vast vermogen zonder training, onder het vermogen */
+#vast:not([hidden]) {
+  display: flex;
+  gap: 0.4vw;
+  margin: 0 0 1.2vh;
+}
+#vast button {
+  border: 0;
+  border-radius: 8px;
+  padding: 0.7vh 0.9vw;
+  background: var(--graan);
+  color: var(--schaduw);
+  font:
+    700 1.9vh Overpass,
+    sans-serif;
+  cursor: pointer;
+}
+#vastKnop {
+  flex: 1;
+}
+#vast button:focus-visible {
+  outline: 3px solid #fff;
+}
+#delen {
+  margin-top: 14px;
+  border-top: 1px solid var(--line);
+}
+#delen h3 {
+  margin: 12px 0 4px;
+}
+#deelTekst {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font: inherit;
+}

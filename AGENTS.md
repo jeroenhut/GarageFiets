@@ -107,6 +107,8 @@ ruff check .                               # Python-lint
 | Bouwen start niet, of de verkeerde computer bouwt | `app3d/builder.py` | `app3d/bouwproces.py` |
 | Controleronde, wat kost elk onderdeel | `web3d/controle.js`, `web3d/kosten.js` | `app3d/controle.py` (`test_controle`), `kosten` in `web3d/world3d.js` |
 
+**Rit-zip** (`garagefiets-rit-...zip`, uit `app3d/ritdelen.py`): lees `LEESMIJ.md`, daarna de opmerkingen; het volledige logboek alleen als dat nodig is.
+
 **Controleronde-zip** van de eigenaar: lees eerst `LEESMIJ.md` (bovenaan staan de verdachte plekken en zijn oordeel per beeld, onderaan zijn opmerkingen van onderweg) en bekijk `overzicht.jpg`. Open alleen de screenshots van de nummers die hij noemt of die opvallen (lage fps, fouten, laden ⚠). Meetwaarden staan in `logboek.json`. Code: `web3d/controle.js`, `app3d/controle.py`.
 
 Het **debugpaneel** in de demo (zwarte balk, H verbergt) toont versie, wereld, bouwversie, afstand en positie: `debugInfo` in `web3d/app3d.js`. Gebruik die afstand als routepositie.
