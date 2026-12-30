@@ -15,6 +15,18 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.22.3] · Het beginscherm doet het weer · 30 december 2026
+Gemaakt door: Claude, na een schermafbeelding van de eigenaar.
+
+### Opgelost
+- **Het beginscherm bleef leeg** ("Cannot read properties of null"). Sinds 15.21 stuurde de server bij elke route een veld `nieuw` mee, om te zeggen wat er verouderd is. Het beginscherm gebruikte die naam al voor een ronde die nog gemaakt moet worden, en zag dus elke route daarvoor aan. Het veld heet nu `verouderd`.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests, met een nieuwe die bewaakt dat de server deze naam niet weer gebruikt. In de browser: de fout nagemaakt met een ronde door een gebied, en daarna het beginscherm met routes gezien.
+
 ## [15.22.2] · Wat de nacht van 30 december liet zien · 30 december 2026
 Gemaakt door: Claude, met het logboek van de eerste nacht waarin alle werelden gebouwd zijn (28 bouwen met 15.20.2 op de pc van de eigenaar).
 

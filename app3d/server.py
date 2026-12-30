@@ -124,7 +124,7 @@ def worlds():
                 "ronde": bool(r.get("ronde")),  # een bekende ronde; met rit erbij loopt hij door een trainingsgebied
                 "gebied": r.get("gebied"),
                 "world": s,
-                "nieuw": wijzigingen.nodig(r.get("rit") or r["slug"], s) if s.get("state") == "done" else [],
+                "verouderd": wijzigingen.nodig(r.get("rit") or r["slug"], s) if s.get("state") == "done" else [],
                 "ready": pipeline.heel(r.get("rit") or r["slug"], s),
             }
         )

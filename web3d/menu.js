@@ -574,7 +574,7 @@ function vulBlad() {
     regels = [];
   const regel = (k, v) => v && regels.push(`<dt>${k}</dt><dd>${v}</dd>`);
   if (r.world?.state === 'error') regel('Fout', esc(r.world.error));
-  if (r.nieuw?.length) regel('Verouderd', `Opnieuw bouwen geeft deze wereld ${r.nieuw.map(esc).join(' en ')}.`);
+  if (r.verouderd?.length) regel('Verouderd', `Opnieuw bouwen geeft deze wereld ${r.verouderd.map(esc).join(' en ')}.`);
   if (s.buildings != null)
     regel(
       'In deze wereld',

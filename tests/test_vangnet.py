@@ -70,7 +70,35 @@ def test_route_verdwijnt():
             assert {q["slug"] for q in server.list_routes()} == {"een", "twee"}
 
 
+def test_naam_nieuw_is_van_het_scherm():
+    """web3d/rondes.js zet `nieuw` bij een ronde die nog gemaakt moet worden; web3d/menu.js leest daarop zijn `ronde`. Stuurt de
+    server ook iets met die naam, dan ziet het beginscherm elke route als zo'n ronde en blijft het leeg (15.21 tot 15.22.2)."""
+    import tempfile
+    from unittest import mock
+
+    from fastapi.testclient import TestClient
+
+    from app import config
+    from app import server as gf
+    from app3d import pipeline
+    from app3d.server import app
+
+    with tempfile.TemporaryDirectory() as m:
+        weg = {**config.local(), "library_dir": m}
+        with mock.patch.object(config, "local", lambda: weg):
+            d = gf.routes_dir() / "dorp"
+            d.mkdir(parents=True)
+            (d / "route.gpx").write_text("x")
+            w = pipeline.worlds_dir() / "dorp"
+            w.mkdir(parents=True)
+            (w / "world.json").write_text("{}")
+            pipeline.set_status("dorp", state="done", app="15.1")
+            r = next(q for q in TestClient(app).get("/api3d/worlds").json() if q["slug"] == "dorp")
+    assert "nieuw" not in r and r["verouderd"], r
+
+
 if __name__ == "__main__":
+    test_naam_nieuw_is_van_het_scherm()
     test_route_verdwijnt()
     test_wegbreedte_blijft_wegbreedte()
     test_bibliotheek_weg()
