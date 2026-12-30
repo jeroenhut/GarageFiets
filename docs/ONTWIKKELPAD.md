@@ -55,6 +55,28 @@ Vernieuwd op 29 december 2026, na een beoordeling door ChatGPT. Wat klaar is sta
 
 ### Hierna
 
+#### Gevonden in de testronde van 30 december (pc, 38 werelden, 760 plekken; laptop volgt)
+
+Zonder opnieuw bouwen:
+
+- [ ] **Verte ontbreekt** in Loire, Tourmalet, Sierra Nevada en Grossglockner: `Huizen.huis` in `verteland.js` rekent op drie muurkleuren, `karakter.json` geeft er daar twee.
+- [ ] **Dranghekken op de weg** bij de finish: dwars over de weg op Mallorca, een los paneel op de rijbaan in de Vlaamse Ardennen en op de Utrechtse Heuvelrug.
+- [ ] **Bloesem in de zomer**: de meidoorn bloeit in elke wereld de hele zomer wit (`bomen.js`), ook aan de Middellandse Zee. Hoge roze lupines staan bijna overal.
+- [ ] **Wandelaar op de rijbaan** waar de stoep bij een zijweg ophoudt (Zuid-Limburg, km 91,2). Wandelaars zijn van dichtbij hoekig.
+- [ ] **Geheugen**: gemiddeld 0,8 GB aan texturen in beeld. Negen foto's van de bergen (`far_*.jpg`) zijn samen 200 MB, de hoekschaduw 64 MB, twee vellen van de renner 45 MB.
+- [ ] **De processor is op de pc de rem** (samenhang met de tijd per beeld 0,9), door het aantal tekenopdrachten: verre aankleding gemiddeld 242, losse tegelonderdelen 133.
+
+Met opnieuw bouwen:
+
+- [ ] **Onmogelijke hellingen in gebieden, eerst doen.** In 12 van de 27 gebieden is een stuk van 50 m steiler dan 22%: Nijmegen 52%, Stelvio 37%, Domaso 36%, Dolomieten 33%, Gardameer en Alpe d'Huez 32%. Losse routes gaan door `elevation.refine` (pieken eruit, hooguit `MAX_GRADE`), `Graaf.hoogtes` in `gebied.py` niet. De trainer krijgt hiervan hooguit 20%, maar klimmen, trainingskeuze en beeld kloppen niet.
+- [ ] **Water kruipt de helling op** in Roche-aux-Faucons en Haussire (de rivier als blauwe zigzag over het gras), en als vlekken in Nice (km 2,7 en 3,4).
+- [ ] **Zuiden te groen**: de berm heeft in alle 38 werelden bijna dezelfde kleur (tint 65 tot 76 graden), ook op Tenerife en bij Calpe.
+- [ ] **Parkeergarage** is een kale, donkere stellage, in minstens tien werelden.
+- [ ] **Zijweg op een helling** wordt een bult asfalt (Nice km 10,9, Rosier km 16,6).
+- [ ] **Wegdek verspringt in blokken** van klinkers, beton en asfalt, en rode stroken houden recht op bij een kruising (Zuid-Limburg km 12,8 en 16,3).
+- [ ] **Keermuur hangt halverwege de helling** of zakt in de grond (Nice km 7,0 en 112,4).
+- [ ] **Kantlijn maakt een haak** waar de breedte verandert (Zuid-Limburg km 20,4 en 91,2).
+
 #### Korte termijn · Meer uit de kaart halen
 
 Direct na het bijstellen van de laptop. Wat er al is, wat ontbreekt en hoe vaak iets op de kaart staat: [OSM.md](OSM.md). Vuistregel: **kaart waar het erop staat, anders een schatting per streek**. Stap 2 tot en met 4 in één versie, dan hoeven de werelden maar één keer opnieuw gebouwd te worden. Op volgorde:
