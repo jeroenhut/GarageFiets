@@ -66,6 +66,16 @@ Zonder opnieuw bouwen:
 - [ ] **Geheugen**: gemiddeld 0,8 GB aan texturen in beeld. Negen foto's van de bergen (`far_*.jpg`) zijn samen 200 MB, de hoekschaduw 64 MB, twee vellen van de renner 45 MB.
 - [ ] **De processor is op de pc de rem** (samenhang met de tijd per beeld 0,9), door het aantal tekenopdrachten: verre aankleding gemiddeld 242, losse tegelonderdelen 133.
 
+Gezien op foto's van de laptop (nieuw beeld, laptopstand, schermvullend op de tv; na te lopen met `overzicht.zip` van de laptop):
+
+- [ ] **Bleek gras op de laptop, eerst doen.** De pollen zijn bijna wit en blijven licht in de schaduw van bomen en onder een dak (VAM-berg, Ardennen, Alpe d'Huez). Op de pc is hetzelfde gras goed. Zoek in wat de laptopstand anders doet (lichte pluk vanaf `VER` in `gras.js`, schaduwkaarten tot 18 en 150 m).
+- [ ] **Bladeren in hagen veel te groot** (Ardennen km 0,15 en verder), en **lange groene strepen in boomkronen**: takken met blad die je precies van opzij ziet.
+- [ ] **Bloemen zijn platte schijfjes** die boven het gras zweven (madelief, oranje bloemen in Calpe). Hoge bloemen zijn te groot en allemaal gelijk.
+- [ ] **Gesnoeide heggen met bolletjes** lijken speelgoed, en lopen op een helling in losse blokken als een trap naar beneden.
+- [ ] **Geheugen op de laptop**: 6,8 tot 7,1 van 7,7 GB bezet, videokaart 2,1 tot 2,3 GB, laagste vrije ruimte 0,6 GB. Liep in tweeënhalf uur niet verder op. Volgorde: eerst de grootste texturen halveren op de laptop (bergfoto's, renner, slijtage van de weg), daarna pas KTX2.
+- [ ] **Snelheid op de laptop**: 45 tot 56 beelden per seconde vlak na de start van een wereld; de videokaart is de rem (93 tot 100%), de processor niet (14 tot 54%). Er lijkt ruimte boven de 30.
+- [ ] **Grootte van het venster** in `overzicht.zip` zetten; nu staat er alleen de grootte van het scherm in.
+
 Met opnieuw bouwen:
 
 - [ ] **Onmogelijke hellingen in gebieden, eerst doen.** In 12 van de 27 gebieden is een stuk van 50 m steiler dan 22%: Nijmegen 52%, Stelvio 37%, Domaso 36%, Dolomieten 33%, Gardameer en Alpe d'Huez 32%. Losse routes gaan door `elevation.refine` (pieken eruit, hooguit `MAX_GRADE`), `Graaf.hoogtes` in `gebied.py` niet. De trainer krijgt hiervan hooguit 20%, maar klimmen, trainingskeuze en beeld kloppen niet.
@@ -75,6 +85,8 @@ Met opnieuw bouwen:
 - [ ] **Italiaans dorp aan het water**: smalle gevels tegen elkaar in wit, crème, oker en zachtroze (nu veel dezelfde okergele muren), houten luiken, balkons met een dun ijzeren hek, bogen op de begane grond, en grote parasoldennen langs de boulevard in plaats van één loofboom.
 - [ ] **Meer in twee kleuren**: het Comomeer is dichtbij lichtgroen en verderop blauw, met een gekartelde grens ertussen; de haven is weer donker. Eén kleur en een zachte overgang.
 - [ ] **Zuiden te groen**: de berm heeft in alle 38 werelden bijna dezelfde kleur (tint 65 tot 76 graden), ook op Tenerife en bij Calpe.
+- [ ] **Stenen in muren te groot of uitgerekt**: het gebouw bij de start in de Ardennen lijkt een schaalmodel, de keermuur in Alpe d'Huez heeft stenen die veel hoger dan breed zijn.
+- [ ] **Huizen passen niet bij de streek of de helling**: houten planken in de Vlaamse Ardennen, een lange bakstenen muur met kaal dak in Alpe d'Huez, een kerk met twee torens van verschillende steen waar de heuvel voor de gevel langs loopt, een schuurtje als een torentje vlak op de weg, en een raam op straathoogte omdat het huis te diep in de helling staat (Zarlardinge).
 - [ ] **Parkeergarage** is een kale, donkere stellage, in minstens tien werelden.
 - [ ] **Zijweg op een helling** wordt een bult asfalt (Nice km 10,9, Rosier km 16,6).
 - [ ] **Wegdek verspringt in blokken** van klinkers, beton en asfalt, en rode stroken houden recht op bij een kruising (Zuid-Limburg km 12,8 en 16,3).
@@ -150,10 +162,10 @@ Op verzoek van de eigenaar uitgesteld (29 december) tot de laptop goed is. Er li
 |---|---|
 | Bomen in de verte als plaatje ([three-impostor](https://github.com/richardmonette/three-impostor)) of eerder eenvoudig | bos op de laptop duidelijk trager is |
 | Materialen op de computer zelf bewaren in plaats van op de NAS | de eerste keer laden op de laptop lang duurt. Op de pc duurt dat na het starten 12 tot 23 seconden, daarna 1 tot 3. Het meeste zit in *Wegdek, muren en modellen* |
-| KTX2-texturen | videogeheugen de rem blijkt. Proef van 28 december: van 216 naar ongeveer 54 MB op de videokaart, maar bestanden in goede kwaliteit van 14 naar ongeveer 52 MB |
+| KTX2-texturen | videogeheugen de rem blijkt; op 30 december stond er op de pc gemiddeld 0,8 GB aan texturen in beeld, dus de winst is groter dan eerst gedacht. Proef van 28 december met alleen de vaste texturen: van 216 naar ongeveer 54 MB op de videokaart, maar bestanden in goede kwaliteit van 14 naar ongeveer 52 MB |
 | Tegels in kleinere stappen verwerken, verre wereld in stappen laden | het logboek haperingen bij het laden laat zien ([SNELHEID.md](SNELHEID.md)) |
 | Terrein in de verte lichter | de videokaart op driehoeken vastloopt. In een open testgebied was het 15%, dus de winst is klein |
-| De pc tekent, de laptop toont het (Sunshine en Moonlight) | de laptop het zelf niet haalt. De trainer blijft aan de laptop; daar is een koppeling voor nodig |
+| De pc tekent, de laptop toont het (Sunshine en Moonlight) | de laptop het zelf niet haalt. De wifi in de garage haalt pieken van ruim 100 Mbps. Een GTX 1060 van de eigenaar kan alleen in een desktop in de garage. De trainer blijft aan de laptop; daar is een koppeling voor nodig |
 | Minder taken tegelijk klaarzetten in [`Ploeg.verdeel`](../app3d/ploeg.py) | bouwen te veel geheugen gebruikt |
 | Vertrekken terwijl de rest nog wordt gebouwd ([voorstel](VOORSTEL-VERTREKKEN-TIJDENS-BOUWEN.md)) | wachten bij nieuwe eigen routes echt hindert. Het is een grote verbouwing |
 
