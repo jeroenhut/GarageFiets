@@ -40,7 +40,38 @@ def test_bibliotheek_weg():
                 )
 
 
+def test_route_verdwijnt():
+    """De lijst met routes werkt ook als er net een route weggehaald wordt. Dat gebeurt bij het starten, als de rondes door een
+    vernieuwd gebied opnieuw gemaakt worden (30 december 2026: het beginscherm bleef leeg)."""
+    import tempfile
+    from pathlib import Path
+    from unittest import mock
+
+    from app import config, server
+
+    with tempfile.TemporaryDirectory() as m:
+        d = Path(m)
+        for n in ("een", "twee", "weg"):
+            (d / n).mkdir()
+            (d / n / "route.gpx").write_text("x")
+        echt = Path.stat
+
+        def stat(p, **k):
+            if p.name == "weg":
+                raise FileNotFoundError(2, "net weggehaald")
+            return echt(p, **k)
+
+        with (
+            mock.patch.object(server, "routes_dir", lambda: d),
+            mock.patch.object(server, "read_meta", lambda slug: dict(name=slug)),
+            mock.patch.object(config, "library", lambda: d),
+            mock.patch.object(Path, "stat", stat),
+        ):
+            assert {q["slug"] for q in server.list_routes()} == {"een", "twee"}
+
+
 if __name__ == "__main__":
+    test_route_verdwijnt()
     test_wegbreedte_blijft_wegbreedte()
     test_bibliotheek_weg()
     print("vangnet: in orde")

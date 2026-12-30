@@ -55,7 +55,7 @@
   "Ereffe": {"weg": "ereffe", "top": [50.483, 5.247], "L": 2100, "m": 110, "zeker": false},
   "Cherave": {"weg": "cherave", "top": [50.529, 5.202], "L": 1300, "m": 105, "zeker": false},
   "Roche-aux-Faucons": {"weg": "faucons", "top": [50.55, 5.548], "L": 1500, "m": 140, "zeker": false},
-  "Haussire": {"weg": "haussire", "top": [50.195, 5.602], "L": 3900, "m": 275, "zeker": false}
+  "Haussire": {"weg": "gohette|trou.?bourbon|haussire|pierreux", "top": [50.2062, 5.6092], "L": 4000, "m": 290, "zeker": true}
 },
 "rondes": [
   {"id": "camerig-vaalserberg", "streek": "Zuid-Limburg", "naam": "Camerig en Vaalserberg", "start": [50.7745, 5.913, "Epen"], "midden": [50.772, 5.955], "straal": 6.5, "klimmen": ["Camerig", "Vaalserberg", "Schweibergerweg"], "km": 32, "tekst": "De langste klim van Nederland en daarna het hoogste punt. Terug door het Geuldal."},

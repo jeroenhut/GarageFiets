@@ -184,6 +184,40 @@ def kruising():
     return rt, els, Vlak()
 
 
+def test_vreemde_vlakken():
+    """Bij Calpe bleef na het aftrekken van de weg een stoep met losse lijntjes over. Zo'n verzameling heeft geen rand, en
+    toen stopte de hele bouw (30 december 2026). Eén vreemde tegel mag nooit een wereld tegenhouden."""
+    from unittest.mock import patch
+
+    from shapely import GeometryCollection, LineString, box
+    from shapely import Polygon as Veelhoek
+
+    from app3d import straatvlak as sv
+
+    los = GeometryCollection([box(0, 0, 4, 4), LineString([(6, 6), (9, 9)])])
+    assert los.boundary is None and sv.alleen_vlak(los).equals(box(0, 0, 4, 4))
+    assert sv.alleen_vlak(GeometryCollection([LineString([(6, 6), (9, 9)])])).is_empty
+    vlak = box(0, 0, 1, 1)
+    assert sv.alleen_vlak(vlak) is vlak and sv.alleen_vlak(Veelhoek()).is_empty
+
+    weg = dict(lijn=np.array([[20.0, 100.0], [180.0, 100.0]]), w=6.0, soort="roads", kleur=(0.5,) * 3)
+    weg |= dict(straat=True, auto=True, kom=[True, True])
+    S = sv.Straatvlak([weg], box(90, 0, 98, 200), None, None, [], 500.0, (0.0, 0.0, 10.0))
+    kennis = S, lambda P, lift: np.full(len(P), lift), lambda P, soort: np.tile(0.5, (len(P), 3))
+    goed = sv.teken_tegel(kennis, 0, 0)
+    assert {"roads", "pavement", "randen"} <= {q[0] for q in goed[1]}
+    echt, keer = S.tegel_vlakken, []
+
+    def stuk(*a, **k):
+        keer.append(k)
+        if len(keer) < 3:
+            raise AttributeError("'NoneType' object has no attribute 'intersection'")
+        return echt(*a, **k)
+
+    with patch.object(S, "tegel_vlakken", stuk):
+        assert sv.teken_tegel(kennis, 0, 0)[1] and len(keer) == 3
+
+
 def test_kruising(out=None):
     out = out or Path(tempfile.mkdtemp()) / "world"
     rt, els, dem = kruising()
@@ -216,4 +250,5 @@ if __name__ == "__main__":
     test_surfaces()
     test_side_roads()
     test_kruising()
+    test_vreemde_vlakken()
     print("OK zijwegen")

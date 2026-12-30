@@ -117,6 +117,14 @@ def in_france(lat, lon) -> np.ndarray:
     return (lat > 41.3) & (lat < 51.1) & (lon > -5.2) & (lon < 9.6)
 
 
+def _raakt_frankrijk(lat, lon) -> bool:
+    """in_france is een ruim kader met half België erin. Vraag dat dan niet aan de Franse dienst: die weigert na een tijdje."""
+    from .europa import land
+
+    i = np.linspace(0, len(lat) - 1, 9).astype(int)
+    return any(land(float(lat[k]), float(lon[k])) in ("FRA", None) for k in i)
+
+
 def ign_france(lat, lon, client: httpx.Client | None = None) -> np.ndarray:
     """IGN Géoplateforme, RGE ALTI (1-5 m). Gratis, geen sleutel."""
     c = client or httpx.Client(timeout=40)
@@ -212,7 +220,7 @@ def refine(
         if np.isfinite(z).any():
             src.append(f"eigen hoogtebestand ({int(np.isfinite(z).mean() * 100)}%)")
     fr = np.isnan(z) & in_france(lat, lon)
-    if use_ign and fr.sum() > len(d) * 0.2:
+    if use_ign and fr.sum() > len(d) * 0.2 and _raakt_frankrijk(lat, lon):
         try:
             z[fr] = ign_france(lat[fr], lon[fr], client)
             src.append("IGN RGE ALTI (Frankrijk, 1 m)")

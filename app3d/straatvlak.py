@@ -42,6 +42,14 @@ def veelhoeken(g) -> list:
     return [q for d in getattr(g, "geoms", ()) for q in veelhoeken(d)]
 
 
+def alleen_vlak(g):
+    """Zonder losse lijntjes en punten. Die blijven soms over als je vlakken van elkaar aftrekt; zo'n verzameling heeft voor
+    shapely geen rand (boundary is None). Een gewoon vlak komt onveranderd terug."""
+    from shapely import union_all
+
+    return g if g.geom_type in ("Polygon", "MultiPolygon") else union_all(veelhoeken(g))
+
+
 def route_vlak(rx, rz, rw):
     """Het wegdek van de route: vierhoeken tussen opeenvolgende punten, met een rondje op elke scherpe knik.
     Niet aan het begin en eind: daar tekent de speler geen rondje, en dan bleef er een gat in de weg."""
@@ -284,6 +292,7 @@ class Straatvlak:
         if straat:
             stoep = union_all(straat).buffer(STOEP, quad_segs=5).difference(alles)
             stoep = stoep.buffer(-0.3).buffer(0.3, quad_segs=3).difference(alles)  # geen snippers tussen twee wegen
+            stoep = alleen_vlak(stoep)
             if not stoep.is_empty:
                 band = stoep.intersection(onder.buffer(BAND, quad_segs=3))
                 uit["band"], uit["stoep"] = band, stoep.difference(band)
@@ -363,8 +372,10 @@ def teken_tegel(kennis, tx, tz):
         try:
             v = sv.tegel_vlakken(tx, tz, **poging)
             break
-        except GEOSException as e:  # nooit de hele bouw laten stoppen op één kapot stukje kaart
+        except Exception as e:  # nooit de hele bouw laten stoppen op één kapot stukje kaart
             fout = e
+            if not isinstance(e, GEOSException):  # de meetkunde struikelt vaker, iets anders wil ik weten
+                print(f"Straatvlak: tegel {tx},{tz} geeft {type(e).__name__}: {e}")
     else:
         raise fout
     if poging.get("eenvoudig"):

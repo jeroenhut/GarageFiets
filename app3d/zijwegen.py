@@ -33,7 +33,8 @@ def rang(hw: str) -> int:
 
 
 def _smooth(a, b, v):
-    t = np.clip((np.asarray(v, float) - a) / (b - a), 0, 1)
+    with np.errstate(divide="ignore", invalid="ignore"):  # a == b: dan is het een stap
+        t = np.nan_to_num(np.clip((np.asarray(v, float) - a) / (b - a), 0, 1))
     return t * t * (3 - 2 * t)
 
 

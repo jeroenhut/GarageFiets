@@ -15,6 +15,25 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.22.2] · Wat de nacht van 30 december liet zien · 30 december 2026
+Gemaakt door: Claude, met het logboek van de eerste nacht waarin alle werelden gebouwd zijn (28 bouwen met 15.20.2 op de pc van de eigenaar).
+
+### Opgelost
+- **Calpe en Costa Blanca** bouwde niet. Eén stukje stoep had een vreemde vorm, en daar stopte de hele bouw op. Een vreemde tegel houdt nu nooit meer een wereld tegen.
+- **De Haussire** werd niet gevonden: de top stond 1,3 km verkeerd in de lijst.
+- **Het beginscherm kon leeg blijven** vlak na het starten, als de app net zijn rondes vernieuwde.
+
+### Veranderd
+- **Gebouwen in Europa ophalen gaat veel sneller.** Dit was 44% van de nacht. EUBUCCO is per streek één groot bestand in stukken, en de app haalde dezelfde stukken voor elk vakje opnieuw op. Nu elk stuk één keer, en een paar tegelijk.
+- Zegt een dienst dat het te snel gaat, dan wacht de app zo lang als gevraagd. In deze nacht gaf hij het bij de Franse gebouwen 14 keer op.
+- Voor Belgische rondes vraagt hij geen hoogtes meer aan de Franse dienst.
+
+### Opnieuw bouwen nodig?
+Nee. Calpe en de Haussire worden gebouwd als je *Alle gebieden bouwen* nog eens aanzet.
+
+### Getest
+Alle tests, met nieuwe voor elk punt. Op een nagemaakte trage server: 412 keer ophalen werd 18 keer, 132 s werd 12 s, met precies dezelfde 7741 gebouwen. Niet getest: de echte server van EUBUCCO, en of de Haussire nu gevonden wordt (dat vraagt de echte kaart).
+
 ## [15.22.1] · Testronde: privé, per computer en bestand tegen storing · 30 december 2026
 Gemaakt door: Claude. ChatGPT vond en bootste de vijf punten na bij het toetsen van 15.22.
 

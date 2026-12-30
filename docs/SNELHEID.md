@@ -109,6 +109,20 @@ Elke wereld heeft een eigen programma. [`poort.py`](../app3d/poort.py) telt twee
 - **OpenStreetMap** krijgt van alle bouwen samen één vraag tegelijk.
 - **Winst**: vier dorpen gingen op de testcomputer (twee kernen) van 158 naar 82 seconden. Dat was vooral wachten; op de pc met grote werelden zal het minder schelen.
 
+### Eerste nacht met alle gebieden (30 december 2026, 15.20.2)
+
+28 werelden in 33.792 seconden, ruim 9 uur, één tegelijk. Dit is de vergelijking voor later.
+
+| Stap | Seconden | Deel |
+|---|---:|---:|
+| Gebouwen ophalen bij EUBUCCO | 14.941 | 44% |
+| Luchtfoto's | 4.195 | 12% |
+| Gebouwen tekenen | 3.942 | 12% |
+| OpenStreetMap | 3.222 | 10% |
+| Bergen in de verte | 1.307 | 4% |
+
+EUBUCCO kostte 0,2 tot 4,3 seconden per vakje. Sinds 15.22.2 komt elk stuk van een streekbestand één keer binnen (`straks` en `_groep` in `gebouwdata.py`).
+
 ### Opnieuw bouwen (15.21)
 
 Uit het logboek van de eigenaar, met alle gegevens al opgehaald (15.20.2, i5-14600K):

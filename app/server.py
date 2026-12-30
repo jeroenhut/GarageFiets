@@ -253,13 +253,14 @@ def _store(rt: Route) -> dict:
 @app.get("/api/routes")
 def list_routes():
     """Alle routes in de bibliotheek, de laatst gewijzigde bovenaan."""
-    out = []
-    for d in sorted(routes_dir().iterdir(), key=lambda p: p.stat().st_mtime, reverse=True):
-        if (d / "route.gpx").exists():
-            m = read_meta(d.name)
-            m["slug"] = d.name
-            out.append(m)
-    return out
+    uit = []
+    for d in routes_dir().iterdir():
+        try:  # een route kan net weggehaald of vernieuwd worden
+            if (d / "route.gpx").exists():
+                uit.append((d.stat().st_mtime, dict(read_meta(d.name), slug=d.name)))
+        except OSError:
+            continue
+    return [m for _, m in sorted(uit, key=lambda q: q[0], reverse=True)]
 
 
 @app.get("/api/routes/{slug}")

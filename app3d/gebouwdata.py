@@ -507,6 +507,7 @@ class Net:
 
     def __init__(self, fetch=None):
         self.fetch, self.client, self.slot = fetch, None, threading.Lock()
+        self.rust = 0.0  # tot dan vragen we niets: een dienst zei dat het te snel ging
 
     def get(self, url, params=None, headers=None):
         """Haalt een adres op, met drie pogingen bij een drukke dienst. Tests geven hun eigen `fetch` mee en gebruiken
@@ -518,9 +519,17 @@ class Net:
 
             with self.slot:
                 self.client = self.client or httpx.Client(timeout=45, headers=UA, follow_redirects=True)
-            for poging in range(3):
+            druk = 0
+            poging = 0
+            while True:
                 try:
+                    time.sleep(max(0.0, self.rust - time.monotonic()))
                     r = self.client.get(url, params=params, headers=headers)
+                    if r.status_code == 429 and druk < 5:  # te snel: wachten zo lang als hij vraagt, en alle draden mee
+                        druk += 1
+                        vraagt = r.headers.get('Retry-After', '')
+                        self.rust = time.monotonic() + min(60.0, float(vraagt) if vraagt.isdigit() else 2.0 * 2**druk)
+                        continue
                     if r.status_code in (429, 500, 502, 503, 504) and poging < 2:
                         raise httpx.TransportError(f'antwoord {r.status_code}')
                     r.raise_for_status()
@@ -530,6 +539,7 @@ class Net:
                     if poging == 2:
                         raise
                     time.sleep(1.5 * (poging + 1))
+                    poging += 1
         return gzip.decompress(data) if data[:2] == b'\x1f\x8b' else data
 
     def json(self, url, params=None):
@@ -827,6 +837,23 @@ EU_SOORT = {
 }
 
 
+def _kolom(t, pad):
+    """Kolom 'bbox.xmin' of 'xmin' uit een pyarrow-tabel."""
+    kop, *rest = pad.split('.')
+    k = t.column(kop).combine_chunks()
+    for r in rest:
+        k = k.field(r)
+    return k.to_numpy(zero_copy_only=False)
+
+
+def _in_een(cx, cy, kaders, ruim):
+    """Ligt dit punt in een van de kaders, met `ruim` meter speling? Per punt ja of nee."""
+    uit = np.zeros(len(cx), bool)
+    for a, b, c, d in kaders:
+        uit |= (cx >= a - ruim) & (cx < c + ruim) & (cy >= b - ruim) & (cy < d + ruim)
+    return uit
+
+
 class Eubucco(Bron):
     """Europa. Eén groot bestand per streek (NUTS 2) op een server; we lezen er alleen de stukken uit die nodig zijn."""
 
@@ -838,6 +865,19 @@ class Eubucco(Bron):
     def __init__(self, *a, **k):
         super().__init__(*a, **k)
         self.kaart, self.open_, self.slot = {}, {}, threading.RLock()
+        self.wil = None  # kaders van alle vakjes die we nog moeten halen
+        self.stuk, self.sloten = {}, {}  # (streek, nummer) -> gebouwen uit dat stuk van het bestand, en een slot erbij
+        self.lezers = {}  # streek -> open bestanden die nu niemand gebruikt
+
+    def straks(self, cellen):
+        """Deze vakjes komen er allemaal aan. Dan kan elk stuk van het bestand één keer opgehaald worden, en bewaren we er
+        alleen uit wat een van die vakjes nodig heeft."""
+        self.wil, self.stuk = np.array([self._kader(c) for c in cellen]), {}
+
+    @staticmethod
+    def _kader(cel):
+        x, y = omreken(4326, 3035, [cel[0], cel[2], cel[0], cel[2]], [cel[1], cel[1], cel[3], cel[3]])
+        return x.min(), y.min(), x.max(), y.max()
 
     def _streek(self, net, niveau, jaar, lon, lat):
         """Naam van de Europese streek (NUTS) waarin dit punt ligt. Zo heet het bestand dat we nodig hebben."""
@@ -856,12 +896,9 @@ class Eubucco(Bron):
     def _bestand(self, net, streek):
         """Opent het bestand van een streek op afstand, zonder het helemaal te downloaden (zie _Ver). Ook een fout wordt
         onthouden."""
-        import pyarrow.parquet as pq
-
         if streek not in self.open_:
-            url = self.url.format(streek=streek)
             try:
-                f = pq.ParquetFile(net.fetch(url, None) if net.fetch else _Ver(net, url), pre_buffer=True)
+                f = self._lezer(net, streek)
             except Exception as e:
                 f = e
             self.open_[streek] = f
@@ -890,14 +927,56 @@ class Eubucco(Bron):
                 fout, f = f, None
             if f is None:
                 raise ValueError(f'streek niet te openen: {uitleg(fout)}')
-            return self._lees(net, f, cel, lon, lat)
+            groepen, namen, plek = self._zoek(net, f, cel, lon, lat)
+        kader, uit = self._kader(cel), []
+        for g in groepen:
+            t, geo, b = self._groep(net, f, s, g, namen, plek, kader)
+            cx, cy = (b[:, 0] + b[:, 2]) / 2, (b[:, 1] + b[:, 3]) / 2
+            raak = np.flatnonzero((cx >= kader[0]) & (cx < kader[2]) & (cy >= kader[1]) & (cy < kader[3]))
+            for i, r in zip(raak, t.take(raak).to_pylist()):
+                uit += self._een(r, geo[i], cel)
+        return uit
 
-    def _lees(self, net, f, cel, lon, lat):
-        """Leest alleen de delen van het bestand die het vak raken. Een heel streekbestand is honderden megabytes."""
+    def _groep(self, net, f, streek, g, namen, plek, kader):
+        """Eén stuk van een streekbestand: (tabel, vormen, grenzen), met alleen de gebouwen in de vakjes van `straks`. Twee
+        draden die hetzelfde stuk willen, wachten op elkaar; verschillende stukken komen tegelijk binnen."""
         import shapely
 
-        x, y = omreken(4326, 3035, [cel[0], cel[2], cel[0], cel[2]], [cel[1], cel[1], cel[3], cel[3]])
-        kader = (x.min(), y.min(), x.max(), y.max())
+        with self.slot:
+            slot = self.sloten.setdefault((streek, g), threading.Lock())
+        with slot:
+            if (streek, g) in self.stuk:
+                return self.stuk[streek, g]
+            with self.slot:
+                vrij = self.lezers.setdefault(streek, [])
+                lezer = vrij.pop() if vrij else None
+            lezer = lezer or self._lezer(net, streek, f.metadata)
+            t = lezer.read_row_group(g, columns=[*namen, *plek])
+            with self.slot:
+                vrij.append(lezer)
+            wil = self.wil if self.wil is not None else np.array([kader])
+            if plek:  # eerst grof op de meegeleverde grenzen; dat scheelt het uitpakken van alle vormen
+                q = [np.asarray(_kolom(t, k), float) for k in plek]
+                t = t.take(np.flatnonzero(_in_een((q[0] + q[2]) / 2, (q[1] + q[3]) / 2, wil, 5.0)))
+            geo = shapely.from_wkb(t.column('geometry').to_numpy(zero_copy_only=False))
+            b = shapely.bounds(geo).reshape(-1, 4)
+            mee = np.flatnonzero(_in_een((b[:, 0] + b[:, 2]) / 2, (b[:, 1] + b[:, 3]) / 2, wil, 0.0))
+            uit = t.take(mee).select([k for k in t.column_names if k in namen and k != 'geometry']), geo[mee], b[mee]
+            if self.wil is not None:
+                self.stuk[streek, g] = uit
+            return uit
+
+    def _lezer(self, net, streek, md=None):
+        """Een eigen kijkje in het streekbestand; één kijkje kan maar één draad tegelijk bedienen."""
+        import pyarrow.parquet as pq
+
+        url = self.url.format(streek=streek)
+        return pq.ParquetFile(net.fetch(url, None) if net.fetch else _Ver(net, url), pre_buffer=True, metadata=md)
+
+    def _zoek(self, net, f, cel, lon, lat):
+        """Welke stukken van het bestand raken dit vak? Een heel streekbestand is honderden megabytes. -> (nummers, kolommen,
+        kolommen met de grenzen van een gebouw)"""
+        kader = self._kader(cel)
         md = f.metadata
         kolom = {md.schema.column(i).path: i for i in range(md.num_columns)}
         vak = {
@@ -942,21 +1021,12 @@ class Eubucco(Bron):
             'geometry_source',
         ]
         namen = [k for k in wil if any(p == k or p.startswith(k + '.') for p in kolom)]
-        uit = []
-        for g in groepen:
-            sleutel = (id(f), g)
-            if sleutel not in self.kaart:
-                for k in [k for k in self.kaart if k[0] == id(f)][:-3]:
-                    del self.kaart[k]
-                t = f.read_row_group(g, columns=namen)
-                geo = shapely.from_wkb(t.column('geometry').to_numpy(zero_copy_only=False))
-                self.kaart[sleutel] = (t, geo, shapely.bounds(geo))
-            t, geo, b = self.kaart[sleutel]
-            cx, cy = (b[:, 0] + b[:, 2]) / 2, (b[:, 1] + b[:, 3]) / 2
-            raak = np.flatnonzero((cx >= kader[0]) & (cx < kader[2]) & (cy >= kader[1]) & (cy < kader[3]))
-            for i, r in zip(raak, t.take(raak).drop_columns(['geometry']).to_pylist()):
-                uit += self._een(r, geo[i], cel)
-        return uit
+        plek = (
+            [md.schema.column(vak[k]).path for k in ('xmin', 'ymin', 'xmax', 'ymax')]
+            if None not in vak.values()
+            else []
+        )
+        return groepen, namen, plek
 
     def _een(self, r, geo, cel):
         """Eén gebouw in de gezamenlijke vorm. Een geschatte hoogte telt alleen als de schatting op 3 meter nauwkeurig
@@ -1162,15 +1232,21 @@ def verzamel(lat, lon, cache=None, net=None, map_=None, lijst=None, voortgang=No
             continue
         fouten, weg, aantal, klaar, slot = [], [], 0, 0, threading.Lock()
 
+        def pad_van(c, bron=bron):
+            """Waar dit vakje van deze bron bewaard wordt."""
+            naam = re.sub(r'\W', '', bron.naam)
+            return (
+                cache
+                and Path(cache) / naam / f'{VERSIE_PER_BRON.get(bron.naam, VERSIE)}_{sleutel(c)[0]}_{sleutel(c)[1]}.gz'
+            )
+
+        if hasattr(bron, 'straks'):
+            bron.straks([c for c in doen if not cache or not pad_van(c).exists()] or doen[:1])
+
         def een(c, bron=bron, fouten=fouten, weg=weg):
             if len(weg) >= 4 or len(fouten) >= 12 or stop():  # de dienst zelf doet het niet: niet blijven proberen
                 return None
-            pad = (
-                cache
-                and Path(cache)
-                / re.sub(r'\W', '', bron.naam)
-                / f'{VERSIE_PER_BRON.get(bron.naam, VERSIE)}_{sleutel(c)[0]}_{sleutel(c)[1]}.gz'
-            )
+            pad = pad_van(c)
             if pad and pad.exists():
                 try:
                     return json.loads(gzip.decompress(pad.read_bytes()))

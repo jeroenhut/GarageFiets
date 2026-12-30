@@ -62,6 +62,10 @@ q = next(x for x in R.lijst() if x["id"] == "proef")
 assert q["stand"] == "route" and q["ontbreekt"] == ["Bestaat niet"] and q["slug"] == slug
 print("rondes ok", len(R.RONDES) - 1)
 
+# ---- 3b. klimmen waarvan de echte plek is nagezocht
+k = R.KLIMMEN["Haussire"]
+assert GB.haversine(*k["top"], 50.2062, 5.6092) < 200 and k["zeker"], "in de nacht van 30 december 2026 niet gevonden"
+
 # ---- 4. een ronde die in een trainingsgebied ligt, loopt door de wereld van dat gebied (15.14)
 from app3d import rondenet as RN  # noqa: E402
 

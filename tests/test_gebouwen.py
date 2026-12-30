@@ -6,7 +6,9 @@ import io
 import json
 import sys
 import tempfile
+import types
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
@@ -263,6 +265,73 @@ def test_europa():
     assert per['e1:0']['hoogte'] == 14 and 'hoogte' not in per['e2:0']  # een ruwe schatting telt niet
     rg = np.array(per['e0:0']['r'])
     assert abs(np.ptp(rg[:, 0]) - 10) < 0.6 and abs(np.ptp(rg[:, 1]) - 8) < 0.8
+
+
+def test_europa_elk_stuk_een_keer():
+    """Een streek is één groot bestand in stukken, en buurvakjes hebben dezelfde stukken nodig. Tot 15.22.1 haalde elk vakje
+    ze opnieuw op: 44% van de tijd in de nacht van 30 december 2026. De uitkomst moet gelijk blijven."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    from shapely import box, to_wkb
+
+    lat, lon = np.linspace(46.10, 46.16, 30), np.linspace(9.30, 9.36, 30)
+    vakken = gd.cellen(lat, lon)
+    x, y = gd.omreken(4326, 3035, lon, lat)
+    rng = np.random.default_rng(3)
+    # 6000 huizen; de stukken liggen door elkaar heen, dus elk vakje raakt er veel
+    px, py = rng.uniform(x.min() - 3e3, x.max() + 3e3, 6000), rng.uniform(y.min() - 3e3, y.max() + 3e3, 6000)
+    vak = [box(a, b, a + 9, b + 7) for a, b in zip(px, py)]
+    rij = dict(
+        id=[f'h{i}' for i in range(6000)],
+        subtype=['detached'] * 6000,
+        height=[float(5 + i % 9) for i in range(6000)],
+        height_source=['gov-italy'] * 6000,
+        geometry=[to_wkb(b) for b in vak],
+        bbox=[dict(zip(('xmin', 'ymin', 'xmax', 'ymax'), b.bounds)) for b in vak],
+    )
+    buf = io.BytesIO()
+    pq.write_table(pa.table(rij), buf, row_group_size=500)  # 12 stukken
+    streek = {'features': [{'properties': {'NUTS_ID': 'ITC4'}, 'geometry': box(8, 45, 11, 47).__geo_interface__}]}
+    fetch = lambda url, p: json.dumps(streek).encode() if 'geojson' in url else io.BytesIO(buf.getvalue())
+    gelezen, echt = [], pq.ParquetFile.read_row_group
+
+    def lees(f, g, *a, **k):
+        gelezen.append(g)
+        return echt(f, g, *a, **k)
+
+    los = {}
+    for c in vakken:  # elk vakje apart, met een verse bron: zo hoort het
+        for b in gd.bronnen()[4].haal(gd.Net(fetch), c):
+            los.setdefault(b['id'], b)  # vakjes overlappen een beetje; het eerste telt, net als in verzamel
+    with patch.object(pq.ParquetFile, 'read_row_group', lees), tempfile.TemporaryDirectory() as t:
+        samen, verslag = gd.verzamel(lat, lon, net=gd.Net(fetch), lijst=[gd.bronnen()[4]], cache=t)
+        assert not verslag['fouten'] and len(vakken) > 15, verslag
+        assert sorted(gelezen) == list(range(12)), f'{len(gelezen)} keer gelezen voor {len(vakken)} vakjes'
+        assert {b['id']: b for b in samen} == los and len(los) > 50
+        gelezen.clear()
+        gd.verzamel(lat, lon, net=gd.Net(fetch), lijst=[gd.bronnen()[4]], cache=t)
+        assert not gelezen, 'de tweede keer komt alles van de schijf'
+
+
+def test_druk():
+    """Zegt een dienst dat het te snel gaat (429), dan wachten we zo lang als hij vraagt, in plaats van op te geven."""
+    import httpx
+
+    rij = [
+        httpx.Response(429, headers={'Retry-After': '7'}),
+        *[httpx.Response(429)] * 3,
+        httpx.Response(200, content=b'ja'),
+    ]
+    net, wacht = gd.Net(), []
+    net.client = types.SimpleNamespace(get=lambda url, **k: rij.pop(0))
+    for r in rij:
+        r.request = httpx.Request('GET', 'http://x')
+    klok = [100.0]
+    slaap = lambda s: (wacht.append(s), klok.__setitem__(0, klok[0] + s))
+    with patch.object(gd.time, 'sleep', slaap), patch.object(gd.time, 'monotonic', lambda: klok[0]):
+        assert net.get('http://x') == b'ja'
+    wacht = [s for s in wacht if s]
+    assert wacht[0] == 7 and 4 <= len(wacht) <= 5 and sum(wacht) < 90, wacht
 
 
 class Kapot(gd.Bron):
