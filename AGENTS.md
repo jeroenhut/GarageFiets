@@ -103,7 +103,7 @@ ruff check .                               # Python-lint
 | Alles van één soort heeft dezelfde verkeerde foto of kleur | `eigenShader` in `web3d/gpu.js` | elk materiaal met een eigen `...Node` moet een eigen naam hebben |
 | Training geweigerd na opnieuw bouwen | `net_pad`, `past` en `rit_data` in `app3d/gebied.py` (`test_training`) | `rit` in `app3d/trainen.py` |
 | Welke werelden opnieuw moeten na een nieuwe versie | `WIJZIGINGEN` in `app3d/wijzigingen.py` (`test_hergebruik`) | `werk()` in `app3d/nacht.py` |
-| Testronde langs alle werelden | `app3d/testronde.py` (`test_testronde`), `web3d/testronde.js` (`tests/testronde.mjs`) | `runTour` in `web3d/controle.js` |
+| Testronde langs alle werelden | `app3d/testronde.py` (`test_testronde`, `test_testronde_fouten`), `web3d/testronde.js` (`tests/testronde.mjs`) | `runTour` in `web3d/controle.js` |
 | Meer werelden tegelijk, wachten op een plek | `app3d/poort.py` (`test_poort`) | `_loop` in `app3d/builder.py`, `build` in `app3d/pipeline.py` |
 | Alle gebieden bouwen (alles in één keer) | `app3d/nacht.py` (`test_nacht`) | `_loop` in `app3d/builder.py`, `web3d/trainen.js` |
 | Bekende ronde door een trainingsgebied | `app3d/rondenet.py` (`test_rondes`) | `bekende_klimmen` in `app3d/gebied.py` |

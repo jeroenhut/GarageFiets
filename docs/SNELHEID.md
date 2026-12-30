@@ -104,7 +104,7 @@ Verder kan nog:
 
 Elke wereld heeft een eigen programma. [`poort.py`](../app3d/poort.py) telt twee stappen apart: hooguit twee werelden halen gegevens op, en één tot drie rekenen. Er is altijd één wereld meer onderweg dan er rekenen; die haalt vast op.
 
-- **Hoeveel rekenen er tegelijk?** Eén per 6 rekendraden en per 11 GB geheugen, met een maximum van drie. Voor elke volgende moet bovendien 8 GB vrij zijn. Zelf kiezen kan met `GF_TEGELIJK`.
+- **Hoeveel rekenen er tegelijk?** Eén per 6 rekendraden en per 11 GB geheugen, met een maximum van drie. Rekent er al een, dan moet bovendien 8 GB vrij zijn, en 8 GB extra voor elke bouw die korter dan drie minuten bezig is. Zelf kiezen kan met `GF_TEGELIJK`.
 - **Geheugen**, gemeten met één wereld en twee hulpprocessen: 1,6 GB bij 9 km, 2,3 GB bij 22 km. Zuid-Limburg (64 km, 18.294 panden) is nog niet gemeten; 8 GB is een ruime schatting.
 - **OpenStreetMap** krijgt van alle bouwen samen één vraag tegelijk.
 - **Winst**: vier dorpen gingen op de testcomputer (twee kernen) van 158 naar 82 seconden. Dat was vooral wachten; op de pc met grote werelden zal het minder schelen.

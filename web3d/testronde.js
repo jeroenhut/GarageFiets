@@ -2,7 +2,8 @@
 // bij zit. De server (app3d/testronde.py) weet wat er nog moet en bewaart per wereld een zip.
 //
 // Na elke wereld laadt de pagina opnieuw. Dan begint elke wereld met een leeg geheugen, en kan een wereld die vastloopt de
-// rest niet meenemen. Dat er een testronde loopt, staat daarom in sessionStorage.
+// rest niet meenemen. Welke testronde hier loopt, staat daarom in sessionStorage. De pc en de laptop delen één bibliotheek en
+// kunnen allebei een eigen ronde rijden; daarom gaat dat nummer met elke vraag mee.
 
 const VLAG = 'gf.testronde';
 const LADEN = 300; // s: zo lang mag een wereld erover doen om te openen
@@ -15,6 +16,7 @@ let doe = null,
   stand = null,
   gestopt = false;
 
+const ronde = () => sessionStorage.getItem(VLAG);
 const vraag = (pad, body) =>
   doe.api('/api3d/testronde' + pad, body === undefined ? undefined : { method: 'POST', body: JSON.stringify(body) });
 
@@ -26,7 +28,7 @@ export function begin(functies) {
   $('#testLijst').onchange = tel;
   $('#testVenster').addEventListener('close', keuze);
   for (const r of document.querySelectorAll('#testVenster [name="testLengte"]')) r.onchange = tel;
-  $('#testMap').onclick = () => vraag('/open', {}).catch(e => doe.toast(e.message));
+  $('#testMap').onclick = () => vraag('/open', { ronde: stand.ronde.map }).catch(e => doe.toast(e.message));
 }
 
 /** Hoe lang duurt het ongeveer? Gemeten op de pc: een uitgebreide ronde van 60 plekken in 6 minuten. */
@@ -50,8 +52,8 @@ function tel() {
   $('#testStart').disabled = !n && !(alles && stand.wacht);
 }
 /** Opent het venster met de keuzes en de uitkomst van de vorige keer. */
-async function venster() {
-  stand = await vraag('');
+async function venster(welke = '') {
+  stand = await vraag(welke && `?ronde=${welke}`);
   const r = stand.ronde,
     af = r?.lijst.filter(q => q.stand === 'klaar').length,
     over = r?.lijst.filter(q => ['open', 'bezig'].includes(q.stand)).length,
@@ -79,9 +81,11 @@ async function keuze() {
   const wat = $('#testVenster').returnValue;
   if (wat !== 'start' && wat !== 'verder') return;
   try {
-    if (wat === 'start') await vraag('/start', { alles: $('#testAlles').checked, slugs: gekozen(), kort: kort() });
-    else await vraag('/zet', { aan: true });
-    sessionStorage.setItem(VLAG, '1');
+    const r =
+      wat === 'start'
+        ? await vraag('/start', { alles: $('#testAlles').checked, slugs: gekozen(), kort: kort() })
+        : await vraag('/zet', { ronde: stand.ronde.map, aan: true });
+    sessionStorage.setItem(VLAG, r.map);
     location.reload();
   } catch (e) {
     doe.toast(e.message);
@@ -107,8 +111,9 @@ function balk(tekst) {
   if (!gestopt) el.querySelector('span').textContent = tekst;
 }
 async function einde(klaar) {
+  const welke = ronde();
   sessionStorage.removeItem(VLAG);
-  if (!klaar) await vraag('/zet', { aan: false }).catch(() => {});
+  if (!klaar) await vraag('/zet', { ronde: welke, aan: false }).catch(() => {});
   location.reload();
 }
 
@@ -141,14 +146,15 @@ async function wakker() {
 
 /** Loopt er een testronde? Dan de volgende wereld. Wordt na elke keer laden geroepen. */
 export async function hervat() {
-  if (!sessionStorage.getItem(VLAG)) return;
+  if (!ronde()) return;
   balk('Testronde, de volgende wereld zoeken…');
   await wakker();
   let q;
   for (;;) {
     try {
-      q = await vraag('/volgende', {});
+      q = await vraag('/volgende', { ronde: ronde() });
     } catch (e) {
+      if ([400, 404].includes(e.status)) return klaar(); // deze ronde is er niet meer
       q = { wacht: `De server of de bibliotheek antwoordt niet (${e.message}). Ik probeer het zo nog eens.` };
     }
     if (gestopt) return;
@@ -160,6 +166,7 @@ export async function hervat() {
   if (q.klaar) return klaar();
   const tekst = `Testronde ${q.nr} van ${q.van}: ${q.naam}. Laat dit venster in beeld staan.`;
   balk(tekst);
+  const welke = { ronde: q.ronde, slug: q.slug, poging: q.poging };
   let uit;
   window.gfTab('lib'); // een rit opent vanaf de routelijst
   try {
@@ -167,26 +174,27 @@ export async function hervat() {
     if (gestopt) return;
     balk(tekst);
     // de tekst onderin verandert bij elke plek; daaraan zien we dat het nog loopt
-    const r = await bewaak(doe.rijd({ meest: q.kort ? 20 : 60 }), STIL, () => $('#demoTag').textContent);
+    const r = await bewaak(doe.rijd({ meest: q.kort ? 20 : 60, ...welke }), STIL, () => $('#demoTag').textContent);
     if (r.stop) return gestopt || einde(false); // Esc
-    uit = { slug: q.slug, run: r.run };
+    uit = { ...welke, run: r.run };
   } catch (e) {
     if (gestopt) return;
-    uit = { slug: q.slug, fout: String(e.message || e) };
+    uit = { ...welke, fout: String(e.message || e) };
   }
   for (let i = 0; i < 30; i++)
     try {
       await vraag('/af', uit);
       break;
-    } catch {
+    } catch (e) {
+      if (e.status === 409) break; // dit resultaat telt niet; na het laden vraagt hij wat er wel moet
       await wacht(10); // NAS of server even weg
     }
   if (!gestopt) location.reload();
 }
 /** Alles gehad: het venster met de uitkomst. */
-async function klaar() {
+async function klaar(welke = ronde()) {
   sessionStorage.removeItem(VLAG);
   $('#testBalk')?.remove();
   window.gfTab('settings');
-  await venster();
+  await venster(welke).catch(() => venster());
 }

@@ -49,8 +49,8 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `rondenet.py` | 183 | Een bekende ronde door de wereld van een trainingsgebied: klimmen terugvinden in het net en verbinden |
 | `toerlus.py` | 358 | De gesloten grote ronde door een gebied (`wiel`) en een tweede weg naar losse stukken (`zonder_schakels`) |
 | `wijzigingen.py` | 63 | Welke versie veranderde iets aan de werelden, en voor welke werelden geldt dat? Bepaalt wat opnieuw gebouwd wordt |
-| `testronde.py` | 258 | Testronde langs alle werelden: volgorde, zips bij elkaar, overzicht (`/api3d/testronde`) |
-| `poort.py` | 102 | Hoeveel werelden mogen tegelijk ophalen of rekenen, over programma's heen |
+| `testronde.py` | 342 | Testronde langs alle werelden: volgorde, zips bij elkaar, overzicht (`/api3d/testronde`) |
+| `poort.py` | 135 | Hoeveel werelden mogen tegelijk ophalen of rekenen, over programma's heen |
 | `nacht.py` | 289 | Alles in één keer bouwen: wat is er te doen, in welke volgorde, wanneer, en de pc wakker houden (`/api3d/nacht`) |
 | `karakter.py` | 91 | Muren, daken, luiken en vakwerk van een gebied, uit `web3d/karakter.json` |
 | `rondes.py`, `rondes.json` | 271 | Rondes over bekende klimmen bij Vrij fietsen: klimmen op naam terugzoeken in het wegennet en er een ronde van maken |
@@ -58,7 +58,7 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `gebieden_oud.json` | 39 | De kleinere gebieden van voor 15.13; alleen zichtbaar als er een wereld van staat |
 | `gebiedsbeeld.py` | 372 | Beeld van een trainingsgebied: maquette met de echte hoogtes, wegen en klimmen. De meegeleverde beelden in `web3d/gebieden/` maak je met `tools/gebiedsbeelden.py` |
 | `herhaling.py` | 105 | Twee keer over dezelfde weg of een kruising met zichzelf: één keer tekenen, één hoogte |
-| `controle.py` | 247 | Bewaart een controleronde (screenshots, `logboek.json`, `LEESMIJ.md`) en opmerkingen van onderweg in `<bibliotheek>/controle/`, en maakt er een zip van |
+| `controle.py` | 296 | Bewaart een controleronde (screenshots, `logboek.json`, `LEESMIJ.md`) en opmerkingen van onderweg in `<bibliotheek>/controle/`, en maakt er een zip van |
 | `ritdelen.py` | 188 | Na de rit: logboek, opmerkingen en samenvatting in één zip |
 | `functies.py` | 651 | Wat voor gebouw is het? OSM-punten en -terreinen aan gebouwen koppelen, puien over gevels verdelen, spullen op straat, speeltuinen, vee, masten, knooppunten, fietsstroken |
 | `tuinen.py` | 201 | Voortuinen tot de stoep: gazon, haag, muurtje of hekje, pad, oprit, planten, soms een boom of terras |
@@ -140,8 +140,8 @@ Wat elk bestand doet, per map. Nieuw hier? Begin met de [rondleiding](RONDLEIDIN
 | `beheer.js` | 638 | Tabbladen: Route maken (maplibre-kaart, tekenen, rondjes, klimmen, segmenten, GPX-import), Ritten, Instellingen |
 | `app3d.js` | 1516 | Rijscherm: startscherm, omslagfoto maken, HUD, pauze, toetsen, demo met bochtremmen (`cornerCap`), debugpaneel, websocket naar de rit |
 | `world3d.js` | 4692 | De scène: wereld laden, tegels streamen, terrein en weg, instances, fietser, camera, licht, weer, kwaliteit, screenshots. `heightAt`, `posAt`. |
-| `controle.js` | 587 | Controleronde: in de demo automatisch langs relevante plekken, screenshots, metingen (stil zonder grens, rijdend met grens, kosten per onderdeel), verdachte plekken, logboek (zie HANDLEIDING §4) |
-| `testronde.js` | 192 | Testronde: venster met keuzes, wereld voor wereld openen en rijden, stilstand herkennen |
+| `controle.js` | 593 | Controleronde: in de demo automatisch langs relevante plekken, screenshots, metingen (stil zonder grens, rijdend met grens, kosten per onderdeel), verdachte plekken, logboek (zie HANDLEIDING §4) |
+| `testronde.js` | 200 | Testronde: venster met keuzes, wereld voor wereld openen en rijden, stilstand herkennen |
 | `kijken.js` | 36 | Opzij en achterom kijken zolang je een toets vasthoudt |
 | `toetsen.js` | 77 | Lijst van alle sneltoetsen, voor het fietsmenu en Instellingen |
 | `opmerking.js` | 136 | Opmerkingen onderweg (toets O) en het blad om beelden te beoordelen |

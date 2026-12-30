@@ -30,7 +30,7 @@ weatherMenu.onchange = () => localStorage.setItem('gf3d.weather', World.setWeath
 const api = async (url, opt = {}) => {
   const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opt });
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.detail || r.statusText);
+  if (!r.ok) throw Object.assign(new Error(j.detail || r.statusText), { status: r.status });
   return j;
 };
 const mode = $('#apiMode');

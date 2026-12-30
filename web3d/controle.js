@@ -15,6 +15,8 @@ import { toon } from './opmerking.js';
 
 const SIDE = 1.2; // rad (≈ 70°) voor links/rechts kijken
 const SHOT_W = 1600; // breedte van de bewaarde screenshots (px)
+// deze instellingen gaan over jou en niet over het beeld: je vaste vermogen, je training en je ritten
+const PRIVE = ['vast', 'training', 'laatsteRit', 'route', 'volume'];
 const THUMB = [320, 180]; // miniaturen op het overzichtsblad
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -285,7 +287,7 @@ let running = false;
 
 /**
  * Start de controleronde. ctx: { World, R, D, gradeAt, cornerCap, stops, version, setDemoText, toast }.
- * auto: { meest } als er niemand bij zit (testronde.js). Dan komt er geen beoordeling aan het eind, een fout gaat naar wie
+ * auto: { meest, ronde, slug, poging } als er niemand bij zit (testronde.js). Dan komt er geen beoordeling aan het eind, een fout gaat naar wie
  * het vroeg, en de uitkomst is { run, stop }.
  */
 export async function runTour(ctx, extraKm = [], auto = null) {
@@ -328,7 +330,7 @@ export async function runTour(ctx, extraKm = [], auto = null) {
     },
     instellingen: Object.fromEntries(
       Object.keys(localStorage)
-        .filter(k => k.startsWith('gf3d.'))
+        .filter(k => k.startsWith('gf3d.') && !PRIVE.includes(k.slice(5)))
         .map(k => [k, localStorage.getItem(k)])
     ),
     punten: [],
@@ -338,7 +340,11 @@ export async function runTour(ctx, extraKm = [], auto = null) {
   const klein = [];
   let run, vorige, sheet, sctx;
   try {
-    ({ run, vorige } = await post('/api3d/controle/start', { slug: R.slug || 'route' }));
+    ({ run, vorige } = await post('/api3d/controle/start', {
+      slug: R.slug || 'route',
+      systeem: log.systeem,
+      testronde: auto && { ronde: auto.ronde, slug: auto.slug, poging: auto.poging },
+    }));
     const cols = 6,
       rows = Math.ceil(points.length / cols);
     sheet = document.createElement('canvas');

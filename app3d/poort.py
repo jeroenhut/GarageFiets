@@ -18,6 +18,7 @@ from app import config
 
 OPHALEN = 2  # meer tegelijk helpt niet: de servers laten je dan juist wachten
 PER_BOUW = 8e9  # bytes werkgeheugen dat een grote wereld op zijn drukst gebruikt, met zijn hulpprocessen
+JONG = 180  # s: zo lang duurt het voor een wereld zijn geheugen echt gebruikt
 PER_WERELD = 11e9  # hetzelfde, met wat Windows en de browser zelf nodig hebben eerlijk verdeeld
 
 
@@ -72,19 +73,51 @@ def _slot(f) -> bool:
         return False
 
 
+def _open(pad):
+    """Het bestand van een plek, op slot. None als een ander hem heeft."""
+    f = open(pad, "ab")  # noqa: SIM115  blijft open zolang de plek bezet is
+    f.seek(0)
+    if _slot(f):
+        return f
+    f.close()
+    return None
+
+
 def _pak(naam: str, plekken: int, nodig: float):
-    """Een vrije plek, of None. De eerste plek mag altijd; voor elke volgende moet er `nodig` bytes geheugen vrij zijn."""
+    """Een vrije plek, of None. Is er niemand bezig, dan mag het altijd. Anders moet er `nodig` bytes geheugen vrij zijn, en
+    nog eens zo veel voor elke bouw die net begonnen is en zijn geheugen nog niet gebruikt.
+
+    Welke plek vrij is zegt niets: de eerste kan klaar zijn terwijl de tweede nog rekent. Daarom tellen we ze allemaal. Dat
+    doet er één tegelijk, anders zien twee programma's allebei dat er niemand bezig is."""
     d = config.LOCAL_FILE.parent / "poort"
     d.mkdir(parents=True, exist_ok=True)
-    for i in range(plekken):
-        if i and nodig and 0 < geheugen()[1] < nodig:
-            return None
-        f = open(d / f"{naam}-{i}", "ab")  # noqa: SIM115  blijft open zolang de plek bezet is
-        f.seek(0)
-        if _slot(f):
-            return f
-        f.close()
-    return None
+    for _ in range(100):  # tellen duurt maar even
+        beurt = _open(d / f"{naam}-tellen")
+        if beurt:
+            break
+        time.sleep(0.02)
+    else:
+        return None
+    try:
+        plek, bezet, jong = None, 0, 0
+        for i in range(plekken):
+            pad = d / f"{naam}-{i}"
+            f = _open(pad)
+            if f is None:
+                bezet += 1
+                jong += abs(time.time() - pad.stat().st_mtime) < JONG
+            elif plek is None:
+                plek = f
+            else:
+                f.close()
+        if plek and bezet and nodig and 0 < geheugen()[1] < nodig * (1 + jong):
+            plek.close()
+            plek = None
+        if plek:
+            os.utime(plek.name)  # hier begint deze bouw
+        return plek
+    finally:
+        beurt.close()
 
 
 @contextmanager

@@ -85,6 +85,8 @@ Op verzoek van de eigenaar uitgesteld (29 december) tot de laptop goed is. Er li
 
 ### Later
 
+- [ ] **Testronde met wisselende omstandigheden** (idee van de eigenaar, uitgewerkt door ChatGPT). Eerst één proef: dezelfde plek in de zon en in de late middag, in de volgorde A, B, B, A, op twee plekken in één wereld. Pas uitbreiden met weer, snelheid, seizoen en profielen als dezelfde meting twee keer hetzelfde geeft. Wacht op een eerste ronde op de pc en op de laptop.
+- [ ] **Overzicht van de testronde sorteren op wat je merkt**: eerst mislukt, dan haperingen, dan tijd op tempo, dan pas beelden per seconde.
 - [ ] **Mensen en landschap**: wandelaars op het niveau van de renner (`tools/mensen`), gevarieerder publiek en verkeer, ruggen op geploegde akkers, stoepranden met schaduw.
 - [ ] **Wat vanaf de fiets opvalt**: groene rechthoeken op gras, bergen in droge streken (Sierra) te vaag, gewassen tot tegen schuren, variatie in onderhoud van dorpen, kerken met hun echte vorm, alle wegen binnen een straal en niet alleen langs de route.
 - [ ] De open punten in [STIJL.md](STIJL.md) hoofdstuk 3, na beelden van de eigenaar.

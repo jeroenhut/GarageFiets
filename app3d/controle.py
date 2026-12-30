@@ -12,6 +12,7 @@ de eerstvolgende zip, van een controleronde of van de knop Opmerkingen, en daarn
 from __future__ import annotations
 
 import base64
+import hashlib
 import json
 import os
 import re
@@ -39,10 +40,15 @@ def _root() -> Path:
     return p
 
 
-def _dir(run: str) -> Path:
-    if not re.fullmatch(r"[a-z0-9-]{1,80}", run):
+def veilig(run: str) -> str:
+    """De naam van een ronde, als dat echt een naam is en geen pad."""
+    if not re.fullmatch(r"[a-z0-9-]{1,80}", str(run)):
         raise HTTPException(400, "ongeldige naam")
-    d = _root() / run
+    return run
+
+
+def _dir(run: str) -> Path:
+    d = _root() / veilig(run)
     if not d.is_dir():
         raise HTTPException(404, "controleronde niet gevonden")
     return d
@@ -50,6 +56,8 @@ def _dir(run: str) -> Path:
 
 class Start(BaseModel):
     slug: str
+    systeem: dict = {}  # videokaart, profiel en beeld: we vergelijken alleen met dezelfde computer
+    testronde: dict | None = None  # {ronde, slug, poging} als er niemand bij zit (testronde.py)
 
 
 class Shot(BaseModel):
@@ -165,12 +173,28 @@ def opmerkingen_tekst(d: Path) -> str:
 # ------------------------------------------------------------------ controleronde
 
 
-def _vorige(slug: str) -> dict:
-    """Meetwaarden van de vorige ronde over deze route, om mee te vergelijken: {versie, punten: [[km, fps, p95]]}"""
-    los = [d / "logboek.json" for d in _root().glob(f"{slug}-2*") if (d / "logboek.json").is_file()]
-    for p in sorted([*los, *_root().glob(f"testronde-*/logboeken/{slug}.json")], key=os.path.getmtime, reverse=True):
+def bestandsnaam(slug: str) -> str:
+    """Naam voor de bestanden van een route: kort, en voor elke route anders. Past de route er niet helemaal in, dan komt er een
+    code achter; anders krijgen twee lange namen met hetzelfde begin hetzelfde bestand."""
+    kort = re.sub(r"[^a-z0-9-]+", "-", slug.lower()).strip("-")[:40] or "route"
+    if kort == slug:
+        return kort
+    return f"{kort[:33].strip('-')}-{hashlib.sha1(slug.encode()).hexdigest()[:6]}"
+
+
+def _vorige(slug: str, systeem: dict | None = None) -> dict:
+    """Meetwaarden van de vorige ronde over deze route, om mee te vergelijken: {versie, punten: [[km, fps, p95]]}. Met
+    `systeem` alleen van een computer met dezelfde videokaart, hetzelfde profiel en hetzelfde beeld."""
+    naam = bestandsnaam(slug)
+    los = [d / "logboek.json" for d in _root().glob(f"{naam}-2*") if (d / "logboek.json").is_file()]
+    for p in sorted([*los, *_root().glob(f"testronde-*/logboeken/{naam}.json")], key=os.path.getmtime, reverse=True):
         try:
             q = json.loads(p.read_text("utf-8"))
+            if (q.get("route") or {}).get("slug", slug) != slug:  # 'domaso' is niet 'domaso-2'
+                continue
+            toen = q.get("systeem") or {}
+            if any(toen.get(k) != v for k, v in (systeem or {}).items() if k in GELIJK):
+                continue
             punten = [[p["km"], p["beeld"]["fps"], p["beeld"]["ms_p95"]] for p in q["punten"]]
         except (OSError, ValueError, KeyError, TypeError):
             continue
@@ -179,14 +203,37 @@ def _vorige(slug: str) -> dict:
     return {}
 
 
+GELIJK = ("renderer", "beeld", "gpu", "profiel")  # hierin moet een vorige meting overeenkomen
+MERK = "ronde.json"  # staat in de map van een automatische ronde: bij welke testronde, wereld en poging hoort dit
+
+
+def nieuwe_map(naam: str) -> Path:
+    """Een map die er nog niet was, ook als twee computers in dezelfde seconde beginnen."""
+    for i in range(100):
+        d = _root() / f"{naam}-{time.strftime('%Y%m%d-%H%M%S')}{f'-{i + 1}' if i else ''}"
+        try:
+            d.mkdir()
+            return d
+        except FileExistsError:
+            continue
+    raise HTTPException(500, "kan geen map maken voor deze ronde")
+
+
 @router.post("/start")
 def start(b: Start):
-    slug = re.sub(r"[^a-z0-9-]+", "-", b.slug.lower()).strip("-")[:40] or "route"
     cleanup()
-    vorige = _vorige(slug)
-    run = f"{slug}-{time.strftime('%Y%m%d-%H%M%S')}"
-    (_root() / run).mkdir(exist_ok=True)
-    return {"run": run, "vorige": vorige}
+    d = nieuwe_map(bestandsnaam(b.slug))
+    if b.testronde:
+        (d / MERK).write_text(json.dumps({k: b.testronde.get(k) for k in ("ronde", "slug", "poging")}), "utf-8")
+    return {"run": d.name, "vorige": _vorige(b.slug, b.systeem)}
+
+
+def merk(d: Path) -> dict | None:
+    """Bij welke testronde hoort deze map? None bij een gewone Controleronde."""
+    try:
+        return json.loads((d / MERK).read_text("utf-8"))
+    except (OSError, ValueError):
+        return None
 
 
 @router.post("/{run}/shot")
@@ -204,7 +251,9 @@ def shot(run: str, b: Shot):
 def done(run: str, b: Done):
     d = _dir(run)
     (d / "logboek.json").write_text(json.dumps(b.log, ensure_ascii=False, indent=1), "utf-8")
-    (d / "LEESMIJ.md").write_text(b.text + _meenemen(d), "utf-8")
+    # Opmerkingen van onderweg kunnen over elke rit gaan. Ze gaan alleen mee als er iemand bij zit die de zip zelf maakt.
+    prive = (d / MERK).is_file()
+    (d / "LEESMIJ.md").write_text(b.text + ("" if prive else _meenemen(d)), "utf-8")
     zip_path = shutil.make_archive(str(d), "zip", root_dir=d.parent, base_dir=d.name)
     return {"run": run, "folder": str(d), "zip": zip_path, "mb": round(Path(zip_path).stat().st_size / 1e6, 1)}
 

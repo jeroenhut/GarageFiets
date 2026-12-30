@@ -85,6 +85,9 @@ def test_geheugen():
             assert poort._pak("rekenen", 2, 8e9) is None
         with mock.patch.object(poort, "geheugen", lambda: (32e9, 12e9)), poort.door("rekenen", 2, 8e9):
             f = poort._pak("rekenen", 2, 8e9)
+            assert f is None, "de eerste is net begonnen en gebruikt zijn geheugen nog niet"
+            with mock.patch.object(poort, "JONG", 0):
+                f = poort._pak("rekenen", 2, 8e9)
             assert f
             f.close()
     for kernen, gb, n in ((4, 16, 1), (8, 64, 1), (12, 32, 2), (20, 17.1, 1), (20, 34, 3), (32, 128, 3), (20, 0, 1)):

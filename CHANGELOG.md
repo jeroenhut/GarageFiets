@@ -15,6 +15,23 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.22.1] · Testronde: privé, per computer en bestand tegen storing · 30 december 2026
+Gemaakt door: Claude. ChatGPT vond en bootste de vijf punten na bij het toetsen van 15.22.
+
+### Opgelost
+- **Opmerkingen van je ritten gingen mee in een testzip.** De automatische ronde pakte alle openstaande opmerkingen in, met foto en vermogen, en haalde ze uit je lijst. Dat doet hij nu nooit meer. Je maakt er zelf een zip van met *Opmerkingen*, of bij een gewone Controleronde. Ook je vaste vermogen en gekozen training staan niet meer in het logboek van een Controleronde.
+- **Te veel werelden tegelijk bij weinig geheugen.** De grens van 8 GB gold niet als toevallig de eerste rekenplek vrijkwam. Nu telt of er iets rekent. Een bouw die net begonnen is telt extra mee, omdat hij zijn geheugen dan nog niet gebruikt.
+- **Pc en laptop kregen elkaars resultaten** als ze allebei een testronde reden op dezelfde bibliotheek. Elke ronde heeft nu een eigen nummer, en elke computer ziet zijn eigen rondes. Een ronde die loopt wordt niet opgeruimd.
+- **Twee lange routenamen met hetzelfde begin** kregen hetzelfde bestand.
+- **Een storing bij het opslaan** kon een wereld die al gemeten was opnieuw laten rijden. Afronden kan nu zonder gevolgen nog eens, en een half zipbestand telt nooit als klaar.
+- De vergelijking met de vorige ronde keek ook naar metingen van een andere computer. Nu alleen bij dezelfde videokaart, hetzelfde profiel en hetzelfde beeld.
+
+### Opnieuw bouwen nodig?
+Nee. Een testronde uit 15.22 die nog loopt stopt; verdergaan kan in het venster.
+
+### Getest
+Alle tests, met de vijf punten nagemaakt in `test_testronde_fouten` voordat ze opgelost werden. In de browser: twee vensters die in dezelfde seconde elk een eigen testronde begonnen. Niet getest: een pc en een laptop op een echte NAS, en geheugen bij grote werelden op Windows.
+
 ## [15.22] · Testronde langs alle werelden, en meer werelden tegelijk bouwen · 30 december 2026
 Gemaakt door: Claude, op verzoek van de eigenaar.
 
