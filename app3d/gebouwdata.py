@@ -32,6 +32,8 @@ from pathlib import Path
 
 import numpy as np
 
+from app import config
+
 VERSIE = 2  # 2: basemap.de met muren erbij, 3DBAG leest vanaf de eerste bladzijde
 VERSIE_PER_BRON = {'EUBUCCO': 1}  # niets veranderd: wat al opgehaald is blijft geldig
 CEL = (0.004, 0.006)  # graden noord en oost: ±450 bij 420 m
@@ -1183,8 +1185,7 @@ def verzamel(lat, lon, cache=None, net=None, map_=None, lijst=None, voortgang=No
                         weg.append(1)
                 return None
             if pad:
-                pad.parent.mkdir(parents=True, exist_ok=True)
-                pad.write_bytes(gzip.compress(json.dumps(r, separators=(',', ':')).encode(), 5))
+                config.bewaar_heel(pad, gzip.compress(json.dumps(r, separators=(',', ':')).encode(), 5))
             return r
 
         with ThreadPoolExecutor(4) as ex:

@@ -22,9 +22,9 @@ const frame = () => new Promise(r => requestAnimationFrame(r));
 
 /**
  * Kiest de plekken voor een controleronde: start, einde, vaste afstanden en alles waar vaak iets misgaat, zoals
- * bochten, bruggen en kruisingen.
+ * bochten, bruggen en kruisingen. meest: hooguit zo veel plekken.
  */
-function pickPoints(ctx, extraKm) {
+export function pickPoints(ctx, extraKm, meest = 60) {
   const W = ctx.R.W,
     L = W.length,
     pts = [];
@@ -76,12 +76,14 @@ function pickPoints(ctx, extraKm) {
       if (p.own) q.d = p.d; // een eigen punt ligt precies waar de gebruiker het wil
     } else out.push(p);
   }
-  // hooguit 60 plekken: dan vallen eerst vaste-afstandpunten af
-  while (out.length > 60) {
+  // te veel plekken: dan vallen eerst vaste-afstandpunten af
+  while (out.length > meest && out.some(p => p.filler)) {
     const i = out.findIndex((p, k) => p.filler && k % 2);
     out.splice(i < 0 ? out.findIndex(p => p.filler) : i, 1);
-    if (!out.some(p => p.filler)) break;
   }
+  // een korte ronde: gelijk verdeeld over de route, met begin en einde erbij
+  if (meest < 60 && out.length > meest)
+    return Array.from({ length: meest }, (_, i) => out[Math.round((i * (out.length - 1)) / (meest - 1))]);
   return out;
 }
 
@@ -281,8 +283,12 @@ function overlay(html) {
 
 let running = false;
 
-/** Start de controleronde. ctx: { World, R, D, gradeAt, cornerCap, stops, version, setDemoText, toast }. */
-export async function runTour(ctx, extraKm = []) {
+/**
+ * Start de controleronde. ctx: { World, R, D, gradeAt, cornerCap, stops, version, setDemoText, toast }.
+ * auto: { meest } als er niemand bij zit (testronde.js). Dan komt er geen beoordeling aan het eind, een fout gaat naar wie
+ * het vroeg, en de uitkomst is { run, stop }.
+ */
+export async function runTour(ctx, extraKm = [], auto = null) {
   if (running) return;
   running = true;
   const { World, R, D } = ctx,
@@ -305,7 +311,7 @@ export async function runTour(ctx, extraKm = []) {
   window.addEventListener('unhandledrejection', onErr);
 
   const base = World.info();
-  const points = pickPoints(ctx, extraKm);
+  const points = pickPoints(ctx, extraKm, auto?.meest);
   const log = {
     soort: 'Garagefiets controleronde',
     versie: ctx.version(),
@@ -452,7 +458,9 @@ export async function runTour(ctx, extraKm = []) {
     World.setCamera(base.cam);
     await post(`/api3d/controle/${run}/shot`, { name: 'overzicht.jpg', data: sheet.toDataURL('image/jpeg', 0.85) });
     log.afgebroken = stop;
+    log.verdacht = log.punten.map(p => [p.nr, verdacht(p)]).filter(q => q[1].length);
     const res = await post(`/api3d/controle/${run}/done`, { log, text: summary(log) });
+    if (auto) return { run, stop };
     // beoordelen: de zip staat er al; met opmerkingen erbij wordt hij opnieuw gemaakt
     toon({
       kop: `Controleronde klaar${stop ? ', eerder gestopt' : ''}`,
@@ -475,6 +483,7 @@ export async function runTour(ctx, extraKm = []) {
     });
     ctx.toast(`Alles staat al in ${res.zip}`);
   } catch (e) {
+    if (auto) throw e;
     overlay(
       `<b>Controleronde mislukt</b><br>${String(e.message || e).slice(0, 300)}<br><br><button class="b" onclick="this.parentNode.remove()">Sluiten</button>`
     );

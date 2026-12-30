@@ -30,6 +30,9 @@ from app import config
 router = APIRouter(prefix="/api3d/controle")
 
 
+gehoord = -1e9  # wanneer kwam het laatste beeld binnen (testronde.meet)
+
+
 def _root() -> Path:
     p = config.library() / "controle"
     p.mkdir(parents=True, exist_ok=True)
@@ -164,9 +167,10 @@ def opmerkingen_tekst(d: Path) -> str:
 
 def _vorige(slug: str) -> dict:
     """Meetwaarden van de vorige ronde over deze route, om mee te vergelijken: {versie, punten: [[km, fps, p95]]}"""
-    for d in sorted(_root().glob(f"{slug}-2*"), key=os.path.getmtime, reverse=True):
+    los = [d / "logboek.json" for d in _root().glob(f"{slug}-2*") if (d / "logboek.json").is_file()]
+    for p in sorted([*los, *_root().glob(f"testronde-*/logboeken/{slug}.json")], key=os.path.getmtime, reverse=True):
         try:
-            q = json.loads((d / "logboek.json").read_text("utf-8"))
+            q = json.loads(p.read_text("utf-8"))
             punten = [[p["km"], p["beeld"]["fps"], p["beeld"]["ms_p95"]] for p in q["punten"]]
         except (OSError, ValueError, KeyError, TypeError):
             continue
@@ -187,6 +191,8 @@ def start(b: Start):
 
 @router.post("/{run}/shot")
 def shot(run: str, b: Shot):
+    global gehoord
+    gehoord = time.monotonic()
     if not re.fullmatch(r"[a-z0-9-]{1,60}\.jpg", b.name):
         raise HTTPException(400, "ongeldige bestandsnaam")
     raw = base64.b64decode(b.data.split(",", 1)[-1])
@@ -208,22 +214,33 @@ def open_folder(run: str):
     """Opent de map met de zip in Verkenner (alleen op de computer waar Garagefiets draait)."""
     d = _dir(run)
     z = d.with_suffix(".zip")
+    toon_map(z if z.exists() else d)
+    return {"ok": True, "folder": str(d)}
+
+
+def toon_map(p: Path):
+    """Opent Verkenner met dit bestand of deze map aangewezen."""
     try:
         if sys.platform == "win32":
-            subprocess.Popen(["explorer", "/select,", str(z if z.exists() else d)])
+            subprocess.Popen(["explorer", "/select,", str(p)])
         elif sys.platform == "darwin":
-            subprocess.Popen(["open", "-R", str(z if z.exists() else d)])
+            subprocess.Popen(["open", "-R", str(p)])
         else:
-            subprocess.Popen(["xdg-open", str(d.parent)])
+            subprocess.Popen(["xdg-open", str(p.parent)])
     except OSError as e:
         raise HTTPException(500, f"kan de map niet openen: {e}") from e
-    return {"ok": True, "folder": str(d)}
 
 
 def cleanup(keep: int = 10) -> None:
     """Houd alleen de laatste rondes (mappen en zips), zodat de bibliotheek niet volloopt."""
     items = sorted(
-        (p for p in _root().iterdir() if p.is_dir() and p.name != "opmerkingen"), key=os.path.getmtime, reverse=True
+        (
+            p
+            for p in _root().iterdir()
+            if p.is_dir() and p.name != "opmerkingen" and not p.name.startswith("testronde-")
+        ),
+        key=os.path.getmtime,
+        reverse=True,
     )
     for p in items[keep:]:
         shutil.rmtree(p, ignore_errors=True)

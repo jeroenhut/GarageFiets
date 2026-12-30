@@ -40,7 +40,8 @@ export function rij(w, hier) {
 /** Werkt de knop en het paneel met de bouwvoortgang bij. */
 function teken({ werk, bouwt_hier }) {
   const zien = werk.filter(w => !weg.has(w.slug + w.stand)),
-    nu = zien.find(w => w.stand === 'bouwt' || w.stand === 'route'),
+    bezig = zien.filter(w => w.stand === 'bouwt'),
+    nu = bezig[0] || zien.find(w => w.stand === 'route'),
     wachten = zien.filter(w => w.stand === 'wacht').length,
     fout = zien.some(w => w.stand === 'fout'),
     knop = $('#bouwKnop');
@@ -51,13 +52,16 @@ function teken({ werk, bouwt_hier }) {
   knop.querySelector('span').textContent = nu
     ? nu.stand === 'route'
       ? 'Route maken'
-      : `Bouwt ${Math.round(nu.pct)}%`
+      : bezig.length > 1
+        ? `Bouwt ${bezig.length} werelden`
+        : `Bouwt ${Math.round(nu.pct)}%`
     : wachten
       ? `${wachten} ${wachten > 1 ? 'werelden wachten' : 'wereld wacht'}`
       : fout
         ? 'Bouwen mislukt'
         : 'Wereld klaar';
-  knop.querySelector('i').style.width = `${nu ? nu.pct : wachten ? 0 : 100}%`;
+  knop.querySelector('i').style.width =
+    `${bezig.length > 1 ? bezig.reduce((a, w) => a + w.pct, 0) / bezig.length : nu ? nu.pct : wachten ? 0 : 100}%`;
   const html = `<ul>${zien.map(w => rij(w, bouwt_hier)).join('')}</ul>`,
     p = $('#bouwPaneel');
   if (p.dataset.vorig !== html) {

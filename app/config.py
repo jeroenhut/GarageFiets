@@ -139,6 +139,22 @@ def _read(p: Path) -> dict:
         return {}
 
 
+def bewaar_heel(p: Path, data: bytes):
+    """Zet iets in een cache die meer programma's tegelijk gebruiken. Een lezer ziet het hele bestand of niets, en twee
+    schrijvers met hetzelfde bestand zitten elkaar niet in de weg."""
+    import threading
+
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_name(f"{p.name}.{socket.gethostname()}.{os.getpid()}.{threading.get_ident()}")
+    tmp.write_bytes(data)
+    try:
+        os.replace(tmp, p)
+    except PermissionError:  # Windows: een ander leest het net, dus het staat er al
+        tmp.unlink(missing_ok=True)
+        if not p.exists():
+            raise
+
+
 def write_json(p: Path, data):
     """Schrijft via een tijdelijk bestand, zodat een gelijktijdige lezer (andere pc) nooit half bestand ziet."""
     import threading

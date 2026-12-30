@@ -206,6 +206,30 @@
     </dialog>
 
     <!-- ======================= route maken ======================= -->
+    <dialog id="testVenster" aria-labelledby="testKop">
+      <h2 id="testKop">Testronde langs alle werelden</h2>
+      <div id="testVorige" hidden>
+        <p id="testVorigeTekst"></p>
+        <button class="b" id="testMap" type="button">Map met zipbestanden openen</button>
+      </div>
+      <form method="dialog">
+        <label><input type="checkbox" id="testAlles" checked /> Alle werelden die klaar zijn</label>
+        <div id="testLijst" hidden></div>
+        <label><input type="radio" name="testLengte" value="kort" checked /> Kort: 20 plekken per wereld</label>
+        <label><input type="radio" name="testLengte" value="lang" /> Uitgebreid: tot 60 plekken per wereld</label>
+        <p id="testDuur" role="status"></p>
+        <p id="testWacht" hidden></p>
+        <p class="mut">
+          Laat dit venster in beeld staan, niet achter een ander venster. Het scherm blijft vanzelf aan. Ondertussen
+          bouwt deze computer niets nieuws. Stoppen kan altijd; je gaat later verder waar je was.
+        </p>
+        <div class="row">
+          <button class="hoofd" id="testStart" type="submit" value="start">Beginnen</button>
+          <button class="b" id="testVerder" type="submit" value="verder" hidden>Verder met de vorige</button>
+          <button class="stil" type="submit" value="weg">Sluiten</button>
+        </div>
+      </form>
+    </dialog>
     <section id="make" class="mgmt">
       <div id="map"></div>
       <div id="panel">
@@ -381,6 +405,12 @@
             tijdens het fietsen. Je sleutels, vermogen en hartslag staan er niet in.
           </div>
           <div class="row"><button class="b logKnop" type="button">Logboek opslaan</button></div>
+          <h2>Testronde</h2>
+          <div class="mut">
+            Rijdt vanzelf door al je werelden, maakt beelden en meet of het vloeiend is. Je krijgt per wereld een
+            zipbestand en één klein overzicht om te delen.
+          </div>
+          <div class="row"><button class="b" id="testKnop" type="button">Testronde langs alle werelden</button></div>
           <h2>Deze computer</h2>
           <div class="mut">Naam: <b id="hostName"></b>, bibliotheek: <span id="who"></span></div>
           <label>Bibliotheekmap (bijv. <code>Z:\garagefiets</code>). Leeg = lokaal.</label

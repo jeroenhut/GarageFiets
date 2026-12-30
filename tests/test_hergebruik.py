@@ -204,7 +204,7 @@ def test_klaarzetten():
         assert lees(w) == dict(a="aaa", b="anders", d="nieuw") and not list(w.glob(".*"))
 
 
-GOED = (1, "0adca4e8e0eb")
+GOED = (1, "6f70550df88c")
 
 if __name__ == "__main__":
     for naam, f in list(globals().items()):

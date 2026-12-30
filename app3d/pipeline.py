@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import shutil
 import socket
@@ -14,9 +15,11 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
 
+import numpy as np
+
 from app import config, logboek
 
-from . import elevation, hergebruik, klok, osm3d, wegdek
+from . import elevation, hergebruik, klok, osm3d, poort, wegdek
 from .dem import DEM, Hoogtemodel
 from .world import build_world
 
@@ -269,10 +272,89 @@ def route_punten(route, stap=60.0):
     return r.lat, r.lon
 
 
+def _vooruit(route, dem, ortho):
+    """Hoogtes en luchtfoto's langs de route alvast ophalen, zodat het rekenen straks niet op internet wacht. Lukt iets niet,
+    dan haalt de bouw het later zelf."""
+    from .world import CORRIDOR, TILE
+
+    lat, lon = (np.asarray(v, float) for v in route_punten(route, 100.0))
+    m, k = 111320.0, 111320.0 * math.cos(math.radians(float(lat[0])))
+    dz, dx = (v.ravel() for v in np.meshgrid(*[np.linspace(-CORRIDOR, CORRIDOR, 7)] * 2))
+    dem.sample((lat[:, None] + dz / m).ravel(), (lon[:, None] + dx / k).ravel())
+    if ortho is not None:
+        x, z = ((lon[:, None] - lon[0]) * k + dx).ravel(), ((lat[:, None] - lat[0]) * m + dz).ravel()
+        vak = np.unique(np.floor(np.stack([x, z], 1) / TILE), axis=0) * TILE
+        hoek = lambda x, z: (lat[0] + z / m, lon[0] + x / k)
+        draad = ortho.vooruit([(hoek(x, z), hoek(x + TILE, z + TILE)) for x, z in vak.tolist()], TILE / 1024)
+        if draad:
+            draad.join(900)
+        ortho.vooraf = True
+
+
+def _ophalen(slug: str, route, routes_dir: Path, w3: dict, prog, should_stop) -> dict:
+    """Alles wat van internet komt. Wat er al is, komt van de eigen schijf en is zo klaar."""
+    prog("OpenStreetMap ophalen", 0.0)
+    elements = osm3d.fetch_corridor(
+        route,
+        cache=routes_dir / slug / "osm3d.json",
+        progress=lambda i, n, tekst: prog(
+            tekst or f"OpenStreetMap ophalen ({min(i + 1, n)} van {n})", 0.1 * i / max(n, 1)
+        ),
+    )
+    gebouwen, verslag = [], {}
+    if w3.get("gebouwen3d", True):
+        from . import gebouwdata
+
+        try:
+            gebouwen, verslag = gebouwdata.verzamel(
+                *route_punten(route),
+                cache=config.image_cache() / "gebouwen",
+                map_=config.library() / "gebouwen",
+                voortgang=lambda tekst, f: prog(tekst, 0.1 + 0.2 * f),
+                stop=should_stop,
+            )
+        except Exception as e:
+            traceback.print_exc()
+            verslag = {"bronnen": [], "fouten": {"algemeen": str(e)[:200]}}
+    dem = Hoogtemodel(config.image_cache() / "dem")
+    prog("Hoogteprofiel verbeteren", 0.3)
+    try:
+        if not getattr(route, "vast", False):  # een trainingsgebied heeft zijn hoogtes al (gebied.py)
+            route = improve_elevation(slug, route, routes_dir, dem, elements)
+    except Exception as e:
+        print("Hoogteprofiel verbeteren mislukt, houd het oude:", e)
+    ortho = None
+    if w3.get("ortho", True):
+        from .ortho import Ortho
+
+        ortho = Ortho(config.image_cache() / "ortho")
+    if not (worlds_dir() / slug / hergebruik.FOTOS).is_file():  # anders is alles er al, van de vorige keer
+        prog("Hoogtes en luchtfoto's ophalen", 0.35)
+        try:
+            _vooruit(route, dem, ortho)
+        except Exception as e:
+            print("Vooruit ophalen lukte niet helemaal, het bouwen haalt de rest:", e)
+    prog("Materialen (eenmalig)", 0.44)
+    try:
+        from . import assets, models
+
+        with poort.door("materialen", 1):
+            assets.ensure(progress=lambda i, n: prog(f"Materialen downloaden ({i}/{n}, eenmalig)", 0.44))
+            models.ensure(progress=lambda i, n: prog(f"3D-modellen downloaden ({i}/{n}, eenmalig)", 0.44))
+    except Exception as e:
+        print("Materialen downloaden mislukt (getekende versie blijft):", e)
+    pc = routes_dir / slug / "places.json"
+    try:
+        osm3d.fetch_places(route, cache=pc)
+    except Exception as exc:
+        print("Plaatsnamen voor de kaart overgeslagen:", exc)
+    return dict(route=route, elements=elements, gebouwen=gebouwen, verslag=verslag, dem=dem, ortho=ortho)
+
+
 def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: False) -> dict:
     """Eén bouw van begin tot eind; de stappen staan in docs/ARCHITECTUUR.md §3. Bouwt op de eigen schijf en zet de
-    wereld pas in de bibliotheek als alles af is, zodat een afgebroken bouw de oude wereld niet stukmaakt."""
-    sh = config.shared()
+    wereld pas in de bibliotheek als alles af is, zodat een afgebroken bouw de oude wereld niet stukmaakt. Er kunnen meer
+    bouwen tegelijk lopen; poort.py verdeelt het ophalen en het rekenen."""
     # Bouwen op de eigen schijf; pas als alles af is naar de bibliotheek (die vaak op een netwerkschijf staat).
     out = config.LOCAL_FILE.parent / "bouwen" / slug
     shutil.rmtree(out, ignore_errors=True)
@@ -285,101 +367,23 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
         shutil.copyfile(routes_dir / slug / "net.json", out / "net.json")
 
     klok.begin()
+    w3 = config.shared().get("world3d", {})
 
     def prog(stage, f):
         klok.stap(stage)
         set_status(slug, state="building", host=host, stage=stage, pct=round(100 * f, 1))
 
+    def wacht(op, f):
+        klok.stap(None)  # wachten telt niet als bouwtijd
+        set_status(slug, state="building", host=host, stage=f"wacht op {op}", pct=round(100 * f, 1))
+
     try:
-        prog("OpenStreetMap ophalen", 0.0)
-        elements = osm3d.fetch_corridor(
-            route,
-            cache=routes_dir / slug / "osm3d.json",
-            progress=lambda i, n, tekst: prog(
-                tekst or f"OpenStreetMap ophalen ({min(i + 1, n)} van {n})", 0.1 * i / max(n, 1)
-            ),
-        )
-        gebouwen, verslag = [], {}
-        if sh.get("world3d", {}).get("gebouwen3d", True):
-            from . import gebouwdata
-
-            try:
-                gebouwen, verslag = gebouwdata.verzamel(
-                    *route_punten(route),
-                    cache=config.image_cache() / "gebouwen",
-                    map_=config.library() / "gebouwen",
-                    voortgang=lambda tekst, f: prog(tekst, 0.1 + 0.2 * f),
-                    stop=should_stop,
-                )
-            except Exception as e:
-                traceback.print_exc()
-                verslag = {"bronnen": [], "fouten": {"algemeen": str(e)[:200]}}
-        dem = Hoogtemodel(config.image_cache() / "dem")
-        prog("Hoogteprofiel verbeteren", 0.3)
-        try:
-            if not getattr(route, "vast", False):  # een trainingsgebied heeft zijn hoogtes al (gebied.py)
-                route = improve_elevation(slug, route, routes_dir, dem, elements)
-        except Exception as e:
-            print("Hoogteprofiel verbeteren mislukt, houd het oude:", e)
-        prog("Materialen (eenmalig)", 0.44)
-        try:
-            from . import assets
-
-            assets.ensure(progress=lambda i, n: prog(f"Materialen downloaden ({i}/{n}, eenmalig)", 0.44))
-            from . import models
-
-            models.ensure(progress=lambda i, n: prog(f"3D-modellen downloaden ({i}/{n}, eenmalig)", 0.44))
-        except Exception as e:
-            print("Materialen downloaden mislukt (getekende versie blijft):", e)
-        far_dem = DEM(config.image_cache() / "dem", z=11)
-        w3 = sh.get("world3d", {})
-        ortho = None
-        if w3.get("ortho", True):
-            from .ortho import Ortho
-
-            ortho = Ortho(config.image_cache() / "ortho")
-        stats = build_world(
-            route,
-            out,
-            dem=dem,
-            elements=elements,
-            far_dem=far_dem,
-            ortho=ortho,
-            gebouwen=gebouwen,
-            vorige=worlds_dir() / slug,
-            progress=lambda st, f: prog(st, 0.45 + 0.55 * f),
-        )
-        stats["gebouwbronnen"] = verslag
-        stats["hoogtebron"] = dem.bron + (
-            f" (AHN niet bereikt: {dem.ahn.fout})" if dem.ahn.fout and not dem.fijn else ""
-        )
-        try:  # kaartlaag voor de ronde minimap
-            prog("Kaart voor de minimap", 0.99)
-            from . import kaart
-
-            pc = routes_dir / slug / "places.json"
-            try:
-                osm3d.fetch_places(route, cache=pc)
-            except Exception as exc:
-                print("Plaatsnamen voor de kaart overgeslagen:", exc)
-            kaart.build_map2d(out, osm_cache=routes_dir / slug / "osm3d.json", places_cache=pc)
-        except Exception as exc:
-            print("Minimapkaart overgeslagen:", exc)
-        try:
-            wegdek.van_wereld(out, routes_dir / slug / "osm3d.json", vers=True)
-        except Exception as exc:
-            print("Wegdek van de route overgeslagen:", exc)
-        # Tegels comprimeren (meshopt) als Node.js er is; de speler kan ook de gewone GLB-tegels lezen.
-        node = shutil.which("node")
-        if node and w3.get("meshopt", True):
-            try:
-                prog("Kaarttegels comprimeren", 0.995)
-                subprocess.run([node, str(config.ROOT / "tools" / "compress.mjs"), str(out)], check=True, timeout=900)
-                stats["meshopt"] = True
-            except (OSError, subprocess.SubprocessError) as exc:
-                print("Compressie overgeslagen, gebruik de gewone GLB-tegels", exc)
-        prog("Wereld klaarzetten", 0.998)
-        neerzetten(out, worlds_dir() / slug)
+        with poort.door("ophalen", poort.OPHALEN, wacht=lambda: wacht("zijn beurt om gegevens op te halen", 0)):
+            q = _ophalen(slug, route, routes_dir, w3, prog, should_stop)
+        with poort.door(
+            "rekenen", poort.rekenen(), poort.PER_BOUW, lambda: wacht("rekenruimte, alles is opgehaald", 0.44)
+        ):
+            stats = _rekenen(slug, routes_dir, out, q, w3, prog)
         stats["tijden"] = klok.overzicht()
         for regel in klok.tekst(stats["tijden"]):
             print(regel)
@@ -393,4 +397,46 @@ def build(slug: str, route, routes_dir: Path, host: str, should_stop=lambda: Fal
         raise
     finally:
         shutil.rmtree(out, ignore_errors=True)
+    return stats
+
+
+def _rekenen(slug: str, routes_dir: Path, out: Path, q: dict, w3: dict, prog) -> dict:
+    """Van opgehaalde gegevens (_ophalen) naar een wereld in de bibliotheek. Geeft de tellingen terug."""
+    dem = q["dem"]
+    stats = build_world(
+        q["route"],
+        out,
+        dem=dem,
+        elements=q["elements"],
+        far_dem=DEM(config.image_cache() / "dem", z=11),
+        ortho=q["ortho"],
+        gebouwen=q["gebouwen"],
+        vorige=worlds_dir() / slug,
+        progress=lambda st, f: prog(st, 0.45 + 0.55 * f),
+    )
+    stats["gebouwbronnen"] = q["verslag"]
+    stats["hoogtebron"] = dem.bron + (f" (AHN niet bereikt: {dem.ahn.fout})" if dem.ahn.fout and not dem.fijn else "")
+    try:  # kaartlaag voor de ronde minimap
+        prog("Kaart voor de minimap", 0.99)
+        from . import kaart
+
+        d = routes_dir / slug
+        kaart.build_map2d(out, osm_cache=d / "osm3d.json", places_cache=d / "places.json")
+    except Exception as exc:
+        print("Minimapkaart overgeslagen:", exc)
+    try:
+        wegdek.van_wereld(out, routes_dir / slug / "osm3d.json", vers=True)
+    except Exception as exc:
+        print("Wegdek van de route overgeslagen:", exc)
+    # Tegels comprimeren (meshopt) als Node.js er is; de speler kan ook de gewone GLB-tegels lezen.
+    node = shutil.which("node")
+    if node and w3.get("meshopt", True):
+        try:
+            prog("Kaarttegels comprimeren", 0.995)
+            subprocess.run([node, str(config.ROOT / "tools" / "compress.mjs"), str(out)], check=True, timeout=900)
+            stats["meshopt"] = True
+        except (OSError, subprocess.SubprocessError) as exc:
+            print("Compressie overgeslagen, gebruik de gewone GLB-tegels", exc)
+    prog("Wereld klaarzetten", 0.998)
+    neerzetten(out, worlds_dir() / slug)
     return stats

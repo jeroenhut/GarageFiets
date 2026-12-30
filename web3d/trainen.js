@@ -230,8 +230,8 @@ async function haalNacht() {
   regel.textContent = !n.aan
     ? n.melding
     : `${n.klaar} van de ${n.totaal} klaar. ` +
-      (n.nu
-        ? `Nu ${n.nu.naam}${n.nu.pct ? `, ${Math.round(n.nu.pct)}%` : ''}. `
+      (n.nu.length
+        ? `Nu ${n.nu.map(q => q.naam + (q.pct ? ` (${Math.round(q.pct)}%)` : '')).join(', ')}. `
         : n.slaapt
           ? 'Gaat om 23.00 uur verder. '
           : '') +
@@ -256,7 +256,7 @@ async function nachtKnop() {
   await haalNacht();
   const n = nacht;
   $('#tNachtUitleg').textContent = n
-    ? `Dit staat los van de training die je gekozen hebt: elk gebied wordt helemaal gebouwd, met al zijn wegen en klimmen. Kies je later een training, dan maakt de app er een route in en kun je meteen fietsen. Alle ${n.totaal} gebieden, rondes en eigen routes komen aan de beurt, één voor één. ${n.klaar ? `Wat klaar en nog goed is, slaat hij over: nu ${n.klaar}.` : ''}${bij(n)} Alles bij elkaar duurt het nog ongeveer ${uren(n.uren.door)}, of ${uren(n.uren.kaart)} als je alleen de kaarten maakt.${n.bouwt_hier ? '' : ' De pc doet het werk, zodra Garagefiets daar aan staat.'}`
+    ? `Dit staat los van de training die je gekozen hebt: elk gebied wordt helemaal gebouwd, met al zijn wegen en klimmen. Kies je later een training, dan maakt de app er een route in en kun je meteen fietsen. Alle ${n.totaal} gebieden, rondes en eigen routes komen aan de beurt, een paar tegelijk als de pc dat aankan. ${n.klaar ? `Wat klaar en nog goed is, slaat hij over: nu ${n.klaar}.` : ''}${bij(n)} Alles bij elkaar duurt het nog ongeveer ${uren(n.uren.door)}, of ${uren(n.uren.kaart)} als je alleen de kaarten maakt.${n.bouwt_hier ? '' : ' De pc doet het werk, zodra Garagefiets daar aan staat.'}`
     : '';
   $('#tNacht').returnValue = '';
   $('#tNacht').showModal();

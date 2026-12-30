@@ -54,10 +54,11 @@ from . import controle, ritdelen  # noqa: E402
 app.include_router(ritdelen.router)  # na de rit: logboek en opmerkingen in één zip
 app.include_router(controle.router)  # controleronde: screenshots + logboek (web3d/controle.js)
 
-from . import gebied, nacht, rondes, trainen, voortgang, wegdek  # noqa: E402
+from . import gebied, nacht, rondes, testronde, trainen, voortgang, wegdek  # noqa: E402
 
 app.include_router(rondes.router)  # Vrij fietsen: rondes over bekende klimmen
 app.include_router(trainen.router)  # tabblad Trainen: gebieden, advies en ritten bij een workout
+app.include_router(testronde.router)  # controleronde langs alle werelden (web3d/testronde.js)
 app.include_router(nacht.router)  # alle gebieden en routes achter elkaar bouwen
 app.include_router(voortgang.router)  # balk met de voortgang van het bouwen
 app.mount("/gf", gf.app)

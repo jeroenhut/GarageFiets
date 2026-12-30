@@ -9,6 +9,7 @@ liep de app die langs met steeds langere pauzes; dat kostte de tijd. Daarom nu:
 
 from __future__ import annotations
 
+import contextlib
 import queue
 import threading
 import time
@@ -25,6 +26,10 @@ SERVERS = [
 GEDULD = 12.0  # s wachten op een server voordat de volgende er vast bij komt
 RONDES = 9
 _stuk: dict[str, float] = {}  # server -> tot wanneer overslaan
+
+
+# Bouwen er meer werelden tegelijk, dan stellen ze om de beurt een vraag (bouwproces.py): twee tegelijk mag vaak niet
+beurt = contextlib.nullcontext
 
 
 class Druk(Exception):
@@ -49,6 +54,12 @@ def vraag(
     q: str, client: httpx.Client | None = None, sleep=None, melding=None, timeout: float = 120, rondes: int = 0
 ) -> list:
     """Antwoord op een Overpass-vraag. melding(tekst) vertelt wat er gebeurt als het niet in één keer lukt."""
+    with beurt():
+        return _vraag(q, client, sleep, melding, timeout, rondes)
+
+
+def _vraag(q, client, sleep, melding, timeout, rondes) -> list:
+    """Het werk van `vraag`, als we aan de beurt zijn: een paar rondes langs de servers tot er een goed antwoord is."""
     sleep = sleep or time.sleep
     fout: Exception | None = None
     rondes = rondes or RONDES

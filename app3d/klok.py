@@ -35,7 +35,8 @@ def begin():
 
 
 def stap(naam: str | None):
-    """Een nieuwe stap van de bouw. Getallen en wat tussen haakjes staat tellen niet als een andere stap."""
+    """Een nieuwe stap van de bouw. Getallen en wat tussen haakjes staat tellen niet als een andere stap. Met None staat de
+    klok stil, bijvoorbeeld als een wereld op zijn beurt wacht."""
     global _nu
     nu = time.perf_counter()
     if _nu:

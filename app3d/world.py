@@ -747,7 +747,7 @@ def _build_world(
     _w3 = _cfg.shared().get("world3d") or {}
     # --- zijwegen: linten met rand, stoep en belijning, aangesloten op de route (app3d/zijwegen.py)
     prog("wegen", 0.45)
-    if ortho is not None and hasattr(ortho, "vooruit"):  # ophalen terwijl wij rekenen; hieronder liggen ze dan al klaar
+    if hasattr(ortho, "vooruit") and not ortho.vooraf:  # ophalen terwijl wij rekenen; hieronder liggen ze dan al klaar
         gi, gj = np.nonzero(mask)
         vak = np.unique(np.stack([np.floor(xs[gj] / TILE), np.floor(zs[gi] / TILE)], 1), axis=0) * TILE
         ortho.vooruit([(F.latlon(x, z), F.latlon(x + TILE, z + TILE)) for x, z in vak.tolist()], TILE / 1024)

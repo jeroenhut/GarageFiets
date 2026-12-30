@@ -15,6 +15,23 @@ De geschiedenis kent twee ontwikkellijnen. Tot en met 12.3 is Garagefiets met Cl
 
 ---
 
+## [15.22] · Testronde langs alle werelden, en meer werelden tegelijk bouwen · 30 december 2026
+Gemaakt door: Claude, op verzoek van de eigenaar.
+
+### Nieuw
+- **Testronde langs alle werelden** (Instellingen, *Testronde*). Rijdt vanzelf de Controleronde door elke wereld, achter elkaar. Je krijgt per wereld een zipbestand, en één klein `overzicht.zip` met de cijfers en een blad met beelden van alle werelden. Kort is 20 plekken per wereld, uitgebreid tot 60. Een wereld die niet opent of vastloopt slaat hij over. Stoppen en later verdergaan kan. Wordt er op die computer nog gebouwd, dan wacht de testronde tot dat klaar is.
+- **Meer werelden tegelijk bouwen.** Terwijl de ene wereld rekent, haalt een andere zijn kaart, gebouwen, hoogtes en luchtfoto's op (`app3d/poort.py`). Hoeveel er tegelijk rekenen hangt af van de kernen en het geheugen: op een pc met 20 rekendraden en 32 GB hooguit drie. Fietst er iemand op die computer, dan begint er hooguit één.
+
+### Veranderd
+- Hoogtes en luchtfoto's komen nu binnen voordat het rekenen begint. Bestanden die meer bouwen delen, worden in één keer neergezet, zodat niemand een half bestand leest.
+- De balk bovenin en het venster *Alle gebieden bouwen* tonen alle werelden die bezig zijn. Wachten op een andere bouw telt niet mee in de bouwtijd.
+
+### Opnieuw bouwen nodig?
+Nee.
+
+### Getest
+Alle tests, met nieuwe in `test_poort`, `test_testronde` en `testronde.mjs`. De testronde in de browser met drie werelden, waarvan één kapot, met stoppen en verdergaan. Vier dorpen gebouwd via de echte bouwer zonder internet: 158 s na elkaar, 82 s met twee tegelijk. Niet getest: de tijdwinst en het geheugen bij grote werelden op de pc van de eigenaar, en een testronde van een paar uur op Windows.
+
 ## [15.21] · Slimmer en sneller opnieuw bouwen · 29 december 2026
 Gemaakt door: Claude, op verzoek van de eigenaar, met de bouwtijden uit zijn logboek.
 

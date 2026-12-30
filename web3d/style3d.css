@@ -2118,7 +2118,8 @@ table.laps tr.best td {
 #tLijst .w {
   color: #ffd27a;
 }
-#tNacht {
+#tNacht,
+#testVenster {
   width: min(620px, 92vw);
   padding: 30px 34px 28px;
   border: 1px solid #5d4b6c;
@@ -2128,29 +2129,66 @@ table.laps tr.best td {
   font-size: 18px;
   line-height: 1.45;
 }
-#tNacht::backdrop {
+#tNacht::backdrop,
+#testVenster::backdrop {
   background: #120c18c4;
 }
-#tNacht h2 {
+#tNacht h2,
+#testVenster h2 {
   margin: 0 0 10px;
   font-size: 30px;
   font-weight: 800;
 }
-#tNacht label {
+#tNacht label,
+#testVenster label {
   display: flex;
   align-items: baseline;
   gap: 12px;
   padding: 7px 0;
   cursor: pointer;
 }
-#tNacht input {
+#tNacht input,
+#testVenster input {
   accent-color: #e3a92f;
   transform: scale(1.25);
 }
-#tNacht .row {
+#tNacht .row,
+#testVenster .row {
   align-items: center;
   gap: 22px;
   margin-top: 18px;
+}
+#testLijst {
+  max-height: 32vh;
+  margin: 4px 0 10px;
+  padding: 4px 14px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+#testVorige {
+  margin-bottom: 14px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+#testWacht {
+  color: #ffd27a;
+}
+#testBalk {
+  position: fixed;
+  top: 10px;
+  left: 50%;
+  z-index: 120;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 90vw;
+  padding: 8px 10px 8px 18px;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  background: #2a1f35ee;
+  color: var(--licht);
+  font-size: 16px;
 }
 #tNachtStand {
   margin: 8px 0 0;

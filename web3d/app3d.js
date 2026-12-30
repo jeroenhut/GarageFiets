@@ -17,6 +17,7 @@ import * as Kaart from './routekaart.js';
 import { computer, kiesProfiel } from './profiel.js';
 import { tekenToetsen } from './toetsen.js';
 import { Kijken } from './kijken.js';
+import * as Testronde from './testronde.js';
 const seasonMenu = document.querySelector('#season');
 seasonMenu.value = seasonSetting();
 seasonMenu.onchange = () => localStorage.setItem('gf3d.season', seasonMenu.value);
@@ -1434,7 +1435,9 @@ $('#demo').onclick = async () => {
   if (R.slug === slug) startDemo();
 };
 // controleronde: demo starten en automatisch langs relevante plekken (web3d/controle.js)
-$('#tour').onclick = async () => {
+$('#tour').onclick = () => controleronde();
+/** Demo starten en langs de plekken rijden. auto: zie runTour. */
+async function controleronde(auto = null) {
   Sound.setEnabled(false);
   const extra = ($('#tourKm').value || '')
     .split(/[;\s]+|,(?=\s)/)
@@ -1442,7 +1445,7 @@ $('#tour').onclick = async () => {
     .filter(v => v >= 0 && v * 1000 <= R.W.length);
   startDemo();
   const demoText = $('#demoTag').textContent;
-  await runTour(
+  return runTour(
     {
       World,
       R,
@@ -1454,9 +1457,10 @@ $('#tour').onclick = async () => {
       toast,
       setDemoText: t => ($('#demoTag').textContent = t || demoText),
     },
-    extra
+    extra,
+    auto
   );
-};
+}
 document.addEventListener('keydown', e => {
   if (!$('#ride').classList.contains('on') || ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
   const k = e.key;
@@ -1504,8 +1508,9 @@ document.addEventListener('keydown', e => {
   }
 });
 window.G3D = { World, R, D, open: openRide };
+Testronde.begin({ api, toast, open: openRide, rijd: controleronde });
 window.GF3D_reload = () => loadList().catch(e => toast(e.message));
-loadList().catch(e => {
+loadList().then(Testronde.hervat, e => {
   $('#mStand').textContent = 'De routes laden niet: ' + e.message;
   toast(e.message);
 });

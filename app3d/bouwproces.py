@@ -41,15 +41,19 @@ def main(slug: str, pid: int) -> int:
     from app import logboek
     from app import server as gf
 
-    from . import builder, pipeline, ploeg
+    from . import builder, overpass, pipeline, ploeg, poort
 
     logboek.geheimen()
     kracht = "volle kracht" if ploeg.volle_kracht() else "gewone snelheid"
     print(f"Bouwen met {ploeg.aantal()} processen, {kracht}")
     stop = threading.Event()
     threading.Thread(target=builder.hartslag, args=(pipeline, slug, stop), daemon=True).start()
+    overpass.beurt = lambda: poort.door("osm", 1)
+    beurt = lambda: pipeline.set_status(slug, stage="wacht op zijn beurt om gegevens op te halen", pct=0)
     try:
-        pipeline.build(slug, builder.route_van(slug, pipeline, gf.load_route), gf.routes_dir(), builder.HOST)
+        with poort.door("ophalen", poort.OPHALEN, wacht=beurt):  # een gebied eerst in kaart brengen
+            route = builder.route_van(slug, pipeline, gf.load_route)
+        pipeline.build(slug, route, gf.routes_dir(), builder.HOST)
         return 0
     except Exception:  # staat al op het scherm en in status.json
         return 1

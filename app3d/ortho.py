@@ -14,6 +14,8 @@ import cv2
 import httpx
 import numpy as np
 
+from app import config
+
 # (naam, bbox (west, zuid, oost, noord), url-sjabloon, max zoom)
 SOURCES = [
     (
@@ -109,6 +111,7 @@ class Ortho:
         self.tiles: dict = {}
         self.dead: set[str] = set()
         self.wit: dict = {}  # (bron, x, y op zoom 13) -> aantal lege foto's; bij 12 slaan we de bron daar over
+        self.vooraf = False  # zijn alle foto's voor deze wereld al opgehaald? (pipeline._vooruit)
         self.last_src = ""  # bron die het meeste van de laatste foto gaf
         self.zuiver = False  # kwam die laatste foto helemaal uit de beste bron?
         self._here = None
@@ -205,10 +208,7 @@ class Ortho:
                 raise RuntimeError("404 geen tegel")
             data = r.content
             if p is not None:
-                p.parent.mkdir(parents=True, exist_ok=True)
-                deel = p.with_name(f"{p.name}.{threading.get_ident()}")  # nooit een half bestand laten lezen
-                deel.write_bytes(data)
-                deel.replace(p)
+                config.bewaar_heel(p, data)
         img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
         if img is None:
             raise ValueError("geen beeld")

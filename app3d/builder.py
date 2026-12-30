@@ -79,13 +79,15 @@ def aan_de_beurt(s: dict, standen: list[dict], nu: float, laptop: bool, rijdt: b
 
 def bouw(slug: str):
     """Bouwen in een eigen programma, en meelezen wat het zegt."""
-    from . import pipeline
+    from . import pipeline, poort
 
+    omg = {"GF_PLOEG": "4"} if poort.rekenen() > 1 and "GF_PLOEG" not in os.environ else {}  # minder hulp per wereld
     p = subprocess.Popen(
         [sys.executable, "-m", "app3d.bouwproces", slug, str(os.getpid())],
         cwd=config.ROOT,
         env={
             **os.environ,
+            **omg,
             "GF_DATA": str(config.LOCAL_FILE.parent),
             "PYTHONIOENCODING": "utf-8",
             "PYTHONUNBUFFERED": "1",
@@ -98,7 +100,7 @@ def bouw(slug: str):
         creationflags=getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0),
     )
     for regel in p.stdout:
-        print(regel.rstrip())
+        print(f"{slug}: {regel.rstrip()}")  # er kunnen meer bouwen tegelijk praten
     if p.wait() and pipeline.status(slug).get("state") == "building":
         pipeline.set_status(
             slug,
@@ -117,9 +119,32 @@ def wissels_afmaken(pipeline):
             print(f"{d.name}: neerzetten nog niet afgemaakt: {e}")
 
 
+def tegelijk(laptop: bool, rijdt: bool) -> int:
+    """Zo veel werelden mag deze computer tegelijk bouwen. Fietst er iemand, dan één: dan telt een vloeiend beeld."""
+    from . import poort
+
+    return 1 if laptop or rijdt else poort.werelden()
+
+
+_lopend: dict[str, threading.Thread] = {}  # wat deze computer nu bouwt
+
+
+def _begin(slug: str):
+    """Een bouw starten zonder erop te wachten."""
+
+    def doe():
+        try:
+            bouw(slug)
+        except Exception:
+            traceback.print_exc()
+
+    _lopend[slug] = threading.Thread(target=doe, daemon=True)
+    _lopend[slug].start()
+
+
 def _loop(rijdt):
-    """De achtergronddraad die wachtende werelden bouwt, één tegelijk. `rijdt` vertelt of er iemand fietst."""
-    from . import pipeline
+    """De achtergronddraad die wachtende werelden bouwt, een paar tegelijk. `rijdt` vertelt of er iemand fietst."""
+    from . import pipeline, testronde
 
     time.sleep(8)
     laptop = op_accu()
@@ -136,26 +161,32 @@ def _loop(rijdt):
                 if weg:
                     weg = False
                     print("De bibliotheek is weer bereikbaar")
+                for slug in [q for q, draad in _lopend.items() if not draad.is_alive()]:
+                    del _lopend[slug]
+                vrij = 0 if testronde.meet() else tegelijk(laptop, rijdt()) - len(_lopend)
                 for slug, s in standen.items():
+                    if vrij < 1:
+                        break
+                    if slug in _lopend:
+                        continue
                     nu = time.time()
                     stale = s.get("state") == "building" and nu - s.get("updated", 0) > STALE
                     if not (s.get("state") == "queued" or stale):
                         continue
                     if aan_de_beurt(s, list(standen.values()), nu, laptop, rijdt()) and _claim(pipeline, slug):
-                        bouw(slug)
-                        break
-                else:  # niets meer in de wachtrij: gaan we alles in één keer bouwen? (nacht.py)
-                    if not laptop:
-                        from . import nacht
+                        _begin(slug)
+                        vrij -= 1
+                if vrij > 0 and not laptop:  # nog plek: gaan we alles in één keer bouwen? (nacht.py)
+                    from . import nacht
 
-                        nacht.volgende(rijdt())
+                    nacht.volgende(rijdt(), plekken=tegelijk(laptop, rijdt()))
         except config.GeenBibliotheek as e:
             if not weg:
                 print(e)
             weg = True
         except Exception:
             traceback.print_exc()
-        time.sleep(10)
+        time.sleep(4 if _lopend else 10)
 
 
 def start(rijdt=lambda: False):

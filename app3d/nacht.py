@@ -1,8 +1,7 @@
 """Alles in één keer (15.14): alle trainingsgebieden, losse rondes en eigen routes achter elkaar in kaart brengen en bouwen.
 
 De opdracht staat in de bibliotheek (nacht.json), dus je kunt hem op de laptop aanzetten en de pc doet het werk. De bouwer
-(builder.py) vraagt `volgende()` zodra er niets meer in de wachtrij staat. Er staat dus nooit meer dan één ding tegelijk in de
-rij, en een wereld die je tussendoor zelf laat bouwen, gaat voor. Na een herstart gaat het verder waar het was.
+(builder.py) vraagt `volgende()` zodra hij plek heeft. Er staat dus nooit meer in de rij dan hij tegelijk aankan, en een wereld die je tussendoor zelf laat bouwen, gaat voor. Na een herstart gaat het verder waar het was.
 
 wijze   door   nu beginnen en doorgaan tot alles klaar is
         nacht  alleen tussen 23.00 en 7.00 uur; wat om 7 uur bezig is, wordt nog afgemaakt
@@ -21,7 +20,7 @@ from fastapi import APIRouter, HTTPException
 from app import config
 from app import server as gf
 
-from . import gebied, pipeline, rondenet, rondes, trainen, wijzigingen
+from . import gebied, pipeline, poort, rondenet, rondes, trainen, wijzigingen
 from .dem import GROF
 
 router = APIRouter(prefix="/api3d/nacht")
@@ -128,7 +127,7 @@ def tempo() -> float:
     t = km = 0.0
     for g in gebied.GEBIEDEN:
         s, n = pipeline.status(gebied.slug_van(g["id"])), trainen.net_van(gebied.slug_van(g["id"]))
-        duur = (s.get("built") or 0) - (s.get("begonnen") or 0)
+        duur = ((s.get("stats") or {}).get("tijden") or {}).get("totaal") or 0  # zonder het wachten op een ander
         if s.get("state") == "done" and n and 120 < duur < 6 * 3600:
             t, km = t + max(60.0, duur - VASTE_TIJD), km + n.data["bouwlengte"] / 1000
     return t / km if km > 40 else PER_KM
@@ -145,7 +144,8 @@ def resterend(lijst: list[dict], wijze: str) -> float:
             if q["stand"] == "bezig" and not per:
                 deel = 1 - (pipeline.status(q["slug"]).get("pct") or 0) / 100
             s += (per or q.get("duur") or VASTE_TIJD + snel * q["km"]) * deel
-    return s
+    # twee tegelijk gaat niet twee keer zo snel: ze delen kernen en internet
+    return s if per else s / {1: 1.0, 2: 1.6}.get(poort.rekenen(), 2.0)
 
 
 def kan(q: dict, pogingen: dict) -> bool:
@@ -171,19 +171,23 @@ def vrij() -> float:
     return min(shutil.disk_usage(p).free for p in (config.library(), config.LOCAL_FILE.parent))
 
 
-def volgende(rijdt: bool = False, nu: float | None = None) -> str | None:
-    """Het volgende op de lijst in de wachtrij zetten -> slug, of None. Alleen aanroepen op de pc die bouwt."""
+def volgende(rijdt: bool = False, nu: float | None = None, plekken: int = 1) -> str | None:
+    """Het volgende op de lijst in de wachtrij zetten -> slug, of None. Alleen aanroepen op de pc die bouwt. plekken: zo veel
+    werelden bouwt hij tegelijk."""
     s = lees()
     houd_wakker(s["aan"])
     if not s["aan"] or rijdt or (s["wijze"] == "nacht" and not nacht_nu(nu)):
         return None
     lijst = werk(s["wijze"])
-    if any(q["stand"] == "bezig" for q in lijst):
+    bezig = sum(q["stand"] == "bezig" for q in lijst)
+    if bezig >= (1 if s["wijze"] == "kaart" else plekken):
         return None
     if s["wijze"] != "kaart" and vrij() < SCHIJF:
         _schrijf(aan=False, melding="Gestopt: er is te weinig ruimte op de schijf. Maak ruimte en zet het weer aan.")
         return None
     rij = volgorde(lijst, s["pogingen"])
+    if not rij and bezig:  # de laatste zijn nog onderweg
+        return None
     if not rij:
         mis = [q["naam"] for q in lijst if q["stand"] == "fout"]
         half = [q["naam"] for q in lijst if q["stand"] == "open"]
@@ -253,15 +257,14 @@ def stand():
 def _stand() -> dict:
     s = lees()
     lijst = werk(s["wijze"])
-    nu = next((q for q in lijst if q["stand"] == "bezig"), None)
-    st = pipeline.status(nu["slug"]) if nu else {}
+    nu = [dict(naam=q["naam"], pct=pipeline.status(q["slug"]).get("pct") or 0) for q in lijst if q["stand"] == "bezig"]
     return dict(
         aan=s["aan"],
         wijze=s["wijze"],
         melding=s["melding"],
         klaar=sum(q["stand"] == "klaar" for q in lijst),
         totaal=len(lijst),
-        nu=dict(naam=nu["naam"], stap=st.get("stage") or "", pct=st.get("pct") or 0) if nu else None,
+        nu=nu,
         mislukt=[q["naam"] for q in lijst if q["stand"] == "fout"],
         bijwerken=sum(q["oud"] and q["stand"] == "open" for q in lijst),
         waarom=list(dict.fromkeys(t for q in lijst if q["stand"] == "open" for t in q["nieuw"])),

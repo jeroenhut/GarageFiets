@@ -9,6 +9,7 @@ Hoogte = (R * 256 + G + B / 256) - 32768 meter."""
 
 from __future__ import annotations
 
+import io
 import math
 import time
 from pathlib import Path
@@ -16,6 +17,8 @@ from pathlib import Path
 import cv2
 import httpx
 import numpy as np
+
+from app import config
 
 from .glb import remap_points
 
@@ -59,8 +62,7 @@ class DEM:
             r.raise_for_status()
             data = r.content
             if p is not None:
-                p.parent.mkdir(parents=True, exist_ok=True)
-                p.write_bytes(data)
+                config.bewaar_heel(p, data)
         return hoogtes(data)
 
     def _tile(self, x, y):
@@ -125,8 +127,7 @@ class Laser(DEM):
                     raise
                 time.sleep(1.5 * (poging + 1))
         if p is not None and (data or z > self.GROFST):
-            p.parent.mkdir(parents=True, exist_ok=True)
-            p.write_bytes(data)
+            config.bewaar_heel(p, data)
         return data or None
 
     def _ruw(self, z, x, y):
@@ -306,8 +307,9 @@ class AHN:
             if a is not None:
                 a = np.where((a > -60) & (a < 400), a, np.nan)
                 if p is not None:
-                    p.parent.mkdir(parents=True, exist_ok=True)
-                    np.savez_compressed(p, h=np.round(a, 2))
+                    vak = io.BytesIO()
+                    np.savez_compressed(vak, h=np.round(a, 2))
+                    config.bewaar_heel(p, vak.getvalue())
         self.cellen[k] = a if a is not None and np.isfinite(a).any() else None
         return self.cellen[k]
 

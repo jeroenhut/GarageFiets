@@ -45,15 +45,18 @@ assert nacht.volgende(rijdt=True) is None
 assert nacht.volgende() == "mijn-rondje" and nacht.volgende() is None, "er staat al iets in de wachtrij"
 af("mijn-rondje")
 assert nacht.volgende() == "gebied-een" and (config.library() / "routes" / "gebied-een" / "gebied.json").is_file()
-assert nacht.stand()["nu"]["naam"] == "Een"
+assert [q["naam"] for q in nacht.stand()["nu"]] == ["Een"]
+# kan de pc er twee tegelijk, dan komt de volgende er meteen bij, en de derde wacht
+assert nacht.volgende(plekken=2) == "gebied-twee" and nacht.volgende(plekken=2) is None
+assert [q["naam"] for q in nacht.stand()["nu"]] == ["Een", "Twee"]
 
 # ---- 2. mislukt: later nog één keer, daarna overslaan en noemen
 pipeline.set_status("gebied-een", state="error", error="kaart onbereikbaar")
-assert nacht.volgende() == "gebied-twee"
 af("gebied-twee")
 assert nacht.volgende() == "ronde-hoei" and klaargezet == ["hoei"]
 af("ronde-hoei")
-assert nacht.volgende() == "gebied-een", "de mislukte krijgt nog een kans"
+assert nacht.volgende(plekken=2) == "gebied-een", "de mislukte krijgt nog een kans"
+assert nacht.volgende(plekken=2) is None and nacht.lees()["aan"], "de laatste is nog onderweg: nog niet klaar"
 pipeline.set_status("gebied-een", state="error", error="nog steeds")
 assert nacht.volgende() is None
 q = nacht.stand()
